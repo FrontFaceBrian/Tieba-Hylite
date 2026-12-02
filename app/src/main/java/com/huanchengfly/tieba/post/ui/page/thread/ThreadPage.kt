@@ -273,8 +273,13 @@ private fun BottomBarAgreeBtn(
         onClick = onClick,
         shape = RoundedCornerShape(0),
         contentPadding = PaddingValues(horizontal = 4.dp),
+        // Phase 5.1: transparent — the button used to paint the solid
+        // bottomBar color, invisible inside the old opaque capsule but a
+        // glaring slab now that the capsule is frosted glass. No
+        // elevation either, so it sits flat on the glass.
+        elevation = null,
         colors = ButtonDefaults.buttonColors(
-            backgroundColor = ExtendedTheme.colors.bottomBar,
+            backgroundColor = Color.Transparent,
             contentColor = animatedColor
         ),
         modifier = modifier
