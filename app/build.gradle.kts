@@ -199,6 +199,10 @@ dependencies {
     implementation(libs.compose.animation)
     implementation(libs.compose.animation.graphics)
     implementation(libs.compose.material)
+    // Miuix 0.9.5-rc02 core (HyperOS 4 style shell). No miuix-glass / miuix-blur:
+    // their shaders crash on some GPUs and their AARs require minSdk 33.
+    implementation(libs.miuix.ui.android)
+    implementation(libs.miuix.preference.android)
     implementation(libs.compose.material.navigation)
     implementation(libs.compose.material.icons.core)
     // Optional - Add full set of material icons

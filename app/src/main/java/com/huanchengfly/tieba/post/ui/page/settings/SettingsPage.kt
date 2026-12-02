@@ -1,9 +1,13 @@
 package com.huanchengfly.tieba.post.ui.page.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
@@ -16,15 +20,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.models.database.Account
-import com.huanchengfly.tieba.post.ui.common.prefs.PrefsScreen
 import com.huanchengfly.tieba.post.ui.common.prefs.widgets.TextPref
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
@@ -45,6 +46,8 @@ import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.SmallTitle
 
 @Composable
 internal fun LeadingIcon(
@@ -125,104 +128,109 @@ fun SettingsPage(
                 )
             },
         ) {
-            PrefsScreen(
-                dataStore = LocalContext.current.dataStore,
-                dividerThickness = 0.dp,
+            // HyperOS 4 shell: Miuix SmallTitle + Card grouping.
+            // This page previously used PrefsScreen, but none of its rows are
+            // DataStore-backed widgets (all are navigation TextPrefs), so the
+            // grouping is laid out directly. Every row below keeps its original
+            // title, summary, icon, and navigation target. The rows themselves
+            // are NOT replaced with Miuix ArrowPreference/BasicComponent: they
+            // rely on the app's custom LeadingIcon + Avatar/AvatarIcon leading
+            // content and the PrefsListItem text styling, which Miuix rows do
+            // not reproduce; only the grouping containers are Miuix here.
+            Column(
                 modifier = Modifier
                     .padding(it)
-                    .fillMaxSize(),
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                prefsItem {
+                Card {
                     NowAccountItem(account = LocalAccount.current)
                 }
-                prefsItem {
-                    TextPref(
-                        title = stringResource(id = R.string.title_block_settings),
-                        summary = stringResource(id = R.string.summary_block_settings),
-                        leadingIcon = {
-                            LeadingIcon {
-                                AvatarIcon(
-                                    icon = ImageVector.vectorResource(id = R.drawable.ic_settings_block),
-                                    size = Sizes.Small,
-                                    contentDescription = null,
-                                )
+                Column {
+                    SmallTitle(text = stringResource(id = R.string.title_settings_general))
+                    Card {
+                        TextPref(
+                            title = stringResource(id = R.string.title_block_settings),
+                            summary = stringResource(id = R.string.summary_block_settings),
+                            leadingIcon = {
+                                LeadingIcon {
+                                    AvatarIcon(
+                                        icon = ImageVector.vectorResource(id = R.drawable.ic_settings_block),
+                                        size = Sizes.Small,
+                                        contentDescription = null,
+                                    )
+                                }
+                            },
+                            darkenOnDisable = false,
+                            onClick = { navigator.navigate(BlockSettingsPageDestination) }
+                        )
+                        TextPref(
+                            title = stringResource(id = R.string.title_settings_custom),
+                            summary = stringResource(id = R.string.summary_settings_custom),
+                            leadingIcon = {
+                                LeadingIcon {
+                                    AvatarIcon(
+                                        icon = ImageVector.vectorResource(id = R.drawable.ic_brush_black_24dp),
+                                        size = Sizes.Small,
+                                        contentDescription = null,
+                                    )
+                                }
+                            },
+                            darkenOnDisable = false,
+                            onClick = { navigator.navigate(CustomSettingsPageDestination) }
+                        )
+                        TextPref(
+                            title = stringResource(id = R.string.title_settings_read_habit),
+                            summary = stringResource(id = R.string.summary_settings_habit),
+                            leadingIcon = {
+                                LeadingIcon {
+                                    AvatarIcon(
+                                        icon = ImageVector.vectorResource(id = R.drawable.ic_dashboard_customize_black_24),
+                                        size = Sizes.Small,
+                                        contentDescription = null,
+                                    )
+                                }
+                            },
+                            darkenOnDisable = false,
+                            onClick = { navigator.navigate(HabitSettingsPageDestination) }
+                        )
+                        TextPref(
+                            title = stringResource(id = R.string.title_oksign),
+                            summary = stringResource(id = R.string.summary_settings_oksign),
+                            leadingIcon = {
+                                LeadingIcon {
+                                    AvatarIcon(
+                                        icon = ImageVector.vectorResource(id = R.drawable.ic_rocket_launch_black_24),
+                                        size = Sizes.Small,
+                                        contentDescription = null,
+                                    )
+                                }
+                            },
+                            darkenOnDisable = false,
+                            onClick = {
+                                navigator.navigate(OKSignSettingsPageDestination)
                             }
-                        },
-                        darkenOnDisable = false,
-                        onClick = { navigator.navigate(BlockSettingsPageDestination) }
-                    )
-                }
-                prefsItem {
-                    TextPref(
-                        title = stringResource(id = R.string.title_settings_custom),
-                        summary = stringResource(id = R.string.summary_settings_custom),
-                        leadingIcon = {
-                            LeadingIcon {
-                                AvatarIcon(
-                                    icon = ImageVector.vectorResource(id = R.drawable.ic_brush_black_24dp),
-                                    size = Sizes.Small,
-                                    contentDescription = null,
-                                )
+                        )
+                        TextPref(
+                            title = stringResource(id = R.string.title_settings_more),
+                            summary = stringResource(id = R.string.summary_settings_more),
+                            leadingIcon = {
+                                LeadingIcon {
+                                    AvatarIcon(
+                                        icon = ImageVector.vectorResource(id = R.drawable.ic_more_horiz_black_24),
+                                        size = Sizes.Small,
+                                        contentDescription = null,
+                                    )
+                                }
+                            },
+                            darkenOnDisable = false,
+                            onClick = {
+                                navigator.navigate(MoreSettingsPageDestination)
                             }
-                        },
-                        darkenOnDisable = false,
-                        onClick = { navigator.navigate(CustomSettingsPageDestination) }
-                    )
-                }
-                prefsItem {
-                    TextPref(
-                        title = stringResource(id = R.string.title_settings_read_habit),
-                        summary = stringResource(id = R.string.summary_settings_habit),
-                        leadingIcon = {
-                            LeadingIcon {
-                                AvatarIcon(
-                                    icon = ImageVector.vectorResource(id = R.drawable.ic_dashboard_customize_black_24),
-                                    size = Sizes.Small,
-                                    contentDescription = null,
-                                )
-                            }
-                        },
-                        darkenOnDisable = false,
-                        onClick = { navigator.navigate(HabitSettingsPageDestination) }
-                    )
-                }
-                prefsItem {
-                    TextPref(
-                        title = stringResource(id = R.string.title_oksign),
-                        summary = stringResource(id = R.string.summary_settings_oksign),
-                        leadingIcon = {
-                            LeadingIcon {
-                                AvatarIcon(
-                                    icon = ImageVector.vectorResource(id = R.drawable.ic_rocket_launch_black_24),
-                                    size = Sizes.Small,
-                                    contentDescription = null,
-                                )
-                            }
-                        },
-                        darkenOnDisable = false,
-                        onClick = {
-                            navigator.navigate(OKSignSettingsPageDestination)
-                        }
-                    )
-                }
-                prefsItem {
-                    TextPref(
-                        title = stringResource(id = R.string.title_settings_more),
-                        summary = stringResource(id = R.string.summary_settings_more),
-                        leadingIcon = {
-                            LeadingIcon {
-                                AvatarIcon(
-                                    icon = ImageVector.vectorResource(id = R.drawable.ic_more_horiz_black_24),
-                                    size = Sizes.Small,
-                                    contentDescription = null,
-                                )
-                            }
-                        },
-                        darkenOnDisable = false,
-                        onClick = {
-                            navigator.navigate(MoreSettingsPageDestination)
-                        }
-                    )
+                        )
+                    }
                 }
             }
         }

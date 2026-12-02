@@ -14,16 +14,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.BottomNavigation
-import androidx.compose.material.BottomNavigationItem
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
 import androidx.compose.material.LocalContentColor
@@ -45,6 +43,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
@@ -60,6 +59,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import kotlinx.collections.immutable.ImmutableList
+import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 
 enum class LayoutType {
     HEADER, CONTENT
@@ -379,55 +379,70 @@ fun BottomNavigation(
     navigationItems: ImmutableList<NavigationItem>,
     themeColors: ExtendedColors = ExtendedTheme.colors
 ) {
-    Column(modifier = Modifier.navigationBarsPadding()) {
-        BottomNavigationDivider(themeColors)
-        BottomNavigation(
-            backgroundColor = themeColors.bottomBar,
-            elevation = 0.dp,
-        ) {
-            navigationItems.fastForEachIndexed { index, navigationItem ->
-                BottomNavigationItem(
-                    selected = index == currentPosition,
-                    onClick = {
-                        if (index == currentPosition) {
-                            onReselected(index)
-                        } else {
-                            onChangePosition(index)
-                        }
-                        navigationItem.onClick?.invoke()
-                    },
-                    icon = {
-                        Box {
-                            Icon(
-                                painter = rememberAnimatedVectorPainter(
-                                    animatedImageVector = navigationItem.icon(),
-                                    atEnd = index == currentPosition
-                                ),
-                                contentDescription = navigationItem.title(index == currentPosition),
-                                modifier = Modifier.size(24.dp),
+    // HyperOS 4 shell: floating capsule bar (Miuix FloatingNavigationBar).
+    // FloatingNavigationBarItem cannot be used here: it only accepts
+    // ImageVector icons, while this app's tab icons are AnimatedImageVector
+    // painters. The items are therefore composed directly inside the Miuix
+    // bar, reusing the original icon/badge rendering and click logic
+    // (reselect vs. change, plus the item's own onClick). Like the original
+    // bar (alwaysShowLabel = false, no label slot), items are icon-only;
+    // the title is kept as the icon's contentDescription.
+    // The capsule is translucent via a plain color for now; a platform blur
+    // (not Miuix true glass) can replace the alpha later.
+    // FloatingNavigationBar applies the navigation-bar window inset itself
+    // (defaultWindowInsetsPadding = true), so no navigationBarsPadding here.
+    FloatingNavigationBar(
+        color = themeColors.bottomBar.copy(alpha = 0.92f),
+    ) {
+        navigationItems.fastForEachIndexed { index, navigationItem ->
+            val selected = index == currentPosition
+            val contentColor =
+                if (selected) MaterialTheme.colors.secondary else themeColors.unselected
+            CompositionLocalProvider(LocalContentColor provides contentColor) {
+                Box(
+                    modifier = Modifier
+                        .selectable(
+                            selected = selected,
+                            onClick = {
+                                if (index == currentPosition) {
+                                    onReselected(index)
+                                } else {
+                                    onChangePosition(index)
+                                }
+                                navigationItem.onClick?.invoke()
+                            },
+                            role = Role.Tab,
+                        )
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box {
+                        Icon(
+                            painter = rememberAnimatedVectorPainter(
+                                animatedImageVector = navigationItem.icon(),
+                                atEnd = selected
+                            ),
+                            contentDescription = navigationItem.title(selected),
+                            modifier = Modifier.size(24.dp),
+                        )
+                        if (navigationItem.badge) {
+                            Text(
+                                textAlign = TextAlign.Center,
+                                fontSize = 10.sp,
+                                color = White,
+                                text = navigationItem.badgeText ?: "",
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .align(Alignment.TopEnd)
+                                    .background(
+                                        color = MaterialTheme.colors.secondary,
+                                        shape = CircleShape
+                                    ),
                             )
-                            if (navigationItem.badge) {
-                                Text(
-                                    textAlign = TextAlign.Center,
-                                    fontSize = 10.sp,
-                                    color = White,
-                                    text = navigationItem.badgeText ?: "",
-                                    modifier = Modifier
-                                        .size(14.dp)
-                                        .clip(CircleShape)
-                                        .align(Alignment.TopEnd)
-                                        .background(
-                                            color = MaterialTheme.colors.secondary,
-                                            shape = CircleShape
-                                        ),
-                                )
-                            }
                         }
-                    },
-                    selectedContentColor = MaterialTheme.colors.secondary,
-                    unselectedContentColor = themeColors.unselected,
-                    alwaysShowLabel = false
-                )
+                    }
+                }
             }
         }
     }

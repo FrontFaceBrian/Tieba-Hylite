@@ -15,7 +15,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.platform.LocalContext
+import top.yukonga.miuix.kmp.theme.Colors
+import top.yukonga.miuix.kmp.theme.darkColorScheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
@@ -481,6 +485,66 @@ fun TiebaLiteTheme(
             typography = Typography,
             shapes = Shapes,
             content = content
+        )
+    }
+}
+
+/**
+ * Builds the Miuix [Colors] for the HyperOS 4 style shell from the current
+ * [ExtendedColors], so Miuix components follow the app's existing themes
+ * (including night and translucent themes) instead of a fixed palette.
+ *
+ * Mapping notes:
+ * - [ExtendedColors.accent] is the theme accent (it is also what the M2
+ *   palette uses as `primary`), so it maps to Miuix `primary`.
+ * - Roles with no ExtendedColors counterpart (error, primaryVariant,
+ *   disabled* variants, slider roles, ...) keep the Miuix default values
+ *   from [lightColorScheme] / [darkColorScheme].
+ * - Any ExtendedColors value left [Color.Unspecified] falls back to the
+ *   corresponding Miuix default.
+ */
+fun miuixColorsFromExtended(extendedColors: ExtendedColors): Colors {
+    val defaults = if (extendedColors.isNightMode) darkColorScheme() else lightColorScheme()
+    fun Color.orDefault(default: Color): Color = if (isSpecified) this else default
+    return if (extendedColors.isNightMode) {
+        darkColorScheme(
+            primary = extendedColors.accent.orDefault(defaults.primary),
+            onPrimary = extendedColors.onAccent.orDefault(defaults.onPrimary),
+            background = extendedColors.background.orDefault(defaults.background),
+            onBackground = extendedColors.text.orDefault(defaults.onBackground),
+            onBackgroundVariant = extendedColors.textSecondary.orDefault(defaults.onBackgroundVariant),
+            surface = extendedColors.background.orDefault(defaults.surface),
+            onSurface = extendedColors.text.orDefault(defaults.onSurface),
+            onSurfaceVariantSummary = extendedColors.textSecondary.orDefault(defaults.onSurfaceVariantSummary),
+            disabledOnSurface = extendedColors.textDisabled.orDefault(defaults.disabledOnSurface),
+            surfaceContainer = extendedColors.card.orDefault(defaults.surfaceContainer),
+            onSurfaceContainer = extendedColors.text.orDefault(defaults.onSurfaceContainer),
+            secondaryContainer = extendedColors.chip.orDefault(defaults.secondaryContainer),
+            onSecondaryContainer = extendedColors.onChip.orDefault(defaults.onSecondaryContainer),
+            tertiaryContainer = extendedColors.chip.orDefault(defaults.tertiaryContainer),
+            onTertiaryContainer = extendedColors.onChip.orDefault(defaults.onTertiaryContainer),
+            outline = extendedColors.divider.orDefault(defaults.outline),
+            dividerLine = extendedColors.divider.orDefault(defaults.dividerLine),
+        )
+    } else {
+        lightColorScheme(
+            primary = extendedColors.accent.orDefault(defaults.primary),
+            onPrimary = extendedColors.onAccent.orDefault(defaults.onPrimary),
+            background = extendedColors.background.orDefault(defaults.background),
+            onBackground = extendedColors.text.orDefault(defaults.onBackground),
+            onBackgroundVariant = extendedColors.textSecondary.orDefault(defaults.onBackgroundVariant),
+            surface = extendedColors.background.orDefault(defaults.surface),
+            onSurface = extendedColors.text.orDefault(defaults.onSurface),
+            onSurfaceVariantSummary = extendedColors.textSecondary.orDefault(defaults.onSurfaceVariantSummary),
+            disabledOnSurface = extendedColors.textDisabled.orDefault(defaults.disabledOnSurface),
+            surfaceContainer = extendedColors.card.orDefault(defaults.surfaceContainer),
+            onSurfaceContainer = extendedColors.text.orDefault(defaults.onSurfaceContainer),
+            secondaryContainer = extendedColors.chip.orDefault(defaults.secondaryContainer),
+            onSecondaryContainer = extendedColors.onChip.orDefault(defaults.onSecondaryContainer),
+            tertiaryContainer = extendedColors.chip.orDefault(defaults.tertiaryContainer),
+            onTertiaryContainer = extendedColors.onChip.orDefault(defaults.onTertiaryContainer),
+            outline = extendedColors.divider.orDefault(defaults.outline),
+            dividerLine = extendedColors.divider.orDefault(defaults.dividerLine),
         )
     }
 }

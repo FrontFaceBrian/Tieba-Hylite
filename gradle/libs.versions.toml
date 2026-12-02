@@ -33,6 +33,7 @@ androidx-media3 = "1.10.1"
 androidx-core = "1.18.0"
 
 compose-bom = "2026.05.01"
+miuix = "0.9.5-rc02"
 compose-destinations = "1.11.9"
 androidx-navigation-compose = "2.9.8"
 
@@ -58,6 +59,8 @@ compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-mani
 compose-animation = { group = "androidx.compose.animation", name = "animation" }
 compose-animation-graphics = { group = "androidx.compose.animation", name = "animation-graphics" }
 compose-material = { group = "androidx.compose.material", name = "material" }
+miuix-ui-android = { group = "top.yukonga.miuix.kmp", name = "miuix-ui-android", version.ref = "miuix" }
+miuix-preference-android = { group = "top.yukonga.miuix.kmp", name = "miuix-preference-android", version.ref = "miuix" }
 compose-material-navigation = { group = "androidx.compose.material", name = "material-navigation" }
 compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
 compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }

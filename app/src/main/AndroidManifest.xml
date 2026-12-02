@@ -2,6 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Miuix core AARs (miuix-ui/preference and their transitive miuix-core/miuix-squircle)
+         declare minSdkVersion 24 while the app keeps minSdk 23. Override only the library
+         merger check; Miuix components are not used on API 23 code paths beyond the shell. -->
+    <uses-sdk
+        tools:overrideLibrary="top.yukonga.miuix.kmp.ui, top.yukonga.miuix.kmp.preference, top.yukonga.miuix.kmp.core, top.yukonga.miuix.kmp.squircle" />
+
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

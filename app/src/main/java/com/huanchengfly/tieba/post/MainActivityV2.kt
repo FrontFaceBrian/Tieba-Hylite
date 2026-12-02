@@ -80,6 +80,8 @@ import com.huanchengfly.tieba.post.components.ClipBoardLinkDetector
 import com.huanchengfly.tieba.post.components.ClipBoardThreadLink
 import com.huanchengfly.tieba.post.services.NotifyJobService
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.miuixColorsFromExtended
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.page.NavGraphs
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
@@ -496,6 +498,12 @@ class MainActivityV2 : BaseComposeActivity() {
                 )
             }
         }
+        // HyperOS 4 shell: MiuixTheme coexists with the M2 MaterialTheme that
+        // TiebaLiteTheme applies in BaseComposeActivity. Miuix colors are mapped
+        // from the current ExtendedColors (see miuixColorsFromExtended), so the
+        // existing multi-theme / night-mode logic is untouched. Only the routed
+        // UI subtree is wrapped; the M2 dialogs above stay outside on purpose.
+        MiuixTheme(colors = miuixColorsFromExtended(ExtendedTheme.colors)) {
         TiebaLiteLocalProvider {
             TranslucentThemeBackground {
                 val navController = rememberNavController()
@@ -527,6 +535,7 @@ class MainActivityV2 : BaseComposeActivity() {
                     myNavController = navController
                 }
             }
+        }
         }
     }
 
