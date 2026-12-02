@@ -42,6 +42,7 @@ import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.CardDefaults
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -105,8 +106,9 @@ fun ConcernPage(
                     Container {
                         if (item.recommendType == 1) {
                             MiuixCard(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp).border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.20f), RoundedCornerShape(16.dp)),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                 insideMargin = PaddingValues(0.dp)
+                                colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = maxOf(MiuixTheme.colorScheme.surfaceContainer.alpha, 0.94f))),
                             ) {
                                 FeedCard(
                                     item = wrapImmutable(item.threadList!!),

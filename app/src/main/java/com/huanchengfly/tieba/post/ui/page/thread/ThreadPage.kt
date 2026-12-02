@@ -202,6 +202,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.collections.immutable.toImmutableList
 import com.huanchengfly.tieba.post.api.models.protos.getContentText
 import com.huanchengfly.tieba.post.api.models.protos.renders
+import androidx.compose.ui.draw.shadow
 
 private fun getDescText(
     time: Long?,
@@ -1976,6 +1977,7 @@ private fun BottomBar(
     ) {
         Row(
             modifier = Modifier
+                .shadow(8.dp, RoundedCornerShape(24.dp))
                 .clip(RoundedCornerShape(24.dp))
                 .then(
                     if (backdrop != null) {
@@ -1992,7 +1994,6 @@ private fun BottomBar(
                         Modifier.background(capsuleColor.copy(alpha = 0.96f))
                     }
                 )
-                .border(1.dp, ExtendedTheme.colors.divider, RoundedCornerShape(24.dp))
                 .height(IntrinsicSize.Min)
                 .then(modifier)
                 .padding(horizontal = 12.dp),

@@ -453,7 +453,6 @@ fun BottomNavigation(
                     }
                 )
                 .clip(barShape)
-                .border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.22f), barShape)
         ) {
             val itemWidth = maxWidth / navigationItems.size
             val indicatorOffset by animateDpAsState(
@@ -605,7 +604,6 @@ fun FloatingSearchButton(
                 }
             )
             .clip(CircleShape)
-            .border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.22f), CircleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

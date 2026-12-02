@@ -77,6 +77,7 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 
 
 @Immutable
@@ -167,6 +168,7 @@ private fun FloatingExploreTabs(
     }
     Box(
         modifier = modifier
+            .shadow(8.dp, RoundedCornerShape(100))
             .clip(RoundedCornerShape(100))
             .then(
                 if (backdrop != null) {
@@ -183,7 +185,6 @@ private fun FloatingExploreTabs(
                     Modifier.background(tint.copy(alpha = 0.78f))
                 }
             )
-            .border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.22f), RoundedCornerShape(100))
             .padding(4.dp)
     ) {
         Box(

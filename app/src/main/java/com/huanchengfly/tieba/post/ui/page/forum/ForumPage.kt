@@ -154,6 +154,7 @@ import kotlin.math.absoluteValue
 import kotlin.math.max
 import kotlin.math.min
 import androidx.compose.foundation.border
+import top.yukonga.miuix.kmp.basic.CardDefaults
 
 
 private val LoadDistance = 70.dp
@@ -229,8 +230,9 @@ private fun ForumHeader(
     val (forum) = forumInfoImmutableHolder
     // HyperOS 4 shell (phase 8): the forum header becomes a Miuix card.
     MiuixCard(
-        modifier = modifier.border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.20f), RoundedCornerShape(16.dp)),
+        modifier = modifier,
         insideMargin = PaddingValues(16.dp)
+        colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = maxOf(MiuixTheme.colorScheme.surfaceContainer.alpha, 0.94f))),
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(16.dp),

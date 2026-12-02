@@ -136,6 +136,8 @@ import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
 import kotlinx.collections.immutable.persistentListOf
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
+import top.yukonga.miuix.kmp.basic.CardDefaults
 
 private fun getGridCells(
     context: Context,
@@ -429,8 +431,9 @@ private fun ForumItem(
     ) {
         // HyperOS 4 shell (phase 13): every forum entry is a Miuix card.
         MiuixCard(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp).border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.20f), RoundedCornerShape(16.dp)),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
             insideMargin = PaddingValues(0.dp)
+            colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = maxOf(MiuixTheme.colorScheme.surfaceContainer.alpha, 0.94f))),
         ) {
             ForumItemContent(item = item, showAvatar = showAvatar)
         }
@@ -466,6 +469,7 @@ private fun GlassTopBarButton(
             .padding(horizontal = 4.dp)
             .size(40.dp)
             .scale(scale)
+            .shadow(6.dp, CircleShape)
             .clip(CircleShape)
             .then(
                 if (backdrop != null) {
@@ -482,7 +486,6 @@ private fun GlassTopBarButton(
                     Modifier.background(tint.copy(alpha = 0.78f))
                 }
             )
-            .border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.22f), CircleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
