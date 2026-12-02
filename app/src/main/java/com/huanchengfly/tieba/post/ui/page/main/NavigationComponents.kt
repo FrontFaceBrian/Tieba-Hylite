@@ -60,9 +60,23 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import kotlinx.collections.immutable.ImmutableList
-import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
-import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalDensity
 import com.kyant.backdrop.Backdrop
@@ -397,80 +411,140 @@ fun BottomNavigation(
     themeColors: ExtendedColors = ExtendedTheme.colors,
     backdrop: Backdrop? = null
 ) {
-    // HyperOS 4 shell (phase 4): native Miuix items, like KernelSU's
-    // manager. Phase 1 hand-composed the items to keep the app's animated
-    // tab icons, which cost the bar its Xiaomi look: no labels, no
-    // selected-item pill highlight, and a bar color borrowed from the old
-    // M2 theme that blended into the background. Now the items are
-    // FloatingNavigationBarItem with the animated vectors' static base
-    // image (the select animation is the trade-off), labels on, and the
-    // bar surface is Miuix's surfaceContainer (mapped from the theme's
-    // card color, visibly elevated above the background) at 92% alpha so
-    // content scrolling underneath still shows through.
-    //
-    // Phase 5: when a backdrop is provided, the bar surface becomes real
-    // frosted glass (Kyant Backdrop: platform RenderEffect blur +
-    // vibrancy, no lens/refraction — those need custom RuntimeShaders).
-    // FloatingNavigationBar applies the caller's modifier inside its
-    // chain exactly at the capsule's bounds (after its own background,
-    // before the item padding), so drawBackdrop paints the glass at
-    // precisely the capsule area; the bar's own color goes transparent
-    // and its drop shadow stays. The tint keeps text readable and, on
-    // Android < 12 where the effects no-op, keeps the bar from going
-    // fully clear.
+    // HyperOS 4 shell (phase 6): hand-built glass bar, boldly HyperOS.
+    // Why not Miuix's FloatingNavigationBarItem (phase 4)? Reading the
+    // rc02 source showed its feedback is nearly nonexistent: indication =
+    // null, no selected pill, and the label is only a contentDescription
+    // (never drawn). The lively bar in KernelSU comes from Miuix's glass
+    // module, whose shaders crash on the user's GPU. So the container is
+    // ours now: Kyant Backdrop frosted glass (phase 5 recipe), a springy
+    // sliding selection capsule, press-scale bounce on the items, real
+    // icon + label pairs, and a haptic tick on selection.
     val surfaceColor = MiuixTheme.colorScheme.surfaceContainer
+    val selectedColor = MiuixTheme.colorScheme.primary
+    val unselectedColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val indicatorColor = MiuixTheme.colorScheme.secondaryContainer
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
-    FloatingNavigationBar(
-        color = if (backdrop != null) Color.Transparent else surfaceColor.copy(alpha = 0.92f),
-        modifier = if (backdrop != null) {
-            Modifier.drawBackdrop(
-                backdrop = backdrop,
-                shape = { RoundedCornerShape(50.dp) },
-                effects = {
-                    vibrancy()
-                    blur(blurRadiusPx)
-                },
-                onDrawSurface = { drawRect(surfaceColor.copy(alpha = 0.45f)) },
-            )
-        } else {
-            Modifier
-        },
+    val haptic = LocalHapticFeedback.current
+    val barShape = RoundedCornerShape(50.dp)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+            .padding(start = 36.dp, end = 36.dp, bottom = 10.dp)
     ) {
-        navigationItems.fastForEachIndexed { index, navigationItem ->
-            val selected = index == currentPosition
-            FloatingNavigationBarItem(
-                selected = selected,
-                onClick = {
-                    if (index == currentPosition) {
-                        onReselected(index)
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .shadow(elevation = 8.dp, shape = barShape)
+                .then(
+                    if (backdrop != null) {
+                        Modifier.drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { barShape },
+                            effects = {
+                                vibrancy()
+                                blur(blurRadiusPx)
+                            },
+                            onDrawSurface = { drawRect(surfaceColor.copy(alpha = 0.45f)) },
+                        )
                     } else {
-                        onChangePosition(index)
+                        Modifier.background(surfaceColor.copy(alpha = 0.92f), barShape)
                     }
-                    navigationItem.onClick?.invoke()
-                },
-                icon = navigationItem.icon().imageVector,
-                label = navigationItem.title(selected),
-                badge = if (navigationItem.badge) {
-                    {
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(MiuixTheme.colorScheme.error)
-                                .padding(horizontal = 4.dp),
-                            contentAlignment = Alignment.Center,
+                )
+                .clip(barShape)
+        ) {
+            val itemWidth = maxWidth / navigationItems.size
+            val indicatorOffset by animateDpAsState(
+                targetValue = itemWidth * currentPosition,
+                animationSpec = spring(dampingRatio = 0.68f, stiffness = 340f),
+                label = "bottomBarIndicatorOffset",
+            )
+            Box(
+                modifier = Modifier
+                    .offset(x = indicatorOffset)
+                    .width(itemWidth)
+                    .fillMaxHeight()
+                    .padding(horizontal = 5.dp, vertical = 5.dp)
+                    .background(indicatorColor.copy(alpha = 0.85f), RoundedCornerShape(50.dp))
+            )
+            Row(modifier = Modifier.fillMaxSize()) {
+                navigationItems.fastForEachIndexed { index, navigationItem ->
+                    val selected = index == currentPosition
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isPressed by interactionSource.collectIsPressedAsState()
+                    val pressScale by animateFloatAsState(
+                        targetValue = if (isPressed) 0.82f else 1f,
+                        animationSpec = spring(dampingRatio = 0.5f, stiffness = 600f),
+                        label = "bottomBarItemPressScale",
+                    )
+                    val contentColor = if (selected) selectedColor else unselectedColor
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .selectable(
+                                selected = selected,
+                                interactionSource = interactionSource,
+                                indication = null,
+                                role = Role.Tab,
+                                onClick = {
+                                    if (index == currentPosition) {
+                                        onReselected(index)
+                                    } else {
+                                        onChangePosition(index)
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    }
+                                    navigationItem.onClick?.invoke()
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            modifier = Modifier.graphicsLayer {
+                                scaleX = pressScale
+                                scaleY = pressScale
+                            },
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
+                            Box {
+                                Icon(
+                                    imageVector = navigationItem.icon().imageVector,
+                                    contentDescription = navigationItem.title(selected),
+                                    tint = contentColor,
+                                    modifier = Modifier.size(25.dp),
+                                )
+                                if (navigationItem.badge) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = 8.dp, y = (-2).dp)
+                                            .clip(CircleShape)
+                                            .background(MiuixTheme.colorScheme.error)
+                                            .padding(horizontal = 4.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = navigationItem.badgeText ?: "",
+                                            color = MiuixTheme.colorScheme.onError,
+                                            fontSize = 9.sp,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                }
+                            }
                             Text(
-                                text = navigationItem.badgeText ?: "",
-                                color = MiuixTheme.colorScheme.onError,
-                                fontSize = 9.sp,
-                                textAlign = TextAlign.Center,
+                                text = navigationItem.title(selected),
+                                color = contentColor,
+                                fontSize = 11.sp,
+                                maxLines = 1,
                             )
                         }
                     }
-                } else {
-                    null
-                },
-            )
+                }
+            }
         }
     }
 }

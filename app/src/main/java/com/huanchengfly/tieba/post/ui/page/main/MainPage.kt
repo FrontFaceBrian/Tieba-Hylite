@@ -2,6 +2,10 @@ package com.huanchengfly.tieba.post.ui.page.main
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
@@ -271,7 +275,7 @@ fun MainPage(
     ProvideNavigator(navigator = navigator) {
         NavigationWrapper(
             currentPosition = pagerState.currentPage,
-            onChangePosition = { coroutineScope.launch { pagerState.scrollToPage(it) } },
+            onChangePosition = { coroutineScope.launch { pagerState.animateScrollToPage(it) } },
             onReselected = onReselected,
             navigationItems = navigationItems,
             navigationType = navigationType,
@@ -309,12 +313,14 @@ fun MainPage(
                 }
                 AnimatedVisibility(
                     visible = navigationType == MainNavigationType.BOTTOM_NAVIGATION,
+                    enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
+                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
                     modifier = Modifier.align(Alignment.BottomCenter)
                 ) {
                     BottomNavigation(
                         currentPosition = pagerState.currentPage,
                         onChangePosition = {
-                            coroutineScope.launch { pagerState.scrollToPage(it) }
+                            coroutineScope.launch { pagerState.animateScrollToPage(it) }
                         },
                         onReselected = onReselected,
                         navigationItems = navigationItems,
