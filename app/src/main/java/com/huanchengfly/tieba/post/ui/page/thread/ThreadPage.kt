@@ -2354,6 +2354,8 @@ fun PostCard(
                                     SubPostItem(
                                         subPostList = item.subPost,
                                         subPostContent = item.subPostContent,
+                                        detailed = expandedSubPosts != null,
+                                        threadAuthorId = threadAuthorId,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(horizontal = 4.dp),
@@ -2454,6 +2456,8 @@ private fun SubPostItem(
     subPostList: ImmutableHolder<SubPostList>,
     subPostContent: AnnotatedString,
     modifier: Modifier = Modifier,
+    detailed: Boolean = false,
+    threadAuthorId: Long = 0L,
     onReplyClick: ((SubPostList) -> Unit)?,
     onOpenSubPosts: (Long) -> Unit,
     onMenuCopyClick: ((SubPostList) -> Unit)?,
@@ -2462,6 +2466,17 @@ private fun SubPostItem(
     val navigator = LocalNavigator.current
     val coroutineScope = rememberCoroutineScope()
     val menuState = rememberMenuState()
+    val account = LocalAccount.current
+    val bodyText = remember(subPostContent) {
+        val userAnnotation = subPostContent
+            .getStringAnnotations("user", 0, subPostContent.length)
+            .firstOrNull()
+        if (userAnnotation != null && userAnnotation.end <= subPostContent.length) {
+            subPostContent.subSequence(userAnnotation.end)
+        } else {
+            subPostContent
+        }
+    }
     LongClickMenu(
         menuState = menuState,
         menuContent = {
@@ -2504,26 +2519,82 @@ private fun SubPostItem(
         },
         shape = RoundedCornerShape(0),
         onClick = {
-            onOpenSubPosts(subPostList.get { id })
+            if (onReplyClick != null && account != null && !context.appPreferences.hideReply) {
+                onReplyClick(subPostList.get())
+            } else {
+                onOpenSubPosts(subPostList.get { id })
+            }
         }
     ) {
-        ProvideTextStyle(value = MaterialTheme.typography.body2.copy(color = ExtendedTheme.colors.text)) {
-            PbContentText(
-                text = subPostContent,
-                modifier = modifier,
-                fontSize = 13.sp,
-                emoticonSize = 0.9f,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 4,
-                lineSpacing = 0.4.sp,
-                inlineContent = mapOf(
-                    "Lz" to buildChipInlineContent(
-                        stringResource(id = R.string.tip_lz),
-                        backgroundColor = ExtendedTheme.colors.textSecondary.copy(alpha = 0.1f),
-                        color = ExtendedTheme.colors.textSecondary
-                    ),
+        if (detailed) {
+            val subAuthor = subPostList.get { author }
+            Column(modifier = modifier) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(
+                        data = StringUtil.getAvatarUrl(subAuthor?.portrait),
+                        size = 24.dp,
+                        contentDescription = null
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        if (subAuthor != null) {
+                            UserNameText(
+                                userName = StringUtil.getUsernameAnnotatedString(
+                                    context,
+                                    subAuthor.name,
+                                    subAuthor.nameShow
+                                ),
+                                userLevel = subAuthor.level_id,
+                                isLz = subAuthor.id == threadAuthorId,
+                                bawuType = subAuthor.bawuType
+                            )
+                        }
+                        Text(
+                            text = DateTimeUtils.getRelativeTimeString(
+                                App.INSTANCE,
+                                subPostList.get { time }.toLong()
+                            ),
+                            style = MaterialTheme.typography.caption,
+                            color = ExtendedTheme.colors.textSecondary
+                        )
+                    }
+                }
+                ProvideTextStyle(value = MaterialTheme.typography.body2.copy(color = ExtendedTheme.colors.text)) {
+                    PbContentText(
+                        text = bodyText,
+                        modifier = Modifier.padding(start = 32.dp, top = 4.dp),
+                        fontSize = 13.sp,
+                        emoticonSize = 0.9f,
+                        lineSpacing = 0.4.sp,
+                        inlineContent = mapOf(
+                            "Lz" to buildChipInlineContent(
+                                stringResource(id = R.string.tip_lz),
+                                backgroundColor = ExtendedTheme.colors.textSecondary.copy(alpha = 0.1f),
+                                color = ExtendedTheme.colors.textSecondary
+                            ),
+                        )
+                    )
+                }
+            }
+        } else {
+            ProvideTextStyle(value = MaterialTheme.typography.body2.copy(color = ExtendedTheme.colors.text)) {
+                PbContentText(
+                    text = subPostContent,
+                    modifier = modifier,
+                    fontSize = 13.sp,
+                    emoticonSize = 0.9f,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 4,
+                    lineSpacing = 0.4.sp,
+                    inlineContent = mapOf(
+                        "Lz" to buildChipInlineContent(
+                            stringResource(id = R.string.tip_lz),
+                            backgroundColor = ExtendedTheme.colors.textSecondary.copy(alpha = 0.1f),
+                            color = ExtendedTheme.colors.textSecondary
+                        ),
+                    )
                 )
-            )
+            }
         }
     }
 }
