@@ -6,7 +6,7 @@
          declare minSdkVersion 24 while the app keeps minSdk 23. Override only the library
          merger check; Miuix components are not used on API 23 code paths beyond the shell. -->
     <uses-sdk
-        tools:overrideLibrary="top.yukonga.miuix.kmp.ui, top.yukonga.miuix.kmp.preference, top.yukonga.miuix.kmp.core, top.yukonga.miuix.kmp.squircle, androidx.navigationevent" />
+        tools:overrideLibrary="top.yukonga.miuix.kmp.ui, top.yukonga.miuix.kmp.preference, top.yukonga.miuix.kmp.core, top.yukonga.miuix.kmp.squircle, androidx.navigationevent, androidx.navigationevent.compose" />
 
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.INTERNET" />
