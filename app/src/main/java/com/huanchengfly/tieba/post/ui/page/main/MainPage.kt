@@ -21,6 +21,11 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Community
+import top.yukonga.miuix.kmp.icon.extended.ContactsCircle
+import top.yukonga.miuix.kmp.icon.extended.Home
+import top.yukonga.miuix.kmp.icon.extended.Messages
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
@@ -177,7 +182,7 @@ fun MainPage(
             listOfNotNull(
                 NavigationItem(
                     id = "home",
-                    icon = { AnimatedImageVector.animatedVectorResource(id = R.drawable.ic_animated_rounded_inventory_2) },
+                    icon = { MiuixIcons.Home },
                     title = { stringResource(id = R.string.title_main) },
                     content = {
                         HomePage(
@@ -193,9 +198,7 @@ fun MainPage(
                 if (hideExplore) null
                 else NavigationItem(
                     id = "explore",
-                    icon = {
-                        AnimatedImageVector.animatedVectorResource(id = R.drawable.ic_animated_toy_fans)
-                    },
+                    icon = { MiuixIcons.Community },
                     title = { stringResource(id = R.string.title_explore) },
                     content = {
                         ExplorePage()
@@ -203,9 +206,7 @@ fun MainPage(
                 ),
                 NavigationItem(
                     id = "notification",
-                    icon = {
-                        AnimatedImageVector.animatedVectorResource(id = R.drawable.ic_animated_rounded_notifications)
-                    },
+                    icon = { MiuixIcons.Messages },
                     title = { stringResource(id = R.string.title_notifications) },
                     badge = messageCount > 0,
                     badgeText = "$messageCount",
@@ -218,9 +219,7 @@ fun MainPage(
                 ),
                 NavigationItem(
                     id = "user",
-                    icon = {
-                        AnimatedImageVector.animatedVectorResource(id = R.drawable.ic_animated_rounded_person)
-                    },
+                    icon = { MiuixIcons.ContactsCircle },
                     title = { stringResource(id = R.string.title_user) },
                     content = {
                         UserPage()

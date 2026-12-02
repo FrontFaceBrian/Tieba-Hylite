@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
 import androidx.compose.material.icons.Icons
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.NavigationRail
@@ -235,10 +236,7 @@ fun NavigationDrawerContent(
                         icon = {
                             Box {
                                 Icon(
-                                    painter = rememberAnimatedVectorPainter(
-                                        animatedImageVector = navigationItem.icon(),
-                                        atEnd = index == currentPosition
-                                    ),
+                                    imageVector = navigationItem.icon(),
                                     contentDescription = navigationItem.title(index == currentPosition),
                                     modifier = Modifier.size(24.dp),
                                 )
@@ -351,10 +349,7 @@ fun NavigationRail(
                     icon = {
                         Box {
                             Icon(
-                                painter = rememberAnimatedVectorPainter(
-                                    animatedImageVector = navigationItem.icon(),
-                                    atEnd = index == currentPosition
-                                ),
+                                imageVector = navigationItem.icon(),
                                 contentDescription = navigationItem.title(index == currentPosition),
                                 modifier = Modifier.size(16.dp),
                             )
@@ -513,7 +508,7 @@ fun BottomNavigation(
                         ) {
                             Box {
                                 Icon(
-                                    imageVector = navigationItem.icon().imageVector,
+                                    imageVector = navigationItem.icon(),
                                     contentDescription = navigationItem.title(selected),
                                     tint = contentColor,
                                     modifier = Modifier.size(25.dp),
@@ -554,7 +549,9 @@ fun BottomNavigation(
 @Immutable
 data class NavigationItem @OptIn(ExperimentalAnimationGraphicsApi::class) constructor(
     val id: String,
-    val icon: @Composable () -> AnimatedImageVector,
+    // Phase 11: plain ImageVector now (Miuix icon set); the old animated
+    // drawables were only ever rendered as their static end frame here.
+    val icon: @Composable () -> ImageVector,
     val title: @Composable (selected: Boolean) -> String,
     val badge: Boolean = false,
     val badgeText: String? = null,

@@ -208,6 +208,7 @@ dependencies {
     // their shaders crash on some GPUs and their AARs require minSdk 33.
     implementation(libs.miuix.ui.android)
     implementation(libs.miuix.preference.android)
+    implementation(libs.miuix.icons.android)
     // Kyant Backdrop 1.0.6 (Jetpack Compose line; the 2.x line targets
     // Compose Multiplatform and cannot mix with this app). Real frosted
     // glass for the floating bars via platform RenderEffect blur — NOT
