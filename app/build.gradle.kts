@@ -287,7 +287,10 @@ dependencies {
     //implementation(libs.com.jakewharton.butterknife)
     //ksp(libs.com.jakewharton.butterknife.compiler)
 
-    // ksp(libs.kotlin.metadata.jvm)
+    // Miuix 0.9.5-rc02 classes carry Kotlin metadata 2.4.0, newer than the reader
+    // bundled with Hilt 2.58 (max 2.3.0). Put the 2.4.21 metadata reader on the
+    // KSP classpath so Hilt/Room processing can read them.
+    ksp(libs.kotlin.metadata.jvm)
 }
 
 // Miuix 0.9.5-rc02 pulls JetBrains Compose 1.13 AARs that declare min AGP 9.1.
