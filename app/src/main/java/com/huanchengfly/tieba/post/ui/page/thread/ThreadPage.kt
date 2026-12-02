@@ -1440,8 +1440,9 @@ fun ThreadPage(
             // capsule can render real frosted glass over it (Kyant
             // Backdrop). Seeded with the theme background so unpainted
             // regions never sample transparent pixels.
+            val threadBackground = ExtendedTheme.colors.background
             val threadBackdrop = rememberLayerBackdrop {
-                drawRect(ExtendedTheme.colors.background)
+                drawRect(threadBackground)
                 drawContent()
             }
             Box(modifier = Modifier.fillMaxSize()) {
