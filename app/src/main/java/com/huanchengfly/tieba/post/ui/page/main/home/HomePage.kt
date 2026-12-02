@@ -106,9 +106,13 @@ import top.yukonga.miuix.kmp.basic.SearchBar as MiuixSearchBar
 import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -586,10 +590,40 @@ fun HomePage(
     MyScaffold(
         backgroundColor = Color.Transparent,
         topBar = {
-            MiuixTopAppBar(
-                title = stringResource(id = R.string.title_main),
-                navigationIcon = { accountNavIconIfCompact()?.invoke() },
-                actions = {
+            // Phase 15: the top bar floats as a glass capsule over the
+            // scrolling content, mirroring the bottom bar. The Miuix
+            // TopAppBar inside keeps its collapse behaviour; its own
+            // surface and insets are handed to the capsule.
+            val capsuleTint = MiuixTheme.colorScheme.surfaceContainer
+            val capsuleBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .drawBackdrop(
+                            backdrop = homeBackdrop,
+                            shape = { RoundedCornerShape(24.dp) },
+                            effects = {
+                                vibrancy()
+                                blur(capsuleBlurPx)
+                            },
+                            onDrawSurface = {
+                                drawRect(capsuleTint.copy(alpha = 0.45f))
+                            },
+                        )
+                ) {
+                    MiuixTopAppBar(
+                        title = stringResource(id = R.string.title_main),
+                        color = Color.Transparent,
+                        defaultWindowInsetsPadding = false,
+                        navigationIcon = { accountNavIconIfCompact()?.invoke() },
+                        actions = {
                     // Phase 14: round glass controls, same recipe as the
                     // bottom bar / floating search button.
                     GlassTopBarButton(
@@ -618,8 +652,10 @@ fun HomePage(
                         )
                     }
                 },
-                scrollBehavior = scrollBehavior,
-            )
+                        scrollBehavior = scrollBehavior,
+                    )
+                }
+            }
         },
         modifier = Modifier.fillMaxSize(),
     ) { contentPaddings ->
@@ -627,11 +663,15 @@ fun HomePage(
             refreshing = isLoading,
             onRefresh = { if (isLoggedIn) viewModel.send(HomeUiIntent.Refresh) }
         )
+        // Phase 15: no top padding — the content scrolls under the
+        // floating top capsule; the grid/skeleton get the capsule's
+        // height as their top content padding instead.
+        val topClearance = contentPaddings.calculateTopPadding()
         Box(
             modifier = Modifier
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .pullRefresh(pullRefreshState)
-                .padding(contentPaddings)
+                .padding(bottom = contentPaddings.calculateBottomPadding())
                 .layerBackdrop(homeBackdrop)
         ) {
             Column {
@@ -657,7 +697,11 @@ fun HomePage(
                         )
                     },
                     loadingScreen = {
-                        HomePageSkeletonScreen(listSingle = listSingle, gridCells = gridCells)
+                        HomePageSkeletonScreen(
+                            listSingle = listSingle,
+                            gridCells = gridCells,
+                            topPadding = topClearance + 6.dp
+                        )
                     },
                     errorScreen = {
                         error?.let { ErrorScreen(error = it) }
@@ -668,7 +712,7 @@ fun HomePage(
                         contentPadding = PaddingValues(
                             start = 6.dp,
                             end = 6.dp,
-                            top = 6.dp,
+                            top = topClearance + 6.dp,
                             bottom = FloatingBarClearance
                         ),
                         modifier = Modifier.fillMaxSize(),
@@ -838,11 +882,12 @@ fun HomePage(
 @Composable
 private fun HomePageSkeletonScreen(
     listSingle: Boolean,
-    gridCells: GridCells
+    gridCells: GridCells,
+    topPadding: Dp = 6.dp
 ) {
     MyLazyVerticalGrid(
         columns = gridCells,
-        contentPadding = PaddingValues(bottom = 12.dp),
+        contentPadding = PaddingValues(top = topPadding, bottom = 12.dp),
         modifier = Modifier
             .fillMaxSize(),
     ) {
