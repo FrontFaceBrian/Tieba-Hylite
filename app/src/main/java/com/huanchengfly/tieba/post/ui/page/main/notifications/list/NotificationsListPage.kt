@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
@@ -53,6 +54,7 @@ import kotlinx.collections.immutable.persistentListOf
 @Composable
 fun NotificationsListPage(
     type: NotificationsType,
+    topPadding: Dp = 0.dp,
     viewModel: NotificationsListViewModel = when (type) {
         NotificationsType.ReplyMe -> pageViewModel<NotificationsListUiIntent, ReplyMeListViewModel>()
         NotificationsType.AtMe -> pageViewModel<NotificationsListUiIntent, AtMeListViewModel>()
@@ -99,7 +101,7 @@ fun NotificationsListPage(
             lazyListState = lazyListState,
         ) {
             MyLazyColumn(
-                contentPadding = PaddingValues(top = 4.dp, bottom = FloatingBarClearance),
+                contentPadding = PaddingValues(top = 4.dp + topPadding, bottom = FloatingBarClearance),
                 state = lazyListState,
             ) {
                 items(

@@ -234,22 +234,28 @@ fun ExplorePage() {
 
     val loggedIn = remember(account) { account != null }
 
+    // Phase 19: the clearance is threaded into each sub-page's own
+    // list instead of padding the pager, so items scroll all the way
+    // under the floating pill (pager padding would clip them at the
+    // page edge and leave a solid band).
+    val topClearance = WindowInsets.statusBars.asPaddingValues()
+        .calculateTopPadding() + 64.dp
     val pages = remember {
         listOfNotNull(
             if (loggedIn) ExplorePageItem(
                 "concern",
                 { TabText(text = stringResource(id = R.string.title_concern), selected = it) },
-                { ConcernPage() }
+                { ConcernPage(topPadding = topClearance) }
             ) else null,
             ExplorePageItem(
                 "personalized",
                 { TabText(text = stringResource(id = R.string.title_personalized), selected = it) },
-                { PersonalizedPage() }
+                { PersonalizedPage(topPadding = topClearance) }
             ),
             ExplorePageItem(
                 "hot",
                 { TabText(text = stringResource(id = R.string.title_hot), selected = it) },
-                { HotPage() }
+                { HotPage(topPadding = topClearance) }
             ),
         ).toImmutableList()
     }
@@ -270,8 +276,6 @@ fun ExplorePage() {
         drawRect(exploreBackground)
         drawContent()
     }
-    val topClearance = WindowInsets.statusBars.asPaddingValues()
-        .calculateTopPadding() + 64.dp
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             backgroundColor = Color.Transparent,
@@ -279,7 +283,6 @@ fun ExplorePage() {
         ) { paddingValues ->
             LazyLoadHorizontalPager(
                 contentPadding = PaddingValues(
-                    top = topClearance,
                     bottom = paddingValues.calculateBottomPadding()
                 ),
                 state = pagerState,

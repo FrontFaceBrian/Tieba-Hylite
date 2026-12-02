@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.api.models.protos.hasAgree
 import com.huanchengfly.tieba.post.arch.CommonUiEvent.ScrollToTop.bindScrollToTopEvent
@@ -41,6 +42,7 @@ import kotlinx.collections.immutable.persistentListOf
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun ConcernPage(
+    topPadding: Dp = 0.dp,
     viewModel: ConcernViewModel = pageViewModel()
 ) {
     LazyLoad(loaded = viewModel.initialized) {
@@ -89,7 +91,7 @@ fun ConcernPage(
                 state = lazyListState,
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = FloatingBarClearance),
+                contentPadding = PaddingValues(top = topPadding, bottom = FloatingBarClearance),
             ) {
                 itemsIndexed(
                     items = data,

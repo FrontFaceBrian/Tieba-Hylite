@@ -39,6 +39,34 @@ import com.ramcosta.composedestinations.annotation.DeepLink
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.MaterialTheme
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.vibrancy
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(ExperimentalFoundationApi::class)
 @Destination(
@@ -123,77 +151,139 @@ fun NotificationsPage(
     initialTab: Int = 0,
 ) {
     val navigator = LocalNavigator.current
+    // Phase 19: clearance threaded into each list page so items
+    // scroll under the floating pill instead of clipping at a band.
+    val topClearance = WindowInsets.statusBars.asPaddingValues()
+        .calculateTopPadding() + 64.dp
     val pages = listOf<Pair<String, (@Composable () -> Unit)>>(
         stringResource(id = R.string.title_reply_me) to @Composable {
-            NotificationsListPage(type = NotificationsType.ReplyMe)
+            NotificationsListPage(type = NotificationsType.ReplyMe, topPadding = topClearance)
         },
         stringResource(id = R.string.title_at_me) to @Composable {
-            NotificationsListPage(type = NotificationsType.AtMe)
+            NotificationsListPage(type = NotificationsType.AtMe, topPadding = topClearance)
         }
     )
     val pagerState = rememberPagerState(
         initialPage = initialTab,
     ) { pages.size }
     val coroutineScope = rememberCoroutineScope()
-    // HyperOS 4 shell (phase 9): Miuix large-title bar; the reply/@ tabs
-    // ride in the bar's bottom content, as with the old Toolbar.
-    val scrollBehavior = MiuixScrollBehavior()
-    Scaffold(
-        backgroundColor = Color.Transparent,
-        topBar = {
-            MiuixTopAppBar(
-                title = stringResource(id = R.string.title_notifications),
-                navigationIcon = { accountNavIconIfCompact()?.invoke() },
-                actions = {
-                    MiuixIconButton(onClick = { navigator.navigate(SearchPageDestination) }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = stringResource(id = R.string.title_search)
-                        )
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-                bottomContent = {
-                TabRow(
-                    selectedTabIndex = pagerState.currentPage,
-                    indicator = { tabPositions ->
-                        PagerTabIndicator(
-                            pagerState = pagerState,
-                            tabPositions = tabPositions
-                        )
-                    },
-                    divider = {},
-                    backgroundColor = Color.Transparent,
-                    contentColor = ExtendedTheme.colors.onTopBar,
-                ) {
-                    pages.forEachIndexed { index, pair ->
-                        Tab(
-                            text = { Text(text = pair.first) },
-                            selected = pagerState.currentPage == index,
-                            onClick = {
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(index)
-                                }
-                            },
-                        )
-                    }
-                }
+    // Phase 19: no top bar, no search button — the tabs float as a
+    // glass pill over the pager, same as explore.
+    val notificationsBackground = MiuixTheme.colorScheme.background
+    val notificationsBackdrop = rememberLayerBackdrop {
+        drawRect(notificationsBackground)
+        drawContent()
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            backgroundColor = Color.Transparent,
+            modifier = Modifier.fillMaxSize(),
+        ) { paddingValues ->
+            LazyLoadHorizontalPager(
+                state = pagerState,
+                contentPadding = PaddingValues(
+                    bottom = paddingValues.calculateBottomPadding()
+                ),
+                key = { pages[it].first },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(notificationsBackdrop),
+                verticalAlignment = Alignment.Top,
+                userScrollEnabled = true,
+            ) {
+                pages[it].second()
+            }
+        }
+        FloatingNotificationsTabs(
+            pagerState = pagerState,
+            pages = pages,
+            backdrop = notificationsBackdrop,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(top = 8.dp)
+        )
+    }
+}
+/**
+ * HyperOS 4 shell (phase 19): the reply/@ tabs as a floating glass
+ * pill, same recipe as the explore pill — the selected tab is a
+ * primary capsule that slides with the pager.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FloatingNotificationsTabs(
+    pagerState: PagerState,
+    pages: List<Pair<String, @Composable () -> Unit>>,
+    backdrop: Backdrop?,
+    modifier: Modifier = Modifier,
+) {
+    val coroutineScope = rememberCoroutineScope()
+    val segmentWidth = 76.dp
+    val segmentHeight = 40.dp
+    val tint = MiuixTheme.colorScheme.surfaceContainer
+    val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val fraction = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+        .coerceIn(0f, (pages.size - 1).toFloat())
+    val capsuleOffset = with(LocalDensity.current) {
+        (fraction * segmentWidth.toPx()).toDp()
+    }
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(100))
+            .then(
+                if (backdrop != null) {
+                    Modifier.drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { RoundedCornerShape(100) },
+                        effects = {
+                            vibrancy()
+                            blur(blurRadiusPx)
+                        },
+                        onDrawSurface = { drawRect(tint.copy(alpha = 0.45f)) },
+                    )
+                } else {
+                    Modifier.background(tint.copy(alpha = 0.45f))
                 }
             )
-        },
-        modifier = Modifier.fillMaxSize(),
-    ) { paddingValues ->
-        LazyLoadHorizontalPager(
-            state = pagerState,
-            contentPadding = paddingValues,
-            key = { pages[it].first },
+            .padding(4.dp)
+    ) {
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            verticalAlignment = Alignment.Top,
-            userScrollEnabled = true,
-        ) {
-            pages[it].second()
+                .offset(x = capsuleOffset)
+                .size(width = segmentWidth, height = segmentHeight)
+                .clip(RoundedCornerShape(100))
+                .background(MiuixTheme.colorScheme.primary)
+        )
+        Row {
+            pages.forEachIndexed { index, pair ->
+                val selected = pagerState.currentPage == index
+                Box(
+                    modifier = Modifier
+                        .size(width = segmentWidth, height = segmentHeight)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(index)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = pair.first,
+                        style = MaterialTheme.typography.button.copy(
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                        ),
+                        color = if (selected) {
+                            MiuixTheme.colorScheme.onPrimary
+                        } else {
+                            MiuixTheme.colorScheme.onSurface
+                        }
+                    )
+                }
+            }
         }
     }
 }

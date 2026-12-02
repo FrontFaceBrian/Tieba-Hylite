@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eygraber.compose.placeholder.material.placeholder
@@ -74,6 +75,7 @@ import com.ramcosta.composedestinations.annotation.Destination
 @Destination
 @Composable
 fun HotPage(
+    topPadding: Dp = 0.dp,
     viewModel: HotViewModel = pageViewModel()
 ) {
     LazyLoad(loaded = viewModel.initialized) {
@@ -117,7 +119,7 @@ fun HotPage(
         MyLazyColumn(
             modifier = Modifier
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = FloatingBarClearance),
+            contentPadding = PaddingValues(top = topPadding, bottom = FloatingBarClearance),
         ) {
             if (topicList.isNotEmpty()) {
                 item(key = "TopicHeader") {
