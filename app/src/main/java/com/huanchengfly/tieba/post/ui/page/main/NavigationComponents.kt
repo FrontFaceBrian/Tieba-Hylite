@@ -61,6 +61,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import kotlinx.collections.immutable.ImmutableList
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
+import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 enum class LayoutType {
     HEADER, CONTENT
@@ -388,71 +390,54 @@ fun BottomNavigation(
     navigationItems: ImmutableList<NavigationItem>,
     themeColors: ExtendedColors = ExtendedTheme.colors
 ) {
-    // HyperOS 4 shell: floating capsule bar (Miuix FloatingNavigationBar).
-    // FloatingNavigationBarItem cannot be used here: it only accepts
-    // ImageVector icons, while this app's tab icons are AnimatedImageVector
-    // painters. The items are therefore composed directly inside the Miuix
-    // bar, reusing the original icon/badge rendering and click logic
-    // (reselect vs. change, plus the item's own onClick). Like the original
-    // bar (alwaysShowLabel = false, no label slot), items are icon-only;
-    // the title is kept as the icon's contentDescription.
-    // The capsule is translucent via a plain color for now; a platform blur
-    // (not Miuix true glass) can replace the alpha later.
-    // FloatingNavigationBar applies the navigation-bar window inset itself
-    // (defaultWindowInsetsPadding = true), so no navigationBarsPadding here.
+    // HyperOS 4 shell (phase 4): native Miuix items, like KernelSU's
+    // manager. Phase 1 hand-composed the items to keep the app's animated
+    // tab icons, which cost the bar its Xiaomi look: no labels, no
+    // selected-item pill highlight, and a bar color borrowed from the old
+    // M2 theme that blended into the background. Now the items are
+    // FloatingNavigationBarItem with the animated vectors' static base
+    // image (the select animation is the trade-off), labels on, and the
+    // bar surface is Miuix's surfaceContainer (mapped from the theme's
+    // card color, visibly elevated above the background) at 92% alpha so
+    // content scrolling underneath still shows through.
     FloatingNavigationBar(
-        color = themeColors.bottomBar.copy(alpha = 0.92f),
+        color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
     ) {
         navigationItems.fastForEachIndexed { index, navigationItem ->
             val selected = index == currentPosition
-            val contentColor =
-                if (selected) MaterialTheme.colors.secondary else themeColors.unselected
-            CompositionLocalProvider(LocalContentColor provides contentColor) {
-                Box(
-                    modifier = Modifier
-                        .selectable(
-                            selected = selected,
-                            onClick = {
-                                if (index == currentPosition) {
-                                    onReselected(index)
-                                } else {
-                                    onChangePosition(index)
-                                }
-                                navigationItem.onClick?.invoke()
-                            },
-                            role = Role.Tab,
-                        )
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box {
-                        Icon(
-                            painter = rememberAnimatedVectorPainter(
-                                animatedImageVector = navigationItem.icon(),
-                                atEnd = selected
-                            ),
-                            contentDescription = navigationItem.title(selected),
-                            modifier = Modifier.size(24.dp),
-                        )
-                        if (navigationItem.badge) {
+            FloatingNavigationBarItem(
+                selected = selected,
+                onClick = {
+                    if (index == currentPosition) {
+                        onReselected(index)
+                    } else {
+                        onChangePosition(index)
+                    }
+                    navigationItem.onClick?.invoke()
+                },
+                icon = navigationItem.icon().imageVector,
+                label = navigationItem.title(selected),
+                badge = if (navigationItem.badge) {
+                    {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MiuixTheme.colorScheme.error)
+                                .padding(horizontal = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Text(
-                                textAlign = TextAlign.Center,
-                                fontSize = 10.sp,
-                                color = White,
                                 text = navigationItem.badgeText ?: "",
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .clip(CircleShape)
-                                    .align(Alignment.TopEnd)
-                                    .background(
-                                        color = MaterialTheme.colors.secondary,
-                                        shape = CircleShape
-                                    ),
+                                color = MiuixTheme.colorScheme.onError,
+                                fontSize = 9.sp,
+                                textAlign = TextAlign.Center,
                             )
                         }
                     }
-                }
-            }
+                } else {
+                    null
+                },
+            )
         }
     }
 }
