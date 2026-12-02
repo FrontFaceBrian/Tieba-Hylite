@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Tab
@@ -167,7 +169,12 @@ fun ExplorePage() {
                 },
                 scrollBehavior = scrollBehavior,
                 bottomContent = {
-                    ExplorePageTab(pagerState = pagerState, pages = pages)
+                    // ExplorePageTab is a ColumnScope extension (it was
+                    // written for the old Toolbar's content slot), so it
+                    // needs a Column host inside bottomContent.
+                    Column {
+                        ExplorePageTab(pagerState = pagerState, pages = pages)
+                    }
                 },
             )
         },
