@@ -1986,12 +1986,13 @@ private fun BottomBar(
                                 vibrancy()
                                 blur(blurRadiusPx)
                             },
-                            onDrawSurface = { drawRect(capsuleColor.copy(alpha = 0.55f)) },
+                            onDrawSurface = { drawRect(capsuleColor.copy(alpha = 0.7f)) },
                         )
                     } else {
                         Modifier.background(capsuleColor.copy(alpha = 0.96f))
                     }
                 )
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(24.dp))
                 .height(IntrinsicSize.Min)
                 .then(modifier)
                 .padding(horizontal = 12.dp),

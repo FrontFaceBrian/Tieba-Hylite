@@ -66,6 +66,8 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.border
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -340,7 +342,7 @@ private fun ThreadList(
                     if (item.isTop == 1) {
                         val title = item.title.takeUnless { it.isBlank() } ?: item.abstractText
                         MiuixCard(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp).border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.20f), RoundedCornerShape(16.dp)),
                             insideMargin = PaddingValues(0.dp)
                         ) {
                             TopThreadItem(
@@ -351,7 +353,7 @@ private fun ThreadList(
                         }
                     } else {
                         MiuixCard(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp).border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.20f), RoundedCornerShape(16.dp)),
                             insideMargin = PaddingValues(0.dp)
                         ) {
                         FeedCard(

@@ -87,6 +87,7 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
+import androidx.compose.foundation.border
 
 enum class LayoutType {
     HEADER, CONTENT
@@ -445,13 +446,14 @@ fun BottomNavigation(
                                 vibrancy()
                                 blur(blurRadiusPx)
                             },
-                            onDrawSurface = { drawRect(surfaceColor.copy(alpha = 0.45f)) },
+                            onDrawSurface = { drawRect(surfaceColor.copy(alpha = 0.65f)) },
                         )
                     } else {
                         Modifier.background(surfaceColor.copy(alpha = 0.92f), barShape)
                     }
                 )
                 .clip(barShape)
+                .border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.22f), barShape)
         ) {
             val itemWidth = maxWidth / navigationItems.size
             val indicatorOffset by animateDpAsState(
@@ -596,13 +598,14 @@ fun FloatingSearchButton(
                             vibrancy()
                             blur(blurRadiusPx)
                         },
-                        onDrawSurface = { drawRect(surfaceColor.copy(alpha = 0.45f)) },
+                        onDrawSurface = { drawRect(surfaceColor.copy(alpha = 0.65f)) },
                     )
                 } else {
                     Modifier.background(surfaceColor.copy(alpha = 0.92f), CircleShape)
                 }
             )
             .clip(CircleShape)
+            .border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.22f), CircleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

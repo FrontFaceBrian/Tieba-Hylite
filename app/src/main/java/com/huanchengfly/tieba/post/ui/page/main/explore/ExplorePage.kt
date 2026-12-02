@@ -76,6 +76,7 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.border
 
 
 @Immutable
@@ -176,12 +177,13 @@ private fun FloatingExploreTabs(
                             vibrancy()
                             blur(blurRadiusPx)
                         },
-                        onDrawSurface = { drawRect(tint.copy(alpha = 0.45f)) },
+                        onDrawSurface = { drawRect(tint.copy(alpha = 0.65f)) },
                     )
                 } else {
-                    Modifier.background(tint.copy(alpha = 0.45f))
+                    Modifier.background(tint.copy(alpha = 0.78f))
                 }
             )
+            .border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.22f), RoundedCornerShape(100))
             .padding(4.dp)
     ) {
         Box(

@@ -153,6 +153,7 @@ import kotlinx.serialization.json.Json
 import kotlin.math.absoluteValue
 import kotlin.math.max
 import kotlin.math.min
+import androidx.compose.foundation.border
 
 
 private val LoadDistance = 70.dp
@@ -228,7 +229,7 @@ private fun ForumHeader(
     val (forum) = forumInfoImmutableHolder
     // HyperOS 4 shell (phase 8): the forum header becomes a Miuix card.
     MiuixCard(
-        modifier = modifier,
+        modifier = modifier.border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.20f), RoundedCornerShape(16.dp)),
         insideMargin = PaddingValues(16.dp)
     ) {
         Row(

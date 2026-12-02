@@ -39,6 +39,9 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import kotlinx.collections.immutable.persistentListOf
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -102,7 +105,7 @@ fun ConcernPage(
                     Container {
                         if (item.recommendType == 1) {
                             MiuixCard(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp).border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.20f), RoundedCornerShape(16.dp)),
                                 insideMargin = PaddingValues(0.dp)
                             ) {
                                 FeedCard(

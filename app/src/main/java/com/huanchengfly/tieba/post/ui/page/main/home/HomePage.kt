@@ -135,6 +135,7 @@ import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
 import kotlinx.collections.immutable.persistentListOf
+import androidx.compose.foundation.border
 
 private fun getGridCells(
     context: Context,
@@ -428,7 +429,7 @@ private fun ForumItem(
     ) {
         // HyperOS 4 shell (phase 13): every forum entry is a Miuix card.
         MiuixCard(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp).border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.20f), RoundedCornerShape(16.dp)),
             insideMargin = PaddingValues(0.dp)
         ) {
             ForumItemContent(item = item, showAvatar = showAvatar)
@@ -475,12 +476,13 @@ private fun GlassTopBarButton(
                             vibrancy()
                             blur(blurRadiusPx)
                         },
-                        onDrawSurface = { drawRect(tint.copy(alpha = 0.45f)) },
+                        onDrawSurface = { drawRect(tint.copy(alpha = 0.65f)) },
                     )
                 } else {
-                    Modifier.background(tint.copy(alpha = 0.45f))
+                    Modifier.background(tint.copy(alpha = 0.78f))
                 }
             )
+            .border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.22f), CircleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
