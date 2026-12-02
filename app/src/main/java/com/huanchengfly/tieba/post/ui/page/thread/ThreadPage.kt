@@ -2355,7 +2355,6 @@ fun PostCard(
                                     SubPostItem(
                                         subPostList = item.subPost,
                                         subPostContent = item.subPostContent,
-                                        detailed = expandedSubPosts != null,
                                         threadAuthorId = threadAuthorId,
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -2457,7 +2456,6 @@ private fun SubPostItem(
     subPostList: ImmutableHolder<SubPostList>,
     subPostContent: AnnotatedString,
     modifier: Modifier = Modifier,
-    detailed: Boolean = false,
     threadAuthorId: Long = 0L,
     onReplyClick: ((SubPostList) -> Unit)?,
     onOpenSubPosts: (Long) -> Unit,
@@ -2525,7 +2523,7 @@ private fun SubPostItem(
             }
         }
     ) {
-        if (detailed) {
+        run {
             val subAuthor = subPostList.get { author }
             Column(modifier = modifier) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2537,6 +2535,7 @@ private fun SubPostItem(
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
                         if (subAuthor != null) {
+                            ProvideTextStyle(value = MaterialTheme.typography.body2.copy(fontSize = 13.sp)) {
                             UserNameText(
                                 userName = StringUtil.getUsernameAnnotatedString(
                                     context,
@@ -2547,6 +2546,7 @@ private fun SubPostItem(
                                 isLz = subAuthor.id == threadAuthorId,
                                 bawuType = subAuthor.bawuType
                             )
+                            }
                         }
                         Text(
                             text = getRelativeTimeString(
@@ -2574,25 +2574,6 @@ private fun SubPostItem(
                         )
                     )
                 }
-            }
-        } else {
-            ProvideTextStyle(value = MaterialTheme.typography.body2.copy(color = ExtendedTheme.colors.text)) {
-                PbContentText(
-                    text = subPostContent,
-                    modifier = modifier,
-                    fontSize = 13.sp,
-                    emoticonSize = 0.9f,
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = 4,
-                    lineSpacing = 0.4.sp,
-                    inlineContent = mapOf(
-                        "Lz" to buildChipInlineContent(
-                            stringResource(id = R.string.tip_lz),
-                            backgroundColor = ExtendedTheme.colors.textSecondary.copy(alpha = 0.1f),
-                            color = ExtendedTheme.colors.textSecondary
-                        ),
-                    )
-                )
             }
         }
     }
