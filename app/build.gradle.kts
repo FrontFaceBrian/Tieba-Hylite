@@ -59,7 +59,9 @@ android {
     // Miuix 0.9.5-rc02 AARs require compiling against API 37; targetSdk stays 36.
     compileSdk = 37
     defaultConfig {
-        applicationId = "com.huanchengfly.tieba.post"
+        // Coexistence build (user choice 2026-12-02): suffix .hyperos so this
+        // fork installs side-by-side with the user's existing TiebaLite.
+        applicationId = "com.huanchengfly.tieba.post.hyperos"
         // Raised 23 -> 24 (user-approved 2026-12-02): the whole Miuix 0.9.5-rc02
         // dependency tree declares minSdk 24; per-library overrides were whack-a-mole.
         minSdk = 24

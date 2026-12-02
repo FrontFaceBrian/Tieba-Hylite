@@ -1929,14 +1929,19 @@ private fun BottomBar(
     hasAgreed: Boolean = false,
     agreeNum: Long = 0,
 ) {
+    // HyperOS 4 shell (phase 2): floating capsule bottom bar — inset from
+    // the screen edges, fully rounded, near-opaque surface. The
+    // navigation-bar lift spacer below stays outside the capsule.
     Column(
-        modifier = Modifier.background(ExtendedTheme.colors.threadBottomBar)
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(
             modifier = Modifier
+                .clip(RoundedCornerShape(24.dp))
+                .background(ExtendedTheme.colors.threadBottomBar.copy(alpha = 0.96f))
                 .height(IntrinsicSize.Min)
                 .then(modifier)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -1953,7 +1958,7 @@ private fun BottomBar(
                     modifier = Modifier
                         .padding(vertical = 8.dp)
                         .weight(1f)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(ExtendedTheme.colors.bottomBarSurface)
                         .debounceClickable(onClick = onClickReply)
                         .padding(8.dp),
