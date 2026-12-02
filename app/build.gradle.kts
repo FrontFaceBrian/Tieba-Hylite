@@ -56,7 +56,8 @@ ksp {
 
 android {
     buildToolsVersion = "36.0.0"
-    compileSdk = 36
+    // Miuix 0.9.5-rc02 AARs require compiling against API 37; targetSdk stays 36.
+    compileSdk = 37
     defaultConfig {
         applicationId = "com.huanchengfly.tieba.post"
         minSdk = 23
