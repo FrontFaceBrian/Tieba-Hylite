@@ -1992,7 +1992,7 @@ private fun BottomBar(
                         Modifier.background(capsuleColor.copy(alpha = 0.96f))
                     }
                 )
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(24.dp))
+                .border(1.dp, ExtendedTheme.colors.divider, RoundedCornerShape(24.dp))
                 .height(IntrinsicSize.Min)
                 .then(modifier)
                 .padding(horizontal = 12.dp),
