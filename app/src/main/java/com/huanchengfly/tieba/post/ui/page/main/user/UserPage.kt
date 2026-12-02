@@ -22,6 +22,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import androidx.compose.material.Scaffold
 import com.huanchengfly.tieba.post.ui.page.main.FloatingBarClearance
 import androidx.compose.material.Text
@@ -272,11 +275,18 @@ fun UserPage(
         Text(text = stringResource(id = R.string.message_dialog_follow_system_night))
     }
 
+    // HyperOS 4 shell (phase 9): this tab never had a top bar; give it
+    // the same Miuix large-title bar as the other main tabs.
+    val scrollBehavior = MiuixScrollBehavior()
     Scaffold(
         backgroundColor = Color.Transparent,
-        modifier = Modifier
-            .statusBarsPadding()
-            .fillMaxSize()
+        topBar = {
+            MiuixTopAppBar(
+                title = stringResource(id = R.string.title_user),
+                scrollBehavior = scrollBehavior,
+            )
+        },
+        modifier = Modifier.fillMaxSize()
     ) { contentPaddings ->
         val pullRefreshState = rememberPullRefreshState(
             refreshing = isLoading,
@@ -289,6 +299,7 @@ fun UserPage(
         ) {
             Column(
                 modifier = Modifier
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .verticalScroll(state = rememberScrollState())
                     .fillMaxSize()
                     .padding(bottom = FloatingBarClearance)

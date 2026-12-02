@@ -29,6 +29,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.TabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.accountNavIconIfCompact
 import com.ramcosta.composedestinations.annotation.DeepLink
 import com.ramcosta.composedestinations.annotation.Destination
@@ -130,21 +134,25 @@ fun NotificationsPage(
         initialPage = initialTab,
     ) { pages.size }
     val coroutineScope = rememberCoroutineScope()
+    // HyperOS 4 shell (phase 9): Miuix large-title bar; the reply/@ tabs
+    // ride in the bar's bottom content, as with the old Toolbar.
+    val scrollBehavior = MiuixScrollBehavior()
     Scaffold(
         backgroundColor = Color.Transparent,
         topBar = {
-            Toolbar(
+            MiuixTopAppBar(
                 title = stringResource(id = R.string.title_notifications),
-                navigationIcon = accountNavIconIfCompact(),
+                navigationIcon = { accountNavIconIfCompact()?.invoke() },
                 actions = {
-                    ActionItem(
-                        icon = Icons.Rounded.Search,
-                        contentDescription = stringResource(id = R.string.title_search)
-                    ) {
-                        navigator.navigate(SearchPageDestination)
+                    MiuixIconButton(onClick = { navigator.navigate(SearchPageDestination) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = stringResource(id = R.string.title_search)
+                        )
                     }
                 },
-            ) {
+                scrollBehavior = scrollBehavior,
+                bottomContent = {
                 TabRow(
                     selectedTabIndex = pagerState.currentPage,
                     indicator = { tabPositions ->
@@ -157,7 +165,7 @@ fun NotificationsPage(
                     backgroundColor = Color.Transparent,
                     contentColor = ExtendedTheme.colors.onTopBar,
                 ) {
-                    pages.forEachIndexed { index, pair -> 
+                    pages.forEachIndexed { index, pair ->
                         Tab(
                             text = { Text(text = pair.first) },
                             selected = pagerState.currentPage == index,
@@ -169,7 +177,8 @@ fun NotificationsPage(
                         )
                     }
                 }
-            }
+                }
+            )
         },
         modifier = Modifier.fillMaxSize(),
     ) { paddingValues ->
@@ -177,7 +186,9 @@ fun NotificationsPage(
             state = pagerState,
             contentPadding = paddingValues,
             key = { pages[it].first },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
             verticalAlignment = Alignment.Top,
             userScrollEnabled = true,
         ) {

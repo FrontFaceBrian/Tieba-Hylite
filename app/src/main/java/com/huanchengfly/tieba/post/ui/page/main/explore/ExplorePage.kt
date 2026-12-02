@@ -40,6 +40,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.TabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.accountNavIconIfCompact
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import kotlinx.collections.immutable.ImmutableList
@@ -144,23 +148,28 @@ fun ExplorePage() {
         coroutineScope.emitGlobalEvent(GlobalEvent.Refresh(pages[pagerState.currentPage].id))
     }
 
+    // HyperOS 4 shell (phase 9): Miuix large-title bar, same recipe as
+    // the home tab; the section tabs ride in the bar's bottom content.
+    val scrollBehavior = MiuixScrollBehavior()
     Scaffold(
         backgroundColor = Color.Transparent,
         topBar = {
-            Toolbar(
+            MiuixTopAppBar(
                 title = stringResource(id = R.string.title_explore),
-                navigationIcon = accountNavIconIfCompact(),
+                navigationIcon = { accountNavIconIfCompact()?.invoke() },
                 actions = {
-                    ActionItem(
-                        icon = Icons.Rounded.Search,
-                        contentDescription = stringResource(id = R.string.title_search)
-                    ) {
-                        navigator.navigate(SearchPageDestination)
+                    MiuixIconButton(onClick = { navigator.navigate(SearchPageDestination) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = stringResource(id = R.string.title_search)
+                        )
                     }
                 },
-            ) {
-                ExplorePageTab(pagerState = pagerState, pages = pages)
-            }
+                scrollBehavior = scrollBehavior,
+                bottomContent = {
+                    ExplorePageTab(pagerState = pagerState, pages = pages)
+                },
+            )
         },
         modifier = Modifier.fillMaxSize(),
     ) { paddingValues ->
@@ -168,7 +177,9 @@ fun ExplorePage() {
             contentPadding = paddingValues,
             state = pagerState,
             key = { pages[it].id },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
             verticalAlignment = Alignment.Top,
             userScrollEnabled = true,
         ) {
