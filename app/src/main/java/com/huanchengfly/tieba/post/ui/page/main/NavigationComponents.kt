@@ -371,8 +371,6 @@ fun BottomNavigationDivider(
     }
 }
 
-@OptIn(ExperimentalAnimationGraphicsApi::class)
-@Composable
 /**
  * Bottom clearance for scrollable content under the floating capsule bars
  * (HyperOS 4 shell, phase 3): the bars are overlays, so lists extend to the
@@ -381,6 +379,8 @@ fun BottomNavigationDivider(
  */
 val FloatingBarClearance: Dp = 104.dp
 
+@OptIn(ExperimentalAnimationGraphicsApi::class)
+@Composable
 fun BottomNavigation(
     currentPosition: Int,
     onChangePosition: (position: Int) -> Unit,
