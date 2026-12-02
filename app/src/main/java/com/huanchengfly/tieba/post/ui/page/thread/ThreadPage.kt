@@ -201,6 +201,7 @@ import androidx.compose.foundation.shape.CircleShape
 import kotlinx.coroutines.flow.first
 import kotlinx.collections.immutable.toImmutableList
 import com.huanchengfly.tieba.post.api.models.protos.getContentText
+import androidx.compose.ui.text.TextRange
 
 private fun getDescText(
     time: Long?,
@@ -2469,7 +2470,7 @@ private fun SubPostItem(
     val account = LocalAccount.current
     val bodyText = remember(subPostContent) {
         val userAnnotation = subPostContent
-            .getStringAnnotations("user", 0, subPostContent.length)
+            .getStringAnnotations("user", TextRange(0, subPostContent.length))
             .firstOrNull()
         if (userAnnotation != null && userAnnotation.end <= subPostContent.length) {
             subPostContent.subSequence(userAnnotation.end)
@@ -2550,7 +2551,7 @@ private fun SubPostItem(
                             )
                         }
                         Text(
-                            text = DateTimeUtils.getRelativeTimeString(
+                            text = getRelativeTimeString(
                                 App.INSTANCE,
                                 subPostList.get { time }.toLong()
                             ),
