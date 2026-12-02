@@ -104,6 +104,18 @@ import top.yukonga.miuix.kmp.basic.InputField as MiuixInputField
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.SearchBar as MiuixSearchBar
 import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.vibrancy
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.SmallTitle as MiuixSmallTitle
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -419,6 +431,65 @@ private fun ForumItem(
     }
 }
 
+/**
+ * HyperOS 4 shell (phase 14): a round glass top-bar control — Kyant
+ * platform blur + vibrancy + tint over the page backdrop, press-scale
+ * spring and haptic, matching the bottom bar and floating search
+ * button. The top bar itself is a solid surface, so over it the glass
+ * reads as a soft tinted circle.
+ */
+@Composable
+private fun GlassTopBarButton(
+    backdrop: Backdrop?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.85f else 1f,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = 600f),
+        label = "topBarButtonScale"
+    )
+    val haptic = LocalHapticFeedback.current
+    val tint = MiuixTheme.colorScheme.surfaceContainer
+    val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
+    Box(
+        modifier = modifier
+            .padding(horizontal = 4.dp)
+            .size(40.dp)
+            .scale(scale)
+            .clip(CircleShape)
+            .then(
+                if (backdrop != null) {
+                    Modifier.drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { CircleShape },
+                        effects = {
+                            vibrancy()
+                            blur(blurRadiusPx)
+                        },
+                        onDrawSurface = { drawRect(tint.copy(alpha = 0.45f)) },
+                    )
+                } else {
+                    Modifier.background(tint.copy(alpha = 0.45f))
+                }
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onClick()
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
+
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun HomePage(
@@ -504,6 +575,14 @@ fun HomePage(
     // content's nested scroll. Same actions as the old Toolbar (sign-in
     // shortcut, list-style toggle), as Miuix icon buttons.
     val scrollBehavior = MiuixScrollBehavior()
+    // Phase 14: backdrop recorded from the page content, sampled by the
+    // round glass top-bar buttons (same glass recipe as the bottom bar).
+    val homeBackground = MiuixTheme.colorScheme.background
+    val homeBackdrop = rememberLayerBackdrop {
+        drawRect(homeBackground)
+        drawContent()
+    }
+
     MyScaffold(
         backgroundColor = Color.Transparent,
         topBar = {
@@ -511,13 +590,21 @@ fun HomePage(
                 title = stringResource(id = R.string.title_main),
                 navigationIcon = { accountNavIconIfCompact()?.invoke() },
                 actions = {
-                    MiuixIconButton(onClick = { TiebaUtil.startSign(context) }) {
+                    // Phase 14: round glass controls, same recipe as the
+                    // bottom bar / floating search button.
+                    GlassTopBarButton(
+                        backdrop = homeBackdrop,
+                        onClick = { TiebaUtil.startSign(context) }
+                    ) {
                         Icon(
                             imageVector = ImageVector.vectorResource(id = R.drawable.ic_oksign),
-                            contentDescription = stringResource(id = R.string.title_oksign)
+                            contentDescription = stringResource(id = R.string.title_oksign),
+                            modifier = Modifier.size(20.dp),
+                            tint = MiuixTheme.colorScheme.onSurface
                         )
                     }
-                    MiuixIconButton(
+                    GlassTopBarButton(
+                        backdrop = homeBackdrop,
                         onClick = {
                             context.appPreferences.listSingle = !listSingle
                             listSingle = !listSingle
@@ -525,7 +612,9 @@ fun HomePage(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.ViewAgenda,
-                            contentDescription = stringResource(id = R.string.title_switch_list_single)
+                            contentDescription = stringResource(id = R.string.title_switch_list_single),
+                            modifier = Modifier.size(20.dp),
+                            tint = MiuixTheme.colorScheme.onSurface
                         )
                     }
                 },
@@ -543,6 +632,7 @@ fun HomePage(
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .pullRefresh(pullRefreshState)
                 .padding(contentPaddings)
+                .layerBackdrop(homeBackdrop)
         ) {
             Column {
                 // Phase 10: the in-page search entry is gone — search now
