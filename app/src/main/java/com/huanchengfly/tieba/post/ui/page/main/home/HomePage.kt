@@ -574,11 +574,8 @@ fun HomePage(
         }
     }
 
-    // HyperOS 4 shell (phase 7): Miuix large-title top bar, collapsible
-    // via its exit-until-collapsed scroll behavior wired into the
-    // content's nested scroll. Same actions as the old Toolbar (sign-in
-    // shortcut, list-style toggle), as Miuix icon buttons.
-    val scrollBehavior = MiuixScrollBehavior()
+    // Phase 16: the phase-7 large-title bar and its scroll behaviour
+    // are gone; the top is just floating round controls (see topBar).
     // Phase 14: backdrop recorded from the page content, sampled by the
     // round glass top-bar buttons (same glass recipe as the bottom bar).
     val homeBackground = MiuixTheme.colorScheme.background
@@ -590,69 +587,41 @@ fun HomePage(
     MyScaffold(
         backgroundColor = Color.Transparent,
         topBar = {
-            // Phase 15: the top bar floats as a glass capsule over the
-            // scrolling content, mirroring the bottom bar. The Miuix
-            // TopAppBar inside keeps its collapse behaviour; its own
-            // surface and insets are handed to the capsule.
-            val capsuleTint = MiuixTheme.colorScheme.surfaceContainer
-            val capsuleBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
-            Box(
+            // Phase 16: no bar, no title — just three floating round
+            // controls over the content: account avatar (left), sign-in
+            // and layout-switch glass circles (right).
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .drawBackdrop(
-                            backdrop = homeBackdrop,
-                            shape = { RoundedCornerShape(24.dp) },
-                            effects = {
-                                vibrancy()
-                                blur(capsuleBlurPx)
-                            },
-                            onDrawSurface = {
-                                drawRect(capsuleTint.copy(alpha = 0.45f))
-                            },
-                        )
+                accountNavIconIfCompact()?.invoke()
+                Spacer(modifier = Modifier.weight(1f))
+                GlassTopBarButton(
+                    backdrop = homeBackdrop,
+                    onClick = { TiebaUtil.startSign(context) }
                 ) {
-                    MiuixTopAppBar(
-                        title = stringResource(id = R.string.title_main),
-                        color = Color.Transparent,
-                        defaultWindowInsetsPadding = false,
-                        navigationIcon = { accountNavIconIfCompact()?.invoke() },
-                        actions = {
-                    // Phase 14: round glass controls, same recipe as the
-                    // bottom bar / floating search button.
-                    GlassTopBarButton(
-                        backdrop = homeBackdrop,
-                        onClick = { TiebaUtil.startSign(context) }
-                    ) {
-                        Icon(
-                            imageVector = ImageVector.vectorResource(id = R.drawable.ic_oksign),
-                            contentDescription = stringResource(id = R.string.title_oksign),
-                            modifier = Modifier.size(20.dp),
-                            tint = MiuixTheme.colorScheme.onSurface
-                        )
+                    Icon(
+                        imageVector = ImageVector.vectorResource(id = R.drawable.ic_oksign),
+                        contentDescription = stringResource(id = R.string.title_oksign),
+                        modifier = Modifier.size(20.dp),
+                        tint = MiuixTheme.colorScheme.onSurface
+                    )
+                }
+                GlassTopBarButton(
+                    backdrop = homeBackdrop,
+                    onClick = {
+                        context.appPreferences.listSingle = !listSingle
+                        listSingle = !listSingle
                     }
-                    GlassTopBarButton(
-                        backdrop = homeBackdrop,
-                        onClick = {
-                            context.appPreferences.listSingle = !listSingle
-                            listSingle = !listSingle
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ViewAgenda,
-                            contentDescription = stringResource(id = R.string.title_switch_list_single),
-                            modifier = Modifier.size(20.dp),
-                            tint = MiuixTheme.colorScheme.onSurface
-                        )
-                    }
-                },
-                        scrollBehavior = scrollBehavior,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ViewAgenda,
+                        contentDescription = stringResource(id = R.string.title_switch_list_single),
+                        modifier = Modifier.size(20.dp),
+                        tint = MiuixTheme.colorScheme.onSurface
                     )
                 }
             }
@@ -669,7 +638,6 @@ fun HomePage(
         val topClearance = contentPaddings.calculateTopPadding()
         Box(
             modifier = Modifier
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .pullRefresh(pullRefreshState)
                 .padding(bottom = contentPaddings.calculateBottomPadding())
                 .layerBackdrop(homeBackdrop)
