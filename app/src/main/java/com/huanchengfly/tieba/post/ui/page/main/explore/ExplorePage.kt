@@ -51,6 +51,31 @@ import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.vibrancy
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 
 @Immutable
@@ -114,6 +139,93 @@ private fun TabText(
     Text(text = text, style = style)
 }
 
+
+/**
+ * HyperOS 4 shell (phase 18): the section tabs as a floating glass
+ * pill — same Kyant glass recipe as the bottom bar; the selected tab
+ * is a primary capsule that slides with the pager. Tapping the
+ * current tab refreshes it, as the old TabRow did.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FloatingExploreTabs(
+    pagerState: PagerState,
+    pages: ImmutableList<ExplorePageItem>,
+    backdrop: Backdrop?,
+    modifier: Modifier = Modifier,
+) {
+    val coroutineScope = rememberCoroutineScope()
+    val segmentWidth = 76.dp
+    val segmentHeight = 40.dp
+    val tint = MiuixTheme.colorScheme.surfaceContainer
+    val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val fraction = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+        .coerceIn(0f, (pages.size - 1).toFloat())
+    val capsuleOffset = with(LocalDensity.current) {
+        (fraction * segmentWidth.toPx()).toDp()
+    }
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(100))
+            .then(
+                if (backdrop != null) {
+                    Modifier.drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { RoundedCornerShape(100) },
+                        effects = {
+                            vibrancy()
+                            blur(blurRadiusPx)
+                        },
+                        onDrawSurface = { drawRect(tint.copy(alpha = 0.45f)) },
+                    )
+                } else {
+                    Modifier.background(tint.copy(alpha = 0.45f))
+                }
+            )
+            .padding(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = capsuleOffset)
+                .size(width = segmentWidth, height = segmentHeight)
+                .clip(RoundedCornerShape(100))
+                .background(MiuixTheme.colorScheme.primary)
+        )
+        Row {
+            pages.fastForEachIndexed { index, item ->
+                val selected = pagerState.currentPage == index
+                Box(
+                    modifier = Modifier
+                        .size(width = segmentWidth, height = segmentHeight)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            coroutineScope.launch {
+                                if (pagerState.currentPage == index) {
+                                    emitGlobalEvent(GlobalEvent.Refresh(item.id))
+                                } else {
+                                    pagerState.animateScrollToPage(index)
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    CompositionLocalProvider(
+                        LocalContentColor provides if (selected) {
+                            MiuixTheme.colorScheme.onPrimary
+                        } else {
+                            MiuixTheme.colorScheme.onSurface
+                        }
+                    ) {
+                        item.name(selected)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ExplorePage() {
@@ -150,47 +262,45 @@ fun ExplorePage() {
         coroutineScope.emitGlobalEvent(GlobalEvent.Refresh(pages[pagerState.currentPage].id))
     }
 
-    // HyperOS 4 shell (phase 9): Miuix large-title bar, same recipe as
-    // the home tab; the section tabs ride in the bar's bottom content.
-    val scrollBehavior = MiuixScrollBehavior()
-    Scaffold(
-        backgroundColor = Color.Transparent,
-        topBar = {
-            MiuixTopAppBar(
-                title = stringResource(id = R.string.title_explore),
-                navigationIcon = { accountNavIconIfCompact()?.invoke() },
-                actions = {
-                    MiuixIconButton(onClick = { navigator.navigate(SearchPageDestination) }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = stringResource(id = R.string.title_search)
-                        )
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-                bottomContent = {
-                    // ExplorePageTab is a ColumnScope extension (it was
-                    // written for the old Toolbar's content slot), so it
-                    // needs a Column host inside bottomContent.
-                    Column {
-                        ExplorePageTab(pagerState = pagerState, pages = pages)
-                    }
-                },
-            )
-        },
-        modifier = Modifier.fillMaxSize(),
-    ) { paddingValues ->
-        LazyLoadHorizontalPager(
-            contentPadding = paddingValues,
-            state = pagerState,
-            key = { pages[it].id },
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            verticalAlignment = Alignment.Top,
-            userScrollEnabled = true,
-        ) {
-            pages[it].content()
+    // Phase 18: no top bar and no search button — the section tabs
+    // float as a glass pill over the pager (search lives in the
+    // floating button beside the main bottom bar).
+    val exploreBackground = MiuixTheme.colorScheme.background
+    val exploreBackdrop = rememberLayerBackdrop {
+        drawRect(exploreBackground)
+        drawContent()
+    }
+    val topClearance = WindowInsets.statusBars.asPaddingValues()
+        .calculateTopPadding() + 64.dp
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            backgroundColor = Color.Transparent,
+            modifier = Modifier.fillMaxSize(),
+        ) { paddingValues ->
+            LazyLoadHorizontalPager(
+                contentPadding = PaddingValues(
+                    top = topClearance,
+                    bottom = paddingValues.calculateBottomPadding()
+                ),
+                state = pagerState,
+                key = { pages[it].id },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(exploreBackdrop),
+                verticalAlignment = Alignment.Top,
+                userScrollEnabled = true,
+            ) {
+                pages[it].content()
+            }
         }
+        FloatingExploreTabs(
+            pagerState = pagerState,
+            pages = pages,
+            backdrop = exploreBackdrop,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(top = 8.dp)
+        )
     }
 }
