@@ -107,6 +107,7 @@ import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.draw.scale
@@ -586,46 +587,6 @@ fun HomePage(
 
     MyScaffold(
         backgroundColor = Color.Transparent,
-        topBar = {
-            // Phase 16: no bar, no title — just three floating round
-            // controls over the content: account avatar (left), sign-in
-            // and layout-switch glass circles (right).
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                accountNavIconIfCompact()?.invoke()
-                Spacer(modifier = Modifier.weight(1f))
-                GlassTopBarButton(
-                    backdrop = homeBackdrop,
-                    onClick = { TiebaUtil.startSign(context) }
-                ) {
-                    Icon(
-                        imageVector = ImageVector.vectorResource(id = R.drawable.ic_oksign),
-                        contentDescription = stringResource(id = R.string.title_oksign),
-                        modifier = Modifier.size(20.dp),
-                        tint = MiuixTheme.colorScheme.onSurface
-                    )
-                }
-                GlassTopBarButton(
-                    backdrop = homeBackdrop,
-                    onClick = {
-                        context.appPreferences.listSingle = !listSingle
-                        listSingle = !listSingle
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.ViewAgenda,
-                        contentDescription = stringResource(id = R.string.title_switch_list_single),
-                        modifier = Modifier.size(20.dp),
-                        tint = MiuixTheme.colorScheme.onSurface
-                    )
-                }
-            }
-        },
         modifier = Modifier.fillMaxSize(),
     ) { contentPaddings ->
         val pullRefreshState = rememberPullRefreshState(
@@ -635,14 +596,20 @@ fun HomePage(
         // Phase 15: no top padding — the content scrolls under the
         // floating top capsule; the grid/skeleton get the capsule's
         // height as their top content padding instead.
-        val topClearance = contentPaddings.calculateTopPadding()
+        // Phase 17: no topBar slot anymore — clearance is the status
+        // bar inset plus the floating controls row (~64dp) and a gap.
+        val topClearance = WindowInsets.statusBars.asPaddingValues()
+            .calculateTopPadding() + 70.dp
         Box(
             modifier = Modifier
                 .pullRefresh(pullRefreshState)
                 .padding(bottom = contentPaddings.calculateBottomPadding())
-                .layerBackdrop(homeBackdrop)
         ) {
-            Column {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(homeBackdrop)
+            ) {
                 // Phase 10: the in-page search entry is gone — search now
                 // lives in the floating glass button beside the bottom
                 // bar (see MainPage). The SearchBox composable below is
@@ -839,10 +806,52 @@ fun HomePage(
             PullRefreshIndicator(
                 refreshing = isLoading,
                 state = pullRefreshState,
-                modifier = Modifier.align(Alignment.TopCenter),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topClearance),
                 backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
                 contentColor = ExtendedTheme.colors.primary,
             )
+
+            // Phase 17: the three round controls float as an overlay —
+            // no scaffold topBar slot, so no solid band behind them;
+            // the content scrolls beneath them to the very top.
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                accountNavIconIfCompact()?.invoke()
+                Spacer(modifier = Modifier.weight(1f))
+                GlassTopBarButton(
+                    backdrop = homeBackdrop,
+                    onClick = { TiebaUtil.startSign(context) }
+                ) {
+                    Icon(
+                        imageVector = ImageVector.vectorResource(id = R.drawable.ic_oksign),
+                        contentDescription = stringResource(id = R.string.title_oksign),
+                        modifier = Modifier.size(20.dp),
+                        tint = MiuixTheme.colorScheme.onSurface
+                    )
+                }
+                GlassTopBarButton(
+                    backdrop = homeBackdrop,
+                    onClick = {
+                        context.appPreferences.listSingle = !listSingle
+                        listSingle = !listSingle
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ViewAgenda,
+                        contentDescription = stringResource(id = R.string.title_switch_list_single),
+                        modifier = Modifier.size(20.dp),
+                        tint = MiuixTheme.colorScheme.onSurface
+                    )
+                }
+            }
         }
     }
 }
