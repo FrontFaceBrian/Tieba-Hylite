@@ -245,7 +245,9 @@ fun PersonalizedPage(
             PullRefreshIndicator(
                 refreshing = isRefreshing,
                 state = pullRefreshState,
-                modifier = Modifier.align(Alignment.TopCenter),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topPadding),
                 backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
                 contentColor = ExtendedTheme.colors.primary,
             )
@@ -254,7 +256,9 @@ fun PersonalizedPage(
                 visible = showRefreshTip,
                 enter = fadeIn() + slideInVertically(),
                 exit = slideOutVertically() + fadeOut(),
-                modifier = Modifier.align(Alignment.TopCenter)
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topPadding + 8.dp)
             ) {
                 RefreshTip(refreshCount = refreshCount)
             }
