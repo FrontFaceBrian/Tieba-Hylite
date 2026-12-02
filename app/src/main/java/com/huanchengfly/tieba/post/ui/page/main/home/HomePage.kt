@@ -98,6 +98,12 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TextButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.InputField as MiuixInputField
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.SearchBar as MiuixSearchBar
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.accountNavIconIfCompact
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
@@ -124,54 +130,34 @@ private fun getGridCells(
 @Preview("SearchBoxPreview")
 @Composable
 fun SearchBoxPreview() {
-    SearchBox(
-        backgroundColor = Color(0xFFF8F8F8),
-        contentColor = Color(0xFFBFBFBF),
-        onClick = {}
-    )
+    SearchBox(onClick = {})
 }
 
 @Composable
 fun SearchBox(
     modifier: Modifier = Modifier,
-    backgroundColor: Color = ExtendedTheme.colors.topBarSurface,
-    contentColor: Color = ExtendedTheme.colors.onTopBarSurface,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier = modifier
-            .background(ExtendedTheme.colors.topBar)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-    ) {
-        Surface(
-            color = backgroundColor,
-            contentColor = contentColor,
-            shape = RoundedCornerShape(6.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .debounceClickable(onClick = onClick)
-        ) {
-            Row(
-                verticalAlignment = CenterVertically,
-                modifier = Modifier
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Search,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .align(CenterVertically)
-                        .size(24.dp),
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-                Text(
-                    text = stringResource(id = R.string.hint_search),
-                    modifier = Modifier.align(CenterVertically),
-                    fontSize = 14.sp
-                )
-            }
-        }
-    }
+    // HyperOS 4 shell (phase 7): Miuix SearchBar as a navigation entry —
+    // the collapsed InputField shows the hint; tapping it fires
+    // onExpandedChange(true) from the focus callback, which we turn into
+    // navigation to the real search page. Only the InputField's callback
+    // is wired (not the SearchBar's) so navigation fires exactly once.
+    MiuixSearchBar(
+        modifier = modifier,
+        expanded = false,
+        onExpandedChange = {},
+        inputField = {
+            MiuixInputField(
+                query = "",
+                onQueryChange = {},
+                onSearch = { onClick() },
+                expanded = false,
+                onExpandedChange = { if (it) onClick() },
+                label = stringResource(id = R.string.hint_search),
+            )
+        },
+    ) {}
 }
 
 @Composable
@@ -503,27 +489,37 @@ fun HomePage(
         }
     }
 
+    // HyperOS 4 shell (phase 7): Miuix large-title top bar, collapsible
+    // via its exit-until-collapsed scroll behavior wired into the
+    // content's nested scroll. Same actions as the old Toolbar (sign-in
+    // shortcut, list-style toggle), as Miuix icon buttons.
+    val scrollBehavior = MiuixScrollBehavior()
     MyScaffold(
         backgroundColor = Color.Transparent,
         topBar = {
-            Toolbar(
+            MiuixTopAppBar(
                 title = stringResource(id = R.string.title_main),
-                navigationIcon = accountNavIconIfCompact(),
+                navigationIcon = { accountNavIconIfCompact()?.invoke() },
                 actions = {
-                    ActionItem(
-                        icon = ImageVector.vectorResource(id = R.drawable.ic_oksign),
-                        contentDescription = stringResource(id = R.string.title_oksign)
-                    ) {
-                        TiebaUtil.startSign(context)
+                    MiuixIconButton(onClick = { TiebaUtil.startSign(context) }) {
+                        Icon(
+                            imageVector = ImageVector.vectorResource(id = R.drawable.ic_oksign),
+                            contentDescription = stringResource(id = R.string.title_oksign)
+                        )
                     }
-                    ActionItem(
-                        icon = Icons.Outlined.ViewAgenda,
-                        contentDescription = stringResource(id = R.string.title_switch_list_single)
+                    MiuixIconButton(
+                        onClick = {
+                            context.appPreferences.listSingle = !listSingle
+                            listSingle = !listSingle
+                        }
                     ) {
-                        context.appPreferences.listSingle = !listSingle
-                        listSingle = !listSingle
+                        Icon(
+                            imageVector = Icons.Outlined.ViewAgenda,
+                            contentDescription = stringResource(id = R.string.title_switch_list_single)
+                        )
                     }
-                }
+                },
+                scrollBehavior = scrollBehavior,
             )
         },
         modifier = Modifier.fillMaxSize(),
@@ -534,6 +530,7 @@ fun HomePage(
         )
         Box(
             modifier = Modifier
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .pullRefresh(pullRefreshState)
                 .padding(contentPaddings)
         ) {

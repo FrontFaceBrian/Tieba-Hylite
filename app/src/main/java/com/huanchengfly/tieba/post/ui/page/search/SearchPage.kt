@@ -29,6 +29,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.ContentAlpha
 import androidx.compose.material.Icon
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.InputField as MiuixInputField
+import top.yukonga.miuix.kmp.basic.SearchBar as MiuixSearchBar
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.ProvideTextStyle
 import androidx.compose.material.Tab
@@ -234,33 +241,53 @@ fun SearchPage(
         }
     }
     val pagerState = rememberPagerState { pages.size }
+    // HyperOS 4 shell (phase 7): Miuix search header — a back icon button
+    // beside a real Miuix SearchBar. The bar starts collapsed and expands
+    // immediately, which makes the InputField request focus and raise
+    // the keyboard, like the old page did. Results stay in the page body
+    // (the SearchBar's own expanded content is intentionally empty).
+    var searchExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { searchExpanded = true }
     MyScaffold(
         topBar = {
-            TopAppBarContainer(
-                topBar = {
-                    Box(
-                        modifier = Modifier
-                            .height(64.dp)
-                            .background(ExtendedTheme.colors.topBar)
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        SearchTopBar(
-                            keyword = inputKeyword,
-                            onKeywordChange = { inputKeyword = it },
-                            onKeywordSubmit = {
-                                viewModel.send(SearchUiIntent.SubmitKeyword(it))
-                            },
-                            onBack = {
-                                if (isKeywordEmpty) {
-                                    navigator.navigateUp()
-                                } else {
-                                    viewModel.send(SearchUiIntent.SubmitKeyword(""))
-                                }
+            Column(
+                modifier = Modifier
+                    .background(MiuixTheme.colorScheme.surface)
+                    .windowInsetsPadding(WindowInsets.statusBars)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MiuixIconButton(
+                        onClick = {
+                            if (isKeywordEmpty) {
+                                navigator.navigateUp()
+                            } else {
+                                viewModel.send(SearchUiIntent.SubmitKeyword(""))
                             }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(id = R.string.button_back)
                         )
                     }
-                },
-            ) {
+                    MiuixSearchBar(
+                        modifier = Modifier.weight(1f),
+                        expanded = searchExpanded,
+                        onExpandedChange = { searchExpanded = it },
+                        inputField = {
+                            MiuixInputField(
+                                query = inputKeyword,
+                                onQueryChange = { inputKeyword = it },
+                                onSearch = {
+                                    viewModel.send(SearchUiIntent.SubmitKeyword(it))
+                                },
+                                expanded = searchExpanded,
+                                onExpandedChange = { searchExpanded = it },
+                                label = stringResource(id = R.string.hint_search),
+                            )
+                        },
+                    ) {}
+                }
                 if (!isKeywordEmpty) {
                     SearchTabRow(pagerState = pagerState, pages = pages)
                 }
