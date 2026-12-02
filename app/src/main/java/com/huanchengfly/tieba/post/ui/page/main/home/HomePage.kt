@@ -104,6 +104,9 @@ import top.yukonga.miuix.kmp.basic.InputField as MiuixInputField
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.SearchBar as MiuixSearchBar
 import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.SmallTitle as MiuixSmallTitle
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.accountNavIconIfCompact
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
@@ -325,7 +328,7 @@ private fun ForumItemContent(
                         R.string.hot_num,
                         item.hotNum.getShortNumString()
                     ),
-                    color = ExtendedTheme.colors.onChip,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = 10.sp
                 )
             }
@@ -339,12 +342,13 @@ private fun ForumItemContent(
             verticalArrangement = Arrangement.Center
         ) {
             // 等级显示
+            // Phase 13: level badge becomes a Miuix pill.
             Box(
                 modifier = Modifier
                     .width(54.dp)
                     .background(
-                        color = ExtendedTheme.colors.chip,
-                        shape = RoundedCornerShape(3.dp)
+                        color = MiuixTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(100)
                     )
                     .padding(vertical = 4.dp)
             ) {
@@ -353,7 +357,7 @@ private fun ForumItemContent(
                 ) {
                     Text(
                         text = "Lv.${item.levelId}",
-                        color = ExtendedTheme.colors.onChip,
+                        color = MiuixTheme.colorScheme.onSecondaryContainer,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.align(CenterVertically)
@@ -366,7 +370,7 @@ private fun ForumItemContent(
                             modifier = Modifier
                                 .size(12.dp)
                                 .align(CenterVertically),
-                            tint = ExtendedTheme.colors.onChip
+                            tint = MiuixTheme.colorScheme.onSecondaryContainer
                         )
                     }
                 }
@@ -405,7 +409,13 @@ private fun ForumItem(
             onClick(item)
         }
     ) {
-        ForumItemContent(item = item, showAvatar = showAvatar)
+        // HyperOS 4 shell (phase 13): every forum entry is a Miuix card.
+        MiuixCard(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+            insideMargin = PaddingValues(0.dp)
+        ) {
+            ForumItemContent(item = item, showAvatar = showAvatar)
+        }
     }
 }
 
@@ -565,7 +575,12 @@ fun HomePage(
                 ) {
                     MyLazyVerticalGrid(
                         columns = gridCells,
-                        contentPadding = PaddingValues(bottom = FloatingBarClearance),
+                        contentPadding = PaddingValues(
+                            start = 6.dp,
+                            end = 6.dp,
+                            top = 6.dp,
+                            bottom = FloatingBarClearance
+                        ),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         if (showHistoryForum) {
@@ -591,9 +606,9 @@ fun HomePage(
                                             .padding(vertical = 8.dp)
                                             .padding(end = 16.dp)
                                     ) {
-                                        Header(
+                                        MiuixSmallTitle(
                                             text = stringResource(id = R.string.title_history_forum),
-                                            invert = false
+                                            insideMargin = PaddingValues(start = 22.dp)
                                         )
 
                                         Spacer(modifier = Modifier.weight(1f))
@@ -658,14 +673,9 @@ fun HomePage(
                         }
                         if (hasTopForum) {
                             item(key = "TopForumHeader", span = { GridItemSpan(maxLineSpan) }) {
-                                Column(
-                                    modifier = Modifier.padding(vertical = 8.dp)
-                                ) {
-                                    Header(
-                                        text = stringResource(id = R.string.title_top_forum),
-                                        invert = true
-                                    )
-                                }
+                                MiuixSmallTitle(
+                                    text = stringResource(id = R.string.title_top_forum)
+                                )
                             }
                             items(
                                 items = topForums,
@@ -693,11 +703,9 @@ fun HomePage(
                         }
                         if (showHistoryForum || hasTopForum) {
                             item(key = "ForumHeader", span = { GridItemSpan(maxLineSpan) }) {
-                                Column(
-                                    modifier = Modifier.padding(vertical = 8.dp)
-                                ) {
-                                    Header(text = stringResource(id = R.string.forum_list_title))
-                                }
+                                MiuixSmallTitle(
+                                    text = stringResource(id = R.string.forum_list_title)
+                                )
                             }
                         }
                         items(
