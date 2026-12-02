@@ -197,6 +197,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlin.concurrent.thread
 import kotlin.math.max
+import androidx.compose.foundation.shape.CircleShape
 
 private fun getDescText(
     time: Long?,
@@ -2268,15 +2269,62 @@ fun PostCard(
                     }
 
                     if (showSubPosts && post.sub_post_number > 0 && subPosts.isNotEmpty() && !immersiveMode) {
-                        Column(
+                        var subPostsCollapsed by remember(post.id) { mutableStateOf(false) }
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(paddingModifier)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(ExtendedTheme.colors.floorCard)
-                                .padding(vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                .height(IntrinsicSize.Min)
                         ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .width(24.dp)
+                                    .fillMaxHeight()
+                                    .debounceClickable(onClick = { subPostsCollapsed = !subPostsCollapsed })
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clip(CircleShape)
+                                        .border(1.dp, ExtendedTheme.colors.divider, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (subPostsCollapsed) "+" else "\u2212",
+                                        fontSize = 11.sp,
+                                        color = ExtendedTheme.colors.textSecondary
+                                    )
+                                }
+                                if (!subPostsCollapsed) {
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(top = 4.dp)
+                                            .width(2.dp)
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(1.dp))
+                                            .background(ExtendedTheme.colors.divider)
+                                    )
+                                }
+                            }
+                            if (subPostsCollapsed) {
+                                Text(
+                                    text = stringResource(
+                                        id = R.string.sub_posts_collapsed,
+                                        post.sub_post_number
+                                    ),
+                                    style = MaterialTheme.typography.caption,
+                                    fontSize = 13.sp,
+                                    color = ExtendedTheme.colors.textSecondary,
+                                    modifier = Modifier
+                                        .padding(start = 8.dp)
+                                        .debounceClickable(onClick = { subPostsCollapsed = false })
+                                )
+                            } else {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                             subPosts.fastForEach { item ->
                                 BlockableContent(
                                     blocked = item.blocked,
@@ -2287,7 +2335,7 @@ fun PostCard(
                                                 color = ExtendedTheme.colors.textDisabled,
                                                 fontSize = 13.sp
                                             ),
-                                            modifier = Modifier.padding(horizontal = 12.dp)
+                                            modifier = Modifier.padding(horizontal = 4.dp)
                                         )
                                     },
                                 ) {
@@ -2296,7 +2344,7 @@ fun PostCard(
                                         subPostContent = item.subPostContent,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 12.dp),
+                                            .padding(horizontal = 4.dp),
                                         onReplyClick = {
                                             onSubPostReplyClick?.invoke(post, it)
                                         },
@@ -2321,8 +2369,10 @@ fun PostCard(
                                         .fillMaxWidth()
                                         .padding(top = 2.dp)
                                         .debounceClickable(onClick = { onOpenSubPosts(0) })
-                                        .padding(horizontal = 12.dp)
+                                        .padding(horizontal = 4.dp)
                                 )
+                            }
+                            }
                             }
                         }
                     }
