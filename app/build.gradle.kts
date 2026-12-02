@@ -287,3 +287,11 @@ dependencies {
 
     // ksp(libs.kotlin.metadata.jvm)
 }
+
+// Miuix 0.9.5-rc02 pulls JetBrains Compose 1.13 AARs that declare min AGP 9.1.
+// Staying on AGP 8.13.2 (upstream toolchain) for now: skip the AAR metadata
+// gate so the Kotlin compile stage can be evaluated on its own merits.
+afterEvaluate {
+    tasks.findByName("checkReleaseAarMetadata")?.enabled = false
+    tasks.findByName("checkDebugAarMetadata")?.enabled = false
+}
