@@ -194,6 +194,7 @@ fun PersonalizedPage(
                 isEmpty = data.isEmpty()
             ) {
                 FeedList(
+                    topPadding = topPadding,
                     state = lazyListState,
                     dataProvider = { data },
                     refreshPositionProvider = { refreshPosition },
@@ -283,6 +284,7 @@ private fun BoxScope.RefreshTip(refreshCount: Int) {
 
 @Composable
 private fun FeedList(
+    topPadding: Dp = 0.dp,
     state: LazyListState,
     dataProvider: () -> ImmutableList<ThreadItemData>,
     refreshPositionProvider: () -> Int,
