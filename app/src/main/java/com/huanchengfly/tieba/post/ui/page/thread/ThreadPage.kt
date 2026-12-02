@@ -1302,6 +1302,133 @@ fun ThreadPage(
                 )
             }
         ) {
+            // HyperOS 4 shell fix (phase 2.1): the bottom-sheet layout now
+            // wraps the whole scaffold, so the "more" sheet anchors to the
+            // real screen bottom and covers the floating capsule bar when
+            // open. It used to live inside the scaffold content, which
+            // confined the sheet above the bottom-bar slot and let it
+            // peek out under the capsule.
+            ModalBottomSheetLayout(
+                sheetState = bottomSheetState,
+                sheetShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+                sheetBackgroundColor = ExtendedTheme.colors.windowBackground,
+                sheetContent = {
+                ThreadMenu(
+                    isSeeLz = isSeeLz,
+                    isCollected = isCollected,
+                    isImmersiveMode = isImmersiveMode,
+                    isDesc = curSortType == ThreadSortType.SORT_TYPE_DESC,
+                    canDelete = { author?.get { id } == user.get { id } },
+                    onSeeLzClick = {
+                        if (!bottomSheetState.isVisible) return@ThreadMenu
+                        viewModel.send(
+                            ThreadUiIntent.LoadFirstPage(
+                                threadId,
+                                forumId,
+                                !isSeeLz,
+                                curSortType
+                            )
+                        )
+                        closeBottomSheet()
+                    },
+                    onCollectClick = {
+                        if (!bottomSheetState.isVisible) return@ThreadMenu
+                        if (isCollected) {
+                            val fid = forum?.get { id } ?: forumId
+                            val tbs = anti?.get { tbs }
+                            if (fid != null) {
+                                viewModel.send(
+                                    ThreadUiIntent.RemoveFavorite(
+                                        threadId,
+                                        fid,
+                                        tbs
+                                    )
+                                )
+                            }
+                        } else {
+                            val readItem = lastVisibilityPost
+                            if (readItem != null) {
+                                viewModel.send(
+                                    ThreadUiIntent.AddFavorite(
+                                        threadId,
+                                        readItem.get { id },
+                                        readItem.get { floor }
+                                    )
+                                )
+                            }
+                        }
+                        closeBottomSheet()
+                    },
+                    onImmersiveModeClick = {
+                        if (!bottomSheetState.isVisible) return@ThreadMenu
+                        if (!isImmersiveMode && !isSeeLz) {
+                            viewModel.send(
+                                ThreadUiIntent.LoadFirstPage(
+                                    threadId,
+                                    forumId,
+                                    true,
+                                    curSortType
+                                )
+                            )
+                        }
+                        viewModel.send(ThreadUiIntent.ToggleImmersiveMode(!isImmersiveMode))
+                        closeBottomSheet()
+                    },
+                    onDescClick = {
+                        if (!bottomSheetState.isVisible) return@ThreadMenu
+                        viewModel.send(
+                            ThreadUiIntent.LoadFirstPage(
+                                threadId,
+                                forumId,
+                                isSeeLz,
+                                if (curSortType != ThreadSortType.SORT_TYPE_DESC) ThreadSortType.SORT_TYPE_DESC else ThreadSortType.SORT_TYPE_DEFAULT
+                            )
+                        )
+                        closeBottomSheet()
+                    },
+                    onJumpPageClick = {
+                        closeBottomSheet()
+                        jumpToPageDialogState.show()
+                    },
+                    onShareClick = {
+                        TiebaUtil.shareText(
+                            context,
+                            "https://tieba.baidu.com/p/$threadId",
+                            threadTitle
+                        )
+                    },
+                    onCopyLinkClick = {
+                        TiebaUtil.copyText(
+                            context,
+                            "https://tieba.baidu.com/p/$threadId?see_lz=${isSeeLz.booleanToString()}"
+                        )
+                    },
+                    onReportClick = {
+                        val firstPostId =
+                            thread?.get { firstPostId }.takeIf { it != 0L }
+                                ?: firstPost?.get { id }
+                                ?: 0L
+                        coroutineScope.launch {
+                            TiebaUtil.reportPost(
+                                context,
+                                navigator,
+                                firstPostId.toString()
+                            )
+                        }
+                    },
+                    onDeleteClick = {
+                        deletePost = null
+                        confirmDeleteDialogState.show()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp)
+                        .defaultMinSize(minHeight = 1.dp)
+                )
+                },
+                scrimColor = Color.Transparent,
+                modifier = Modifier.fillMaxSize()
+            ) {
             MyScaffold(
                 scaffoldState = scaffoldState,
                 topBar = {
@@ -1361,133 +1488,11 @@ fun ThreadPage(
                     )
                 },
             ) { paddingValues ->
-                ModalBottomSheetLayout(
-                    sheetState = bottomSheetState,
-                    sheetShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
-                    sheetBackgroundColor = ExtendedTheme.colors.windowBackground,
-                    sheetContent = {
-                        ThreadMenu(
-                            isSeeLz = isSeeLz,
-                            isCollected = isCollected,
-                            isImmersiveMode = isImmersiveMode,
-                            isDesc = curSortType == ThreadSortType.SORT_TYPE_DESC,
-                            canDelete = { author?.get { id } == user.get { id } },
-                            onSeeLzClick = {
-                                if (!bottomSheetState.isVisible) return@ThreadMenu
-                                viewModel.send(
-                                    ThreadUiIntent.LoadFirstPage(
-                                        threadId,
-                                        forumId,
-                                        !isSeeLz,
-                                        curSortType
-                                    )
-                                )
-                                closeBottomSheet()
-                            },
-                            onCollectClick = {
-                                if (!bottomSheetState.isVisible) return@ThreadMenu
-                                if (isCollected) {
-                                    val fid = forum?.get { id } ?: forumId
-                                    val tbs = anti?.get { tbs }
-                                    if (fid != null) {
-                                        viewModel.send(
-                                            ThreadUiIntent.RemoveFavorite(
-                                                threadId,
-                                                fid,
-                                                tbs
-                                            )
-                                        )
-                                    }
-                                } else {
-                                    val readItem = lastVisibilityPost
-                                    if (readItem != null) {
-                                        viewModel.send(
-                                            ThreadUiIntent.AddFavorite(
-                                                threadId,
-                                                readItem.get { id },
-                                                readItem.get { floor }
-                                            )
-                                        )
-                                    }
-                                }
-                                closeBottomSheet()
-                            },
-                            onImmersiveModeClick = {
-                                if (!bottomSheetState.isVisible) return@ThreadMenu
-                                if (!isImmersiveMode && !isSeeLz) {
-                                    viewModel.send(
-                                        ThreadUiIntent.LoadFirstPage(
-                                            threadId,
-                                            forumId,
-                                            true,
-                                            curSortType
-                                        )
-                                    )
-                                }
-                                viewModel.send(ThreadUiIntent.ToggleImmersiveMode(!isImmersiveMode))
-                                closeBottomSheet()
-                            },
-                            onDescClick = {
-                                if (!bottomSheetState.isVisible) return@ThreadMenu
-                                viewModel.send(
-                                    ThreadUiIntent.LoadFirstPage(
-                                        threadId,
-                                        forumId,
-                                        isSeeLz,
-                                        if (curSortType != ThreadSortType.SORT_TYPE_DESC) ThreadSortType.SORT_TYPE_DESC else ThreadSortType.SORT_TYPE_DEFAULT
-                                    )
-                                )
-                                closeBottomSheet()
-                            },
-                            onJumpPageClick = {
-                                closeBottomSheet()
-                                jumpToPageDialogState.show()
-                            },
-                            onShareClick = {
-                                TiebaUtil.shareText(
-                                    context,
-                                    "https://tieba.baidu.com/p/$threadId",
-                                    threadTitle
-                                )
-                            },
-                            onCopyLinkClick = {
-                                TiebaUtil.copyText(
-                                    context,
-                                    "https://tieba.baidu.com/p/$threadId?see_lz=${isSeeLz.booleanToString()}"
-                                )
-                            },
-                            onReportClick = {
-                                val firstPostId =
-                                    thread?.get { firstPostId }.takeIf { it != 0L }
-                                        ?: firstPost?.get { id }
-                                        ?: 0L
-                                coroutineScope.launch {
-                                    TiebaUtil.reportPost(
-                                        context,
-                                        navigator,
-                                        firstPostId.toString()
-                                    )
-                                }
-                            },
-                            onDeleteClick = {
-                                deletePost = null
-                                confirmDeleteDialogState.show()
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 16.dp)
-                                .defaultMinSize(minHeight = 1.dp)
-                        )
-                    },
-                    scrimColor = Color.Transparent,
+                Box(
                     modifier = Modifier
-                        .fillMaxSize()
                         .padding(paddingValues)
+                        .pullRefresh(state = pullRefreshState, enabled = enablePullRefresh)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .pullRefresh(state = pullRefreshState, enabled = enablePullRefresh)
-                    ) {
                         LoadMoreLayout(
                             isLoading = isLoadingMore,
                             onLoadMore = {
