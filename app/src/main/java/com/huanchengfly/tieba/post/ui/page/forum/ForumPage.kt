@@ -231,7 +231,7 @@ private fun ForumHeader(
     // HyperOS 4 shell (phase 8): the forum header becomes a Miuix card.
     MiuixCard(
         modifier = modifier,
-        insideMargin = PaddingValues(16.dp)
+        insideMargin = PaddingValues(16.dp),
         colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = maxOf(MiuixTheme.colorScheme.surfaceContainer.alpha, 0.94f))),
     ) {
         Row(

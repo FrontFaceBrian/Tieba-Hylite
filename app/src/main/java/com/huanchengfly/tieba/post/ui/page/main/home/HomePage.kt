@@ -432,7 +432,7 @@ private fun ForumItem(
         // HyperOS 4 shell (phase 13): every forum entry is a Miuix card.
         MiuixCard(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
-            insideMargin = PaddingValues(0.dp)
+            insideMargin = PaddingValues(0.dp),
             colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = maxOf(MiuixTheme.colorScheme.surfaceContainer.alpha, 0.94f))),
         ) {
             ForumItemContent(item = item, showAvatar = showAvatar)

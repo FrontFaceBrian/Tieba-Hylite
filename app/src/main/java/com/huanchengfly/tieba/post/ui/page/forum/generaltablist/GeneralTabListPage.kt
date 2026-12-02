@@ -344,7 +344,7 @@ private fun ThreadList(
                         val title = item.title.takeUnless { it.isBlank() } ?: item.abstractText
                         MiuixCard(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                            insideMargin = PaddingValues(0.dp)
+                            insideMargin = PaddingValues(0.dp),
                             colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = maxOf(MiuixTheme.colorScheme.surfaceContainer.alpha, 0.94f))),
                         ) {
                             TopThreadItem(
@@ -356,7 +356,7 @@ private fun ThreadList(
                     } else {
                         MiuixCard(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                            insideMargin = PaddingValues(0.dp)
+                            insideMargin = PaddingValues(0.dp),
                             colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = maxOf(MiuixTheme.colorScheme.surfaceContainer.alpha, 0.94f))),
                         ) {
                         FeedCard(

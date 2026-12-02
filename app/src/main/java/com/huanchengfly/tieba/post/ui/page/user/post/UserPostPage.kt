@@ -317,7 +317,7 @@ private fun UserPostList(
             Container(fluid = fluid) {
                 MiuixCard(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                    insideMargin = PaddingValues(0.dp)
+                    insideMargin = PaddingValues(0.dp),
                     colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = maxOf(MiuixTheme.colorScheme.surfaceContainer.alpha, 0.94f))),
                 ) {
                 UserPostItem(
