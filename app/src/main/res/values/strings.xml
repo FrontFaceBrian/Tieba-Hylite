@@ -456,6 +456,8 @@
     <string name="single_chinese_char" translatable="false">国</string>
     <string name="open_all_sub_posts">查看全部 %d 条回复</string>
     <string name="sub_posts_collapsed">已折叠 %d 条回复，点击展开</string>
+    <string name="sub_posts_loading">正在加载全部回复…</string>
+    <string name="sub_posts_collapse">收起回复</string>
     <string name="message_store_thread_update">贴子更新到了第 %d 楼</string>
     <string name="tip_blocked_post">由于你的屏蔽设置，第 %d 楼已被屏蔽</string>
     <string name="tip_blocked_sub_post">由于你的屏蔽设置，该回复已被屏蔽</string>

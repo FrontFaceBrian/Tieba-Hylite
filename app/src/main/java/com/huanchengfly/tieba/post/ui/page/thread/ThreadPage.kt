@@ -198,6 +198,9 @@ import kotlinx.serialization.Serializable
 import kotlin.concurrent.thread
 import kotlin.math.max
 import androidx.compose.foundation.shape.CircleShape
+import kotlinx.coroutines.flow.first
+import kotlinx.collections.immutable.toImmutableList
+import com.huanchengfly.tieba.post.api.models.protos.getContentText
 
 private fun getDescText(
     time: Long?,
@@ -1133,6 +1136,8 @@ fun ThreadPage(
             postHolder = item,
             contentRenders = contentRenders,
             subPosts = subPosts,
+            threadId = threadId,
+            forumId = curForumId ?: 0L,
             threadAuthorId = author?.get { id } ?: 0L,
             blocked = blocked,
             canDelete = { it.author_id == user.get { id } },
@@ -2063,6 +2068,8 @@ fun PostCard(
     postHolder: ImmutableHolder<Post>,
     contentRenders: ImmutableList<PbContentRender>,
     subPosts: ImmutableList<SubPostItemData> = persistentListOf(),
+    threadId: Long = 0L,
+    forumId: Long = 0L,
     threadAuthorId: Long = 0L,
     blocked: Boolean = false,
     canDelete: (Post) -> Boolean = { false },
@@ -2270,6 +2277,11 @@ fun PostCard(
 
                     if (showSubPosts && post.sub_post_number > 0 && subPosts.isNotEmpty() && !immersiveMode) {
                         var subPostsCollapsed by remember(post.id) { mutableStateOf(false) }
+                        var expandedSubPosts by remember(post.id) {
+                            mutableStateOf<ImmutableList<SubPostItemData>?>(null)
+                        }
+                        var loadingAllSubPosts by remember(post.id) { mutableStateOf(false) }
+                        val shownSubPosts = expandedSubPosts ?: subPosts
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2325,7 +2337,7 @@ fun PostCard(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                            subPosts.fastForEach { item ->
+                            shownSubPosts.fastForEach { item ->
                                 BlockableContent(
                                     blocked = item.blocked,
                                     blockedTip = {
@@ -2356,19 +2368,74 @@ fun PostCard(
                                 }
                             }
 
-                            if (post.sub_post_number > subPosts.size) {
+                            if (expandedSubPosts != null) {
                                 Text(
-                                    text = stringResource(
-                                        id = R.string.open_all_sub_posts,
-                                        post.sub_post_number
-                                    ),
+                                    text = stringResource(id = R.string.sub_posts_collapse),
                                     style = MaterialTheme.typography.caption,
                                     fontSize = 13.sp,
                                     color = ExtendedTheme.colors.accent,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(top = 2.dp)
-                                        .debounceClickable(onClick = { onOpenSubPosts(0) })
+                                        .debounceClickable(onClick = { expandedSubPosts = null })
+                                        .padding(horizontal = 4.dp)
+                                )
+                            } else if (post.sub_post_number > subPosts.size) {
+                                Text(
+                                    text = if (loadingAllSubPosts) {
+                                        stringResource(id = R.string.sub_posts_loading)
+                                    } else {
+                                        stringResource(
+                                            id = R.string.open_all_sub_posts,
+                                            post.sub_post_number
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.caption,
+                                    fontSize = 13.sp,
+                                    color = ExtendedTheme.colors.accent,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 2.dp)
+                                        .debounceClickable(onClick = {
+                                            if (loadingAllSubPosts) {
+                                                // already loading
+                                            } else if (threadId != 0L) {
+                                                loadingAllSubPosts = true
+                                                coroutineScope.launch {
+                                                    try {
+                                                        val all = mutableListOf<SubPostItemData>()
+                                                        var page = 1
+                                                        var totalPage = 1
+                                                        while (page <= totalPage && page <= 30) {
+                                                            val response = TiebaApi.getInstance()
+                                                                .pbFloorFlow(threadId, post.id, forumId, page, 0L)
+                                                                .first()
+                                                            val data = response.data_
+                                                            totalPage = data?.page?.total_page ?: 1
+                                                            data?.subpost_list.orEmpty().forEach { sub ->
+                                                                all += SubPostItemData(
+                                                                    sub.wrapImmutable(),
+                                                                    sub.getContentText(threadAuthorId)
+                                                                )
+                                                            }
+                                                            page++
+                                                        }
+                                                        if (all.isNotEmpty()) {
+                                                            expandedSubPosts = all.toImmutableList()
+                                                            subPostsCollapsed = false
+                                                        } else {
+                                                            onOpenSubPosts(0)
+                                                        }
+                                                    } catch (e: Exception) {
+                                                        onOpenSubPosts(0)
+                                                    } finally {
+                                                        loadingAllSubPosts = false
+                                                    }
+                                                }
+                                            } else {
+                                                onOpenSubPosts(0)
+                                            }
+                                        })
                                         .padding(horizontal = 4.dp)
                                 )
                             }
