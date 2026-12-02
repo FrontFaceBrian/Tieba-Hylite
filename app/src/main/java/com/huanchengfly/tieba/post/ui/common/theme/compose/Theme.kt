@@ -17,7 +17,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.platform.LocalContext
-import top.yukonga.miuix.kmp.theme.Colors
+import top.yukonga.miuix.kmp.theme.Colors as MiuixColors
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -503,7 +503,7 @@ fun TiebaLiteTheme(
  * - Any ExtendedColors value left [Color.Unspecified] falls back to the
  *   corresponding Miuix default.
  */
-fun miuixColorsFromExtended(extendedColors: ExtendedColors): Colors {
+fun miuixColorsFromExtended(extendedColors: ExtendedColors): MiuixColors {
     val defaults = if (extendedColors.isNightMode) darkColorScheme() else lightColorScheme()
     fun Color.orDefault(default: Color): Color = if (isSpecified) this else default
     return if (extendedColors.isNightMode) {
