@@ -66,6 +66,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -311,6 +312,10 @@ private fun UserPostList(
             }
         ) { itemData ->
             Container(fluid = fluid) {
+                MiuixCard(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    insideMargin = PaddingValues(0.dp)
+                ) {
                 UserPostItem(
                     post = itemData,
                     onClick = onClickItem,
@@ -320,6 +325,7 @@ private fun UserPostList(
                     onClickForum = onClickForum,
                     onClickOriginThread = onClickOriginThread,
                 )
+                }
             }
         }
     }

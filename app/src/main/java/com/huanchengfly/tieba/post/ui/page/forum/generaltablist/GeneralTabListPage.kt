@@ -64,6 +64,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import androidx.compose.foundation.layout.PaddingValues
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -337,18 +339,21 @@ private fun ThreadList(
                 ) {
                     if (item.isTop == 1) {
                         val title = item.title.takeUnless { it.isBlank() } ?: item.abstractText
-                        TopThreadItem(
-                            title = title,
-                            onClick = { onItemClicked(item) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    } else {
-                        if (index > 0) {
-                            if (items[index - 1].thread.get { isTop } == 1) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                            }
-                            VerticalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                        MiuixCard(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            insideMargin = PaddingValues(0.dp)
+                        ) {
+                            TopThreadItem(
+                                title = title,
+                                onClick = { onItemClicked(item) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
+                    } else {
+                        MiuixCard(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            insideMargin = PaddingValues(0.dp)
+                        ) {
                         FeedCard(
                             item = holder,
                             onClick = onItemClicked,
@@ -356,6 +361,7 @@ private fun ThreadList(
                             onAgree = onAgree,
                             onClickUser = onUserClicked,
                         )
+                        }
                     }
                 }
             }

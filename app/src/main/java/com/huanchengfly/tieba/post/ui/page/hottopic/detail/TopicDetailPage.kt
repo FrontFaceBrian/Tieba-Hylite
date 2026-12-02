@@ -82,6 +82,8 @@ import kotlinx.coroutines.delay
 import kotlin.math.absoluteValue
 import kotlin.math.max
 import kotlin.math.min
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import androidx.compose.foundation.layout.PaddingValues
 
 
 @OptIn(ExperimentalMaterialApi::class)
@@ -312,7 +314,10 @@ fun TopicDetailPage(
                                         key = { _, item -> "${item.feedId}" },
                                     ) { index, item ->
                                         Container {
-                                            Column {
+                                            MiuixCard(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                                insideMargin = PaddingValues(0.dp)
+                                            ) {
                                                 FeedCard(
                                                     item = wrapImmutable(item),
                                                     onClick = {
@@ -352,12 +357,6 @@ fun TopicDetailPage(
                                                         )
                                                     },
                                                 )
-                                                if (index < relateThread.size - 1) {
-                                                    VerticalDivider(
-                                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                                        thickness = 2.dp
-                                                    )
-                                                }
                                             }
                                         }
                                     }
