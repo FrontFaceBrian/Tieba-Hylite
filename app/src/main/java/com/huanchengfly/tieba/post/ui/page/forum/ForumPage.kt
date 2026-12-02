@@ -124,6 +124,13 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ScrollableTabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TabClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
+import top.yukonga.miuix.kmp.basic.Button as MiuixButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.FloatingActionButton as MiuixFloatingActionButton
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar as MiuixSmallTopAppBar
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.picker.ListSinglePicker
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
@@ -219,9 +226,10 @@ private fun ForumHeader(
     modifier: Modifier = Modifier,
 ) {
     val (forum) = forumInfoImmutableHolder
-    Column(
+    // HyperOS 4 shell (phase 8): the forum header becomes a Miuix card.
+    MiuixCard(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        insideMargin = PaddingValues(16.dp)
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -289,16 +297,13 @@ private fun ForumHeader(
             val btnEnabled =
                 (forum.is_like != 1) || (forum.sign_in_info?.user_info?.is_sign_in != 1)
             if (LocalAccount.current != null) {
-                Button(
+                // Phase 8: Miuix primary pill button (follow / sign-in).
+                MiuixButton(
                     onClick = onBtnClick,
-                    elevation = null,
-                    shape = RoundedCornerShape(100),
-                    colors = ButtonDefaults.buttonColors(
-                        backgroundColor = ExtendedTheme.colors.primary,
-                        contentColor = ExtendedTheme.colors.onAccent
-                    ),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
-                    enabled = btnEnabled
+                    enabled = btnEnabled,
+                    cornerRadius = 100.dp,
+                    colors = MiuixButtonDefaults.buttonColorsPrimary(),
+                    insideMargin = PaddingValues(horizontal = 18.dp, vertical = 6.dp)
                 ) {
                     val text = when {
                         forum.is_like != 1 -> stringResource(id = R.string.button_follow)
@@ -662,7 +667,7 @@ fun ForumPage(
                 },
                 floatingActionButton = {
                     if (context.appPreferences.forumFabFunction != "hide" || (context.appPreferences.hideReply == true && context.appPreferences.forumFabFunction == "post")) {
-                        FloatingActionButton(
+                        MiuixFloatingActionButton(
                             onClick = {
                                 when (context.appPreferences.forumFabFunction) {
                                     "refresh" -> {
@@ -712,8 +717,8 @@ fun ForumPage(
                                     }
                                 }
                             },
-                            backgroundColor = ExtendedTheme.colors.windowBackground,
-                            contentColor = ExtendedTheme.colors.primary,
+                            // Phase 8: Miuix FAB, primary container.
+                            containerColor = MiuixTheme.colorScheme.primary,
                             modifier = Modifier.navigationBarsPadding()
                         ) {
                             Icon(
@@ -722,7 +727,8 @@ fun ForumPage(
                                     "back_to_top" -> Icons.Rounded.VerticalAlignTop
                                     else -> Icons.Rounded.Add
                                 },
-                                contentDescription = null
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.onPrimary
                             )
                         }
                     }
@@ -1140,14 +1146,13 @@ private fun ForumToolbar(
     forumId: Long? = null,
 ) {
     val navigator = LocalNavigator.current
-    Toolbar(
-        title = {
-            if (showTitle) Text(
-                text = stringResource(
-                    id = R.string.title_forum,
-                    forumName
-                )
-            )
+    // HyperOS 4 shell (phase 8): Miuix small top bar; the title appears
+    // once the header card has scrolled away (showTitle), as before.
+    MiuixSmallTopAppBar(
+        title = if (showTitle) {
+            stringResource(id = R.string.title_forum, forumName)
+        } else {
+            ""
         },
         navigationIcon = {
             BackNavigationIcon(onBackPressed = {
@@ -1158,7 +1163,7 @@ private fun ForumToolbar(
         actions = {
             if (forumId != null) {
                 var lastClickTime by remember { mutableLongStateOf(0L) }
-                IconButton(
+                MiuixIconButton(
                     onClick = {
                         val currentTime = System.currentTimeMillis()
                         val delayMillis = 500L
