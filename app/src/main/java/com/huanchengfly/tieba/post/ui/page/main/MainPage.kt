@@ -11,7 +11,15 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
@@ -32,6 +40,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import com.huanchengfly.tieba.post.LocalDevicePosture
@@ -317,16 +326,37 @@ fun MainPage(
                     exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
                     modifier = Modifier.align(Alignment.BottomCenter)
                 ) {
-                    BottomNavigation(
-                        currentPosition = pagerState.currentPage,
-                        onChangePosition = {
-                            coroutineScope.launch { pagerState.animateScrollToPage(it) }
-                        },
-                        onReselected = onReselected,
-                        navigationItems = navigationItems,
-                        themeColors = themeColors,
-                        backdrop = backdrop,
-                    )
+                    // Phase 10: bar + standalone glass search circle, the
+                    // layout from the user's reference screenshot. The
+                    // insets/margins that used to live inside
+                    // BottomNavigation are applied here on the Row.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(
+                                WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
+                            )
+                            .padding(start = 24.dp, end = 24.dp, bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            BottomNavigation(
+                                currentPosition = pagerState.currentPage,
+                                onChangePosition = {
+                                    coroutineScope.launch { pagerState.animateScrollToPage(it) }
+                                },
+                                onReselected = onReselected,
+                                navigationItems = navigationItems,
+                                themeColors = themeColors,
+                                backdrop = backdrop,
+                            )
+                        }
+                        FloatingSearchButton(
+                            backdrop = backdrop,
+                            onClick = { navigator.navigate(SearchPageDestination) },
+                        )
+                    }
                 }
             }
         }

@@ -535,9 +535,10 @@ fun HomePage(
                 .padding(contentPaddings)
         ) {
             Column {
-                SearchBox(modifier = Modifier.padding(bottom = 4.dp)) {
-                    navigator.navigate(SearchPageDestination)
-                }
+                // Phase 10: the in-page search entry is gone — search now
+                // lives in the floating glass button beside the bottom
+                // bar (see MainPage). The SearchBox composable below is
+                // kept unused for now, like SearchTopBar in SearchPage.
                 StateScreen(
                     isEmpty = showEmptyState,
                     isError = isError,

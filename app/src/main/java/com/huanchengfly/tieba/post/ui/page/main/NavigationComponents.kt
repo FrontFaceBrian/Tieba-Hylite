@@ -4,7 +4,9 @@ import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.NavigationRail
@@ -428,11 +431,10 @@ fun BottomNavigation(
     val haptic = LocalHapticFeedback.current
     val barShape = RoundedCornerShape(50.dp)
 
+    // Phase 10: the outer insets/margins moved to MainPage, which now
+    // lays this bar out in a Row beside the floating search button.
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-            .padding(start = 36.dp, end = 36.dp, bottom = 10.dp)
+        modifier = Modifier.fillMaxWidth()
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -559,3 +561,65 @@ data class NavigationItem @OptIn(ExperimentalAnimationGraphicsApi::class) constr
     val onClick: (() -> Unit)? = null,
     val content: @Composable () -> Unit = {},
 )
+
+@Composable
+fun FloatingSearchButton(
+    onClick: () -> Unit,
+    backdrop: Backdrop? = null,
+    modifier: Modifier = Modifier,
+) {
+    // HyperOS 4 shell (phase 10): a standalone frosted-glass search
+    // circle floating beside the bottom bar, modelled on the reference
+    // layout the user sent (bar + separate round search button). Same
+    // glass recipe and press physics as the bar itself.
+    val surfaceColor = MiuixTheme.colorScheme.surfaceContainer
+    val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.85f else 1f,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = 600f),
+        label = "floatingSearchButtonScale",
+    )
+    Box(
+        modifier = modifier
+            .size(64.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .shadow(elevation = 8.dp, shape = CircleShape)
+            .then(
+                if (backdrop != null) {
+                    Modifier.drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { CircleShape },
+                        effects = {
+                            vibrancy()
+                            blur(blurRadiusPx)
+                        },
+                        onDrawSurface = { drawRect(surfaceColor.copy(alpha = 0.45f)) },
+                    )
+                } else {
+                    Modifier.background(surfaceColor.copy(alpha = 0.92f), CircleShape)
+                }
+            )
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onClick()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Search,
+            contentDescription = stringResource(id = R.string.title_search),
+            tint = MiuixTheme.colorScheme.onSurface,
+            modifier = Modifier.size(28.dp),
+        )
+    }
+}
