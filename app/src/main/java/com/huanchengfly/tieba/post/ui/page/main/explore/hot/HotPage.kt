@@ -58,6 +58,8 @@ import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestinati
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
+import androidx.compose.foundation.layout.PaddingValues
+import com.huanchengfly.tieba.post.ui.page.main.FloatingBarClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
@@ -115,6 +117,7 @@ fun HotPage(
         MyLazyColumn(
             modifier = Modifier
                 .fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = FloatingBarClearance),
         ) {
             if (topicList.isNotEmpty()) {
                 item(key = "TopicHeader") {

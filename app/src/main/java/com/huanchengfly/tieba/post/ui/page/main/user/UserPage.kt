@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
 import androidx.compose.material.Scaffold
+import com.huanchengfly.tieba.post.ui.page.main.FloatingBarClearance
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
@@ -290,6 +291,7 @@ fun UserPage(
                 modifier = Modifier
                     .verticalScroll(state = rememberScrollState())
                     .fillMaxSize()
+                    .padding(bottom = FloatingBarClearance)
             ) {
                 if (account != null) {
                     InfoCard(

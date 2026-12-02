@@ -19,6 +19,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -273,32 +275,40 @@ fun MainPage(
             navigationType = navigationType,
             navigationContentPosition = navigationContentPosition
         ) {
-            MyScaffold(
-                backgroundColor = Color.Transparent,
-                modifier = Modifier.fillMaxSize(),
-                bottomBar = {
-                    AnimatedVisibility(visible = navigationType == MainNavigationType.BOTTOM_NAVIGATION) {
-                        BottomNavigation(
-                            currentPosition = pagerState.currentPage,
-                            onChangePosition = {
-                                coroutineScope.launch { pagerState.scrollToPage(it) }
-                            },
-                            onReselected = onReselected,
-                            navigationItems = navigationItems,
-                            themeColors = themeColors,
-                        )
+            // HyperOS 4 shell (phase 3): true floating bottom bar. The bar is
+            // an overlay on top of the pager instead of a scaffold slot, so
+            // tab content extends to the real screen bottom and scrolls
+            // under the capsule; each tab's list adds FloatingBarClearance
+            // as bottom content padding so its last item can scroll clear.
+            Box(modifier = Modifier.fillMaxSize()) {
+                MyScaffold(
+                    backgroundColor = Color.Transparent,
+                    modifier = Modifier.fillMaxSize(),
+                ) { paddingValues ->
+                    LazyLoadHorizontalPager(
+                        contentPadding = PaddingValues(top = paddingValues.calculateTopPadding()),
+                        state = pagerState,
+                        key = { navigationItems[it].id },
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.Top,
+                        userScrollEnabled = false
+                    ) {
+                        navigationItems[it].content()
                     }
                 }
-            ) { paddingValues ->
-                LazyLoadHorizontalPager(
-                    contentPadding = paddingValues,
-                    state = pagerState,
-                    key = { navigationItems[it].id },
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.Top,
-                    userScrollEnabled = false
+                AnimatedVisibility(
+                    visible = navigationType == MainNavigationType.BOTTOM_NAVIGATION,
+                    modifier = Modifier.align(Alignment.BottomCenter)
                 ) {
-                    navigationItems[it].content()
+                    BottomNavigation(
+                        currentPosition = pagerState.currentPage,
+                        onChangePosition = {
+                            coroutineScope.launch { pagerState.scrollToPage(it) }
+                        },
+                        onReselected = onReselected,
+                        navigationItems = navigationItems,
+                        themeColors = themeColors,
+                    )
                 }
             }
         }

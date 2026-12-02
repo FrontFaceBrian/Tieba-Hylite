@@ -1429,6 +1429,7 @@ fun ThreadPage(
                 scrimColor = Color.Transparent,
                 modifier = Modifier.fillMaxSize()
             ) {
+            Box(modifier = Modifier.fillMaxSize()) {
             MyScaffold(
                 scaffoldState = scaffoldState,
                 topBar = {
@@ -1443,48 +1444,6 @@ fun ThreadPage(
                                 )
                             )
                         }
-                    )
-                },
-                bottomBar = {
-                    BottomBar(
-                        user = user,
-                        onClickReply = {
-                            navigator.navigate(
-                                ReplyPageDestination(
-                                    forumId = curForumId ?: 0,
-                                    forumName = forum?.get { name }.orEmpty(),
-                                    threadId = threadId,
-                                )
-                            )
-                        },
-                        onAgree = {
-                            val firstPostId =
-                                thread?.get { firstPostId }.takeIf { it != 0L }
-                                    ?: firstPost?.get { id }
-                                    ?: 0L
-                            if (firstPostId != 0L) viewModel.send(
-                                ThreadUiIntent.AgreeThread(
-                                    threadId,
-                                    firstPostId,
-                                    !hasThreadAgreed
-                                )
-                            )
-                        },
-                        onClickMore = {
-                            if (bottomSheetState.isVisible) {
-                                closeBottomSheet()
-                            } else {
-                                openBottomSheet()
-                            }
-                        },
-                        hasAgreed = hasThreadAgreed,
-                        agreeNum = threadAgreeNum,
-                        modifier = Modifier
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {}
-                            )
                     )
                 },
             ) { paddingValues ->
@@ -1859,6 +1818,9 @@ fun ThreadPage(
                                 if (curSortType != ThreadSortType.SORT_TYPE_DESC) {
                                     latestPosts(false)
                                 }
+                                item(key = "FloatingBarSpacer") {
+                                    Spacer(modifier = Modifier.height(120.dp))
+                                }
                             }
                         }
 
@@ -1871,6 +1833,51 @@ fun ThreadPage(
                         )
                     }
                 }
+                Box(
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                ) {
+                BottomBar(
+                    user = user,
+                    onClickReply = {
+                        navigator.navigate(
+                            ReplyPageDestination(
+                                forumId = curForumId ?: 0,
+                                forumName = forum?.get { name }.orEmpty(),
+                                threadId = threadId,
+                            )
+                        )
+                    },
+                    onAgree = {
+                        val firstPostId =
+                            thread?.get { firstPostId }.takeIf { it != 0L }
+                                ?: firstPost?.get { id }
+                                ?: 0L
+                        if (firstPostId != 0L) viewModel.send(
+                            ThreadUiIntent.AgreeThread(
+                                threadId,
+                                firstPostId,
+                                !hasThreadAgreed
+                            )
+                        )
+                    },
+                    onClickMore = {
+                        if (bottomSheetState.isVisible) {
+                            closeBottomSheet()
+                        } else {
+                            openBottomSheet()
+                        }
+                    },
+                    hasAgreed = hasThreadAgreed,
+                    agreeNum = threadAgreeNum,
+                    modifier = Modifier
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
+                )
+                }
+            }
             }
         }
     }

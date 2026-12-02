@@ -45,6 +45,7 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
@@ -372,6 +373,14 @@ fun BottomNavigationDivider(
 
 @OptIn(ExperimentalAnimationGraphicsApi::class)
 @Composable
+/**
+ * Bottom clearance for scrollable content under the floating capsule bars
+ * (HyperOS 4 shell, phase 3): the bars are overlays, so lists extend to the
+ * real screen bottom and use this as bottom content padding to let their
+ * last item scroll clear of the capsule.
+ */
+val FloatingBarClearance: Dp = 104.dp
+
 fun BottomNavigation(
     currentPosition: Int,
     onChangePosition: (position: Int) -> Unit,
