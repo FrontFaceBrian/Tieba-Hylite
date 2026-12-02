@@ -201,7 +201,7 @@ import androidx.compose.foundation.shape.CircleShape
 import kotlinx.coroutines.flow.first
 import kotlinx.collections.immutable.toImmutableList
 import com.huanchengfly.tieba.post.api.models.protos.getContentText
-import androidx.compose.ui.text.TextRange
+import com.huanchengfly.tieba.post.api.models.protos.renders
 
 private fun getDescText(
     time: Long?,
@@ -2468,14 +2468,12 @@ private fun SubPostItem(
     val coroutineScope = rememberCoroutineScope()
     val menuState = rememberMenuState()
     val account = LocalAccount.current
-    val bodyText = remember(subPostContent) {
-        val userAnnotation = subPostContent
-            .getStringAnnotations("user", TextRange(0, subPostContent.length))
-            .firstOrNull()
-        if (userAnnotation != null && userAnnotation.end <= subPostContent.length) {
-            subPostContent.subSequence(userAnnotation.end)
+    val bodyText = remember(subPostList) {
+        val parts = subPostList.get { content }.renders.map { it.toAnnotationString() }
+        if (parts.isEmpty()) {
+            AnnotatedString("")
         } else {
-            subPostContent
+            parts.reduce { acc, part -> acc + part }
         }
     }
     LongClickMenu(
