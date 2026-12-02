@@ -80,6 +80,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -349,8 +350,11 @@ private fun FeedList(
                             blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread)) }) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 8.dp, horizontal = 16.dp)
                         ) {
+                            MiuixCard(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                insideMargin = PaddingValues(0.dp)
+                            ) {
                             Column {
                                 FeedCard(
                                     item = item,
@@ -373,12 +377,7 @@ private fun FeedList(
                                         )
                                     }
                                 }
-                                if (showDivider) {
-                                    VerticalDivider(
-                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                        thickness = 2.dp
-                                    )
-                                }
+                            }
                             }
                         }
                         if (isRefreshPosition) {

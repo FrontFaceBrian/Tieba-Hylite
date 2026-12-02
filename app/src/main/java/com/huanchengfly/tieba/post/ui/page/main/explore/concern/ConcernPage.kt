@@ -38,6 +38,7 @@ import com.huanchengfly.tieba.post.ui.page.main.FloatingBarClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import kotlinx.collections.immutable.persistentListOf
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -100,7 +101,10 @@ fun ConcernPage(
                 ) { index, item ->
                     Container {
                         if (item.recommendType == 1) {
-                            Column {
+                            MiuixCard(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                insideMargin = PaddingValues(0.dp)
+                            ) {
                                 FeedCard(
                                     item = wrapImmutable(item.threadList!!),
                                     onClick = {
@@ -133,12 +137,6 @@ fun ConcernPage(
                                     onClickForum = { navigator.navigate(ForumPageDestination(it.name)) },
                                     onClickUser = { navigator.navigate(UserProfilePageDestination(it.id)) },
                                 )
-                                if (index < data.size - 1) {
-                                    VerticalDivider(
-                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                        thickness = 2.dp
-                                    )
-                                }
                             }
                         } else {
                             Box {}

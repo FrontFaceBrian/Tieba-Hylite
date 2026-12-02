@@ -70,6 +70,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.items
 import com.huanchengfly.tieba.post.ui.widgets.compose.itemsIndexed
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.ramcosta.composedestinations.annotation.Destination
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 
 @OptIn(ExperimentalMaterialApi::class)
 @Destination
@@ -300,6 +301,10 @@ fun HotPage(
                         key = { _, item -> "Thread_${item.get { threadId }}" }
                     ) { index, item ->
                         Container {
+                            MiuixCard(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                insideMargin = PaddingValues(0.dp)
+                            ) {
                             FeedCard(
                                 item = item,
                                 onClick = {
@@ -357,6 +362,7 @@ fun HotPage(
                                         color = color
                                     )
                                 }
+                            }
                             }
                         }
 //                        ThreadListItem(
