@@ -170,6 +170,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TextWithMinWidth
 import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar as MiuixSmallTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalGrid
@@ -1913,44 +1914,33 @@ private fun TopBar(
     onForumClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    TitleCentredToolbar(
-        title = {
-            forum?.let {
-                if (forum.get { name }.isNotBlank()) {
-                    Row(
-                        modifier = Modifier
-                            .padding(horizontal = 48.dp)
-                            .height(IntrinsicSize.Min)
-                            .clip(RoundedCornerShape(100))
-                            .background(ExtendedTheme.colors.chip)
-                            .debounceClickable(onClick = onForumClick)
-                            .padding(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Avatar(
-                            data = forum.get { avatar },
-                            contentDescription = it.get { name },
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .aspectRatio(1f)
-                        )
-
-                        Text(
-                            text = stringResource(id = R.string.title_forum, it.get { name }),
-                            fontSize = 14.sp,
-                            color = ExtendedTheme.colors.text,
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
+    // HyperOS 4 shell (phase 12): Miuix small top bar. The old centred
+    // forum chip (avatar + name pill) becomes a left-aligned title with
+    // the forum avatar as an action — tapping the avatar still jumps
+    // to the forum page, as the chip did.
+    val forumName = forum?.get { name }.orEmpty()
+    MiuixSmallTopAppBar(
+        title = if (forumName.isNotBlank()) {
+            stringResource(id = R.string.title_forum, forumName)
+        } else {
+            ""
         },
+        modifier = modifier,
         navigationIcon = {
             BackNavigationIcon(onBack)
         },
-        modifier = modifier
+        actions = {
+            forum?.let {
+                if (forumName.isNotBlank()) {
+                    Avatar(
+                        data = it.get { avatar },
+                        contentDescription = forumName,
+                        size = Sizes.Small,
+                        modifier = Modifier.debounceClickable(onClick = onForumClick)
+                    )
+                }
+            }
+        },
     )
 }
 
