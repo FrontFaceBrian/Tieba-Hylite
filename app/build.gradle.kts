@@ -60,7 +60,9 @@ android {
     compileSdk = 37
     defaultConfig {
         applicationId = "com.huanchengfly.tieba.post"
-        minSdk = 23
+        // Raised 23 -> 24 (user-approved 2026-12-02): the whole Miuix 0.9.5-rc02
+        // dependency tree declares minSdk 24; per-library overrides were whack-a-mole.
+        minSdk = 24
         //noinspection OldTargetApi
         targetSdk = 36
         versionCode = applicationVersionCode
