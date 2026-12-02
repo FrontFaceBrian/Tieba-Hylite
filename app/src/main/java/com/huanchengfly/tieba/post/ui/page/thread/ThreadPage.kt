@@ -83,6 +83,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.vibrancy
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -1429,8 +1436,17 @@ fun ThreadPage(
                 scrimColor = Color.Transparent,
                 modifier = Modifier.fillMaxSize()
             ) {
+            // Phase 5: record the thread content as a backdrop so the reply
+            // capsule can render real frosted glass over it (Kyant
+            // Backdrop). Seeded with the theme background so unpainted
+            // regions never sample transparent pixels.
+            val threadBackdrop = rememberLayerBackdrop {
+                drawRect(ExtendedTheme.colors.background)
+                drawContent()
+            }
             Box(modifier = Modifier.fillMaxSize()) {
             MyScaffold(
+                modifier = Modifier.layerBackdrop(threadBackdrop),
                 scaffoldState = scaffoldState,
                 topBar = {
                     TopBar(
@@ -1869,6 +1885,7 @@ fun ThreadPage(
                     },
                     hasAgreed = hasThreadAgreed,
                     agreeNum = threadAgreeNum,
+                    backdrop = threadBackdrop,
                     modifier = Modifier
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -1940,17 +1957,38 @@ private fun BottomBar(
     modifier: Modifier = Modifier,
     hasAgreed: Boolean = false,
     agreeNum: Long = 0,
+    backdrop: Backdrop? = null,
 ) {
     // HyperOS 4 shell (phase 2): floating capsule bottom bar — inset from
     // the screen edges, fully rounded, near-opaque surface. The
     // navigation-bar lift spacer below stays outside the capsule.
+    // Phase 5: with a backdrop, the capsule surface becomes real frosted
+    // glass (Kyant Backdrop: platform RenderEffect blur + vibrancy, no
+    // lens/refraction); the tint keeps it readable and, where the
+    // effects no-op (Android < 12), keeps it from going fully clear.
+    val capsuleColor = ExtendedTheme.colors.threadBottomBar
+    val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
     Column(
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(24.dp))
-                .background(ExtendedTheme.colors.threadBottomBar.copy(alpha = 0.96f))
+                .then(
+                    if (backdrop != null) {
+                        Modifier.drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { RoundedCornerShape(24.dp) },
+                            effects = {
+                                vibrancy()
+                                blur(blurRadiusPx)
+                            },
+                            onDrawSurface = { drawRect(capsuleColor.copy(alpha = 0.55f)) },
+                        )
+                    } else {
+                        Modifier.background(capsuleColor.copy(alpha = 0.96f))
+                    }
+                )
                 .height(IntrinsicSize.Min)
                 .then(modifier)
                 .padding(horizontal = 12.dp),

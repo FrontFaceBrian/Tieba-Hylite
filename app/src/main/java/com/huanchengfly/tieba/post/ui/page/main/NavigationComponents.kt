@@ -63,6 +63,12 @@ import kotlinx.collections.immutable.ImmutableList
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalDensity
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.vibrancy
 
 enum class LayoutType {
     HEADER, CONTENT
@@ -388,7 +394,8 @@ fun BottomNavigation(
     onChangePosition: (position: Int) -> Unit,
     onReselected: (position: Int) -> Unit,
     navigationItems: ImmutableList<NavigationItem>,
-    themeColors: ExtendedColors = ExtendedTheme.colors
+    themeColors: ExtendedColors = ExtendedTheme.colors,
+    backdrop: Backdrop? = null
 ) {
     // HyperOS 4 shell (phase 4): native Miuix items, like KernelSU's
     // manager. Phase 1 hand-composed the items to keep the app's animated
@@ -400,8 +407,34 @@ fun BottomNavigation(
     // bar surface is Miuix's surfaceContainer (mapped from the theme's
     // card color, visibly elevated above the background) at 92% alpha so
     // content scrolling underneath still shows through.
+    //
+    // Phase 5: when a backdrop is provided, the bar surface becomes real
+    // frosted glass (Kyant Backdrop: platform RenderEffect blur +
+    // vibrancy, no lens/refraction — those need custom RuntimeShaders).
+    // FloatingNavigationBar applies the caller's modifier inside its
+    // chain exactly at the capsule's bounds (after its own background,
+    // before the item padding), so drawBackdrop paints the glass at
+    // precisely the capsule area; the bar's own color goes transparent
+    // and its drop shadow stays. The tint keeps text readable and, on
+    // Android < 12 where the effects no-op, keeps the bar from going
+    // fully clear.
+    val surfaceColor = MiuixTheme.colorScheme.surfaceContainer
+    val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
     FloatingNavigationBar(
-        color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
+        color = if (backdrop != null) Color.Transparent else surfaceColor.copy(alpha = 0.92f),
+        modifier = if (backdrop != null) {
+            Modifier.drawBackdrop(
+                backdrop = backdrop,
+                shape = { RoundedCornerShape(50.dp) },
+                effects = {
+                    vibrancy()
+                    blur(blurRadiusPx)
+                },
+                onDrawSurface = { drawRect(surfaceColor.copy(alpha = 0.45f)) },
+            )
+        } else {
+            Modifier
+        },
     ) {
         navigationItems.fastForEachIndexed { index, navigationItem ->
             val selected = index == currentPosition

@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -280,10 +282,19 @@ fun MainPage(
             // tab content extends to the real screen bottom and scrolls
             // under the capsule; each tab's list adds FloatingBarClearance
             // as bottom content padding so its last item can scroll clear.
+            // Phase 5: the pager layer is recorded as a backdrop so the bar
+            // can render real frosted glass over it (Kyant Backdrop). The
+            // layer is seeded with the theme background so regions the
+            // pager does not paint never sample transparent pixels.
+            val pageBackground = themeColors.background
+            val backdrop = rememberLayerBackdrop {
+                drawRect(pageBackground)
+                drawContent()
+            }
             Box(modifier = Modifier.fillMaxSize()) {
                 MyScaffold(
                     backgroundColor = Color.Transparent,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().layerBackdrop(backdrop),
                 ) { paddingValues ->
                     LazyLoadHorizontalPager(
                         contentPadding = PaddingValues(top = paddingValues.calculateTopPadding()),
@@ -308,6 +319,7 @@ fun MainPage(
                         onReselected = onReselected,
                         navigationItems = navigationItems,
                         themeColors = themeColors,
+                        backdrop = backdrop,
                     )
                 }
             }
