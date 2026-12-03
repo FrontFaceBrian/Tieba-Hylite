@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -569,6 +570,21 @@ fun ForumPage(
         }
     }
 
+    // Phase 41.6: the visuals no longer read the raw scroll-driven
+    // heightOffset — it can jump in steps. They read this Animatable,
+    // which springs toward the target, so the header fade and the
+    // tab strip always glide continuously (the same pattern the
+    // Backdrop catalog demos use). Logic gates keep the raw value.
+    val collapseAnim = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { heightOffset }.collect { target ->
+            collapseAnim.animateTo(
+                target,
+                spring(dampingRatio = 1f, stiffness = 300f)
+            )
+        }
+    }
+
     val isListAtTop by remember {
         derivedStateOf {
             currentListState.firstVisibleItemIndex == 0 && currentListState.firstVisibleItemScrollOffset == 0
@@ -865,7 +881,7 @@ fun ForumPage(
                             // a name capsule in the top row fades in instead.
                             val fadeP = {
                                 if (headerHeight > 0f) {
-                                    (-heightOffset / headerHeight)
+                                    (-collapseAnim.value / headerHeight)
                                         .coerceIn(0f, 1f)
                                 } else {
                                     0f
@@ -881,19 +897,21 @@ fun ForumPage(
                                             y = with(density) {
                                                 forumTopClearance.toPx()
                                             }.roundToInt() +
-                                                heightOffset.roundToInt()
+                                                collapseAnim.value.roundToInt()
                                         )
                                     }
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp)
+                                    .graphicsLayer {
+                                        alpha = (1f - fadeP())
+                                            .coerceIn(0f, 1f)
+                                    }
                                     .shadow(
                                         10.dp,
                                         RoundedCornerShape(24.dp),
                                         clip = false
                                     )
                                     .graphicsLayer {
-                                        alpha = (1f - fadeP() / 0.7f)
-                                            .coerceIn(0f, 1f)
                                         clip = true
                                         shape = RoundedCornerShape(24.dp)
                                     }
@@ -968,7 +986,8 @@ fun ForumPage(
                     val forumBlurPx = with(forumDensity) { 20.dp.toPx() }
                     val forumGlassTint = glassTintColor(0.65f)
                     val collapseProgress = if (headerHeight > 0f) {
-                        (-heightOffset / headerHeight).coerceIn(0f, 1f)
+                        (-collapseAnim.value / headerHeight)
+                            .coerceIn(0f, 1f)
                     } else {
                         0f
                     }
@@ -1166,7 +1185,7 @@ fun ForumPage(
                                     x = 0,
                                     y = with(forumDensity) {
                                         (forumTopClearance +
-                                            (headerHeight + heightOffset).toDp() +
+                                            (headerHeight + collapseAnim.value).toDp() +
                                             8.dp).toPx().roundToInt()
                                     },
                                 )
