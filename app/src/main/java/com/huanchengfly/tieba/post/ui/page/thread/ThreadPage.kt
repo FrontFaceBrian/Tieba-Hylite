@@ -383,8 +383,8 @@ private fun ToggleButton(
     icon: @Composable (() -> Unit)? = null,
     backgroundColor: Color = ExtendedTheme.colors.chip,
     contentColor: Color = ExtendedTheme.colors.text,
-    selectedBackgroundColor: Color = ExtendedTheme.colors.invertChipBackground,
-    selectedContentColor: Color = ExtendedTheme.colors.invertChipContent,
+    selectedBackgroundColor: Color = ExtendedTheme.colors.primary,
+    selectedContentColor: Color = ExtendedTheme.colors.onPrimary,
 ) {
     val animatedColor by animateColorAsState(
         if (checked) selectedContentColor else contentColor,
@@ -399,11 +399,14 @@ private fun ToggleButton(
         onClick = onClick,
         modifier = modifier,
         enabled = true,
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(20.dp),
         color = animatedBackgroundColor,
         contentColor = animatedColor,
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -1337,7 +1340,7 @@ fun ThreadPage(
             // peek out under the capsule.
             ModalBottomSheetLayout(
                 sheetState = bottomSheetState,
-                sheetShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+                sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                 sheetBackgroundColor = ExtendedTheme.colors.windowBackground,
                 sheetContent = {
                 ThreadMenu(
@@ -1630,7 +1633,11 @@ fun ThreadPage(
                                         Row(
                                             modifier = Modifier
                                                 .background(MaterialTheme.colors.background)
-                                                .padding(8.dp),
+                                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                                .shadow(6.dp, RoundedCornerShape(20.dp))
+                                                .clip(RoundedCornerShape(20.dp))
+                                                .background(ExtendedTheme.colors.card)
+                                                .padding(horizontal = 6.dp, vertical = 5.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
 //                                            Text(
@@ -1646,12 +1653,12 @@ fun ThreadPage(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 modifier = Modifier.height(IntrinsicSize.Min)
                                             ) {
-                                                Text(
-                                                    text = stringResource(
-                                                        R.string.title_thread_header,
-                                                        "${thread?.get { replyNum - 1 } ?: 0}"),
+                                                Box(
                                                     modifier = Modifier
-                                                        .padding(horizontal = 8.dp)
+                                                        .clip(RoundedCornerShape(50))
+                                                        .background(
+                                                            if (!isSeeLz) ExtendedTheme.colors.primary else Color.Transparent
+                                                        )
                                                         .debounceClickable(
                                                             interactionSource = remember { MutableInteractionSource() },
                                                             indication = null,
@@ -1667,16 +1674,24 @@ fun ThreadPage(
                                                                         )
                                                                     )
                                                                 }
-                                                            }),
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (!isSeeLz) FontWeight.SemiBold else FontWeight.Normal,
-                                                    color = if (!isSeeLz) ExtendedTheme.colors.text else ExtendedTheme.colors.textSecondary,
-                                                )
-                                                HorizontalDivider()
-                                                Text(
-                                                    text = stringResource(R.string.title_see_lz),
+                                                            })
+                                                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(
+                                                            R.string.title_thread_header,
+                                                            "${thread?.get { replyNum - 1 } ?: 0}"),
+                                                        fontSize = 13.sp,
+                                                        fontWeight = if (!isSeeLz) FontWeight.SemiBold else FontWeight.Normal,
+                                                        color = if (!isSeeLz) ExtendedTheme.colors.onPrimary else ExtendedTheme.colors.textSecondary,
+                                                    )
+                                                }
+                                                Box(
                                                     modifier = Modifier
-                                                        .padding(horizontal = 8.dp)
+                                                        .clip(RoundedCornerShape(50))
+                                                        .background(
+                                                            if (isSeeLz) ExtendedTheme.colors.primary else Color.Transparent
+                                                        )
                                                         .debounceClickable(
                                                             interactionSource = remember { MutableInteractionSource() },
                                                             enabled = !isSeeLz,
@@ -1693,21 +1708,28 @@ fun ThreadPage(
                                                                             )
                                                                         )
                                                                     }
-                                                                }),
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (isSeeLz) FontWeight.SemiBold else FontWeight.Normal,
-                                                    color = if (isSeeLz) ExtendedTheme.colors.text else ExtendedTheme.colors.textSecondary,
-                                                )
+                                                                })
+                                                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(R.string.title_see_lz),
+                                                        fontSize = 13.sp,
+                                                        fontWeight = if (isSeeLz) FontWeight.SemiBold else FontWeight.Normal,
+                                                        color = if (isSeeLz) ExtendedTheme.colors.onPrimary else ExtendedTheme.colors.textSecondary,
+                                                    )
+                                                }
                                             }
                                             Spacer(modifier = Modifier.weight(1f))
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 modifier = Modifier.height(IntrinsicSize.Min)
                                             ) {
-                                                Text(
-                                                    text = stringResource(R.string.title_asc),
+                                                Box(
                                                     modifier = Modifier
-                                                        .padding(horizontal = 8.dp)
+                                                        .clip(RoundedCornerShape(50))
+                                                        .background(
+                                                            if (curSortType == 0) ExtendedTheme.colors.primary else Color.Transparent
+                                                        )
                                                         .debounceClickable(
                                                             interactionSource = remember { MutableInteractionSource() },
                                                             enabled = (curSortType == 1),
@@ -1724,16 +1746,22 @@ fun ThreadPage(
                                                                             )
                                                                         )
                                                                     }
-                                                                }),
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (curSortType == 0) FontWeight.SemiBold else FontWeight.Normal,
-                                                    color = if (curSortType == 0) ExtendedTheme.colors.text else ExtendedTheme.colors.textSecondary,
-                                                )
-                                                HorizontalDivider()
-                                                Text(
-                                                    text = stringResource(R.string.title_desc),
+                                                                })
+                                                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(R.string.title_asc),
+                                                        fontSize = 13.sp,
+                                                        fontWeight = if (curSortType == 0) FontWeight.SemiBold else FontWeight.Normal,
+                                                        color = if (curSortType == 0) ExtendedTheme.colors.onPrimary else ExtendedTheme.colors.textSecondary,
+                                                    )
+                                                }
+                                                Box(
                                                     modifier = Modifier
-                                                        .padding(horizontal = 8.dp)
+                                                        .clip(RoundedCornerShape(50))
+                                                        .background(
+                                                            if (curSortType == 1) ExtendedTheme.colors.primary else Color.Transparent
+                                                        )
                                                         .debounceClickable(
                                                             interactionSource = remember { MutableInteractionSource() },
                                                             enabled = (curSortType == 0),
@@ -1750,11 +1778,16 @@ fun ThreadPage(
                                                                             )
                                                                         )
                                                                     }
-                                                                }),
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (curSortType == 1) FontWeight.SemiBold else FontWeight.Normal,
-                                                    color = if (curSortType == 1) ExtendedTheme.colors.text else ExtendedTheme.colors.textSecondary,
-                                                )
+                                                                })
+                                                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(R.string.title_desc),
+                                                        fontSize = 13.sp,
+                                                        fontWeight = if (curSortType == 1) FontWeight.SemiBold else FontWeight.Normal,
+                                                        color = if (curSortType == 1) ExtendedTheme.colors.onPrimary else ExtendedTheme.colors.textSecondary,
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -2917,25 +2950,30 @@ private fun ThreadMenu(
                 )
             }
         }
-        Column {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(ExtendedTheme.colors.card)
+        ) {
             ListMenuItem(
                 icon = Icons.Rounded.RocketLaunch,
                 text = stringResource(id = R.string.title_jump_page),
-                iconColor = ExtendedTheme.colors.text,
+                iconBackground = Color(0xFF5B8DEF),
                 onClick = onJumpPageClick,
                 modifier = Modifier.fillMaxWidth(),
             )
             ListMenuItem(
                 icon = Icons.Rounded.Share,
                 text = stringResource(id = R.string.title_share),
-                iconColor = ExtendedTheme.colors.text,
+                iconBackground = Color(0xFF0EA5E9),
                 onClick = onShareClick,
                 modifier = Modifier.fillMaxWidth(),
             )
             ListMenuItem(
                 icon = Icons.Rounded.ContentCopy,
                 text = stringResource(id = R.string.title_copy_link),
-                iconColor = ExtendedTheme.colors.text,
+                iconBackground = Color(0xFFF59E0B),
                 onClick = onCopyLinkClick,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -2943,7 +2981,7 @@ private fun ThreadMenu(
                 ListMenuItem(
                     icon = Icons.Rounded.Report,
                     text = stringResource(id = R.string.title_report),
-                    iconColor = ExtendedTheme.colors.text,
+                    iconBackground = Color(0xFF64748B),
                     onClick = onReportClick,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -2952,11 +2990,12 @@ private fun ThreadMenu(
                 ListMenuItem(
                     icon = Icons.Rounded.Delete,
                     text = stringResource(id = R.string.title_delete),
-                    iconColor = ExtendedTheme.colors.text,
+                    iconBackground = Color(0xFFF2506E),
                     onClick = onDeleteClick,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
+        Spacer(modifier = Modifier.height(28.dp))
     }
 }
