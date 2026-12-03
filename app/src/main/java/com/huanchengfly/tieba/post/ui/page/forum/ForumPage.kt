@@ -891,7 +891,7 @@ fun ForumPage(
                                             forumName = forumInfo!!.get { name },
                                             isGood = pageIndex == 1,
                                             lazyListState = if (pageIndex == 0) latestListState else goodListState,
-                                            topPadding = 60.dp
+                                            topPadding = 44.dp
                                         )
                                         else -> {
                                             val tabIndex = pageIndex - 2
@@ -901,7 +901,7 @@ fun ForumPage(
                                                     forumName = forumInfo!!.get { name },
                                                     navTabInfo = generalTabs[tabIndex],
                                                     viewModel = pageViewModel(key = "general_tab_$tabIndex"),
-                                                    topPadding = 60.dp,
+                                                    topPadding = 44.dp,
                                                 )
                                             }
                                         }
@@ -1108,23 +1108,6 @@ fun ForumPage(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .shadow(8.dp, RoundedCornerShape(24.dp))
-                                .clip(RoundedCornerShape(24.dp))
-                                .drawBackdrop(
-                                    backdrop = forumTopBackdrop,
-                                    shape = { RoundedCornerShape(24.dp) },
-                                    effects = {
-                                        vibrancy()
-                                        blur(forumBlurPx)
-                                    },
-                                    onDrawSurface = {
-                                        drawRect(forumGlassTint)
-                                    },
-                                )
-                                .padding(horizontal = 6.dp, vertical = 6.dp),
-                        ) {
                             // Phase 36: HyperOS pill tabs.
                             val tabTextStyle = MaterialTheme.typography.button.copy(
                                 fontWeight = FontWeight.Medium,
@@ -1287,7 +1270,6 @@ fun ForumPage(
                                     }
                                 }
                             }
-                        }
                     }
                 }
                 }
