@@ -149,11 +149,21 @@ private fun InfoCard(
 ) {
     Row(
         modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (avatar != null) {
+            Avatar(
+                data = avatar,
+                size = Sizes.Large,
+                contentDescription = stringResource(id = R.string.desc_user_avatar),
+                modifier = Modifier
+                    .placeholder(visible = isPlaceholder, color = ExtendedTheme.colors.chip),
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
-                .align(Alignment.Bottom)
         ) {
             Text(
                 text = userName,
@@ -174,17 +184,12 @@ private fun InfoCard(
                     .placeholder(visible = isPlaceholder, color = ExtendedTheme.colors.chip),
             )
         }
-        Spacer(modifier = Modifier.width(16.dp))
-        if (avatar != null) {
-            Avatar(
-                data = avatar,
-                size = Sizes.Large,
-                contentDescription = stringResource(id = R.string.desc_user_avatar),
-                modifier = Modifier
-                    .align(Alignment.Bottom)
-                    .placeholder(visible = isPlaceholder, color = ExtendedTheme.colors.chip),
-            )
-        }
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = ExtendedTheme.colors.textSecondary,
+            modifier = Modifier.size(22.dp),
+        )
     }
 }
 
@@ -350,6 +355,8 @@ fun UserPage(
                     ListMenuItem(
                     modifier = Modifier.fillMaxWidth(),
                         icon = ImageVector.vectorResource(id = R.drawable.ic_favorite),
+                        iconBackground = Color(0xFFF2506E),
+                        showChevron = true,
                         text = stringResource(id = R.string.title_my_collect),
                         onClick = {
                             navigator.navigate(ThreadStorePageDestination)
@@ -359,6 +366,8 @@ fun UserPage(
                 ListMenuItem(
                     modifier = Modifier.fillMaxWidth(),
                     icon = ImageVector.vectorResource(id = R.drawable.ic_outline_watch_later_24),
+                    iconBackground = Color(0xFF5B8DEF),
+                    showChevron = true,
                     text = stringResource(id = R.string.title_history),
                     onClick = {
                         navigator.navigate(HistoryPageDestination)
@@ -367,6 +376,7 @@ fun UserPage(
                 ListMenuItem(
                     modifier = Modifier.fillMaxWidth(),
                     icon = ImageVector.vectorResource(id = R.drawable.ic_brush_24),
+                    iconBackground = Color(0xFF8B5CF6),
                     text = stringResource(id = R.string.title_theme),
                     onClick = {
                         navigator.navigate(AppThemePageDestination)
@@ -393,6 +403,8 @@ fun UserPage(
                     ListMenuItem(
                     modifier = Modifier.fillMaxWidth(),
                         icon = ImageVector.vectorResource(id = R.drawable.ic_help_outline_black_24),
+                        iconBackground = Color(0xFFF59E0B),
+                        showChevron = true,
                         text = stringResource(id = R.string.my_info_service_center),
                         onClick = {
                             navigator.navigate(
@@ -412,12 +424,16 @@ fun UserPage(
                 ListMenuItem(
                     modifier = Modifier.fillMaxWidth(),
                     icon = ImageVector.vectorResource(id = R.drawable.ic_settings_24),
+                    iconBackground = Color(0xFF64748B),
+                    showChevron = true,
                     text = stringResource(id = R.string.my_info_settings),
                     onClick = { navigator.navigate(SettingsPageDestination) },
                 )
                 ListMenuItem(
                     modifier = Modifier.fillMaxWidth(),
                     icon = ImageVector.vectorResource(id = R.drawable.ic_info_black_24),
+                    iconBackground = Color(0xFF0EA5E9),
+                    showChevron = true,
                     text = stringResource(id = R.string.my_info_about),
                     onClick = { navigator.navigate(AboutPageDestination) },
                 )
