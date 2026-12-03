@@ -92,6 +92,18 @@ class ThreadViewModel @Inject constructor() :
                 partialChange.hasNewPost
             }
 
+            is ThreadPartialChange.DisagreePost.Failure -> CommonUiEvent.Toast(
+                "点踩失败[${partialChange.errorCode}] ${partialChange.errorMessage}"
+            )
+
+            is ThreadPartialChange.DisagreeSubPost.Failure -> CommonUiEvent.Toast(
+                "点踩失败[${partialChange.errorCode}] ${partialChange.errorMessage}"
+            )
+
+            is ThreadPartialChange.AgreeSubPost.Failure -> CommonUiEvent.Toast(
+                "点赞失败[${partialChange.errorCode}] ${partialChange.errorMessage}"
+            )
+
             is ThreadPartialChange.DeletePost.Success -> CommonUiEvent.Toast(
                 App.INSTANCE.getString(R.string.toast_delete_success)
             )
@@ -496,12 +508,23 @@ class ThreadViewModel @Inject constructor() :
                     if (agree) 0 else 1,
                     objType = 2
                 )
-                .map<AgreeBean, ThreadPartialChange.AgreeSubPost> {
-                    ThreadPartialChange.AgreeSubPost.Success(
-                        postId,
-                        subPostId,
-                        agree
-                    )
+                .map<AgreeBean, ThreadPartialChange.AgreeSubPost> { bean ->
+                    val code = bean.errorCode
+                    if (code.isNullOrEmpty() || code == "0") {
+                        ThreadPartialChange.AgreeSubPost.Success(
+                            postId,
+                            subPostId,
+                            agree
+                        )
+                    } else {
+                        ThreadPartialChange.AgreeSubPost.Failure(
+                            postId,
+                            subPostId,
+                            !agree,
+                            code.toIntOrNull() ?: -1,
+                            bean.errorMsg.orEmpty()
+                        )
+                    }
                 }
                 .onStart {
                     emit(
@@ -532,11 +555,21 @@ class ThreadViewModel @Inject constructor() :
                     if (disagree) 0 else 1,
                     objType = 1
                 )
-                .map<AgreeBean, ThreadPartialChange.DisagreePost> {
-                    ThreadPartialChange.DisagreePost.Success(
-                        postId,
-                        disagree
-                    )
+                .map<AgreeBean, ThreadPartialChange.DisagreePost> { bean ->
+                    val code = bean.errorCode
+                    if (code.isNullOrEmpty() || code == "0") {
+                        ThreadPartialChange.DisagreePost.Success(
+                            postId,
+                            disagree
+                        )
+                    } else {
+                        ThreadPartialChange.DisagreePost.Failure(
+                            postId,
+                            !disagree,
+                            code.toIntOrNull() ?: -1,
+                            bean.errorMsg.orEmpty()
+                        )
+                    }
                 }
                 .onStart { emit(ThreadPartialChange.DisagreePost.Start(postId, disagree)) }
                 .catch {
@@ -558,12 +591,23 @@ class ThreadViewModel @Inject constructor() :
                     if (disagree) 0 else 1,
                     objType = 2
                 )
-                .map<AgreeBean, ThreadPartialChange.DisagreeSubPost> {
-                    ThreadPartialChange.DisagreeSubPost.Success(
-                        postId,
-                        subPostId,
-                        disagree
-                    )
+                .map<AgreeBean, ThreadPartialChange.DisagreeSubPost> { bean ->
+                    val code = bean.errorCode
+                    if (code.isNullOrEmpty() || code == "0") {
+                        ThreadPartialChange.DisagreeSubPost.Success(
+                            postId,
+                            subPostId,
+                            disagree
+                        )
+                    } else {
+                        ThreadPartialChange.DisagreeSubPost.Failure(
+                            postId,
+                            subPostId,
+                            !disagree,
+                            code.toIntOrNull() ?: -1,
+                            bean.errorMsg.orEmpty()
+                        )
+                    }
                 }
                 .onStart {
                     emit(
