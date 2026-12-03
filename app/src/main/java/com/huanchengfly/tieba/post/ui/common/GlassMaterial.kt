@@ -92,9 +92,17 @@ fun ProgressiveBlurEdge(
     val blurPx = with(LocalDensity.current) { 18.dp.toPx() }
     val bg = MiuixTheme.colorScheme.background
     val maskBrush = if (isTop) {
-        Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent)
+        Brush.verticalGradient(
+            0f to Color.Black,
+            0.55f to Color.Black.copy(alpha = 0.5f),
+            1f to Color.Transparent,
+        )
     } else {
-        Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black)
+        Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.45f to Color.Black.copy(alpha = 0.5f),
+            1f to Color.Black,
+        )
     }
     val tintBrush = if (isTop) {
         Brush.verticalGradient(0f to bg.copy(alpha = 0.72f), 1f to bg.copy(alpha = 0f))
@@ -110,6 +118,16 @@ fun ProgressiveBlurEdge(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
+                // Phase 37.1: the mask must wrap the backdrop draw —
+                // graphicsLayer + drawWithContent come FIRST in the
+                // chain so drawBackdrop draws inside the masked layer.
+                // (37.0 had them after, so the blur rendered unmasked
+                // as a solid panel with a hard edge.)
+                .graphicsLayer { alpha = 0.99f }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(brush = maskBrush, blendMode = BlendMode.DstIn)
+                }
                 .then(
                     if (backdrop != null) {
                         Modifier.drawBackdrop(
@@ -125,11 +143,6 @@ fun ProgressiveBlurEdge(
                         Modifier
                     }
                 )
-                .graphicsLayer { alpha = 0.99f }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(brush = maskBrush, blendMode = BlendMode.DstIn)
-                }
         )
         Box(
             modifier = Modifier
