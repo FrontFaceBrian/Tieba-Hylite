@@ -139,6 +139,8 @@ class ThreadViewModel @Inject constructor() :
                     .flatMapConcat { it.producePartialChange() },
                 intentFlow.filterIsInstance<ThreadUiIntent.AgreePost>()
                     .flatMapConcat { it.producePartialChange() },
+                intentFlow.filterIsInstance<ThreadUiIntent.AgreeSubPost>()
+                    .flatMapConcat { it.producePartialChange() },
                 intentFlow.filterIsInstance<ThreadUiIntent.DeletePost>()
                     .flatMapConcat { it.producePartialChange() },
                 intentFlow.filterIsInstance<ThreadUiIntent.DeleteThread>()
@@ -481,6 +483,42 @@ class ThreadViewModel @Inject constructor() :
                     )
                 }
 
+        fun ThreadUiIntent.AgreeSubPost.producePartialChange(): Flow<ThreadPartialChange.AgreeSubPost> =
+            TiebaApi.getInstance()
+                .opAgreeFlow(
+                    threadId.toString(),
+                    subPostId.toString(),
+                    if (agree) 0 else 1,
+                    objType = 2
+                )
+                .map<AgreeBean, ThreadPartialChange.AgreeSubPost> {
+                    ThreadPartialChange.AgreeSubPost.Success(
+                        postId,
+                        subPostId,
+                        agree
+                    )
+                }
+                .onStart {
+                    emit(
+                        ThreadPartialChange.AgreeSubPost.Start(
+                            postId,
+                            subPostId,
+                            agree
+                        )
+                    )
+                }
+                .catch {
+                    emit(
+                        ThreadPartialChange.AgreeSubPost.Failure(
+                            postId,
+                            subPostId,
+                            !agree,
+                            it.getErrorCode(),
+                            it.getErrorMessage()
+                        )
+                    )
+                }
+
         fun ThreadUiIntent.DeletePost.producePartialChange(): Flow<ThreadPartialChange.DeletePost> =
             TiebaApi.getInstance()
                 .delPostFlow(forumId, forumName, threadId, postId, tbs, false, deleteMyPost)
@@ -614,6 +652,13 @@ sealed interface ThreadUiIntent : UiIntent {
     data class AgreePost(
         val threadId: Long,
         val postId: Long,
+        val agree: Boolean
+    ) : ThreadUiIntent
+
+    data class AgreeSubPost(
+        val threadId: Long,
+        val postId: Long,
+        val subPostId: Long,
         val agree: Boolean
     ) : ThreadUiIntent
 
@@ -1194,6 +1239,82 @@ sealed interface ThreadPartialChange : PartialChange<ThreadUiState> {
             val errorCode: Int,
             val errorMessage: String
         ) : AgreePost()
+    }
+
+    sealed class AgreeSubPost : ThreadPartialChange {
+        private fun List<PostItemData>.updateSubPostAgreeStatus(
+            postId: Long,
+            subPostId: Long,
+            hasAgree: Int
+        ): ImmutableList<PostItemData> {
+            return map { item ->
+                if (item.post.get { id } == postId) {
+                    item.copy(
+                        subPosts = item.subPosts.map { sub ->
+                            if (sub.id == subPostId) {
+                                sub.copy(
+                                    subPost = sub.subPost.get {
+                                        updateAgreeStatus(hasAgree)
+                                    }.wrapImmutable()
+                                )
+                            } else {
+                                sub
+                            }
+                        }.toImmutableList()
+                    )
+                } else {
+                    item
+                }
+            }.toImmutableList()
+        }
+
+        override fun reduce(oldState: ThreadUiState): ThreadUiState {
+            return when (this) {
+                is Start -> oldState.copy(
+                    data = oldState.data.updateSubPostAgreeStatus(
+                        postId,
+                        subPostId,
+                        if (hasAgree) 1 else 0
+                    )
+                )
+
+                is Success -> oldState.copy(
+                    data = oldState.data.updateSubPostAgreeStatus(
+                        postId,
+                        subPostId,
+                        if (hasAgree) 1 else 0
+                    )
+                )
+
+                is Failure -> oldState.copy(
+                    data = oldState.data.updateSubPostAgreeStatus(
+                        postId,
+                        subPostId,
+                        if (hasAgree) 1 else 0
+                    )
+                )
+            }
+        }
+
+        data class Start(
+            val postId: Long,
+            val subPostId: Long,
+            val hasAgree: Boolean
+        ) : AgreeSubPost()
+
+        data class Success(
+            val postId: Long,
+            val subPostId: Long,
+            val hasAgree: Boolean
+        ) : AgreeSubPost()
+
+        data class Failure(
+            val postId: Long,
+            val subPostId: Long,
+            val hasAgree: Boolean,
+            val errorCode: Int,
+            val errorMessage: String
+        ) : AgreeSubPost()
     }
 
     sealed class DeletePost : ThreadPartialChange {

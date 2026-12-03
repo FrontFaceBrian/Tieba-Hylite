@@ -209,6 +209,7 @@ import kotlinx.collections.immutable.toImmutableList
 import com.huanchengfly.tieba.post.api.models.protos.getContentText
 import com.huanchengfly.tieba.post.api.models.protos.renders
 import androidx.compose.ui.draw.shadow
+import com.huanchengfly.tieba.post.api.models.protos.updateAgreeStatus
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.isTranslucentTheme
@@ -1179,6 +1180,16 @@ fun ThreadPage(
                         replyUserName = it.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
                             ?: it.author?.name,
                         replyUserPortrait = it.author?.portrait,
+                    )
+                )
+            },
+            onSubPostAgreeClick = { post, subPost ->
+                viewModel.send(
+                    ThreadUiIntent.AgreeSubPost(
+                        threadId = threadId,
+                        postId = post.id,
+                        subPostId = subPost.id,
+                        agree = subPost.agree?.hasAgree != 1
                     )
                 )
             },
@@ -2222,6 +2233,7 @@ fun PostCard(
     onAgree: () -> Unit = {},
     onReplyClick: (Post) -> Unit = {},
     onSubPostReplyClick: ((Post, SubPostList) -> Unit)? = null,
+    onSubPostAgreeClick: ((Post, SubPostList) -> Unit)? = null,
     onOpenSubPosts: (subPostId: Long) -> Unit = {},
     onMenuCopyClick: ((String) -> Unit)? = null,
     onMenuFavoriteClick: ((Post) -> Unit)? = null,
@@ -2503,6 +2515,26 @@ fun PostCard(
                                         onReplyClick = {
                                             onSubPostReplyClick?.invoke(post, it)
                                         },
+                                        onAgreeClick = { sub ->
+                                            expandedSubPosts =
+                                                expandedSubPosts?.map { data ->
+                                                    if (data.id == sub.id) {
+                                                        data.copy(
+                                                            subPost = sub
+                                                                .updateAgreeStatus(
+                                                                    if (sub.agree?.hasAgree == 1) 0 else 1
+                                                                )
+                                                                .wrapImmutable()
+                                                        )
+                                                    } else {
+                                                        data
+                                                    }
+                                                }?.toImmutableList()
+                                            onSubPostAgreeClick?.invoke(
+                                                post,
+                                                sub
+                                            )
+                                        },
                                         onOpenSubPosts = onOpenSubPosts,
                                         onMenuCopyClick = {
                                             onMenuCopyClick?.invoke(it.content.plainText)
@@ -2599,6 +2631,7 @@ private fun SubPostItem(
     modifier: Modifier = Modifier,
     threadAuthorId: Long = 0L,
     onReplyClick: ((SubPostList) -> Unit)?,
+    onAgreeClick: (SubPostList) -> Unit = {},
     onOpenSubPosts: (Long) -> Unit,
     onMenuCopyClick: ((SubPostList) -> Unit)?,
 ) {
@@ -2715,6 +2748,20 @@ private fun SubPostItem(
                         )
                     )
                 }
+                // Phase 43: sub-posts get the same agree button the
+                // dedicated sub-posts sheet already had.
+                val subHasAgreed = remember(subPostList) {
+                    subPostList.get { agree?.hasAgree == 1 }
+                }
+                val subAgreeNum = remember(subPostList) {
+                    subPostList.get { agree?.diffAgreeNum ?: 0L }
+                }
+                PostAgreeBtn(
+                    hasAgreed = subHasAgreed,
+                    agreeNum = subAgreeNum,
+                    onClick = { onAgreeClick(subPostList.get()) },
+                    modifier = Modifier.padding(start = 32.dp, top = 4.dp)
+                )
             }
         }
     }
