@@ -1,6 +1,8 @@
 package com.huanchengfly.tieba.post.ui.common.prefs
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.LocalTextStyle
@@ -18,21 +20,13 @@ fun GroupHeader(
     title: String,
     color: Color = MaterialTheme.colors.primary
 ) {
-    Box(
-        Modifier
-            .padding(
-                start = StartPadding,
-            )
-            .fillMaxWidth(),
-        contentAlignment = Alignment.CenterStart
-    ) {
-        Text(
-            title,
-            color = color,
-            fontSize = LocalTextStyle.current.fontSize.times(FontSizeMultiplier),
-            fontWeight = FontWeight.SemiBold
-        )
-    }
+    // Phase 34: HyperOS section title via Miuix SmallTitle, aligned
+    // with the card content inset below it.
+    SmallTitle(
+        text = title,
+        modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp),
+        insideMargin = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+    )
 }
 
 

@@ -3,7 +3,16 @@ package com.huanchengfly.tieba.post.ui.common.prefs.widgets
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.ui.Alignment
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.window.WindowListPopup
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.*
 import androidx.compose.runtime.*
@@ -89,25 +98,36 @@ fun DropDownPref(
             },
         )
 
-        Box(
-            modifier = Modifier
-                .padding(start = 16.dp)
+        // Phase 34: HyperOS popup (Miuix WindowListPopup) instead of
+        // the M2 DropdownMenu; the selected entry gets primary + check.
+        WindowListPopup(
+            show = expanded,
+            onDismissRequest = { expanded = false },
         ) {
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                modifier = if (dropdownBackgroundColor != null) Modifier.background(dropdownBackgroundColor) else Modifier
-            ) {
-                entries.forEach { item ->
-                    DropdownMenuItem(
-                        onClick = {
-                            edit(item)
+            ListPopupColumn {
+                Column {
+                    entries.forEach { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { edit(item) }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = item.value,
+                                style = MaterialTheme.typography.body1,
+                                color = if (item.key == value) ExtendedTheme.colors.primary else ExtendedTheme.colors.text,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (item.key == value) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = ExtendedTheme.colors.primary,
+                                )
+                            }
                         }
-                    ) {
-                        Text(
-                            text = item.value,
-                            style = MaterialTheme.typography.body1
-                        )
                     }
                 }
             }

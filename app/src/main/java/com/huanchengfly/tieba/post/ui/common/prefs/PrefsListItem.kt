@@ -37,7 +37,8 @@ fun PrefsListItem(
     }
 
     val styledText = applyTextStyle(
-        typography.subtitle1,
+        // Phase 34: HyperOS row title weight.
+        typography.subtitle1.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
         textColor,
         when {
             enabled || !darkenOnDisable -> ContentAlpha.high
@@ -55,7 +56,7 @@ fun PrefsListItem(
         secondaryText
     )
     val styledTrailing = applyTextStyle(
-        typography.caption,
+        typography.body2,
         textColor,
         when {
             enabled || !darkenOnDisable -> ContentAlpha.high
@@ -75,7 +76,7 @@ fun PrefsListItem(
 }
 
 private object AnyLine {
-    private val MinHeight = 48.dp
+    private val MinHeight = 56.dp
     private val MinHeightSmaller = 32.dp
     private val IconMinPaddedWidth = 40.dp
     private val ContentPadding = 16.dp

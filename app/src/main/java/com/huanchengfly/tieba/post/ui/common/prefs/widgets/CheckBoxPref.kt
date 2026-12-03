@@ -1,8 +1,6 @@
 package com.huanchengfly.tieba.post.ui.common.prefs.widgets
 
 import android.util.Log
-import androidx.compose.material.Checkbox
-import androidx.compose.material.CheckboxDefaults
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.*
@@ -10,7 +8,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.compose.ui.state.ToggleableState
 import com.huanchengfly.tieba.post.ui.common.prefs.LocalPrefsDataStore
+import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
 import kotlinx.coroutines.launch
 
 /**
@@ -79,13 +79,11 @@ fun CheckBoxPref(
             edit(checked)
         }
     ) {
-        Checkbox(
-            checked = checked,
+        // Phase 34: Miuix (HyperOS) checkbox.
+        MiuixCheckbox(
+            state = ToggleableState(checked),
+            onClick = { edit(!checked) },
             enabled = enabled,
-            colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colors.primary),
-            onCheckedChange = {
-                edit(it)
-            }
         )
     }
 }
