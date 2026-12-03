@@ -554,11 +554,15 @@ fun ForumPage(
     // together in one motion instead of two stages.
     LaunchedEffect(currentListState) {
         snapshotFlow {
-            currentListState.firstVisibleItemIndex to
-                currentListState.firstVisibleItemScrollOffset
-        }.collect { (index, offset) ->
-            val scrolled =
-                if (index == 0) offset.toFloat() else Float.POSITIVE_INFINITY
+            val info = currentListState.layoutInfo
+            val first = info.visibleItemsInfo.firstOrNull()
+            when {
+                first == null -> 0f
+                first.index > 0 -> Float.POSITIVE_INFINITY
+                else ->
+                    (info.beforeContentPadding - first.offset).toFloat()
+            }
+        }.collect { scrolled ->
             heightOffset = -scrolled.coerceIn(0f, headerHeight)
         }
     }
@@ -858,25 +862,34 @@ fun ForumPage(
                             // inset interpolate with the collapse progress
                             // while the full content fades out and the
                             // capsule content (avatar + name) fades in.
-                            val morphProgress by remember {
-                                derivedStateOf {
-                                    if (headerHeight > 0f) {
-                                        (-heightOffset / headerHeight)
-                                            .coerceIn(0f, 1f)
-                                    } else {
-                                        0f
-                                    }
+                            // Phase 41.3: the morph progress is computed
+                            // inline from the raw states inside the
+                            // layout/draw lambdas below — the pattern
+                            // the Backdrop catalog demos use: one
+                            // continuous value, applied in the layout
+                            // and draw phases. Reading a derivedStateOf
+                            // only in those phases let it go stale, so
+                            // the morph snapped instead of tracking.
+                            val morphP = {
+                                if (headerHeight > 0f) {
+                                    (-heightOffset / headerHeight)
+                                        .coerceIn(0f, 1f)
+                                } else {
+                                    0f
                                 }
                             }
                             val showCapsule by remember {
-                                derivedStateOf { morphProgress > 0.45f }
+                                derivedStateOf {
+                                    headerHeight > 0f &&
+                                        -heightOffset >= headerHeight * 0.45f
+                                }
                             }
                             val morphTint = glassTintColor(0.65f)
                             val morphBlurPx = with(density) { 20.dp.toPx() }
                             Box(
                                 modifier = Modifier
                                     .offset {
-                                        val p = morphProgress
+                                        val p = morphP()
                                         with(density) {
                                             IntOffset(
                                                 x = (16.dp + 44.dp * p)
@@ -890,7 +903,7 @@ fun ForumPage(
                                         }
                                     }
                                     .layout { measurable, constraints ->
-                                        val p = morphProgress
+                                        val p = morphP()
                                         val width = constraints.maxWidth -
                                             with(density) {
                                                 (32.dp + 136.dp * p)
@@ -927,14 +940,14 @@ fun ForumPage(
                                     .graphicsLayer {
                                         clip = true
                                         shape = RoundedCornerShape(
-                                            (24f - 4f * morphProgress).dp
+                                            (24f - 4f * morphP()).dp
                                         )
                                     }
                                     .drawBackdrop(
                                         backdrop = forumBackdrop,
                                         shape = {
                                             RoundedCornerShape(
-                                                (24f - 4f * morphProgress).dp
+                                                (24f - 4f * morphP()).dp
                                             )
                                         },
                                         effects = {
@@ -950,7 +963,7 @@ fun ForumPage(
                                 Box(
                                     modifier = Modifier
                                         .graphicsLayer {
-                                            alpha = (1f - morphProgress / 0.6f)
+                                            alpha = (1f - morphP() / 0.6f)
                                                 .coerceIn(0f, 1f)
                                         }
                                         .wrapContentHeight(
@@ -1004,7 +1017,7 @@ fun ForumPage(
                                                 .fillMaxSize()
                                                 .graphicsLayer {
                                                     alpha =
-                                                        ((morphProgress - 0.55f) / 0.45f)
+                                                        ((morphP() - 0.55f) / 0.45f)
                                                             .coerceIn(0f, 1f)
                                                 }
                                                 .debounceClickable(
