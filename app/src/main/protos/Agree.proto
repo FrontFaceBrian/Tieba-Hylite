@@ -10,4 +10,6 @@ message Agree {
   int32 agreeType = 3;
   int64 disagreeNum = 4;
   int64 diffAgreeNum = 5;
+  int64 diffDisagreeNum = 6;
+  int32 hasDisagree = 7;
 }

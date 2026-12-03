@@ -64,6 +64,8 @@ import androidx.compose.material.icons.rounded.Face6
 import androidx.compose.material.icons.rounded.FaceRetouchingOff
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbDownOffAlt
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Report
 import androidx.compose.material.icons.rounded.RocketLaunch
@@ -210,6 +212,7 @@ import com.huanchengfly.tieba.post.api.models.protos.getContentText
 import com.huanchengfly.tieba.post.api.models.protos.renders
 import androidx.compose.ui.draw.shadow
 import com.huanchengfly.tieba.post.api.models.protos.updateAgreeStatus
+import com.huanchengfly.tieba.post.api.models.protos.updateDisagreeStatus
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.isTranslucentTheme
@@ -267,6 +270,49 @@ fun PostAgreeBtn(
             if (agreeNum > 0) {
                 Text(
                     text = agreeNum.getShortNumString(),
+                    color = animatedColor,
+                    style = MaterialTheme.typography.caption,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun PostDisagreeBtn(
+    hasDisagreed: Boolean,
+    disagreeNum: Long,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val animatedColor by animateColorAsState(
+        targetValue = if (hasDisagreed) ExtendedTheme.colors.accent else ExtendedTheme.colors.textSecondary,
+        label = "postDisagreeBtnColor"
+    )
+    Button(
+        onClick = onClick,
+        shape = RoundedCornerShape(4.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+        colors = ButtonDefaults.buttonColors(
+            backgroundColor = ExtendedTheme.colors.background,
+            contentColor = animatedColor
+        ),
+        modifier = modifier
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = if (hasDisagreed) Icons.Rounded.ThumbDown else Icons.Rounded.ThumbDownOffAlt,
+                contentDescription = stringResource(id = R.string.title_disagree),
+                tint = animatedColor,
+                modifier = Modifier.size(16.dp)
+            )
+            if (disagreeNum > 0) {
+                Text(
+                    text = disagreeNum.getShortNumString(),
                     color = animatedColor,
                     style = MaterialTheme.typography.caption,
                     textAlign = TextAlign.Center
@@ -1169,6 +1215,17 @@ fun ThreadPage(
                     )
                 )
             },
+            onDisagree = {
+                val postHasDisagreed =
+                    item.get { agree?.hasDisagree == 1 }
+                viewModel.send(
+                    ThreadUiIntent.DisagreePost(
+                        threadId = threadId,
+                        postId = item.get { id },
+                        disagree = !postHasDisagreed
+                    )
+                )
+            },
             onReplyClick = {
                 navigator.navigate(
                     ReplyPageDestination(
@@ -1190,6 +1247,16 @@ fun ThreadPage(
                         postId = post.id,
                         subPostId = subPost.id,
                         agree = subPost.agree?.hasAgree != 1
+                    )
+                )
+            },
+            onSubPostDisagreeClick = { post, subPost ->
+                viewModel.send(
+                    ThreadUiIntent.DisagreeSubPost(
+                        threadId = threadId,
+                        postId = post.id,
+                        subPostId = subPost.id,
+                        disagree = subPost.agree?.hasDisagree != 1
                     )
                 )
             },
@@ -2231,9 +2298,11 @@ fun PostCard(
     showSubPosts: Boolean = true,
     onUserClick: (User) -> Unit = {},
     onAgree: () -> Unit = {},
+    onDisagree: () -> Unit = {},
     onReplyClick: (Post) -> Unit = {},
     onSubPostReplyClick: ((Post, SubPostList) -> Unit)? = null,
     onSubPostAgreeClick: ((Post, SubPostList) -> Unit)? = null,
+    onSubPostDisagreeClick: ((Post, SubPostList) -> Unit)? = null,
     onOpenSubPosts: (subPostId: Long) -> Unit = {},
     onMenuCopyClick: ((String) -> Unit)? = null,
     onMenuFavoriteClick: ((Post) -> Unit)? = null,
@@ -2257,6 +2326,12 @@ fun PostCard(
     }
     val agreeNum = remember(postHolder) {
         post.agree?.diffAgreeNum ?: 0L
+    }
+    val hasDisagreed = remember(postHolder) {
+        post.agree?.hasDisagree == 1
+    }
+    val disagreeNum = remember(postHolder) {
+        post.agree?.diffDisagreeNum ?: 0L
     }
     val menuState = rememberMenuState()
     BlockableContent(
@@ -2377,11 +2452,21 @@ fun PostCard(
                             }
                         ) {
                             if (post.floor > 1) {
-                                PostAgreeBtn(
-                                    hasAgreed = hasAgreed,
-                                    agreeNum = agreeNum,
-                                    onClick = onAgree
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    PostAgreeBtn(
+                                        hasAgreed = hasAgreed,
+                                        agreeNum = agreeNum,
+                                        onClick = onAgree
+                                    )
+                                    PostDisagreeBtn(
+                                        hasDisagreed = hasDisagreed,
+                                        disagreeNum = disagreeNum,
+                                        onClick = onDisagree
+                                    )
+                                }
                             }
                         }
                     }
@@ -2515,6 +2600,26 @@ fun PostCard(
                                         onReplyClick = {
                                             onSubPostReplyClick?.invoke(post, it)
                                         },
+                                        onDisagreeClick = { sub ->
+                                            expandedSubPosts =
+                                                expandedSubPosts?.map { data ->
+                                                    if (data.id == sub.id) {
+                                                        data.copy(
+                                                            subPost = sub
+                                                                .updateDisagreeStatus(
+                                                                    if (sub.agree?.hasDisagree == 1) 0 else 1
+                                                                )
+                                                                .wrapImmutable()
+                                                        )
+                                                    } else {
+                                                        data
+                                                    }
+                                                }?.toImmutableList()
+                                            onSubPostDisagreeClick?.invoke(
+                                                post,
+                                                sub
+                                            )
+                                        },
                                         onAgreeClick = { sub ->
                                             expandedSubPosts =
                                                 expandedSubPosts?.map { data ->
@@ -2632,6 +2737,7 @@ private fun SubPostItem(
     threadAuthorId: Long = 0L,
     onReplyClick: ((SubPostList) -> Unit)?,
     onAgreeClick: (SubPostList) -> Unit = {},
+    onDisagreeClick: (SubPostList) -> Unit = {},
     onOpenSubPosts: (Long) -> Unit,
     onMenuCopyClick: ((SubPostList) -> Unit)?,
 ) {
@@ -2756,12 +2862,28 @@ private fun SubPostItem(
                 val subAgreeNum = remember(subPostList) {
                     subPostList.get { agree?.diffAgreeNum ?: 0L }
                 }
-                PostAgreeBtn(
-                    hasAgreed = subHasAgreed,
-                    agreeNum = subAgreeNum,
-                    onClick = { onAgreeClick(subPostList.get()) },
+                val subHasDisagreed = remember(subPostList) {
+                    subPostList.get { agree?.hasDisagree == 1 }
+                }
+                val subDisagreeNum = remember(subPostList) {
+                    subPostList.get { agree?.diffDisagreeNum ?: 0L }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.padding(start = 32.dp, top = 4.dp)
-                )
+                ) {
+                    PostAgreeBtn(
+                        hasAgreed = subHasAgreed,
+                        agreeNum = subAgreeNum,
+                        onClick = { onAgreeClick(subPostList.get()) }
+                    )
+                    PostDisagreeBtn(
+                        hasDisagreed = subHasDisagreed,
+                        disagreeNum = subDisagreeNum,
+                        onClick = { onDisagreeClick(subPostList.get()) }
+                    )
+                }
             }
         }
     }

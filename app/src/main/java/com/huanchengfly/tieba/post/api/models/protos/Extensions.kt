@@ -124,7 +124,11 @@ fun Post.updateAgreeStatus(
                 agree = agree.copy(
                     agreeNum = agree.agreeNum + 1,
                     diffAgreeNum = agree.diffAgreeNum + 1,
-                    hasAgree = 1
+                    hasAgree = 1,
+                    // Agree and disagree cancel each other out server-side.
+                    disagreeNum = if (agree.hasDisagree == 1) agree.disagreeNum - 1 else agree.disagreeNum,
+                    diffDisagreeNum = if (agree.hasDisagree == 1) agree.diffDisagreeNum - 1 else agree.diffDisagreeNum,
+                    hasDisagree = 0
                 )
             )
         } else {
@@ -143,6 +147,38 @@ fun Post.updateAgreeStatus(
     this
 }
 
+
+fun Post.updateDisagreeStatus(
+    hasDisagree: Int
+) = if (agree != null) {
+    if (hasDisagree != agree.hasDisagree) {
+        if (hasDisagree == 1) {
+            copy(
+                agree = agree.copy(
+                    disagreeNum = agree.disagreeNum + 1,
+                    diffDisagreeNum = agree.diffDisagreeNum + 1,
+                    hasDisagree = 1,
+                    // Agree and disagree cancel each other out server-side.
+                    agreeNum = if (agree.hasAgree == 1) agree.agreeNum - 1 else agree.agreeNum,
+                    diffAgreeNum = if (agree.hasAgree == 1) agree.diffAgreeNum - 1 else agree.diffAgreeNum,
+                    hasAgree = 0
+                )
+            )
+        } else {
+            copy(
+                agree = agree.copy(
+                    disagreeNum = agree.disagreeNum - 1,
+                    diffDisagreeNum = agree.diffDisagreeNum - 1,
+                    hasDisagree = 0
+                )
+            )
+        }
+    } else {
+        this
+    }
+} else {
+    this
+}
 fun SubPostList.updateAgreeStatus(
     hasAgree: Int
 ) = if (agree != null) {
@@ -152,7 +188,11 @@ fun SubPostList.updateAgreeStatus(
                 agree = agree.copy(
                     agreeNum = agree.agreeNum + 1,
                     diffAgreeNum = agree.diffAgreeNum + 1,
-                    hasAgree = 1
+                    hasAgree = 1,
+                    // Agree and disagree cancel each other out server-side.
+                    disagreeNum = if (agree.hasDisagree == 1) agree.disagreeNum - 1 else agree.disagreeNum,
+                    diffDisagreeNum = if (agree.hasDisagree == 1) agree.diffDisagreeNum - 1 else agree.diffDisagreeNum,
+                    hasDisagree = 0
                 )
             )
         } else {
@@ -171,6 +211,38 @@ fun SubPostList.updateAgreeStatus(
     this
 }
 
+
+fun SubPostList.updateDisagreeStatus(
+    hasDisagree: Int
+) = if (agree != null) {
+    if (hasDisagree != agree.hasDisagree) {
+        if (hasDisagree == 1) {
+            copy(
+                agree = agree.copy(
+                    disagreeNum = agree.disagreeNum + 1,
+                    diffDisagreeNum = agree.diffDisagreeNum + 1,
+                    hasDisagree = 1,
+                    // Agree and disagree cancel each other out server-side.
+                    agreeNum = if (agree.hasAgree == 1) agree.agreeNum - 1 else agree.agreeNum,
+                    diffAgreeNum = if (agree.hasAgree == 1) agree.diffAgreeNum - 1 else agree.diffAgreeNum,
+                    hasAgree = 0
+                )
+            )
+        } else {
+            copy(
+                agree = agree.copy(
+                    disagreeNum = agree.disagreeNum - 1,
+                    diffDisagreeNum = agree.diffDisagreeNum - 1,
+                    hasDisagree = 0
+                )
+            )
+        }
+    } else {
+        this
+    }
+} else {
+    this
+}
 fun PostInfoList.updateAgreeStatus(
     hasAgree: Int,
 ) = if (agree != null) {

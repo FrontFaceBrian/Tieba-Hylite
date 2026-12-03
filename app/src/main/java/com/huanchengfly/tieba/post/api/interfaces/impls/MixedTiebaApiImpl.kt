@@ -233,9 +233,15 @@ object MixedTiebaApiImpl : ITiebaApi {
     override fun disagreeFlow(
         threadId: String,
         postId: String,
-        opType: Int
+        opType: Int,
+        objType: Int
     ): Flow<AgreeBean> =
-        RetrofitTiebaApi.MINI_TIEBA_API.disagreeFlow(postId, threadId, op_type = opType)
+        RetrofitTiebaApi.MINI_TIEBA_API.disagreeFlow(
+            postId,
+            threadId,
+            op_type = opType,
+            obj_type = objType
+        )
 
     override fun forumRecommend(): Call<ForumRecommend> =
         RetrofitTiebaApi.MINI_TIEBA_API.forumRecommend()

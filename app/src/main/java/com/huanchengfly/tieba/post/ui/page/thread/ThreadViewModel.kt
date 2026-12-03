@@ -20,6 +20,7 @@ import com.huanchengfly.tieba.post.api.models.protos.pbPage.PbPageResponse
 import com.huanchengfly.tieba.post.api.models.protos.renders
 import com.huanchengfly.tieba.post.api.models.protos.subPosts
 import com.huanchengfly.tieba.post.api.models.protos.updateAgreeStatus
+import com.huanchengfly.tieba.post.api.models.protos.updateDisagreeStatus
 import com.huanchengfly.tieba.post.api.models.protos.updateCollectStatus
 import com.huanchengfly.tieba.post.api.retrofit.exception.TiebaUnknownException
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorCode
@@ -140,6 +141,10 @@ class ThreadViewModel @Inject constructor() :
                 intentFlow.filterIsInstance<ThreadUiIntent.AgreePost>()
                     .flatMapConcat { it.producePartialChange() },
                 intentFlow.filterIsInstance<ThreadUiIntent.AgreeSubPost>()
+                    .flatMapConcat { it.producePartialChange() },
+                intentFlow.filterIsInstance<ThreadUiIntent.DisagreePost>()
+                    .flatMapConcat { it.producePartialChange() },
+                intentFlow.filterIsInstance<ThreadUiIntent.DisagreeSubPost>()
                     .flatMapConcat { it.producePartialChange() },
                 intentFlow.filterIsInstance<ThreadUiIntent.DeletePost>()
                     .flatMapConcat { it.producePartialChange() },
@@ -519,6 +524,68 @@ class ThreadViewModel @Inject constructor() :
                     )
                 }
 
+        fun ThreadUiIntent.DisagreePost.producePartialChange(): Flow<ThreadPartialChange.DisagreePost> =
+            TiebaApi.getInstance()
+                .disagreeFlow(
+                    threadId.toString(),
+                    postId.toString(),
+                    if (disagree) 0 else 1,
+                    objType = 1
+                )
+                .map<AgreeBean, ThreadPartialChange.DisagreePost> {
+                    ThreadPartialChange.DisagreePost.Success(
+                        postId,
+                        disagree
+                    )
+                }
+                .onStart { emit(ThreadPartialChange.DisagreePost.Start(postId, disagree)) }
+                .catch {
+                    emit(
+                        ThreadPartialChange.DisagreePost.Failure(
+                            postId,
+                            !disagree,
+                            it.getErrorCode(),
+                            it.getErrorMessage()
+                        )
+                    )
+                }
+
+        fun ThreadUiIntent.DisagreeSubPost.producePartialChange(): Flow<ThreadPartialChange.DisagreeSubPost> =
+            TiebaApi.getInstance()
+                .disagreeFlow(
+                    threadId.toString(),
+                    subPostId.toString(),
+                    if (disagree) 0 else 1,
+                    objType = 2
+                )
+                .map<AgreeBean, ThreadPartialChange.DisagreeSubPost> {
+                    ThreadPartialChange.DisagreeSubPost.Success(
+                        postId,
+                        subPostId,
+                        disagree
+                    )
+                }
+                .onStart {
+                    emit(
+                        ThreadPartialChange.DisagreeSubPost.Start(
+                            postId,
+                            subPostId,
+                            disagree
+                        )
+                    )
+                }
+                .catch {
+                    emit(
+                        ThreadPartialChange.DisagreeSubPost.Failure(
+                            postId,
+                            subPostId,
+                            !disagree,
+                            it.getErrorCode(),
+                            it.getErrorMessage()
+                        )
+                    )
+                }
+
         fun ThreadUiIntent.DeletePost.producePartialChange(): Flow<ThreadPartialChange.DeletePost> =
             TiebaApi.getInstance()
                 .delPostFlow(forumId, forumName, threadId, postId, tbs, false, deleteMyPost)
@@ -660,6 +727,19 @@ sealed interface ThreadUiIntent : UiIntent {
         val postId: Long,
         val subPostId: Long,
         val agree: Boolean
+    ) : ThreadUiIntent
+
+    data class DisagreePost(
+        val threadId: Long,
+        val postId: Long,
+        val disagree: Boolean
+    ) : ThreadUiIntent
+
+    data class DisagreeSubPost(
+        val threadId: Long,
+        val postId: Long,
+        val subPostId: Long,
+        val disagree: Boolean
     ) : ThreadUiIntent
 
     data class DeletePost(
@@ -1315,6 +1395,132 @@ sealed interface ThreadPartialChange : PartialChange<ThreadUiState> {
             val errorCode: Int,
             val errorMessage: String
         ) : AgreeSubPost()
+    }
+
+    sealed class DisagreePost : ThreadPartialChange {
+        private fun List<PostItemData>.updateDisagreeStatus(
+            postId: Long,
+            hasDisagree: Int
+        ): ImmutableList<PostItemData> {
+            return map { item ->
+                val (holder) = item
+                val (post) = holder
+                if (post.id == postId) {
+                    item.copy(
+                        post = post.updateDisagreeStatus(hasDisagree).wrapImmutable()
+                    )
+                } else item
+            }.toImmutableList()
+        }
+
+        override fun reduce(oldState: ThreadUiState): ThreadUiState {
+            return when (this) {
+                is Start -> oldState.copy(
+                    data = oldState.data.updateDisagreeStatus(postId, if (hasDisagree) 1 else 0)
+                )
+
+                is Success -> oldState.copy(
+                    data = oldState.data.updateDisagreeStatus(postId, if (hasDisagree) 1 else 0)
+                )
+
+                is Failure -> oldState.copy(
+                    data = oldState.data.updateDisagreeStatus(postId, if (hasDisagree) 1 else 0)
+                )
+            }
+        }
+
+        data class Start(
+            val postId: Long,
+            val hasDisagree: Boolean
+        ) : DisagreePost()
+
+        data class Success(
+            val postId: Long,
+            val hasDisagree: Boolean
+        ) : DisagreePost()
+
+        data class Failure(
+            val postId: Long,
+            val hasDisagree: Boolean,
+            val errorCode: Int,
+            val errorMessage: String
+        ) : DisagreePost()
+    }
+
+    sealed class DisagreeSubPost : ThreadPartialChange {
+        private fun List<PostItemData>.updateSubPostDisagreeStatus(
+            postId: Long,
+            subPostId: Long,
+            hasDisagree: Int
+        ): ImmutableList<PostItemData> {
+            return map { item ->
+                if (item.post.get { id } == postId) {
+                    item.copy(
+                        subPosts = item.subPosts.map { sub ->
+                            if (sub.id == subPostId) {
+                                sub.copy(
+                                    subPost = sub.subPost.get {
+                                        updateDisagreeStatus(hasDisagree)
+                                    }.wrapImmutable()
+                                )
+                            } else {
+                                sub
+                            }
+                        }.toImmutableList()
+                    )
+                } else {
+                    item
+                }
+            }.toImmutableList()
+        }
+
+        override fun reduce(oldState: ThreadUiState): ThreadUiState {
+            return when (this) {
+                is Start -> oldState.copy(
+                    data = oldState.data.updateSubPostDisagreeStatus(
+                        postId,
+                        subPostId,
+                        if (hasDisagree) 1 else 0
+                    )
+                )
+
+                is Success -> oldState.copy(
+                    data = oldState.data.updateSubPostDisagreeStatus(
+                        postId,
+                        subPostId,
+                        if (hasDisagree) 1 else 0
+                    )
+                )
+
+                is Failure -> oldState.copy(
+                    data = oldState.data.updateSubPostDisagreeStatus(
+                        postId,
+                        subPostId,
+                        if (hasDisagree) 1 else 0
+                    )
+                )
+            }
+        }
+
+        data class Start(
+            val postId: Long,
+            val subPostId: Long,
+            val hasDisagree: Boolean
+        ) : DisagreeSubPost()
+
+        data class Success(
+            val postId: Long,
+            val subPostId: Long,
+            val hasDisagree: Boolean
+        ) : DisagreeSubPost()
+
+        data class Failure(
+            val postId: Long,
+            val subPostId: Long,
+            val hasDisagree: Boolean,
+            val errorCode: Int,
+            val errorMessage: String
+        ) : DisagreeSubPost()
     }
 
     sealed class DeletePost : ThreadPartialChange {
