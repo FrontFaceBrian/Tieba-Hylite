@@ -209,6 +209,7 @@ import kotlinx.collections.immutable.toImmutableList
 import com.huanchengfly.tieba.post.api.models.protos.getContentText
 import com.huanchengfly.tieba.post.api.models.protos.renders
 import androidx.compose.ui.draw.shadow
+import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.isTranslucentTheme
 
@@ -1897,8 +1898,9 @@ fun ThreadPage(
                             tint = glassContentColor(),
                         )
                     }
-                    if (forum != null) {
-                        val topForumName = forum.get { name }
+                    val topForum = forum
+                    if (topForum != null) {
+                        val topForumName = topForum.get { name }
                         if (topForumName.isNotBlank()) {
                             Row(
                                 modifier = Modifier
@@ -1923,19 +1925,21 @@ fun ThreadPage(
                                             drawRect(threadGlassTint)
                                         },
                                     )
-                                    .debounceClickable {
-                                        navigator.navigate(
-                                            ForumPageDestination(
-                                                topForumName
+                                    .debounceClickable(
+                                        onClick = {
+                                            navigator.navigate(
+                                                ForumPageDestination(
+                                                    topForumName
+                                                )
                                             )
-                                        )
-                                    }
+                                        }
+                                    )
                                     .padding(horizontal = 12.dp),
                                 verticalAlignment =
                                     Alignment.CenterVertically,
                             ) {
                                 Avatar(
-                                    data = forum.get { avatar },
+                                    data = topForum.get { avatar },
                                     contentDescription = null,
                                     size = 24.dp,
                                 )
