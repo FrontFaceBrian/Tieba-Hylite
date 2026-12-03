@@ -14,6 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -22,9 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import androidx.compose.material.Scaffold
 import com.huanchengfly.tieba.post.ui.page.main.FloatingBarClearance
 import androidx.compose.material.Text
@@ -69,7 +70,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.HorizontalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.ListMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.utils.CuidUtils
@@ -87,12 +91,12 @@ private fun StatCardPlaceholder(modifier: Modifier = Modifier) {
             statNum = 0,
             statText = stringResource(id = R.string.text_stat_follow)
         )
-        HorizontalDivider(color = Color(if (ExtendedTheme.colors.isNightMode) 0xFF808080 else 0xFFDEDEDE))
+        HorizontalDivider(color = ExtendedTheme.colors.divider)
         StatCardItem(
             statNum = 0,
             statText = stringResource(id = R.string.text_stat_fans)
         )
-        HorizontalDivider(color = Color(if (ExtendedTheme.colors.isNightMode) 0xFF808080 else 0xFFDEDEDE))
+        HorizontalDivider(color = ExtendedTheme.colors.divider)
         StatCardItem(
             statNum = 0,
             statText = stringResource(id = R.string.title_stat_posts_num)
@@ -122,12 +126,12 @@ private fun StatCard(
                 Modifier
             }
         )
-        HorizontalDivider(color = Color(if (ExtendedTheme.colors.isNightMode) 0xFF808080 else 0xFFDEDEDE))
+        HorizontalDivider(color = ExtendedTheme.colors.divider)
         StatCardItem(
             statNum = fansNum,
             statText = stringResource(id = R.string.text_stat_fans)
         )
-        HorizontalDivider(color = Color(if (ExtendedTheme.colors.isNightMode) 0xFF808080 else 0xFFDEDEDE))
+        HorizontalDivider(color = ExtendedTheme.colors.divider)
         StatCardItem(
             statNum = postNum,
             statText = stringResource(id = R.string.title_stat_posts_num)
@@ -275,17 +279,12 @@ fun UserPage(
         Text(text = stringResource(id = R.string.message_dialog_follow_system_night))
     }
 
-    // HyperOS 4 shell (phase 9): this tab never had a top bar; give it
-    // the same Miuix large-title bar as the other main tabs.
-    val scrollBehavior = MiuixScrollBehavior()
+    // Phase 32: the large-title bar goes away like on the other main
+    // tabs; the page starts straight with the profile card.
+    val topClearance = WindowInsets.statusBars.asPaddingValues()
+        .calculateTopPadding() + 16.dp
     Scaffold(
         backgroundColor = Color.Transparent,
-        topBar = {
-            MiuixTopAppBar(
-                title = stringResource(id = R.string.title_user),
-                scrollBehavior = scrollBehavior,
-            )
-        },
         modifier = Modifier.fillMaxSize()
     ) { contentPaddings ->
         val pullRefreshState = rememberPullRefreshState(
@@ -299,57 +298,57 @@ fun UserPage(
         ) {
             Column(
                 modifier = Modifier
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .verticalScroll(state = rememberScrollState())
                     .fillMaxSize()
-                    .padding(bottom = FloatingBarClearance)
+                    .padding(top = topClearance, bottom = FloatingBarClearance)
             ) {
-                if (account != null) {
-                    InfoCard(
-                        modifier = Modifier
-                            .padding(top = 8.dp)
-                            .clickable {
-                                navigator.navigate(UserProfilePageDestination(account!!.uid.toLong()))
+                // Phase 32: profile header and stats live in one card.
+                MiuixCard(pressFeedbackType = PressFeedbackType.Tilt,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    insideMargin = PaddingValues(0.dp),
+                    colors = hyperCardColors(),
+                ) {
+                    if (account != null) {
+                        InfoCard(
+                            modifier = Modifier
+                                .clickable {
+                                    navigator.navigate(UserProfilePageDestination(account!!.uid.toLong()))
+                                }
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                            userName = account!!.nameShow ?: account!!.name,
+                            userIntro = account!!.intro ?: stringResource(id = R.string.tip_no_intro),
+                            avatar = StringUtil.getAvatarUrl(account!!.portrait),
+                        )
+                        StatCard(
+                            account = account!!,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
+                            onFollowClick = {
+                                navigator.navigate(FollowListPageDestination())
                             }
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-                        userName = account!!.nameShow ?: account!!.name,
-                        userIntro = account!!.intro ?: stringResource(id = R.string.tip_no_intro),
-                        avatar = StringUtil.getAvatarUrl(account!!.portrait),
-                    )
-                    StatCard(
-                        account = account!!,
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(color = ExtendedTheme.colors.chip)
-                            .padding(vertical = 18.dp),
-                        onFollowClick = {
-                            navigator.navigate(FollowListPageDestination())
-                        }
-                    )
-                } else if (isLoading) {
-                    InfoCard(
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp, vertical = 16.dp)
-                            .padding(top = 8.dp),
-                        isPlaceholder = true,
-                    )
-                    StatCardPlaceholder(
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(color = ExtendedTheme.colors.chip)
-                            .padding(vertical = 18.dp)
-                    )
-                } else {
-                    LoginTipCard(
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp, vertical = 16.dp)
-                            .padding(top = 8.dp),
-                    )
+                        )
+                    } else if (isLoading) {
+                        InfoCard(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                            isPlaceholder = true,
+                        )
+                        StatCardPlaceholder(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp)
+                        )
+                    } else {
+                        LoginTipCard(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                        )
+                    }
                 }
+                // Phase 32: menu entries grouped into cards.
+                MiuixCard(pressFeedbackType = PressFeedbackType.Tilt,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    insideMargin = PaddingValues(0.dp),
+                    colors = hyperCardColors(),
+                ) {
                 if (account != null) {
                     ListMenuItem(
+                    modifier = Modifier.fillMaxWidth(),
                         icon = ImageVector.vectorResource(id = R.drawable.ic_favorite),
                         text = stringResource(id = R.string.title_my_collect),
                         onClick = {
@@ -358,6 +357,7 @@ fun UserPage(
                     )
                 }
                 ListMenuItem(
+                    modifier = Modifier.fillMaxWidth(),
                     icon = ImageVector.vectorResource(id = R.drawable.ic_outline_watch_later_24),
                     text = stringResource(id = R.string.title_history),
                     onClick = {
@@ -365,6 +365,7 @@ fun UserPage(
                     }
                 )
                 ListMenuItem(
+                    modifier = Modifier.fillMaxWidth(),
                     icon = ImageVector.vectorResource(id = R.drawable.ic_brush_24),
                     text = stringResource(id = R.string.title_theme),
                     onClick = {
@@ -390,6 +391,7 @@ fun UserPage(
                 }
                 if (account != null) {
                     ListMenuItem(
+                    modifier = Modifier.fillMaxWidth(),
                         icon = ImageVector.vectorResource(id = R.drawable.ic_help_outline_black_24),
                         text = stringResource(id = R.string.my_info_service_center),
                         onClick = {
@@ -401,25 +403,31 @@ fun UserPage(
                         },
                     )
                 }
-                VerticalDivider(
-                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp)
-                )
+                }
+                MiuixCard(pressFeedbackType = PressFeedbackType.Tilt,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    insideMargin = PaddingValues(0.dp),
+                    colors = hyperCardColors(),
+                ) {
                 ListMenuItem(
+                    modifier = Modifier.fillMaxWidth(),
                     icon = ImageVector.vectorResource(id = R.drawable.ic_settings_24),
                     text = stringResource(id = R.string.my_info_settings),
                     onClick = { navigator.navigate(SettingsPageDestination) },
                 )
                 ListMenuItem(
+                    modifier = Modifier.fillMaxWidth(),
                     icon = ImageVector.vectorResource(id = R.drawable.ic_info_black_24),
                     text = stringResource(id = R.string.my_info_about),
                     onClick = { navigator.navigate(AboutPageDestination) },
                 )
+                }
             }
 
             PullRefreshIndicator(
                 refreshing = isLoading,
                 state = pullRefreshState,
-                modifier = Modifier.align(Alignment.TopCenter),
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = topClearance),
                 backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
                 contentColor = ExtendedTheme.colors.primary,
             )
