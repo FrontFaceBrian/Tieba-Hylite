@@ -588,8 +588,9 @@ private fun UserProfileContentNormal(
 
     // Phase 49: no scaffold top bar — the content runs full-bleed under
     // a floating glass top row, and the profile header is a card.
+    val profileBackground = ExtendedTheme.colors.background
     val profileBackdrop = rememberLayerBackdrop {
-        drawRect(ExtendedTheme.colors.background)
+        drawRect(profileBackground)
         drawContent()
     }
     val profileTopClearance = WindowInsets.statusBars.asPaddingValues()
