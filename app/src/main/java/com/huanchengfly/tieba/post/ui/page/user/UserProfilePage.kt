@@ -817,6 +817,10 @@ private fun UserProfileContentNormal(
                 modifier = Modifier
                     .padding(start = 8.dp)
                     .widthIn(max = 200.dp)
+                    // The alpha layer must wrap the backdrop drawing
+                    // itself — placed after drawBackdrop it would only
+                    // fade the text, leaving an empty glass shell.
+                    .graphicsLayer { alpha = titleAlpha }
                     .shadow(6.dp, RoundedCornerShape(50), clip = false)
                     .clip(RoundedCornerShape(50))
                     .drawBackdrop(
@@ -828,7 +832,6 @@ private fun UserProfileContentNormal(
                         },
                         onDrawSurface = { drawRect(capsuleTint) },
                     )
-                    .graphicsLayer { alpha = titleAlpha }
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
