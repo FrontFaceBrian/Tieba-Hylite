@@ -553,16 +553,17 @@ fun ForumPage(
     // offset, so the header, the tab bar and the content move
     // together in one motion instead of two stages.
     LaunchedEffect(currentListState) {
+        // Phase 41.4: back to the original scroll source — the
+        // layoutInfo geometry tried in 41.3 reported a large
+        // scrolled distance while the list was still at rest,
+        // which collapsed the header the moment the page opened.
+        // The 41.3 rendering fix (inline progress) stays.
         snapshotFlow {
-            val info = currentListState.layoutInfo
-            val first = info.visibleItemsInfo.firstOrNull()
-            when {
-                first == null -> 0f
-                first.index > 0 -> Float.POSITIVE_INFINITY
-                else ->
-                    (info.beforeContentPadding - first.offset).toFloat()
-            }
-        }.collect { scrolled ->
+            currentListState.firstVisibleItemIndex to
+                currentListState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            val scrolled =
+                if (index == 0) offset.toFloat() else Float.POSITIVE_INFINITY
             heightOffset = -scrolled.coerceIn(0f, headerHeight)
         }
     }
