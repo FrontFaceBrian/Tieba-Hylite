@@ -808,12 +808,6 @@ fun ForumPage(
                             .layerBackdrop(forumTopBackdrop)
                             .nestedScroll(headerNestedScrollConnection)
                     ) {
-                        Column {
-                            // Phase 39.1: the floating-buttons clearance
-                            // is a spacer ABOVE the collapsing header —
-                            // inside the container it was ignored because
-                            // the header content anchors to its top.
-                            Spacer(modifier = Modifier.height(forumTopClearance))
                             val containerHeight by remember {
                                 derivedStateOf {
                                     with(density) {
@@ -821,8 +815,63 @@ fun ForumPage(
                                     }
                                 }
                             }
+
+
+                            if (forumInfo != null) {
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                LazyLoadHorizontalPager(
+                                    state = pagerState,
+                                    modifier = Modifier.fillMaxSize().layerBackdrop(forumBackdrop),
+                                    key = { it },
+                                    verticalAlignment = Alignment.Top,
+                                    userScrollEnabled = true,
+                                ) { pageIndex ->
+                                    when (pageIndex) {
+                                        0, 1 -> ForumThreadListPage(
+                                            forumId = forumInfo!!.get { id },
+                                            forumName = forumInfo!!.get { name },
+                                            isGood = pageIndex == 1,
+                                            lazyListState = if (pageIndex == 0) latestListState else goodListState,
+                                            topPadding = forumTopClearance + with(density) { headerHeight.toDp() } + 52.dp
+                                        )
+                                        else -> {
+                                            val tabIndex = pageIndex - 2
+                                            if (tabIndex < generalTabs.size) {
+                                                GeneralTabListPage(
+                                                    forumId = forumInfo!!.get { id },
+                                                    forumName = forumInfo!!.get { name },
+                                                    navTabInfo = generalTabs[tabIndex],
+                                                    viewModel = pageViewModel(key = "general_tab_$tabIndex"),
+                                                    topPadding = forumTopClearance + with(density) { headerHeight.toDp() } + 52.dp,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                // Phase 37: progressive blur edge at the
+                                // bottom of the forum thread lists.
+                                ProgressiveBlurEdge(
+                                    backdrop = forumBackdrop,
+                                    isTop = false,
+                                    height = 96.dp,
+                                    modifier = Modifier.align(Alignment.BottomCenter),
+                                )
+                                }
+                            }
+                            // Phase 39.3: the header is an overlay pinned
+                            // below the floating top row while the pager
+                            // fills the whole screen underneath it.
                             Box(
                                 modifier = Modifier
+                                    .offset {
+                                        IntOffset(
+                                            x = 0,
+                                            y = with(density) {
+                                                forumTopClearance.toPx().roundToInt()
+                                            },
+                                        )
+                                    }
+                                    .fillMaxWidth()
                                     .height(containerHeight)
                                     .clipToBounds()
                             ) {
@@ -874,50 +923,6 @@ fun ForumPage(
                                     }
                                 }
                             }
-
-
-                            if (forumInfo != null) {
-                                Box(modifier = Modifier.fillMaxSize()) {
-                                LazyLoadHorizontalPager(
-                                    state = pagerState,
-                                    modifier = Modifier.fillMaxSize().layerBackdrop(forumBackdrop),
-                                    key = { it },
-                                    verticalAlignment = Alignment.Top,
-                                    userScrollEnabled = true,
-                                ) { pageIndex ->
-                                    when (pageIndex) {
-                                        0, 1 -> ForumThreadListPage(
-                                            forumId = forumInfo!!.get { id },
-                                            forumName = forumInfo!!.get { name },
-                                            isGood = pageIndex == 1,
-                                            lazyListState = if (pageIndex == 0) latestListState else goodListState,
-                                            topPadding = 44.dp
-                                        )
-                                        else -> {
-                                            val tabIndex = pageIndex - 2
-                                            if (tabIndex < generalTabs.size) {
-                                                GeneralTabListPage(
-                                                    forumId = forumInfo!!.get { id },
-                                                    forumName = forumInfo!!.get { name },
-                                                    navTabInfo = generalTabs[tabIndex],
-                                                    viewModel = pageViewModel(key = "general_tab_$tabIndex"),
-                                                    topPadding = 44.dp,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                                // Phase 37: progressive blur edge at the
-                                // bottom of the forum thread lists.
-                                ProgressiveBlurEdge(
-                                    backdrop = forumBackdrop,
-                                    isTop = false,
-                                    height = 96.dp,
-                                    modifier = Modifier.align(Alignment.BottomCenter),
-                                )
-                                }
-                            }
-                        }
                     }
                     // Phase 39: floating glass controls. Round glass
                     // buttons (back / search / more), a forum-name glass
@@ -933,6 +938,20 @@ fun ForumPage(
                         (-heightOffset / headerHeight).coerceIn(0f, 1f)
                     } else {
                         0f
+                    }
+                    // Phase 39.3: the progressive blur behind the top
+                    // row fades in only as the header collapses, so it
+                    // is not a permanent band; the list now scrolls
+                    // all the way up underneath it.
+                    if (collapseProgress > 0.01f) {
+                        ProgressiveBlurEdge(
+                            backdrop = forumTopBackdrop,
+                            isTop = true,
+                            height = forumTopClearance,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .graphicsLayer { alpha = collapseProgress },
+                        )
                     }
                     Row(
                         modifier = Modifier
