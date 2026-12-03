@@ -52,6 +52,8 @@ import androidx.compose.ui.UiComposable
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -530,14 +532,24 @@ fun TabClickMenu(
             label = "ArrowIndicatorAlpha"
         )
 
+        // Phase 36: pill-shaped tab (HyperOS category pill).
         val tabTextStyle =
-            MaterialTheme.typography.button.copy(fontSize = 13.sp, letterSpacing = 0.sp)
+            MaterialTheme.typography.button.copy(
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.sp
+            )
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .height(48.dp)
-                .padding(start = 16.dp)
+                .padding(horizontal = 3.dp, vertical = 7.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(
+                    if (selected) ExtendedTheme.colors.primary
+                    else MiuixTheme.colorScheme.surfaceContainer
+                )
+                .padding(start = 16.dp, end = 10.dp, top = 7.dp, bottom = 7.dp)
         ) {
             ProvideTextStyle(value = tabTextStyle) {
                 text()

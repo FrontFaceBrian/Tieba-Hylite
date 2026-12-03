@@ -867,20 +867,16 @@ fun ForumPage(
                                 }
                             }
 
+                            // Phase 36: HyperOS pill tabs.
                             val tabTextStyle = MaterialTheme.typography.button.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
                                 letterSpacing = 0.sp
                             )
 
                             ScrollableTabRow(
                                 selectedTabIndex = currentPage,
-                                indicator = { tabPositions ->
-                                    PagerTabIndicator(
-                                        pagerState = pagerState,
-                                        tabPositions = tabPositions
-                                    )
-                                },
+                                indicator = {},
                                 divider = {},
                                 backgroundColor = Color.Transparent,
                                 contentColor = ExtendedTheme.colors.primary,
@@ -935,8 +931,8 @@ fun ForumPage(
                                             }
                                         )
                                     },
-                                    selectedContentColor = ExtendedTheme.colors.primary,
-                                    unselectedContentColor = ExtendedTheme.colors.textSecondary
+                                    selectedContentColor = MaterialTheme.colors.onPrimary,
+                                    unselectedContentColor = ExtendedTheme.colors.text
                                 )
                                 Tab(
                                     selected = currentPage == 1,
@@ -945,14 +941,19 @@ fun ForumPage(
                                             pagerState.animateScrollToPage(1)
                                         }
                                     },
-                                    selectedContentColor = ExtendedTheme.colors.primary,
-                                    unselectedContentColor = ExtendedTheme.colors.textSecondary
+                                    selectedContentColor = MaterialTheme.colors.onPrimary,
+                                    unselectedContentColor = ExtendedTheme.colors.text
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier
-                                            .height(48.dp)
-                                            .padding(horizontal = 16.dp)
+                                            .padding(horizontal = 3.dp, vertical = 7.dp)
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .background(
+                                                if (currentPage == 1) ExtendedTheme.colors.primary
+                                                else MiuixTheme.colorScheme.surfaceContainer
+                                            )
+                                            .padding(horizontal = 16.dp, vertical = 7.dp)
                                     ) {
                                         Text(
                                             text = stringResource(id = R.string.tab_forum_good),
@@ -995,8 +996,8 @@ fun ForumPage(
                                                     }
                                                 )
                                             },
-                                            selectedContentColor = ExtendedTheme.colors.primary,
-                                            unselectedContentColor = ExtendedTheme.colors.textSecondary
+                                            selectedContentColor = MaterialTheme.colors.onPrimary,
+                                            unselectedContentColor = ExtendedTheme.colors.text
                                         )
                                     } else {
                                         Tab(
@@ -1006,14 +1007,19 @@ fun ForumPage(
                                                     pagerState.animateScrollToPage(tabIndex)
                                                 }
                                             },
-                                            selectedContentColor = ExtendedTheme.colors.primary,
-                                            unselectedContentColor = ExtendedTheme.colors.textSecondary
+                                            selectedContentColor = MaterialTheme.colors.onPrimary,
+                                            unselectedContentColor = ExtendedTheme.colors.text
                                         ) {
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 modifier = Modifier
-                                                    .height(48.dp)
-                                                    .padding(horizontal = 16.dp)
+                                                    .padding(horizontal = 3.dp, vertical = 7.dp)
+                                                    .clip(RoundedCornerShape(percent = 50))
+                                                    .background(
+                                                        if (currentPage == tabIndex) ExtendedTheme.colors.primary
+                                                        else MiuixTheme.colorScheme.surfaceContainer
+                                                    )
+                                                    .padding(horizontal = 16.dp, vertical = 7.dp)
                                             ) {
                                                 Text(
                                                     text = tab.tabName,

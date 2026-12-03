@@ -43,6 +43,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -66,6 +68,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
@@ -99,38 +102,30 @@ fun NotificationsPage(
         MyScaffold(
             backgroundColor = Color.Transparent,
             topBar = {
-                TitleCentredToolbar(
-                    title = { Text(text = stringResource(id = R.string.title_notifications)) },
-                    navigationIcon = {
-                        BackNavigationIcon {
-                            navigator.navigateUp()
-                        }
-                    }
+                // Phase 36: Miuix small top bar + the same floating
+                // pill tabs as the main notifications tab (solid
+                // variant, no backdrop layer here).
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ExtendedTheme.colors.windowBackground),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    TabRow(
-                        selectedTabIndex = pagerState.currentPage,
-                        indicator = { tabPositions ->
-                            PagerTabIndicator(
-                                pagerState = pagerState,
-                                tabPositions = tabPositions
-                            )
+                    SmallTopAppBar(
+                        title = stringResource(id = R.string.title_notifications),
+                        navigationIcon = {
+                            BackNavigationIcon {
+                                navigator.navigateUp()
+                            }
                         },
-                        divider = {},
-                        backgroundColor = Color.Transparent,
-                        contentColor = ExtendedTheme.colors.onTopBar,
-                    ) {
-                        pages.forEachIndexed { index, pair ->
-                            Tab(
-                                text = { Text(text = pair.first) },
-                                selected = pagerState.currentPage == index,
-                                onClick = {
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(index)
-                                    }
-                                },
-                            )
-                        }
-                    }
+                        color = ExtendedTheme.colors.windowBackground,
+                    )
+                    FloatingNotificationsTabs(
+                        pagerState = pagerState,
+                        pages = pages,
+                        backdrop = null,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
                 }
             },
             modifier = Modifier.fillMaxSize(),

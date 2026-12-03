@@ -194,14 +194,22 @@ private fun ThreadList(
     ) {
         if (!forumRuleTitle.isNullOrEmpty()) {
             item(key = "ForumRule") {
-                TopThreadItem(
-                    title = forumRuleTitle,
-                    onClick = {
-                        onOpenForumRule?.invoke()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    type = stringResource(id = R.string.desc_forum_rule)
-                )
+                // Phase 36: the forum-rule row gets the same card as
+                // the top threads below it.
+                MiuixCard(pressFeedbackType = PressFeedbackType.Tilt,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    insideMargin = PaddingValues(0.dp),
+                    colors = hyperCardColors(),
+                ) {
+                    TopThreadItem(
+                        title = forumRuleTitle,
+                        onClick = {
+                            onOpenForumRule?.invoke()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        type = stringResource(id = R.string.desc_forum_rule)
+                    )
+                }
             }
         }
         itemsIndexed(
