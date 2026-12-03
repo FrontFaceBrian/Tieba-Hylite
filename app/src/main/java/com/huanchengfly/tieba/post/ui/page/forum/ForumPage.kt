@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -857,21 +858,12 @@ fun ForumPage(
                                 )
                                 }
                             }
-                            // Phase 41: the header is a glass card that
-                            // morphs into a capsule in the top row as it
-                            // collapses: height, corner radius and side
-                            // inset interpolate with the collapse progress
-                            // while the full content fades out and the
-                            // capsule content (avatar + name) fades in.
-                            // Phase 41.3: the morph progress is computed
-                            // inline from the raw states inside the
-                            // layout/draw lambdas below — the pattern
-                            // the Backdrop catalog demos use: one
-                            // continuous value, applied in the layout
-                            // and draw phases. Reading a derivedStateOf
-                            // only in those phases let it go stale, so
-                            // the morph snapped instead of tracking.
-                            val morphP = {
+                            // Phase 41.5: the morph is gone, per the user's
+                            // call — no more size/position interpolation. The
+                            // header stays a plain glass card that rides the
+                            // collapse up under the clip and simply fades out;
+                            // a name capsule in the top row fades in instead.
+                            val fadeP = {
                                 if (headerHeight > 0f) {
                                     (-heightOffset / headerHeight)
                                         .coerceIn(0f, 1f)
@@ -879,94 +871,47 @@ fun ForumPage(
                                     0f
                                 }
                             }
-                            val showCapsule by remember {
-                                derivedStateOf {
-                                    headerHeight > 0f &&
-                                        -heightOffset >= headerHeight * 0.45f
-                                }
-                            }
-                            val morphTint = glassTintColor(0.65f)
-                            val morphBlurPx = with(density) { 20.dp.toPx() }
+                            val fadeTint = glassTintColor(0.65f)
+                            val fadeBlurPx = with(density) { 20.dp.toPx() }
                             Box(
                                 modifier = Modifier
                                     .offset {
-                                        val p = morphP()
-                                        with(density) {
-                                            IntOffset(
-                                                x = (16.dp + 44.dp * p)
-                                                    .toPx()
-                                                    .roundToInt(),
-                                                y = (forumTopClearance -
-                                                    48.dp * p)
-                                                    .toPx()
-                                                    .roundToInt(),
-                                            )
-                                        }
-                                    }
-                                    .layout { measurable, constraints ->
-                                        val p = morphP()
-                                        val width = constraints.maxWidth -
-                                            with(density) {
-                                                (32.dp + 136.dp * p)
-                                                    .toPx()
-                                                    .roundToInt()
-                                            }
-                                        val height = with(density) {
-                                            (headerHeight * (1f - p) +
-                                                40.dp.toPx() * p)
-                                                .roundToInt()
-                                        }
-                                        val placeable = measurable.measure(
-                                            constraints.copy(
-                                                minWidth =
-                                                    width.coerceAtLeast(0),
-                                                maxWidth =
-                                                    width.coerceAtLeast(0),
-                                                minHeight = height,
-                                                maxHeight = height,
-                                            )
+                                        IntOffset(
+                                            x = 0,
+                                            y = with(density) {
+                                                forumTopClearance.toPx()
+                                            }.roundToInt() +
+                                                heightOffset.roundToInt()
                                         )
-                                        layout(
-                                            width.coerceAtLeast(0),
-                                            height
-                                        ) {
-                                            placeable.place(0, 0)
-                                        }
                                     }
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
                                     .shadow(
                                         10.dp,
                                         RoundedCornerShape(24.dp),
                                         clip = false
                                     )
                                     .graphicsLayer {
+                                        alpha = (1f - fadeP() / 0.7f)
+                                            .coerceIn(0f, 1f)
                                         clip = true
-                                        shape = RoundedCornerShape(
-                                            (24f - 4f * morphP()).dp
-                                        )
+                                        shape = RoundedCornerShape(24.dp)
                                     }
                                     .drawBackdrop(
                                         backdrop = forumBackdrop,
-                                        shape = {
-                                            RoundedCornerShape(
-                                                (24f - 4f * morphP()).dp
-                                            )
-                                        },
+                                        shape = { RoundedCornerShape(24.dp) },
                                         effects = {
                                             vibrancy()
-                                            blur(morphBlurPx)
+                                            blur(fadeBlurPx)
                                         },
                                         onDrawSurface = {
-                                            drawRect(morphTint)
+                                            drawRect(fadeTint)
                                         },
                                     )
                                     .clip(RoundedCornerShape(24.dp))
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .graphicsLayer {
-                                            alpha = (1f - morphP() / 0.6f)
-                                                .coerceIn(0f, 1f)
-                                        }
                                         .wrapContentHeight(
                                             align = Alignment.Bottom,
                                             unbounded = true
@@ -994,7 +939,7 @@ fun ForumPage(
                                                             tbs ?: account!!.tbs
                                                         )
                                                     )
-
+                            
                                                     forum.sign_in_info?.user_info?.is_sign_in != 1 -> {
                                                         viewModel.send(
                                                             ForumUiIntent.SignIn(
@@ -1008,66 +953,6 @@ fun ForumPage(
                                             },
                                             modifier = Modifier.fillMaxWidth()
                                         )
-                                    }
-                                }
-                                if (showCapsule) {
-                                    forumInfo?.let { holder ->
-                                        val (forum) = holder
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .graphicsLayer {
-                                                    alpha =
-                                                        ((morphP() - 0.55f) / 0.45f)
-                                                            .coerceIn(0f, 1f)
-                                                }
-                                                .debounceClickable(
-                                                    interactionSource =
-                                                        remember {
-                                                            MutableInteractionSource()
-                                                        },
-                                                    indication = null,
-                                                    onClick = {
-                                                        navigator.navigate(
-                                                            ForumDetailPageDestination(
-                                                                forumId =
-                                                                    holder.get { id }
-                                                            )
-                                                        )
-                                                    },
-                                                )
-                                                .padding(horizontal = 12.dp),
-                                            horizontalArrangement =
-                                                Arrangement.Center,
-                                            verticalAlignment =
-                                                Alignment.CenterVertically,
-                                        ) {
-                                            Avatar(
-                                                data = forum.avatar,
-                                                size = 24.dp,
-                                                contentDescription = null
-                                            )
-                                            Spacer(
-                                                modifier = Modifier.width(8.dp)
-                                            )
-                                            Text(
-                                                text = stringResource(
-                                                    id = R.string.title_forum,
-                                                    forum.name
-                                                ),
-                                                style =
-                                                    MaterialTheme.typography
-                                                        .subtitle1
-                                                        .copy(
-                                                            fontWeight =
-                                                                FontWeight.Medium,
-                                                            fontSize = 14.sp,
-                                                        ),
-                                                color = glassContentColor(),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -1117,6 +1002,58 @@ fun ForumPage(
                                 imageVector = Icons.Rounded.ArrowBack,
                                 contentDescription = stringResource(id = R.string.button_back),
                                 tint = glassContentColor(),
+                            )
+                        }
+                        // Phase 41.5: the name capsule simply fades
+                        // in as the header card fades out — no morph.
+                        val capsuleAlpha =
+                            ((collapseProgress - 0.35f) / 0.65f)
+                                .coerceIn(0f, 1f)
+                        Box(
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .height(40.dp)
+                                .widthIn(max = 180.dp)
+                                .graphicsLayer { alpha = capsuleAlpha }
+                                .clip(RoundedCornerShape(percent = 50))
+                                .drawBackdrop(
+                                    backdrop = forumTopBackdrop,
+                                    shape = {
+                                        RoundedCornerShape(percent = 50)
+                                    },
+                                    effects = {
+                                        blur(forumBlurPx)
+                                        vibrancy()
+                                    },
+                                    onDrawSurface = {
+                                        drawRect(forumGlassTint)
+                                    },
+                                )
+                                .clickable(enabled = capsuleAlpha > 0.5f) {
+                                    forumInfo?.let { holder ->
+                                        forumNavigator.navigate(
+                                            ForumDetailPageDestination(
+                                                forumId = holder.get { this.id })
+                                        )
+                                    }
+                                }
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    id = R.string.title_forum,
+                                    forumName
+                                ),
+                                style = MaterialTheme.typography
+                                    .subtitle1
+                                    .copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 14.sp,
+                                    ),
+                                color = glassContentColor(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         Spacer(modifier = Modifier.weight(1f))
