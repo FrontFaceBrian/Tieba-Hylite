@@ -423,6 +423,7 @@ fun BottomNavigation(
     // sliding selection capsule, press-scale bounce on the items, real
     // icon + label pairs, and a haptic tick on selection.
     val surfaceColor = MiuixTheme.colorScheme.surfaceContainer
+    val glassTint = glassTintColor(0.65f)
     val selectedColor = MiuixTheme.colorScheme.primary
     val unselectedColor = if (isTranslucentTheme()) glassContentColor().copy(alpha = 0.78f) else MiuixTheme.colorScheme.onSurfaceVariantSummary
     val indicatorColor = MiuixTheme.colorScheme.secondaryContainer
@@ -449,7 +450,7 @@ fun BottomNavigation(
                                 vibrancy()
                                 blur(blurRadiusPx)
                             },
-                            onDrawSurface = { drawRect(glassTintColor(0.65f)) },
+                            onDrawSurface = { drawRect(glassTint) },
                         )
                     } else {
                         Modifier.background(glassTintColor(0.92f), barShape)
@@ -574,6 +575,7 @@ fun FloatingSearchButton(
     // layout the user sent (bar + separate round search button). Same
     // glass recipe and press physics as the bar itself.
     val surfaceColor = MiuixTheme.colorScheme.surfaceContainer
+    val glassTint = glassTintColor(0.65f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -600,7 +602,7 @@ fun FloatingSearchButton(
                             vibrancy()
                             blur(blurRadiusPx)
                         },
-                        onDrawSurface = { drawRect(glassTintColor(0.65f)) },
+                        onDrawSurface = { drawRect(glassTint) },
                     )
                 } else {
                     Modifier.background(glassTintColor(0.92f), CircleShape)

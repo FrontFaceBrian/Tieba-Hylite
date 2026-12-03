@@ -468,6 +468,7 @@ private fun GlassTopBarButton(
     )
     val haptic = LocalHapticFeedback.current
     val tint = MiuixTheme.colorScheme.surfaceContainer
+    val glassTint = glassTintColor(0.65f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
     Box(
         modifier = modifier
@@ -485,7 +486,7 @@ private fun GlassTopBarButton(
                             vibrancy()
                             blur(blurRadiusPx)
                         },
-                        onDrawSurface = { drawRect(glassTintColor(0.65f)) },
+                        onDrawSurface = { drawRect(glassTint) },
                     )
                 } else {
                     Modifier.background(glassTintColor(0.78f))

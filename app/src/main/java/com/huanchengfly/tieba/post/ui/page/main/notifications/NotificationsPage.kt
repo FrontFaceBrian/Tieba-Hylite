@@ -226,6 +226,7 @@ private fun FloatingNotificationsTabs(
     val segmentWidth = 76.dp
     val segmentHeight = 40.dp
     val tint = MiuixTheme.colorScheme.surfaceContainer
+    val glassTint = glassTintColor(0.65f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
     val fraction = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
         .coerceIn(0f, (pages.size - 1).toFloat())
@@ -245,7 +246,7 @@ private fun FloatingNotificationsTabs(
                             vibrancy()
                             blur(blurRadiusPx)
                         },
-                        onDrawSurface = { drawRect(glassTintColor(0.65f)) },
+                        onDrawSurface = { drawRect(glassTint) },
                     )
                 } else {
                     Modifier.background(glassTintColor(0.78f))

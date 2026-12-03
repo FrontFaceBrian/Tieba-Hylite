@@ -1973,6 +1973,7 @@ private fun BottomBar(
     // lens/refraction); the tint keeps it readable and, where the
     // effects no-op (Android < 12), keeps it from going fully clear.
     val capsuleColor = ExtendedTheme.colors.threadBottomBar
+    val capsuleTint = if (isTranslucentTheme()) glassTintColor(0.7f) else capsuleColor.copy(alpha = 0.7f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
     Column(
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -1990,7 +1991,7 @@ private fun BottomBar(
                                 vibrancy()
                                 blur(blurRadiusPx)
                             },
-                            onDrawSurface = { drawRect(if (isTranslucentTheme()) glassTintColor(0.7f) else capsuleColor.copy(alpha = 0.7f)) },
+                            onDrawSurface = { drawRect(capsuleTint) },
                         )
                     } else {
                         Modifier.background(if (isTranslucentTheme()) glassTintColor(0.92f) else capsuleColor.copy(alpha = 0.96f))
