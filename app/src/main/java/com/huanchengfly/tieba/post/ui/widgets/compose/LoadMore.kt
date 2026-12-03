@@ -1,7 +1,6 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -16,31 +15,20 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.FractionalThreshold
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
@@ -51,10 +39,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.roundToInt
-
-private val LoadDistance = 70.dp
 
 @OptIn(ExperimentalMaterialApi::class, FlowPreview::class)
 @Composable
@@ -76,11 +60,8 @@ fun LoadMoreLayout(
     preloadCount: Int = 3,
     content: @Composable () -> Unit,
 ) {
-    val loadDistance = with(LocalDensity.current) { LoadDistance.toPx() }
-
     val curOnLoadMore by rememberUpdatedState(newValue = onLoadMore)
     var lastTriggerTime by remember { mutableLongStateOf(0L) }
-    var waitingStateReset by remember { mutableStateOf(false) }
     val loadMoreFlow = remember {
         MutableSharedFlow<Long>(
             extraBufferCapacity = 1,
@@ -94,7 +75,6 @@ fun LoadMoreLayout(
                 .sample(500)
                 .collect {
                     curOnLoadMore()
-                    waitingStateReset = true
                     lastTriggerTime = it
                 }
         }
@@ -130,49 +110,20 @@ fun LoadMoreLayout(
         }
     }
 
-    val swipeableState = rememberSwipeableState(false) { newValue ->
-        if (newValue && !curIsLoading && curCanLoadMore) {
-            val curTime = System.currentTimeMillis()
-            coroutineScope.launch {
-                loadMoreFlow.emit(curTime)
-            }
-            curTime - lastTriggerTime >= 500
-        } else !newValue
-    }
-
-    val isStateReset by remember { derivedStateOf { abs(swipeableState.offset.value - loadDistance) < 1f } }
-    LaunchedEffect(waitingStateReset, isStateReset) {
-        if (waitingStateReset && isStateReset) {
-            waitingStateReset = false
-        }
-    }
-
-    LaunchedEffect(isLoading) { if (!isLoading) swipeableState.animateTo(isLoading) }
-
+    // Phase 29: no nested-scroll/swipeable interception anymore. It used
+    // to eat the edge deltas (killing the lists' overscroll bounce); load
+    // more is now purely distance-triggered by the preload snapshotFlow
+    // above, and the indicator simply shows while loading / at the end.
     Box(
         modifier = Modifier
-            .nestedScroll(swipeableState.LoadPreDownPostUpNestedScrollConnection)
-            .swipeable(
-                state = swipeableState,
-                anchors = mapOf(
-                    loadDistance to false,
-                    -loadDistance to true,
-                ),
-                thresholds = { _, _ -> FractionalThreshold(0.5f) },
-                orientation = Orientation.Vertical,
-                enabled = enableLoadMore && !waitingStateReset,
-            )
             .fillMaxSize()
             .then(modifier)
     ) {
         content()
 
-        Box(modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .offset { IntOffset(0, swipeableState.offset.value.roundToInt()) }
-        ) {
-            if (enableLoadMore && swipeableState.offset.value != loadDistance) {
-                indicator(isLoading, loadEnd, swipeableState.targetValue)
+        Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+            if (enableLoadMore && (isLoading || loadEnd)) {
+                indicator(isLoading, loadEnd, false)
             }
         }
     }
@@ -220,47 +171,3 @@ fun DefaultIndicator(
         }
     }
 }
-
-private val <T> SwipeableState<T>.LoadPreDownPostUpNestedScrollConnection: NestedScrollConnection
-    get() = object : NestedScrollConnection {
-        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-            val delta = available.toFloat()
-            return if (delta > 0 && source == NestedScrollSource.Drag && offset.value < maxBound) {
-                performDrag(delta).toOffset()
-            } else {
-                Offset.Zero
-            }
-        }
-
-        override fun onPostScroll(
-            consumed: Offset,
-            available: Offset,
-            source: NestedScrollSource
-        ): Offset {
-            return if (source == NestedScrollSource.Drag) {
-                performDrag(available.toFloat()).toOffset()
-            } else {
-                Offset.Zero
-            }
-        }
-
-        override suspend fun onPreFling(available: Velocity): Velocity {
-            val toFling = Offset(available.x, available.y).toFloat()
-            return if (toFling > 0 && offset.value < maxBound) {
-                performFling(velocity = toFling)
-                // since we go to the anchor with tween settling, consume all for the best UX
-                available
-            } else {
-                Velocity.Zero
-            }
-        }
-
-        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-            performFling(velocity = Offset(available.x, available.y).toFloat())
-            return available
-        }
-
-        private fun Float.toOffset(): Offset = Offset(0f, this)
-
-        private fun Offset.toFloat(): Float = this.y
-    }
