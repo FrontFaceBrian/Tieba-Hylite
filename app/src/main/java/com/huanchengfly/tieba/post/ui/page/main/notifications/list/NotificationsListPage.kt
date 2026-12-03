@@ -29,6 +29,7 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsPageDestination
@@ -48,6 +49,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.StringUtil
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import kotlinx.collections.immutable.persistentListOf
 
 @OptIn(ExperimentalMaterialApi::class)
@@ -109,6 +112,13 @@ fun NotificationsListPage(
                     key = { "${it.info.postId}_${it.info.replyer?.id}_${it.info.time}" },
                 ) { (info, blocked) ->
                     Container {
+                      // Phase 31: notification rows become Miuix cards, same
+                      // recipe as the feed cards (phases 20/21/28/30).
+                      MiuixCard(pressFeedbackType = PressFeedbackType.Tilt,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        insideMargin = PaddingValues(0.dp),
+                        colors = hyperCardColors(),
+                      ) {
                         BlockableContent(
                             blocked = blocked,
                             blockedTip = {
@@ -225,6 +235,7 @@ fun NotificationsListPage(
                                 }
                             }
                         }
+                      }
                     }
                 }
             }
