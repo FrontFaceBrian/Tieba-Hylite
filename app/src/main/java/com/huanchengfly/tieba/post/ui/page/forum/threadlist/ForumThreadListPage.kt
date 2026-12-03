@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
@@ -190,7 +191,10 @@ private fun ThreadList(
         state = state,
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = WindowInsets.navigationBars.asPaddingValues()
+        contentPadding = PaddingValues(
+            top = topPadding,
+            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        )
     ) {
         if (!forumRuleTitle.isNullOrEmpty()) {
             item(key = "ForumRule") {
@@ -283,7 +287,10 @@ fun ForumThreadListPage(
     forumName: String,
     isGood: Boolean = false,
     viewModel: ForumThreadListViewModel = if (isGood) pageViewModel<GoodThreadListViewModel>() else pageViewModel<LatestThreadListViewModel>(),
-    lazyListState: LazyListState = rememberLazyListState()
+    lazyListState: LazyListState = rememberLazyListState(),
+    // Phase 39: extra top inset so the first card clears the
+    // floating glass tab bar on the forum page.
+    topPadding: Dp = 0.dp
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current

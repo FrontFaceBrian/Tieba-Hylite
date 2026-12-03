@@ -15,6 +15,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import com.huanchengfly.tieba.post.ui.common.glassContentColor
+import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.vibrancy
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
@@ -849,6 +865,255 @@ fun ForumPage(
                                 }
                             }
 
+
+                            if (forumInfo != null) {
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                LazyLoadHorizontalPager(
+                                    state = pagerState,
+                                    modifier = Modifier.fillMaxSize().layerBackdrop(forumBackdrop),
+                                    key = { it },
+                                    verticalAlignment = Alignment.Top,
+                                    userScrollEnabled = true,
+                                ) { pageIndex ->
+                                    when (pageIndex) {
+                                        0, 1 -> ForumThreadListPage(
+                                            forumId = forumInfo!!.get { id },
+                                            forumName = forumInfo!!.get { name },
+                                            isGood = pageIndex == 1,
+                                            lazyListState = if (pageIndex == 0) latestListState else goodListState,
+                                            topPadding = 56.dp
+                                        )
+                                        else -> {
+                                            val tabIndex = pageIndex - 2
+                                            if (tabIndex < generalTabs.size) {
+                                                GeneralTabListPage(
+                                                    forumId = forumInfo!!.get { id },
+                                                    forumName = forumInfo!!.get { name },
+                                                    navTabInfo = generalTabs[tabIndex],
+                                                    viewModel = pageViewModel(key = "general_tab_$tabIndex"),
+                                                    topPadding = 56.dp,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                // Phase 37: progressive blur edge at the
+                                // bottom of the forum thread lists.
+                                ProgressiveBlurEdge(
+                                    backdrop = forumBackdrop,
+                                    isTop = false,
+                                    height = 96.dp,
+                                    modifier = Modifier.align(Alignment.BottomCenter),
+                                )
+                                }
+                            }
+                        }
+                    }
+                    // Phase 39: floating glass controls. Round glass
+                    // buttons (back / search / more), a forum-name glass
+                    // capsule that fades in as the header card collapses
+                    // into it, and a glass tab bar that rides the
+                    // collapse up under the buttons. No permanent blur
+                    // band across the top.
+                    val forumNavigator = LocalNavigator.current
+                    val forumDensity = LocalDensity.current
+                    val forumBlurPx = with(forumDensity) { 20.dp.toPx() }
+                    val collapseProgress = if (headerHeight > 0f) {
+                        (-heightOffset / headerHeight).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ForumGlassButton(
+                            backdrop = forumTopBackdrop,
+                            onClick = { forumNavigator.navigateUp() },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ArrowBack,
+                                contentDescription = stringResource(id = R.string.btn_back),
+                                tint = glassContentColor(),
+                            )
+                        }
+                        val capsuleAlpha =
+                            ((collapseProgress - 0.5f) / 0.5f).coerceIn(0f, 1f)
+                        if (capsuleAlpha > 0.01f) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(start = 10.dp)
+                                    .graphicsLayer { alpha = capsuleAlpha }
+                                    .height(40.dp)
+                                    .shadow(6.dp, RoundedCornerShape(percent = 50))
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .drawBackdrop(
+                                        backdrop = forumTopBackdrop,
+                                        shape = { RoundedCornerShape(percent = 50) },
+                                        effects = {
+                                            vibrancy()
+                                            blur(forumBlurPx)
+                                        },
+                                        onDrawSurface = {
+                                            drawRect(glassTintColor(0.65f))
+                                        },
+                                    )
+                                    .padding(horizontal = 14.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        id = R.string.title_forum,
+                                        forumName
+                                    ),
+                                    style = MaterialTheme.typography.subtitle1.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 14.sp,
+                                    ),
+                                    color = glassContentColor(),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                        val overlayForumId = forumInfo?.get { id }
+                        if (overlayForumId != null) {
+                            var lastSearchClickTime by remember {
+                                mutableLongStateOf(0L)
+                            }
+                            ForumGlassButton(
+                                backdrop = forumTopBackdrop,
+                                onClick = {
+                                    val currentTime = System.currentTimeMillis()
+                                    if (currentTime - lastSearchClickTime >= 500L) {
+                                        forumNavigator.navigate(
+                                            ForumSearchPostPageDestination(
+                                                forumName,
+                                                overlayForumId
+                                            )
+                                        )
+                                    }
+                                    lastSearchClickTime = currentTime
+                                },
+                                modifier = Modifier.padding(start = 8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = stringResource(
+                                        id = R.string.btn_search_in_forum
+                                    ),
+                                    tint = glassContentColor(),
+                                )
+                            }
+                        }
+                        Box(modifier = Modifier.padding(start = 8.dp)) {
+                            val forumMenuState = rememberMenuState()
+                            ClickMenu(
+                                                        menuContent = {
+                            DropdownMenuItem(
+                                onClick = {
+                                    shareForum(context, forumName)
+                                    dismiss()
+                                }
+                            ) {
+                                Text(text = stringResource(id = R.string.title_share))
+                            }
+                            DropdownMenuItem(
+                                onClick = {
+                                    if (forumInfo != null) {
+                                        val (forum) = forumInfo!!
+                                        coroutineScope.launch {
+                                            sendToDesktop(
+                                                context,
+                                                forum,
+                                                onSuccess = {
+                                                    coroutineScope.launch {
+                                                        snackbarHostState.showSnackbar(
+                                                            message = context.getString(
+                                                                R.string.toast_send_to_desktop_success
+                                                            )
+                                                        )
+                                                    }
+                                                },
+                                                onFailure = {
+                                                    coroutineScope.launch {
+                                                        snackbarHostState.showSnackbar(
+                                                            message = context.getString(
+                                                                R.string.toast_send_to_desktop_failed,
+                                                                it
+                                                            )
+                                                        )
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                    dismiss()
+                                }
+                            ) {
+                                Text(text = stringResource(id = R.string.title_send_to_desktop))
+                            }
+                            DropdownMenuItem(
+                                onClick = {
+                                    unlikeDialogState.show()
+                                    dismiss()
+                                }
+                            ) {
+                                Text(text = stringResource(id = R.string.title_unfollow))
+                            }
+                        },
+                                menuState = forumMenuState,
+                                triggerShape = CircleShape,
+                            ) {
+                                ForumGlassCircle(backdrop = forumTopBackdrop) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MoreVert,
+                                        contentDescription = stringResource(
+                                            id = R.string.btn_more
+                                        ),
+                                        tint = glassContentColor(),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .offset {
+                                IntOffset(
+                                    x = 0,
+                                    y = with(forumDensity) {
+                                        (forumTopClearance +
+                                            (headerHeight + heightOffset).toDp() +
+                                            8.dp).toPx().roundToInt()
+                                    },
+                                )
+                            }
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .shadow(8.dp, RoundedCornerShape(24.dp))
+                                .clip(RoundedCornerShape(24.dp))
+                                .drawBackdrop(
+                                    backdrop = forumTopBackdrop,
+                                    shape = { RoundedCornerShape(24.dp) },
+                                    effects = {
+                                        vibrancy()
+                                        blur(forumBlurPx)
+                                    },
+                                    onDrawSurface = {
+                                        drawRect(glassTintColor(0.65f))
+                                    },
+                                )
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                        ) {
                             // Phase 36: HyperOS pill tabs.
                             val tabTextStyle = MaterialTheme.typography.button.copy(
                                 fontWeight = FontWeight.Medium,
@@ -865,7 +1130,6 @@ fun ForumPage(
                                 edgePadding = 0.dp,
                                 modifier = Modifier
                                     .wrapContentWidth(align = Alignment.Start)
-                                    .align(Alignment.Start)
                             ) {
                                 var currentSortType by remember {
                                     mutableIntStateOf(
@@ -1012,112 +1276,8 @@ fun ForumPage(
                                     }
                                 }
                             }
-
-                            if (forumInfo != null) {
-                                Box(modifier = Modifier.fillMaxSize()) {
-                                LazyLoadHorizontalPager(
-                                    state = pagerState,
-                                    modifier = Modifier.fillMaxSize().layerBackdrop(forumBackdrop),
-                                    key = { it },
-                                    verticalAlignment = Alignment.Top,
-                                    userScrollEnabled = true,
-                                ) { pageIndex ->
-                                    when (pageIndex) {
-                                        0, 1 -> ForumThreadListPage(
-                                            forumId = forumInfo!!.get { id },
-                                            forumName = forumInfo!!.get { name },
-                                            isGood = pageIndex == 1,
-                                            lazyListState = if (pageIndex == 0) latestListState else goodListState
-                                        )
-                                        else -> {
-                                            val tabIndex = pageIndex - 2
-                                            if (tabIndex < generalTabs.size) {
-                                                GeneralTabListPage(
-                                                    forumId = forumInfo!!.get { id },
-                                                    forumName = forumInfo!!.get { name },
-                                                    navTabInfo = generalTabs[tabIndex],
-                                                    viewModel = pageViewModel(key = "general_tab_$tabIndex"),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                                // Phase 37: progressive blur edge at the
-                                // bottom of the forum thread lists.
-                                ProgressiveBlurEdge(
-                                    backdrop = forumBackdrop,
-                                    isTop = false,
-                                    height = 96.dp,
-                                    modifier = Modifier.align(Alignment.BottomCenter),
-                                )
-                                }
-                            }
                         }
                     }
-                    ProgressiveBlurEdge(
-                        backdrop = forumTopBackdrop,
-                        isTop = true,
-                        height = forumTopClearance,
-                        modifier = Modifier.align(Alignment.TopCenter),
-                    )
-                    ForumToolbar(
-                        forumName = forumName,
-                        showTitle = !isShowTopBarArea,
-                        menuContent = {
-                            DropdownMenuItem(
-                                onClick = {
-                                    shareForum(context, forumName)
-                                    dismiss()
-                                }
-                            ) {
-                                Text(text = stringResource(id = R.string.title_share))
-                            }
-                            DropdownMenuItem(
-                                onClick = {
-                                    if (forumInfo != null) {
-                                        val (forum) = forumInfo!!
-                                        coroutineScope.launch {
-                                            sendToDesktop(
-                                                context,
-                                                forum,
-                                                onSuccess = {
-                                                    coroutineScope.launch {
-                                                        snackbarHostState.showSnackbar(
-                                                            message = context.getString(
-                                                                R.string.toast_send_to_desktop_success
-                                                            )
-                                                        )
-                                                    }
-                                                },
-                                                onFailure = {
-                                                    coroutineScope.launch {
-                                                        snackbarHostState.showSnackbar(
-                                                            message = context.getString(
-                                                                R.string.toast_send_to_desktop_failed,
-                                                                it
-                                                            )
-                                                        )
-                                                    }
-                                                }
-                                            )
-                                        }
-                                    }
-                                    dismiss()
-                                }
-                            ) {
-                                Text(text = stringResource(id = R.string.title_send_to_desktop))
-                            }
-                            DropdownMenuItem(
-                                onClick = {
-                                    unlikeDialogState.show()
-                                    dismiss()
-                                }
-                            ) {
-                                Text(text = stringResource(id = R.string.title_unfollow))
-                            }
-                        },
-                        forumId = forumInfo?.get { id }
-                    )
                 }
                 }
             }
@@ -1204,6 +1364,72 @@ private fun BackNavigationIconPlaceholder() {
             contentDescription = null
         )
     }
+}
+
+// Phase 39: 40dp glass circle (visual only) and its clickable
+// variant with the HyperOS press-scale, mirroring the home page's
+// glass top-bar buttons but recording the forum backdrop.
+@Composable
+private fun ForumGlassCircle(
+    backdrop: Backdrop?,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val glassTint = glassTintColor(0.65f)
+    val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .shadow(6.dp, CircleShape)
+            .clip(CircleShape)
+            .then(
+                if (backdrop != null) {
+                    Modifier.drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { CircleShape },
+                        effects = {
+                            vibrancy()
+                            blur(blurRadiusPx)
+                        },
+                        onDrawSurface = { drawRect(glassTint) },
+                    )
+                } else {
+                    Modifier.background(glassTintColor(0.78f))
+                }
+            ),
+        contentAlignment = Alignment.Center,
+        content = content,
+    )
+}
+
+@Composable
+private fun ForumGlassButton(
+    backdrop: Backdrop?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.85f else 1f,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = 600f),
+        label = "forumGlassButtonScale"
+    )
+    val haptic = LocalHapticFeedback.current
+    ForumGlassCircle(
+        backdrop = backdrop,
+        modifier = modifier
+            .scale(scale)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onClick()
+            },
+        content = content,
+    )
 }
 
 @Composable

@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
@@ -79,6 +80,9 @@ fun GeneralTabListPage(
     forumName: String,
     navTabInfo: FrsTabInfo,
     viewModel: GeneralTabListViewModel = pageViewModel(),
+    // Phase 39: extra top inset so the first card clears the
+    // floating glass tab bar on the forum page.
+    topPadding: Dp = 0.dp
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -311,7 +315,10 @@ private fun ThreadList(
     MyLazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = WindowInsets.navigationBars.asPaddingValues(),
+        contentPadding = PaddingValues(
+            top = topPadding,
+            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         itemsIndexed(
