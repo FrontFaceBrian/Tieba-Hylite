@@ -1,6 +1,29 @@
 package com.huanchengfly.tieba.post.ui.page.user
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.layerBackdrop
+import com.kyant.backdrop.rememberLayerBackdrop
+import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
+import com.huanchengfly.tieba.post.ui.common.glassContentColor
+import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -111,10 +134,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.NetworkImage
-import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
-import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshLayout
-import com.huanchengfly.tieba.post.ui.widgets.compose.ScrollableTabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
@@ -398,6 +418,97 @@ private fun UserProfileContent(
     }
 }
 
+/**
+ * Phase 49: the block-menu items (blacklist / whitelist / ban), shared by
+ * the legacy toolbar (expanded layout) and the floating glass top row
+ * (normal layout).
+ */
+@Composable
+private fun ProfileBlockMenuItems(
+    user: ImmutableHolder<User>,
+    onSetUserBlack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val account = LocalAccount.current
+    DropdownMenuItem(
+        onClick = {
+            BlockManager.addBlockAsync(
+                Block(
+                    category = Block.CATEGORY_BLACK_LIST,
+                    type = Block.TYPE_USER,
+                    username = user.get { name }.ifEmpty { user.get { nameShow } },
+                    uid = user.get { id }.toString()
+                )
+            ) {
+                if (it) context.toastShort(R.string.toast_add_success)
+            }
+        }
+    ) {
+        Text(text = stringResource(id = R.string.menu_add_user_to_black_list))
+    }
+    DropdownMenuItem(
+        onClick = {
+            BlockManager.addBlockAsync(
+                Block(
+                    category = Block.CATEGORY_WHITE_LIST,
+                    type = Block.TYPE_USER,
+                    username = user.get { name }.ifEmpty { user.get { nameShow } },
+                    uid = user.get { id }.toString()
+                )
+            ) {
+                if (it) context.toastShort(R.string.toast_add_success)
+            }
+        }
+    ) {
+        Text(text = stringResource(id = R.string.menu_add_user_to_white_list))
+    }
+    if (account != null) {
+        DropdownMenuItem(
+            onClick = onSetUserBlack
+        ) {
+            Text(text = stringResource(id = R.string.ban_interact))
+        }
+    }
+}
+
+/**
+ * Phase 49: 40dp glass circle button for the profile page's floating top
+ * row (same recipe as the thread/forum glass buttons). A null onClick
+ * renders the visual only, for use inside a ClickMenu trigger.
+ */
+@Composable
+private fun ProfileGlassButton(
+    backdrop: Backdrop,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val tint = glassTintColor(0.65f)
+    val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .shadow(6.dp, CircleShape, clip = false)
+            .clip(CircleShape)
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { CircleShape },
+                effects = {
+                    blur(blurPx)
+                    vibrancy()
+                },
+                onDrawSurface = { drawRect(tint) },
+            )
+            .then(
+                if (onClick != null) Modifier.debounceClickable(onClick = onClick)
+                else Modifier
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
+}
+
 @Composable
 private fun UserProfileToolbar(
     user: ImmutableHolder<User>,
@@ -425,47 +536,7 @@ private fun UserProfileToolbar(
         actions = {
             user.takeUnless { isSelf }?.let {
                 ClickMenu(
-                    menuContent = {
-                        DropdownMenuItem(
-                            onClick = {
-                                BlockManager.addBlockAsync(
-                                    Block(
-                                        category = Block.CATEGORY_BLACK_LIST,
-                                        type = Block.TYPE_USER,
-                                        username = it.get { name }.ifEmpty { it.get { nameShow } },
-                                        uid = it.get { id }.toString()
-                                    )
-                                ) {
-                                    if (it) context.toastShort(R.string.toast_add_success)
-                                }
-                            }
-                        ) {
-                            Text(text = stringResource(id = R.string.menu_add_user_to_black_list))
-                        }
-                        DropdownMenuItem(
-                            onClick = {
-                                BlockManager.addBlockAsync(
-                                    Block(
-                                        category = Block.CATEGORY_WHITE_LIST,
-                                        type = Block.TYPE_USER,
-                                        username = it.get { name }.ifEmpty { it.get { nameShow } },
-                                        uid = it.get { id }.toString()
-                                    )
-                                ) {
-                                    if (it) context.toastShort(R.string.toast_add_success)
-                                }
-                            }
-                        ) {
-                            Text(text = stringResource(id = R.string.menu_add_user_to_white_list))
-                        }
-                        if (account != null) {
-                            DropdownMenuItem(
-                                onClick = onSetUserBlack
-                            ) {
-                                Text(text = stringResource(id = R.string.ban_interact))
-                            }
-                        }
-                    },
+                    menuContent = { ProfileBlockMenuItems(user = it, onSetUserBlack = onSetUserBlack) },
                     triggerShape = CircleShape
                 ) {
                     Box(
@@ -515,17 +586,15 @@ private fun UserProfileContentNormal(
         }
     }
 
-    MyScaffold(
-        topBar = {
-            UserProfileToolbar(
-                user = user,
-                isSelf = isSelf,
-                showTitle = !isShowHeaderArea,
-                onBack = onBack,
-                onSetUserBlack = onSetUserBlack,
-            )
-        }
-    ) { paddingValues ->
+    // Phase 49: no scaffold top bar — the content runs full-bleed under
+    // a floating glass top row, and the profile header is a card.
+    val profileBackdrop = rememberLayerBackdrop {
+        drawRect(ExtendedTheme.colors.background)
+        drawContent()
+    }
+    val profileTopClearance = WindowInsets.statusBars.asPaddingValues()
+        .calculateTopPadding() + 56.dp
+    Box(modifier = modifier.fillMaxSize()) {
         var isFakeRefreshing by remember { mutableStateOf(false) }
 
         LaunchedEffect(isFakeRefreshing) {
@@ -535,12 +604,16 @@ private fun UserProfileContentNormal(
             }
         }
 
-        PullToRefreshLayout(
-            refreshing = isFakeRefreshing,
+        HyperPullRefreshBox(
+            isRefreshing = isFakeRefreshing,
             onRefresh = {
                 coroutineScope.emitGlobalEvent(GlobalEvent.Refresh(key = "user_profile"))
                 isFakeRefreshing = true
-            }
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(profileBackdrop),
+            topPadding = profileTopClearance,
         ) {
             val headerNestedScrollConnection = remember {
                 object : NestedScrollConnection {
@@ -582,9 +655,10 @@ private fun UserProfileContentNormal(
             ProvideContentColor(color = ExtendedTheme.colors.text) {
                 Column(
                     modifier = Modifier
-                        .padding(paddingValues)
                         .nestedScroll(headerNestedScrollConnection)
                 ) {
+                    Spacer(modifier = Modifier.height(profileTopClearance))
+
                     val pages = remember {
                         listOfNotNull(
                             UserProfilePageData(
@@ -664,8 +738,7 @@ private fun UserProfileContentNormal(
                             UserProfileDetail(
                                 user = user,
                                 modifier = Modifier
-                                    .padding(16.dp)
-                                    .padding(top = 8.dp),
+                                    .padding(horizontal = 12.dp, vertical = 5.dp),
                                 showBtn = showActionBtn,
                                 isSelf = isSelf,
                                 onBtnClick = {
@@ -703,6 +776,96 @@ private fun UserProfileContentNormal(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         pages[it].content(user, false)
+                    }
+                }
+            }
+        }
+
+        // Phase 49: floating glass top row — back button, a title capsule
+        // that fades in once the header card has collapsed away, and the
+        // block menu on other users' profiles.
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .padding(
+                    top = WindowInsets.statusBars.asPaddingValues()
+                        .calculateTopPadding() + 8.dp,
+                    start = 12.dp,
+                    end = 12.dp
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ProfileGlassButton(
+                backdrop = profileBackdrop,
+                onClick = onBack,
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(id = R.string.button_back),
+                    tint = glassContentColor(),
+                )
+            }
+            val titleAlpha by animateFloatAsState(
+                targetValue = if (!isShowHeaderArea) 1f else 0f,
+                label = "profileTitleAlpha"
+            )
+            val capsuleTint = glassTintColor(0.65f)
+            val capsuleBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
+            Row(
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .widthIn(max = 200.dp)
+                    .shadow(6.dp, RoundedCornerShape(50), clip = false)
+                    .clip(RoundedCornerShape(50))
+                    .drawBackdrop(
+                        backdrop = profileBackdrop,
+                        shape = { RoundedCornerShape(50) },
+                        effects = {
+                            blur(capsuleBlurPx)
+                            vibrancy()
+                        },
+                        onDrawSurface = { drawRect(capsuleTint) },
+                    )
+                    .graphicsLayer { alpha = titleAlpha }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Avatar(
+                    data = StringUtil.getAvatarUrl(user.get { portrait }),
+                    size = 24.dp,
+                    contentDescription = null
+                )
+                Text(
+                    text = user.get { nameShow }.ifEmpty { user.get { name } },
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = glassContentColor(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            if (!isSelf) {
+                ClickMenu(
+                    menuContent = {
+                        ProfileBlockMenuItems(
+                            user = user,
+                            onSetUserBlack = onSetUserBlack
+                        )
+                    },
+                    triggerShape = CircleShape
+                ) {
+                    ProfileGlassButton(
+                        backdrop = profileBackdrop,
+                        onClick = null,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NoAccounts,
+                            contentDescription = stringResource(id = R.string.btn_block),
+                            tint = glassContentColor(),
+                        )
                     }
                 }
             }
@@ -871,45 +1034,36 @@ private fun UserProfileTabRow(
 ) {
     val coroutineScope = rememberCoroutineScope()
 
-    val tabTextStyle = MaterialTheme.typography.button.copy(
-        fontWeight = FontWeight.Bold,
-        fontSize = 13.sp,
-        letterSpacing = 0.sp
-    )
-
-    ScrollableTabRow(
-        selectedTabIndex = pagerState.currentPage,
-        indicator = { tabPositions ->
-            PagerTabIndicator(
-                pagerState = pagerState,
-                tabPositions = tabPositions
-            )
-        },
-        divider = {},
-        backgroundColor = Color.Transparent,
-        contentColor = ExtendedTheme.colors.primary,
-        edgePadding = 0.dp,
-        modifier = modifier.wrapContentWidth(align = Alignment.Start),
+    // Phase 49: HyperOS capsule tabs instead of the Material tab row —
+    // selected is a solid primary capsule, the rest are gray capsules.
+    Row(
+        modifier = modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         pages.fastForEachIndexed { i, pageData ->
-            Tab(
-                selected = pagerState.currentPage == i,
-                onClick = {
-                    coroutineScope.launch {
-                        pagerState.animateScrollToPage(i)
+            val selected = pagerState.currentPage == i
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (selected) ExtendedTheme.colors.primary
+                        else ExtendedTheme.colors.chip
+                    )
+                    .clickable {
+                        coroutineScope.launch {
+                            pagerState.animateScrollToPage(i)
+                        }
                     }
-                },
-                selectedContentColor = ExtendedTheme.colors.primary,
-                unselectedContentColor = ExtendedTheme.colors.textSecondary,
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .height(48.dp)
-                        .padding(horizontal = 16.dp)
-                ) {
-                    Text(text = pageData.title(user), style = tabTextStyle)
-                }
+                Text(
+                    text = pageData.title(user),
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (selected) ExtendedTheme.colors.onPrimary
+                    else ExtendedTheme.colors.textSecondary,
+                )
             }
         }
     }
@@ -953,10 +1107,15 @@ private fun UserProfileDetail(
     onCopyIdClick: () -> Unit = {},
 ) {
     val navigator = LocalNavigator.current
-    Column(
+    MiuixCard(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        insideMargin = PaddingValues(16.dp),
+        colors = hyperCardColors(),
+        pressFeedbackType = PressFeedbackType.Tilt,
     ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -999,31 +1158,58 @@ private fun UserProfileDetail(
             }
             Spacer(modifier = Modifier.weight(1f))
             if (showBtn) {
-                Button(
-                    onClick = onBtnClick,
-                    colors = if (user.get { has_concerned } == 0 || isSelf) {
-                        ButtonDefaults.buttonColors()
-                    } else {
-                        ButtonDefaults.outlinedButtonColors()
-                    },
-                    border = if (user.get { has_concerned } == 0 || isSelf) {
-                        null
-                    } else {
-                        ButtonDefaults.outlinedBorder
-                    },
+                val isPrimaryAction = user.get { has_concerned } == 0 || isSelf
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (isPrimaryAction) ExtendedTheme.colors.primary
+                            else ExtendedTheme.colors.chip
+                        )
+                        .debounceClickable(onClick = onBtnClick)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        val actionColor =
+                            if (isPrimaryAction) ExtendedTheme.colors.onPrimary
+                            else ExtendedTheme.colors.text
                         if (isSelf) {
-                            Icon(imageVector = Icons.Rounded.Edit, contentDescription = null)
-                            Text(text = stringResource(id = R.string.menu_edit_info))
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = actionColor
+                            )
+                            Text(
+                                text = stringResource(id = R.string.menu_edit_info),
+                                color = actionColor,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                         } else if (user.get { has_concerned } == 0) {
-                            Icon(imageVector = Icons.Rounded.Add, contentDescription = null)
-                            Text(text = stringResource(id = R.string.button_follow))
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = actionColor
+                            )
+                            Text(
+                                text = stringResource(id = R.string.button_follow),
+                                color = actionColor,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                         } else {
-                            Text(text = stringResource(id = R.string.button_unfollow))
+                            Text(
+                                text = stringResource(id = R.string.button_unfollow),
+                                color = actionColor,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                         }
                     }
                 }
@@ -1181,8 +1367,8 @@ private fun UserProfileDetail(
             )
         }
     }
+    }
 }
-
 @Composable
 private fun HorizontalDivider(modifier: Modifier = Modifier) {
     Box(
