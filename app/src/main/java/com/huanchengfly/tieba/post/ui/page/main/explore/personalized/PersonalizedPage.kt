@@ -249,6 +249,7 @@ fun PersonalizedPage(
             }
 
             HyperRefreshIndicator(
+                refreshing = isRefreshing,
                 state = pullRefreshState,
                 modifier = Modifier
                     .align(Alignment.TopCenter)

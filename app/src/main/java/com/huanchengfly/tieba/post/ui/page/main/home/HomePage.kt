@@ -823,6 +823,7 @@ fun HomePage(
             }
 
             HyperRefreshIndicator(
+                refreshing = isLoading,
                 state = pullRefreshState,
                 modifier = Modifier
                     .align(Alignment.TopCenter)

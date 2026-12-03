@@ -442,6 +442,7 @@ fun UserPage(
             }
 
             HyperRefreshIndicator(
+                refreshing = isLoading,
                 state = pullRefreshState,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = topClearance)
             )

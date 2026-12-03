@@ -216,6 +216,7 @@ fun ThreadStorePage(
                 }
 
                 HyperRefreshIndicator(
+                    refreshing = isRefreshing,
                     state = pullRefreshState,
                     modifier = Modifier.align(Alignment.TopCenter)
                 )

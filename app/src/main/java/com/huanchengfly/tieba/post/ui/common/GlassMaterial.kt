@@ -32,6 +32,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.pullrefresh.PullRefreshState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.Offset
@@ -177,15 +178,16 @@ fun ProgressiveBlurEdge(
  * disc follows the drag: its ring fills with the pull progress, spins
  * while refreshing, and springs away when done.
  */
+@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun HyperRefreshIndicator(
+    refreshing: Boolean,
     state: PullRefreshState,
     modifier: Modifier = Modifier,
 ) {
     val discColor = ExtendedTheme.colors.pullRefreshIndicator
     val arcColor = ExtendedTheme.colors.primary
     val progress = state.progress
-    val refreshing = state.refreshing
     val settleOffset by animateDpAsState(
         targetValue = if (refreshing) 56.dp else 0.dp,
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 500f),

@@ -262,6 +262,7 @@ fun GeneralTabListPage(
         }
 
         HyperRefreshIndicator(
+            refreshing = isRefreshing,
             state = pullRefreshState,
             modifier = Modifier.align(Alignment.TopCenter)
         )
