@@ -30,9 +30,7 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
-import com.huanchengfly.tieba.post.ui.common.HyperRefreshIndicator
-import androidx.compose.material.pullrefresh.pullRefresh
-import androidx.compose.material.pullrefresh.rememberPullRefreshState
+import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -126,10 +124,6 @@ fun PersonalizedPage(
         prop1 = PersonalizedUiState::hiddenThreadIds,
         initial = persistentListOf()
     )
-    val pullRefreshState = rememberPullRefreshState(
-        refreshing = isRefreshing,
-        onRefresh = { viewModel.send(PersonalizedUiIntent.Refresh) }
-    )
     val lazyListState = rememberLazyListState()
     viewModel.bindScrollToTopEvent(lazyListState = lazyListState)
     val isEmpty by remember {
@@ -191,8 +185,13 @@ fun PersonalizedPage(
             }
         }
     ) {
-        Box(modifier = Modifier.pullRefresh(pullRefreshState)) {
-            LoadMoreLayout(
+        Box {
+            HyperPullRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = { viewModel.send(PersonalizedUiIntent.Refresh) },
+                topPadding = topPadding
+            ) {
+                LoadMoreLayout(
                 isLoading = isLoadingMore,
                 onLoadMore = { viewModel.send(PersonalizedUiIntent.LoadMore(currentPage + 1)) },
                 loadEnd = false,
@@ -247,14 +246,7 @@ fun PersonalizedPage(
                     onClickUser = { navigator.navigate(UserProfilePageDestination(it.id)) }
                 )
             }
-
-            HyperRefreshIndicator(
-                refreshing = isRefreshing,
-                state = pullRefreshState,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = topPadding)
-            )
+            }
 
             AnimatedVisibility(
                 visible = showRefreshTip,

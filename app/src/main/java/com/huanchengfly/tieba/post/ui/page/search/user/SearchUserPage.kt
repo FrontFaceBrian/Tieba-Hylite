@@ -14,9 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
-import com.huanchengfly.tieba.post.ui.common.HyperRefreshIndicator
-import androidx.compose.material.pullrefresh.pullRefresh
-import androidx.compose.material.pullrefresh.rememberPullRefreshState
+import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -33,7 +31,6 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.page.search.SearchUiEvent
@@ -71,10 +68,6 @@ fun SearchUserPage(
     val error by viewModel.uiState.collectPartialAsState(
         prop1 = SearchUserUiState::error,
         initial = null
-    )
-    val pullRefreshState = rememberPullRefreshState(
-        refreshing = isRefreshing,
-        onRefresh = { viewModel.send(SearchUserUiIntent.Refresh(keyword)) }
     )
     val exactMatch by viewModel.uiState.collectPartialAsState(
         prop1 = SearchUserUiState::exactMatch,
@@ -123,10 +116,11 @@ fun SearchUserPage(
             }
         }
     ) {
-        Box(
+        HyperPullRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { viewModel.send(SearchUserUiIntent.Refresh(keyword)) },
             modifier = Modifier
                 .fillMaxSize()
-                .pullRefresh(pullRefreshState)
         ) {
             MyLazyColumn(modifier = Modifier.fillMaxSize()) {
                 if (showExactMatchResult) {
@@ -185,11 +179,6 @@ fun SearchUserPage(
                 }
             }
 
-            HyperRefreshIndicator(
-                refreshing = isRefreshing,
-                state = pullRefreshState,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
         }
     }
 }

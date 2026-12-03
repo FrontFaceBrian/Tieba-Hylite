@@ -40,9 +40,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Search
-import com.huanchengfly.tieba.post.ui.common.HyperRefreshIndicator
-import androidx.compose.material.pullrefresh.pullRefresh
-import androidx.compose.material.pullrefresh.rememberPullRefreshState
+import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -608,10 +606,6 @@ fun HomePage(
         backgroundColor = Color.Transparent,
         modifier = Modifier.fillMaxSize(),
     ) { contentPaddings ->
-        val pullRefreshState = rememberPullRefreshState(
-            refreshing = isLoading,
-            onRefresh = { if (isLoggedIn) viewModel.send(HomeUiIntent.Refresh) }
-        )
         // Phase 15: no top padding — the content scrolls under the
         // floating top capsule; the grid/skeleton get the capsule's
         // height as their top content padding instead.
@@ -619,12 +613,14 @@ fun HomePage(
         // bar inset plus the floating controls row (~64dp) and a gap.
         val topClearance = WindowInsets.statusBars.asPaddingValues()
             .calculateTopPadding() + 70.dp
-        Box(
-            modifier = Modifier
-                .pullRefresh(pullRefreshState)
-                .padding(bottom = contentPaddings.calculateBottomPadding())
-        ) {
-            Column(
+        Box {
+            HyperPullRefreshBox(
+                isRefreshing = isLoading,
+                onRefresh = { if (isLoggedIn) viewModel.send(HomeUiIntent.Refresh) },
+                modifier = Modifier.padding(bottom = contentPaddings.calculateBottomPadding()),
+                topPadding = topClearance
+            ) {
+                Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .layerBackdrop(homeBackdrop)
@@ -821,14 +817,8 @@ fun HomePage(
                     }
                 }
             }
+            }
 
-            HyperRefreshIndicator(
-                refreshing = isLoading,
-                state = pullRefreshState,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = topClearance)
-            )
 
             // Phase 37: progressive blur edge under the floating buttons.
             ProgressiveBlurEdge(

@@ -23,9 +23,7 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import com.huanchengfly.tieba.post.ui.common.HyperRefreshIndicator
-import androidx.compose.material.pullrefresh.pullRefresh
-import androidx.compose.material.pullrefresh.rememberPullRefreshState
+import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -48,7 +46,6 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.getOrNull
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
@@ -184,15 +181,12 @@ fun FollowListPage(
                     onReload = ::refresh,
                     errorScreen = { ErrorScreen(error = error.getOrNull()) },
                 ) {
-                    val pullRefreshState = rememberPullRefreshState(
-                        refreshing = isRefreshing,
-                        onRefresh = ::refresh
-                    )
                     val lazyListState = rememberLazyListState()
-                    Box(
+                    HyperPullRefreshBox(
+                        isRefreshing = isRefreshing,
+                        onRefresh = ::refresh,
                         modifier = Modifier
                             .fillMaxSize()
-                            .pullRefresh(pullRefreshState)
                     ) {
                         LoadMoreLayout(
                             isLoading = isLoadingMore,
@@ -245,11 +239,6 @@ fun FollowListPage(
                             )
                         }
 
-                        HyperRefreshIndicator(
-                            refreshing = isRefreshing,
-                            state = pullRefreshState,
-                            modifier = Modifier.align(Alignment.TopCenter)
-                        )
                     }
                 }
             }

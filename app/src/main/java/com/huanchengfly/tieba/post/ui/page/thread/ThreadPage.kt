@@ -70,9 +70,7 @@ import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
-import com.huanchengfly.tieba.post.ui.common.HyperRefreshIndicator
-import androidx.compose.material.pullrefresh.pullRefresh
-import androidx.compose.material.pullrefresh.rememberPullRefreshState
+import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.material.rememberModalBottomSheetState
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
@@ -936,19 +934,6 @@ fun ThreadPage(
         }
     }
 
-    val pullRefreshState = rememberPullRefreshState(
-        refreshing = isRefreshing,
-        onRefresh = {
-            viewModel.send(
-                ThreadUiIntent.LoadFirstPage(
-                    threadId,
-                    forumId,
-                    isSeeLz,
-                    curSortType
-                )
-            )
-        }
-    )
 
     @Composable
     fun PollWidget(
@@ -1479,10 +1464,21 @@ fun ThreadPage(
                 modifier = Modifier.layerBackdrop(threadBackdrop),
                 scaffoldState = scaffoldState,
             ) { paddingValues ->
-                Box(
-                    modifier = Modifier
-                        .padding(paddingValues)
-                        .pullRefresh(state = pullRefreshState, enabled = enablePullRefresh)
+                HyperPullRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = {
+            viewModel.send(
+                ThreadUiIntent.LoadFirstPage(
+                    threadId,
+                    forumId,
+                    isSeeLz,
+                    curSortType
+                )
+            )
+        },
+                    modifier = Modifier.padding(paddingValues),
+                    topPadding = threadTopClearance,
+                    enabled = enablePullRefresh
                 ) {
                         LoadMoreLayout(
                             isLoading = isLoadingMore,
@@ -1889,13 +1885,6 @@ fun ThreadPage(
                             }
                         }
 
-                        HyperRefreshIndicator(
-                            refreshing = isRefreshing,
-                            state = pullRefreshState,
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(top = threadTopClearance)
-                        )
                     }
                 }
                 // Phase 42: floating glass top bar, mirroring the

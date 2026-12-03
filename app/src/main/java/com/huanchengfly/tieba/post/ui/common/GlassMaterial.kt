@@ -21,25 +21,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.luminance
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.pullrefresh.PullRefreshState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -173,80 +158,39 @@ fun ProgressiveBlurEdge(
 }
 
 /**
- * HyperOS 4 shell (phase 47): pull-to-refresh indicator in the HyperOS
- * style, replacing the stock Material 2 spinner on every page. A small
- * disc follows the drag: its ring fills with the pull progress, spins
- * while refreshing, and springs away when done.
+ * HyperOS 4 shell (phase 48): pull-to-refresh via Miuix's own
+ * PullToRefresh — the genuine MIUI interaction (the header pushes the
+ * content down, state texts, threshold haptics) — themed to the app:
+ * primary-colored spinner and Chinese state texts. Replaces both the
+ * stock Material 2 setup and the short-lived phase 47 custom indicator
+ * on every page.
  */
-@OptIn(ExperimentalMaterialApi::class)
+val HyperRefreshTexts = listOf("下拉刷新", "松开刷新", "刷新中", "刷新完成")
+
 @Composable
-fun HyperRefreshIndicator(
-    refreshing: Boolean,
-    state: PullRefreshState,
+fun HyperPullRefreshBox(
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    topPadding: Dp = 0.dp,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
 ) {
-    val discColor = ExtendedTheme.colors.pullRefreshIndicator
-    val arcColor = ExtendedTheme.colors.primary
-    val progress = state.progress
-    val settleOffset by animateDpAsState(
-        targetValue = if (refreshing) 56.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 500f),
-        label = "hyperRefreshSettle"
-    )
-    val offsetY = if (refreshing) {
-        settleOffset
-    } else {
-        (progress.coerceIn(0f, 1.25f) * 56f).dp
+    if (!enabled) {
+        Box(modifier = modifier) { content() }
+        return
     }
-    val visibleFraction = if (refreshing) 1f else progress.coerceIn(0f, 1f)
-    val spinTransition = rememberInfiniteTransition(label = "hyperRefreshSpin")
-    val spin by spinTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
+    PullToRefresh(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier,
+        contentPadding = PaddingValues(top = topPadding),
+        color = ExtendedTheme.colors.primary,
+        refreshTexts = HyperRefreshTexts,
+        refreshTextStyle = TextStyle(
+            fontSize = 13.sp,
+            color = ExtendedTheme.colors.text.copy(alpha = 0.55f)
         ),
-        label = "hyperRefreshSpinAngle"
+        content = content
     )
-    val rotation = if (refreshing) spin else progress * 120f
-    val sweep = if (refreshing) 300f else progress.coerceIn(0f, 1f) * 360f
-    if (visibleFraction > 0.01f || refreshing) {
-        Canvas(
-            modifier = modifier
-                .offset(y = offsetY - 40.dp)
-                .size(40.dp)
-                .graphicsLayer {
-                    alpha = visibleFraction
-                    val s = 0.7f + 0.3f * visibleFraction
-                    scaleX = s
-                    scaleY = s
-                }
-        ) {
-            val stroke = 2.5.dp.toPx()
-            val inset = stroke / 2f + 1.dp.toPx()
-            val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
-            drawCircle(color = discColor)
-            drawArc(
-                color = arcColor.copy(alpha = 0.15f),
-                startAngle = 0f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round)
-            )
-            if (sweep > 1f) {
-                drawArc(
-                    color = arcColor,
-                    startAngle = -90f + rotation,
-                    sweepAngle = sweep,
-                    useCenter = false,
-                    topLeft = Offset(inset, inset),
-                    size = arcSize,
-                    style = Stroke(width = stroke, cap = StrokeCap.Round)
-                )
-            }
-        }
-    }
 }
