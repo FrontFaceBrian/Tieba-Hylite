@@ -99,6 +99,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -867,55 +868,84 @@ fun ForumPage(
                                     }
                                 }
                             }
-                            val morphHeight by remember {
-                                derivedStateOf {
-                                    with(density) {
-                                        (headerHeight * (1f - morphProgress) +
-                                            40.dp.toPx() * morphProgress).toDp()
-                                    }
-                                }
-                            }
-                            val morphRadius by remember {
-                                derivedStateOf {
-                                    (24f - 4f * morphProgress).dp
-                                }
-                            }
-                            val morphHPadding by remember {
-                                derivedStateOf {
-                                    (16f + 60f * morphProgress).dp
-                                }
+                            val showCapsule by remember {
+                                derivedStateOf { morphProgress > 0.45f }
                             }
                             val morphTint = glassTintColor(0.65f)
                             val morphBlurPx = with(density) { 20.dp.toPx() }
-                            val morphShape = RoundedCornerShape(morphRadius)
                             Box(
                                 modifier = Modifier
                                     .offset {
-                                        IntOffset(
-                                            x = 0,
-                                            y = with(density) {
-                                                (forumTopClearance -
-                                                    48.dp * morphProgress)
+                                        val p = morphProgress
+                                        with(density) {
+                                            IntOffset(
+                                                x = (16.dp + 44.dp * p)
+                                                    .toPx()
+                                                    .roundToInt(),
+                                                y = (forumTopClearance -
+                                                    48.dp * p)
+                                                    .toPx()
+                                                    .roundToInt(),
+                                            )
+                                        }
+                                    }
+                                    .layout { measurable, constraints ->
+                                        val p = morphProgress
+                                        val width = constraints.maxWidth -
+                                            with(density) {
+                                                (32.dp + 136.dp * p)
                                                     .toPx()
                                                     .roundToInt()
-                                            },
+                                            }
+                                        val height = with(density) {
+                                            (headerHeight * (1f - p) +
+                                                40.dp.toPx() * p)
+                                                .roundToInt()
+                                        }
+                                        val placeable = measurable.measure(
+                                            constraints.copy(
+                                                minWidth =
+                                                    width.coerceAtLeast(0),
+                                                maxWidth =
+                                                    width.coerceAtLeast(0),
+                                                minHeight = height,
+                                                maxHeight = height,
+                                            )
+                                        )
+                                        layout(
+                                            width.coerceAtLeast(0),
+                                            height
+                                        ) {
+                                            placeable.place(0, 0)
+                                        }
+                                    }
+                                    .shadow(
+                                        10.dp,
+                                        RoundedCornerShape(24.dp),
+                                        clip = false
+                                    )
+                                    .graphicsLayer {
+                                        clip = true
+                                        shape = RoundedCornerShape(
+                                            (24f - 4f * morphProgress).dp
                                         )
                                     }
-                                    .fillMaxWidth()
-                                    .height(morphHeight)
-                                    .padding(horizontal = morphHPadding)
-                                    .shadow(10.dp, morphShape, clip = false)
-                                    .clip(morphShape)
                                     .drawBackdrop(
                                         backdrop = forumBackdrop,
-                                        shape = { morphShape },
+                                        shape = {
+                                            RoundedCornerShape(
+                                                (24f - 4f * morphProgress).dp
+                                            )
+                                        },
                                         effects = {
                                             vibrancy()
                                             blur(morphBlurPx)
                                         },
-                                        onDrawSurface = { drawRect(morphTint) },
+                                        onDrawSurface = {
+                                            drawRect(morphTint)
+                                        },
                                     )
-                                    .clip(morphShape)
+                                    .clip(RoundedCornerShape(24.dp))
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -966,7 +996,7 @@ fun ForumPage(
                                         )
                                     }
                                 }
-                                if (morphProgress > 0.45f) {
+                                if (showCapsule) {
                                     forumInfo?.let { holder ->
                                         val (forum) = holder
                                         Row(
