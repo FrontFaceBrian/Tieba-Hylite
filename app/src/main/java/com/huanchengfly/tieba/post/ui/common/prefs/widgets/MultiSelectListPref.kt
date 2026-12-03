@@ -1,7 +1,16 @@
 package com.huanchengfly.tieba.post.ui.common.prefs.widgets
 
 import android.util.Log
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.state.ToggleableState
+import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
+import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
+import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -93,53 +102,44 @@ fun MultiSelectListPref(
         onClick = { if (enabled) showDialog = !showDialog },
     )
 
-    if (showDialog) {
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            text = {
-                Column {
-                    Text(modifier = Modifier.padding(vertical = 16.dp), text = title)
-                    LazyColumn {
-                        items(entryList) { current ->
-                            val isSelected = selected.contains(current.first)
-                            val onSelectionChanged = {
-                                edit(isSelected, current)
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .selectable(
-                                        selected = isSelected,
-                                        onClick = { onSelectionChanged() }
-                                    ),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = isSelected,
-                                    onCheckedChange = { onSelectionChanged() },
-                                    colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colors.primary)
-                                )
-                                Text(
-                                    text = current.second,
-                                    style = MaterialTheme.typography.body2,
-                                    color = textColor
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { showDialog = false },
+    // Phase 35: the app Dialog (HyperOS chrome) + Miuix checkboxes
+    // instead of the stock M2 AlertDialog.
+    val dialogState = rememberDialogState()
+    LaunchedEffect(showDialog) { dialogState.show = showDialog }
+    Dialog(
+        dialogState = dialogState,
+        onDismiss = { showDialog = false },
+        title = { Text(text = title) },
+        buttons = {
+            DialogPositiveButton(text = "Select", onClick = {})
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .heightIn(max = 320.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            entryList.forEach { current ->
+                val isSelected = selected.contains(current.first)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { edit(isSelected, current) }
+                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(text = "Select", style = MaterialTheme.typography.body1)
+                    MiuixCheckbox(
+                        state = ToggleableState(isSelected),
+                        onClick = { edit(isSelected, current) },
+                    )
+                    Text(
+                        text = current.second,
+                        style = MaterialTheme.typography.body1,
+                        color = textColor,
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
                 }
-            },
-            backgroundColor = dialogBackgroundColor,
-            properties = DialogProperties(
-                usePlatformDefaultWidth = true
-            )
-        )
+            }
+        }
     }
 }

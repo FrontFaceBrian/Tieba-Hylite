@@ -78,7 +78,7 @@ fun <ItemValue> ListSinglePicker(
                             text = itemTitles[it],
                             modifier = Modifier.weight(1f),
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium, // Phase 35: HyperOS rows are not bold
                             minLength = itemTitleMaxWidth
                         )
                         if (selectedPosition == it) {

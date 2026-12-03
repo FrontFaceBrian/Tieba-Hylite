@@ -50,7 +50,9 @@ import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClas
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialogProperties
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.DirectionState
+import androidx.compose.ui.text.input.TextFieldValue
 import com.huanchengfly.tieba.post.ui.widgets.compose.picker.TimePicker
+import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -68,14 +70,15 @@ fun DialogScope.DialogPositiveButton(
             .fillMaxWidth(),
         shape = RoundedCornerShape(100),
         colors = ButtonDefaults.textButtonColors(
-            backgroundColor = MaterialTheme.colors.secondary,
-            contentColor = MaterialTheme.colors.onSecondary
+            // Phase 35: HyperOS confirm pill uses the primary color.
+            backgroundColor = MaterialTheme.colors.primary,
+            contentColor = MaterialTheme.colors.onPrimary
         ),
     ) {
         Text(
             text = text,
             fontSize = 16.sp,
-            modifier = Modifier.padding(vertical = 4.dp),
+            modifier = Modifier.padding(vertical = 6.dp),
         )
     }
 }
@@ -102,7 +105,7 @@ fun DialogScope.DialogNegativeButton(
         Text(
             text = text,
             fontSize = 16.sp,
-            modifier = Modifier.padding(vertical = 4.dp),
+            modifier = Modifier.padding(vertical = 6.dp),
         )
     }
 }
@@ -256,10 +259,11 @@ fun PromptDialog(
     title: @Composable (DialogScope.() -> Unit)? = null,
     content: @Composable (DialogScope.() -> Unit) = {},
 ) {
-    var textVal by remember { mutableStateOf(initialValue) }
+    // Phase 35: the prompt field is the Miuix (HyperOS) text field.
+    var textFieldValue by remember { mutableStateOf(TextFieldValue(initialValue)) }
     // 每次显示时重置输入框内容
     LaunchedEffect(dialogState.show) {
-        textVal = initialValue
+        textFieldValue = TextFieldValue(initialValue)
     }
     Dialog(
         modifier = modifier,
@@ -267,7 +271,7 @@ fun PromptDialog(
         onDismiss = onCancel,
         title = title,
         buttons = {
-            DialogPositiveButton(text = confirmText, onClick = { onConfirm.invoke(textVal) })
+            DialogPositiveButton(text = confirmText, onClick = { onConfirm.invoke(textFieldValue.text) })
             DialogNegativeButton(text = cancelText, onClick = onCancel)
         },
     ) {
@@ -285,12 +289,12 @@ fun PromptDialog(
                     content()
                 }
             }
-            OutlinedTextField(
-                value = textVal,
+            MiuixTextField(
+                value = textFieldValue,
                 onValueChange = {
-                    if (onValueChange.invoke(it, textVal)) textVal = it
+                    if (onValueChange.invoke(it.text, textFieldValue.text)) textFieldValue = it
                 },
-                maxLines = 1,
+                singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(
                     onDone = { softwareKeyboardController?.hide() }
@@ -298,11 +302,6 @@ fun PromptDialog(
                 modifier = Modifier
                     .focusRequester(focusRequester)
                     .fillMaxWidth(),
-                colors = TextFieldDefaults.outlinedTextFieldColors(
-                    cursorColor = ExtendedTheme.colors.primary,
-                    focusedBorderColor = ExtendedTheme.colors.primary,
-                    focusedLabelColor = ExtendedTheme.colors.primary
-                )
             )
             LaunchedEffect(focusRequester) {
                 focusRequester.requestFocus()
@@ -402,10 +401,10 @@ fun Dialog(
                         0.6f
                     }
                 )
-                .padding(16.dp)
+                .padding(20.dp)
                 .background(
                     color = ExtendedTheme.colors.windowBackground,
-                    shape = RoundedCornerShape(24.dp)
+                    shape = RoundedCornerShape(28.dp)
                 )
                 .padding(vertical = 24.dp),
         ) {
