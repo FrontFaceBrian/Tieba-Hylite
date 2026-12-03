@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -570,23 +569,18 @@ fun ForumPage(
         }
     }
 
-    // Phase 41.6: the visuals no longer read the raw scroll-driven
-    // heightOffset — it can jump in steps. They read this Animatable,
-    // which springs toward the target, so the header fade and the
-    // tab strip always glide continuously (the same pattern the
-    // Backdrop catalog demos use). Logic gates keep the raw value.
-    val collapseAnim = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        snapshotFlow { heightOffset }.collect { target ->
-            collapseAnim.animateTo(
-                target,
-                // Phase 41.7: stiffness 1000 (the value the
-                // Backdrop demo's DampedDragAnimation uses) —
-                // 300 trailed the finger noticeably.
-                spring(dampingRatio = 1f, stiffness = 1000f)
-            )
-        }
-    }
+    // Phase 41.6/41.8: the visuals read this spring-animated copy
+    // of heightOffset instead of the raw scroll-driven value (which
+    // arrives in steps), so the header fade and the tab strip glide
+    // continuously. 41.6 used a hand-rolled Animatable follower
+    // whose collect{} blocked on each animateTo and queued stale
+    // targets — seconds of lag. animateFloatAsState retargets
+    // internally, which is the correct primitive here.
+    val collapseAnimValue by animateFloatAsState(
+        targetValue = heightOffset,
+        animationSpec = spring(dampingRatio = 1f, stiffness = 1000f),
+        label = "forumCollapse",
+    )
 
     val isListAtTop by remember {
         derivedStateOf {
@@ -884,7 +878,7 @@ fun ForumPage(
                             // a name capsule in the top row fades in instead.
                             val fadeP = {
                                 if (headerHeight > 0f) {
-                                    (-collapseAnim.value / headerHeight)
+                                    (-collapseAnimValue / headerHeight)
                                         .coerceIn(0f, 1f)
                                 } else {
                                     0f
@@ -900,7 +894,7 @@ fun ForumPage(
                                             y = with(density) {
                                                 forumTopClearance.toPx()
                                             }.roundToInt() +
-                                                collapseAnim.value.roundToInt()
+                                                collapseAnimValue.roundToInt()
                                         )
                                     }
                                     .fillMaxWidth()
@@ -989,7 +983,7 @@ fun ForumPage(
                     val forumBlurPx = with(forumDensity) { 20.dp.toPx() }
                     val forumGlassTint = glassTintColor(0.65f)
                     val collapseProgress = if (headerHeight > 0f) {
-                        (-collapseAnim.value / headerHeight)
+                        (-collapseAnimValue / headerHeight)
                             .coerceIn(0f, 1f)
                     } else {
                         0f
@@ -1188,7 +1182,7 @@ fun ForumPage(
                                     x = 0,
                                     y = with(forumDensity) {
                                         (forumTopClearance +
-                                            (headerHeight + collapseAnim.value).toDp() +
+                                            (headerHeight + collapseAnimValue).toDp() +
                                             8.dp).toPx().roundToInt()
                                     },
                                 )
