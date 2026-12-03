@@ -580,7 +580,10 @@ fun ForumPage(
         snapshotFlow { heightOffset }.collect { target ->
             collapseAnim.animateTo(
                 target,
-                spring(dampingRatio = 1f, stiffness = 300f)
+                // Phase 41.7: stiffness 1000 (the value the
+                // Backdrop demo's DampedDragAnimation uses) —
+                // 300 trailed the finger noticeably.
+                spring(dampingRatio = 1f, stiffness = 1000f)
             )
         }
     }
