@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.MaterialTheme
@@ -82,13 +83,15 @@ fun GeneralTabListPage(
     viewModel: GeneralTabListViewModel = pageViewModel(),
     // Phase 39: extra top inset so the first card clears the
     // floating glass tab bar on the forum page.
-    topPadding: Dp = 0.dp
+    topPadding: Dp = 0.dp,
+    // Phase 40: hoisted so the forum page can follow this list's
+    // scroll offset for the collapsing header.
+    lazyListState: LazyListState = rememberLazyListState()
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val snackbarHostState = LocalSnackbarHostState.current
     val coroutineScope = rememberCoroutineScope()
-    val lazyListState = rememberLazyListState()
 
     LazyLoad(loaded = viewModel.initialized) {
         viewModel.send(

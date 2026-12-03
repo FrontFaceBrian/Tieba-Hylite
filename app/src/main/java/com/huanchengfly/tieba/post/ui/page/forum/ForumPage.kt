@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -75,6 +76,8 @@ import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -510,6 +513,9 @@ fun ForumPage(
     }
     val latestListState = rememberLazyListState()
     val goodListState = rememberLazyListState()
+    // Phase 40: general tabs keep their own list states here so the
+    // header choreography can follow whichever list is on screen.
+    val generalListStates = remember { mutableStateMapOf<Int, LazyListState>() }
 
     val currentPage by remember {
         derivedStateOf {
@@ -517,7 +523,15 @@ fun ForumPage(
         }
     }
 
-    val currentListState = if (currentPage == 0) latestListState else goodListState
+    val currentListState by remember {
+        derivedStateOf {
+            when (currentPage) {
+                0 -> latestListState
+                1 -> goodListState
+                else -> generalListStates[currentPage] ?: goodListState
+            }
+        }
+    }
 
     val coroutineScope = rememberCoroutineScope()
 
@@ -530,6 +544,20 @@ fun ForumPage(
                 (Sizes.Large + 16.dp * 2).toPx()
             }
         )
+    }
+
+    // Phase 40: the collapse follows the current list's own scroll
+    // offset, so the header, the tab bar and the content move
+    // together in one motion instead of two stages.
+    LaunchedEffect(currentListState) {
+        snapshotFlow {
+            currentListState.firstVisibleItemIndex to
+                currentListState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            val scrolled =
+                if (index == 0) offset.toFloat() else Float.POSITIVE_INFINITY
+            heightOffset = -scrolled.coerceIn(0f, headerHeight)
+        }
     }
 
     val isListAtTop by remember {
@@ -653,7 +681,9 @@ fun ForumPage(
                 modifier = Modifier.fillMaxSize(),
                 floatingActionButton = {
                     if (context.appPreferences.forumFabFunction != "hide" || (context.appPreferences.hideReply == true && context.appPreferences.forumFabFunction == "post")) {
-                        MiuixFloatingActionButton(
+                        ForumGlassButton(
+                            backdrop = forumBackdrop,
+                            size = 56.dp,
                             onClick = {
                                 when (context.appPreferences.forumFabFunction) {
                                     "refresh" -> {
@@ -703,8 +733,6 @@ fun ForumPage(
                                     }
                                 }
                             },
-                            // Phase 8: Miuix FAB, primary container.
-                            containerColor = MiuixTheme.colorScheme.primary,
                             modifier = Modifier.navigationBarsPadding()
                         ) {
                             Icon(
@@ -714,7 +742,7 @@ fun ForumPage(
                                     else -> Icons.Rounded.Add
                                 },
                                 contentDescription = null,
-                                tint = MiuixTheme.colorScheme.onPrimary
+                                tint = glassContentColor()
                             )
                         }
                     }
@@ -765,48 +793,11 @@ fun ForumPage(
                         isFakeLoading = true
                     }
                 ) {
-                    val headerNestedScrollConnection = remember {
-                        object : NestedScrollConnection {
-                            override fun onPreScroll(
-                                available: Offset,
-                                source: NestedScrollSource,
-                            ): Offset {
-                                if (available.y < 0) {
-                                    val prevHeightOffset = heightOffset
-                                    heightOffset = max(heightOffset + available.y, -headerHeight)
-                                    if (prevHeightOffset != heightOffset) {
-                                        return available.copy(x = 0f)
-                                    }
-                                }
-
-                                return Offset.Zero
-                            }
-
-                            override fun onPostScroll(
-                                consumed: Offset,
-                                available: Offset,
-                                source: NestedScrollSource,
-                            ): Offset {
-                                if (available.y > 0f) {
-                                    // Adjust the height offset in case the consumed delta Y is less than what was
-                                    // recorded as available delta Y in the pre-scroll.
-                                    val prevHeightOffset = heightOffset
-                                    heightOffset = min(heightOffset + available.y, 0f)
-                                    if (prevHeightOffset != heightOffset) {
-                                        return available.copy(x = 0f)
-                                    }
-                                }
-
-                                return Offset.Zero
-                            }
-                        }
-                    }
 
                     Box(
                         modifier = Modifier
                             .padding(contentPadding)
                             .layerBackdrop(forumTopBackdrop)
-                            .nestedScroll(headerNestedScrollConnection)
                     ) {
                             val containerHeight by remember {
                                 derivedStateOf {
@@ -832,17 +823,24 @@ fun ForumPage(
                                             forumName = forumInfo!!.get { name },
                                             isGood = pageIndex == 1,
                                             lazyListState = if (pageIndex == 0) latestListState else goodListState,
-                                            topPadding = forumTopClearance + with(density) { headerHeight.toDp() } + 52.dp
+                                            topPadding = forumTopClearance + with(density) { headerHeight.toDp() } + 64.dp
                                         )
                                         else -> {
                                             val tabIndex = pageIndex - 2
                                             if (tabIndex < generalTabs.size) {
+                                                val pageListState =
+                                                    rememberLazyListState()
+                                                LaunchedEffect(pageListState) {
+                                                    generalListStates[pageIndex] =
+                                                        pageListState
+                                                }
                                                 GeneralTabListPage(
+                                                    lazyListState = pageListState,
                                                     forumId = forumInfo!!.get { id },
                                                     forumName = forumInfo!!.get { name },
                                                     navTabInfo = generalTabs[tabIndex],
                                                     viewModel = pageViewModel(key = "general_tab_$tabIndex"),
-                                                    topPadding = forumTopClearance + with(density) { headerHeight.toDp() } + 52.dp,
+                                                    topPadding = forumTopClearance + with(density) { headerHeight.toDp() } + 64.dp,
                                                 )
                                             }
                                         }
@@ -1134,6 +1132,22 @@ fun ForumPage(
                                 letterSpacing = 0.sp
                             )
 
+                            val plateTint = glassTintColor(0.65f)
+                            Box(
+                                modifier = Modifier
+                                    .shadow(8.dp, RoundedCornerShape(24.dp), clip = false)
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .drawBackdrop(
+                                        backdrop = forumTopBackdrop,
+                                        shape = { RoundedCornerShape(24.dp) },
+                                        effects = {
+                                            blur(20.dp.toPx())
+                                            vibrancy()
+                                        },
+                                        onDrawSurface = { drawRect(plateTint) },
+                                    )
+                                    .padding(6.dp)
+                            ) {
                             ScrollableTabRow(
                                 selectedTabIndex = currentPage,
                                 indicator = {},
@@ -1289,6 +1303,7 @@ fun ForumPage(
                                     }
                                 }
                             }
+                            }
                     }
                 }
                 }
@@ -1385,13 +1400,14 @@ private fun BackNavigationIconPlaceholder() {
 private fun ForumGlassCircle(
     backdrop: Backdrop?,
     modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val glassTint = glassTintColor(0.65f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
     Box(
         modifier = modifier
-            .size(40.dp)
+            .size(size)
             .shadow(6.dp, CircleShape)
             .clip(CircleShape)
             .then(
@@ -1419,6 +1435,7 @@ private fun ForumGlassButton(
     backdrop: Backdrop?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -1431,6 +1448,7 @@ private fun ForumGlassButton(
     val haptic = LocalHapticFeedback.current
     ForumGlassCircle(
         backdrop = backdrop,
+        size = size,
         modifier = modifier
             .scale(scale)
             .clickable(
