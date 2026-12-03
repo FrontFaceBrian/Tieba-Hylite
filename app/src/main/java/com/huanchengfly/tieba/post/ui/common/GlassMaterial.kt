@@ -117,7 +117,7 @@ fun ProgressiveBlurEdge(
                             shape = { RectangleShape },
                             effects = {
                                 vibrancy()
-                                blur(blurPx, blurPx)
+                                blur(blurPx)
                             },
                             onDrawSurface = { drawRect(bg.copy(alpha = 0.25f)) },
                         )
