@@ -81,6 +81,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.foundation.border
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -355,7 +356,7 @@ private fun FeedList(
                             modifier = Modifier
                                 .fillMaxWidth()
                         ) {
-                            MiuixCard(
+                            MiuixCard(pressFeedbackType = PressFeedbackType.Tilt, 
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                 insideMargin = PaddingValues(0.dp),
                                 colors = hyperCardColors(),

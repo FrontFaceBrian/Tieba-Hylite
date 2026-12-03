@@ -47,6 +47,7 @@ import com.huanchengfly.tieba.post.utils.StringUtil
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.basic.SmallTitle
 
 @Composable
@@ -145,12 +146,12 @@ fun SettingsPage(
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Card {
+                Card(pressFeedbackType = PressFeedbackType.Tilt) {
                     NowAccountItem(account = LocalAccount.current)
                 }
                 Column {
                     SmallTitle(text = stringResource(id = R.string.title_settings_general))
-                    Card {
+                    Card(pressFeedbackType = PressFeedbackType.Tilt) {
                         TextPref(
                             title = stringResource(id = R.string.title_block_settings),
                             summary = stringResource(id = R.string.summary_block_settings),

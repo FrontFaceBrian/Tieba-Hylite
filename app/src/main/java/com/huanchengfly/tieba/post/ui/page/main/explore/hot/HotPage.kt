@@ -71,6 +71,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.itemsIndexed
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.ramcosta.composedestinations.annotation.Destination
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.foundation.border
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -305,7 +306,7 @@ fun HotPage(
                         key = { _, item -> "Thread_${item.get { threadId }}" }
                     ) { index, item ->
                         Container {
-                            MiuixCard(
+                            MiuixCard(pressFeedbackType = PressFeedbackType.Tilt, 
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                 insideMargin = PaddingValues(0.dp),
                                 colors = hyperCardColors(),

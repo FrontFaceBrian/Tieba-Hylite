@@ -122,6 +122,7 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.basic.SmallTitle as MiuixSmallTitle
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.accountNavIconIfCompact
@@ -435,7 +436,7 @@ private fun ForumItem(
         }
     ) {
         // HyperOS 4 shell (phase 13): every forum entry is a Miuix card.
-        MiuixCard(
+        MiuixCard(pressFeedbackType = PressFeedbackType.Tilt, 
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
             insideMargin = PaddingValues(0.dp),
             colors = hyperCardColors(),

@@ -68,6 +68,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.border
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -234,7 +235,7 @@ private fun ThreadList(
                 ) {
                     if (item.isTop == 1) {
                         val title = item.title.takeUnless { it.isBlank() } ?: item.abstractText
-                        MiuixCard(
+                        MiuixCard(pressFeedbackType = PressFeedbackType.Tilt, 
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                             insideMargin = PaddingValues(0.dp),
                             colors = hyperCardColors(),
@@ -246,7 +247,7 @@ private fun ThreadList(
                             )
                         }
                     } else {
-                        MiuixCard(
+                        MiuixCard(pressFeedbackType = PressFeedbackType.Tilt, 
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                             insideMargin = PaddingValues(0.dp),
                             colors = hyperCardColors(),

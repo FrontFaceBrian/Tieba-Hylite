@@ -127,6 +127,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.basic.FloatingActionButton as MiuixFloatingActionButton
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar as MiuixSmallTopAppBar
@@ -230,7 +231,7 @@ private fun ForumHeader(
 ) {
     val (forum) = forumInfoImmutableHolder
     // HyperOS 4 shell (phase 8): the forum header becomes a Miuix card.
-    MiuixCard(
+    MiuixCard(pressFeedbackType = PressFeedbackType.Tilt, 
         modifier = modifier,
         insideMargin = PaddingValues(16.dp),
         colors = hyperCardColors(),

@@ -83,6 +83,7 @@ import kotlin.math.absoluteValue
 import kotlin.math.max
 import kotlin.math.min
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.border
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -318,7 +319,7 @@ fun TopicDetailPage(
                                         key = { _, item -> "${item.feedId}" },
                                     ) { index, item ->
                                         Container {
-                                            MiuixCard(
+                                            MiuixCard(pressFeedbackType = PressFeedbackType.Tilt, 
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                                 insideMargin = PaddingValues(0.dp),
                                                 colors = hyperCardColors(),

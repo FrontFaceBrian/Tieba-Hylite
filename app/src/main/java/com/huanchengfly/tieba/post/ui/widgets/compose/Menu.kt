@@ -3,16 +3,13 @@ package com.huanchengfly.tieba.post.ui.widgets.compose
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.DropdownMenu
-import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -28,13 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.menuBackground
 import kotlinx.coroutines.flow.filterIsInstance
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.window.WindowListPopup
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 class MenuScope(
     private val menuState: MenuState,
@@ -89,21 +85,14 @@ fun ClickMenu(
         ) {
             content()
         }
-        Box(
-            modifier = Modifier
-                .clip(menuShape)
-                .offset {
-                    IntOffset(
-                        menuState.offset.x.roundToInt(),
-                        menuState.offset.y.roundToInt()
-                    )
-                }
+        // Phase 30: Miuix WindowListPopup (HyperOS popup shell + animation)
+        // instead of the M2 DropdownMenu; anchored at the trigger.
+        WindowListPopup(
+            show = menuState.expanded,
+            onDismissRequest = { menuScope.dismiss() },
+            popupModifier = modifier,
         ) {
-            DropdownMenu(
-                expanded = menuState.expanded,
-                onDismissRequest = { menuScope.dismiss() },
-                modifier = modifier.background(color = MaterialTheme.colors.surface)
-            ) {
+            ListPopupColumn {
                 ProvideContentColor(color = ExtendedTheme.colors.text) {
                     menuScope.menuContent()
                 }
@@ -155,22 +144,16 @@ fun LongClickMenu(
             }
     ) {
         content()
-        Box(
-            modifier = Modifier
-                .offset {
-                    IntOffset(
-                        menuState.offset.x.roundToInt(),
-                        menuState.offset.y.roundToInt()
-                    )
-                }
+        // Phase 30: same HyperOS popup treatment as ClickMenu.
+        WindowListPopup(
+            show = menuState.expanded,
+            onDismissRequest = { menuState.expanded = false },
         ) {
-            DropdownMenu(
-                expanded = menuState.expanded,
-                onDismissRequest = { menuState.expanded = false },
-                modifier = Modifier.background(color = ExtendedTheme.colors.menuBackground)
-            ) {
-                ProvideContentColor(color = ExtendedTheme.colors.text) {
-                    menuContent()
+            ListPopupColumn {
+                Column {
+                    ProvideContentColor(color = ExtendedTheme.colors.text) {
+                        menuContent()
+                    }
                 }
             }
         }
