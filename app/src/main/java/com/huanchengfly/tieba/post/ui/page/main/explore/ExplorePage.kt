@@ -78,6 +78,8 @@ import com.kyant.backdrop.effects.vibrancy
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
+import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.common.glassContentColor
 
 
 @Immutable
@@ -179,10 +181,10 @@ private fun FloatingExploreTabs(
                             vibrancy()
                             blur(blurRadiusPx)
                         },
-                        onDrawSurface = { drawRect(tint.copy(alpha = 0.65f)) },
+                        onDrawSurface = { drawRect(glassTintColor(0.65f)) },
                     )
                 } else {
-                    Modifier.background(tint.copy(alpha = 0.78f))
+                    Modifier.background(glassTintColor(0.78f))
                 }
             )
             .padding(4.dp)
@@ -218,7 +220,7 @@ private fun FloatingExploreTabs(
                         LocalContentColor provides if (selected) {
                             MiuixTheme.colorScheme.onPrimary
                         } else {
-                            MiuixTheme.colorScheme.onSurface
+                            glassContentColor()
                         }
                     ) {
                         item.name(selected)

@@ -69,6 +69,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.border
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -345,7 +346,7 @@ private fun ThreadList(
                         MiuixCard(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                             insideMargin = PaddingValues(0.dp),
-                            colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = maxOf(MiuixTheme.colorScheme.surfaceContainer.alpha, 0.94f))),
+                            colors = hyperCardColors(),
                         ) {
                             TopThreadItem(
                                 title = title,
@@ -357,7 +358,7 @@ private fun ThreadList(
                         MiuixCard(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                             insideMargin = PaddingValues(0.dp),
-                            colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = maxOf(MiuixTheme.colorScheme.surfaceContainer.alpha, 0.94f))),
+                            colors = hyperCardColors(),
                         ) {
                         FeedCard(
                             item = holder,

@@ -88,6 +88,9 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
 import androidx.compose.foundation.border
+import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.common.glassContentColor
+import com.huanchengfly.tieba.post.ui.common.isTranslucentTheme
 
 enum class LayoutType {
     HEADER, CONTENT
@@ -421,7 +424,7 @@ fun BottomNavigation(
     // icon + label pairs, and a haptic tick on selection.
     val surfaceColor = MiuixTheme.colorScheme.surfaceContainer
     val selectedColor = MiuixTheme.colorScheme.primary
-    val unselectedColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val unselectedColor = if (isTranslucentTheme()) glassContentColor().copy(alpha = 0.78f) else MiuixTheme.colorScheme.onSurfaceVariantSummary
     val indicatorColor = MiuixTheme.colorScheme.secondaryContainer
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
     val haptic = LocalHapticFeedback.current
@@ -446,10 +449,10 @@ fun BottomNavigation(
                                 vibrancy()
                                 blur(blurRadiusPx)
                             },
-                            onDrawSurface = { drawRect(surfaceColor.copy(alpha = 0.65f)) },
+                            onDrawSurface = { drawRect(glassTintColor(0.65f)) },
                         )
                     } else {
-                        Modifier.background(surfaceColor.copy(alpha = 0.92f), barShape)
+                        Modifier.background(glassTintColor(0.92f), barShape)
                     }
                 )
                 .clip(barShape)
@@ -597,10 +600,10 @@ fun FloatingSearchButton(
                             vibrancy()
                             blur(blurRadiusPx)
                         },
-                        onDrawSurface = { drawRect(surfaceColor.copy(alpha = 0.65f)) },
+                        onDrawSurface = { drawRect(glassTintColor(0.65f)) },
                     )
                 } else {
-                    Modifier.background(surfaceColor.copy(alpha = 0.92f), CircleShape)
+                    Modifier.background(glassTintColor(0.92f), CircleShape)
                 }
             )
             .clip(CircleShape)
@@ -616,7 +619,7 @@ fun FloatingSearchButton(
         Icon(
             imageVector = Icons.Rounded.Search,
             contentDescription = stringResource(id = R.string.title_search),
-            tint = MiuixTheme.colorScheme.onSurface,
+            tint = glassContentColor(),
             modifier = Modifier.size(28.dp),
         )
     }

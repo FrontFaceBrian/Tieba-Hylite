@@ -138,6 +138,11 @@ import kotlinx.collections.immutable.persistentListOf
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.common.glassContentColor
+import androidx.compose.material.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 
 private fun getGridCells(
     context: Context,
@@ -433,7 +438,7 @@ private fun ForumItem(
         MiuixCard(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
             insideMargin = PaddingValues(0.dp),
-            colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = maxOf(MiuixTheme.colorScheme.surfaceContainer.alpha, 0.94f))),
+            colors = hyperCardColors(),
         ) {
             ForumItemContent(item = item, showAvatar = showAvatar)
         }
@@ -480,10 +485,10 @@ private fun GlassTopBarButton(
                             vibrancy()
                             blur(blurRadiusPx)
                         },
-                        onDrawSurface = { drawRect(tint.copy(alpha = 0.65f)) },
+                        onDrawSurface = { drawRect(glassTintColor(0.65f)) },
                     )
                 } else {
-                    Modifier.background(tint.copy(alpha = 0.78f))
+                    Modifier.background(glassTintColor(0.78f))
                 }
             )
             .clickable(
@@ -496,7 +501,9 @@ private fun GlassTopBarButton(
             ),
         contentAlignment = Alignment.Center
     ) {
-        content()
+        CompositionLocalProvider(LocalContentColor provides glassContentColor()) {
+            content()
+        }
     }
 }
 

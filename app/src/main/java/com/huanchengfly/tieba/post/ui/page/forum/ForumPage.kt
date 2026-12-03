@@ -155,6 +155,7 @@ import kotlin.math.max
 import kotlin.math.min
 import androidx.compose.foundation.border
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 
 
 private val LoadDistance = 70.dp
@@ -232,7 +233,7 @@ private fun ForumHeader(
     MiuixCard(
         modifier = modifier,
         insideMargin = PaddingValues(16.dp),
-        colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = maxOf(MiuixTheme.colorScheme.surfaceContainer.alpha, 0.94f))),
+        colors = hyperCardColors(),
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(16.dp),

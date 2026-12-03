@@ -43,6 +43,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -108,7 +109,7 @@ fun ConcernPage(
                             MiuixCard(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                 insideMargin = PaddingValues(0.dp),
-                                colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = maxOf(MiuixTheme.colorScheme.surfaceContainer.alpha, 0.94f))),
+                                colors = hyperCardColors(),
                             ) {
                                 FeedCard(
                                     item = wrapImmutable(item.threadList!!),

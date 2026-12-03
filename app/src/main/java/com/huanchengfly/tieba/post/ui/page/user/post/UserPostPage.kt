@@ -70,6 +70,7 @@ import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import androidx.compose.foundation.border
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -318,7 +319,7 @@ private fun UserPostList(
                 MiuixCard(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                     insideMargin = PaddingValues(0.dp),
-                    colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = maxOf(MiuixTheme.colorScheme.surfaceContainer.alpha, 0.94f))),
+                    colors = hyperCardColors(),
                 ) {
                 UserPostItem(
                     post = itemData,

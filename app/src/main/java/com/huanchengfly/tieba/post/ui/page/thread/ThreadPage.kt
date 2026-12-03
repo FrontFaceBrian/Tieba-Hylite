@@ -203,6 +203,8 @@ import kotlinx.collections.immutable.toImmutableList
 import com.huanchengfly.tieba.post.api.models.protos.getContentText
 import com.huanchengfly.tieba.post.api.models.protos.renders
 import androidx.compose.ui.draw.shadow
+import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.common.isTranslucentTheme
 
 private fun getDescText(
     time: Long?,
@@ -1988,10 +1990,10 @@ private fun BottomBar(
                                 vibrancy()
                                 blur(blurRadiusPx)
                             },
-                            onDrawSurface = { drawRect(capsuleColor.copy(alpha = 0.7f)) },
+                            onDrawSurface = { drawRect(if (isTranslucentTheme()) glassTintColor(0.7f) else capsuleColor.copy(alpha = 0.7f)) },
                         )
                     } else {
-                        Modifier.background(capsuleColor.copy(alpha = 0.96f))
+                        Modifier.background(if (isTranslucentTheme()) glassTintColor(0.92f) else capsuleColor.copy(alpha = 0.96f))
                     }
                 )
                 .height(IntrinsicSize.Min)
