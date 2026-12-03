@@ -40,7 +40,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.pullrefresh.PullRefreshIndicator
+import com.huanchengfly.tieba.post.ui.common.HyperRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
@@ -822,14 +822,11 @@ fun HomePage(
                 }
             }
 
-            PullRefreshIndicator(
-                refreshing = isLoading,
+            HyperRefreshIndicator(
                 state = pullRefreshState,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = topClearance),
-                backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
-                contentColor = ExtendedTheme.colors.primary,
+                    .padding(top = topClearance)
             )
 
             // Phase 37: progressive blur edge under the floating buttons.
