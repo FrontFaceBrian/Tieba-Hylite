@@ -418,6 +418,10 @@ private fun ForumItem(
     val context = LocalContext.current
     val menuState = rememberMenuState()
     LongClickMenu(
+        // Phase 30.1: no rectangular ripple under the card — the press
+        // feedback is the card's own Tilt; clip matches the card corners.
+        indication = null,
+        shape = RoundedCornerShape(16.dp),
         menuContent = {
             ForumItemMenuContent(
                 menuState = menuState,
