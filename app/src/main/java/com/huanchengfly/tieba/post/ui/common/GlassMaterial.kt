@@ -1,7 +1,24 @@
 package com.huanchengfly.tieba.post.ui.common
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.vibrancy
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.luminance
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import top.yukonga.miuix.kmp.basic.CardColors
@@ -56,4 +73,69 @@ fun hyperCardColors(): CardColors {
         base.copy(alpha = maxOf(base.alpha, 0.94f))
     }
     return CardDefaults.defaultColors(color = color)
+}
+
+/**
+ * Phase 37: progressive (gradient) blur edge, Bilibili/HyperOS style.
+ * Scrolling content melts into the screen edge: a Kyant platform-blur
+ * layer is masked with a DstIn gradient so the blur is strongest at the
+ * edge and fades out inward, and a background-color gradient on top
+ * melts the last stretch into the page background. No custom shaders.
+ */
+@Composable
+fun ProgressiveBlurEdge(
+    backdrop: Backdrop?,
+    isTop: Boolean,
+    modifier: Modifier = Modifier,
+    height: Dp = 96.dp,
+) {
+    val blurPx = with(LocalDensity.current) { 18.dp.toPx() }
+    val bg = MiuixTheme.colorScheme.background
+    val maskBrush = if (isTop) {
+        Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent)
+    } else {
+        Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black)
+    }
+    val tintBrush = if (isTop) {
+        Brush.verticalGradient(0f to bg.copy(alpha = 0.72f), 1f to bg.copy(alpha = 0f))
+    } else {
+        Brush.verticalGradient(0f to bg.copy(alpha = 0f), 1f to bg.copy(alpha = 0.72f))
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(height)
+                .then(
+                    if (backdrop != null) {
+                        Modifier.drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { RectangleShape },
+                            effects = {
+                                vibrancy()
+                                blur(blurPx, blurPx)
+                            },
+                            onDrawSurface = { drawRect(bg.copy(alpha = 0.25f)) },
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .graphicsLayer { alpha = 0.99f }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(brush = maskBrush, blendMode = BlendMode.DstIn)
+                }
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(height)
+                .background(tintBrush)
+        )
+    }
 }

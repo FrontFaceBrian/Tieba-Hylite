@@ -58,6 +58,7 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.rememberPreferenceAsState
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowHeightSizeClass
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
@@ -320,6 +321,13 @@ fun MainPage(
                         navigationItems[it].content()
                     }
                 }
+                // Phase 37: progressive blur edge under the floating bar.
+                ProgressiveBlurEdge(
+                    backdrop = backdrop,
+                    isTop = false,
+                    height = 124.dp,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
                 AnimatedVisibility(
                     visible = navigationType == MainNavigationType.BOTTOM_NAVIGATION,
                     enter = fadeIn() + slideInVertically(initialOffsetY = { it }),

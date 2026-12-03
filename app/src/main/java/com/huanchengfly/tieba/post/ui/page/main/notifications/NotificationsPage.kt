@@ -72,6 +72,7 @@ import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 
@@ -193,6 +194,13 @@ fun NotificationsPage(
                 pages[it].second()
             }
         }
+        // Phase 37: progressive blur edge under the floating tabs.
+        ProgressiveBlurEdge(
+            backdrop = notificationsBackdrop,
+            isTop = true,
+            height = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
         FloatingNotificationsTabs(
             pagerState = pagerState,
             pages = pages,

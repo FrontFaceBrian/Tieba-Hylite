@@ -129,6 +129,7 @@ import com.huanchengfly.tieba.post.models.database.History
 import com.huanchengfly.tieba.post.toJson
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.PbContentRender
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.PicContentRender
 import com.huanchengfly.tieba.post.ui.common.PbContentText
 import com.huanchengfly.tieba.post.ui.common.PicWaterfallContentRender
@@ -1866,6 +1867,13 @@ fun ThreadPage(
                         )
                     }
                 }
+                // Phase 37: progressive blur edge under the reply capsule.
+                ProgressiveBlurEdge(
+                    backdrop = threadBackdrop,
+                    isTop = false,
+                    height = 124.dp,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
                 Box(
                     modifier = Modifier.align(Alignment.BottomCenter)
                 ) {

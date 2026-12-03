@@ -7,6 +7,9 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -468,6 +471,12 @@ fun ForumPage(
 
     val account = LocalAccount.current
     val pagerState = rememberPagerState(pageCount = { 2 + generalTabs.size })
+    // Phase 37: record the pager for the bottom progressive blur edge.
+    val forumPageBackground = MiuixTheme.colorScheme.background
+    val forumBackdrop = rememberLayerBackdrop {
+        drawRect(forumPageBackground)
+        drawContent()
+    }
     val latestListState = rememberLazyListState()
     val goodListState = rememberLazyListState()
 
@@ -1033,9 +1042,10 @@ fun ForumPage(
                             }
 
                             if (forumInfo != null) {
+                                Box(modifier = Modifier.fillMaxSize()) {
                                 LazyLoadHorizontalPager(
                                     state = pagerState,
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier.fillMaxSize().layerBackdrop(forumBackdrop),
                                     key = { it },
                                     verticalAlignment = Alignment.Top,
                                     userScrollEnabled = true,
@@ -1059,6 +1069,15 @@ fun ForumPage(
                                             }
                                         }
                                     }
+                                }
+                                // Phase 37: progressive blur edge at the
+                                // bottom of the forum thread lists.
+                                ProgressiveBlurEdge(
+                                    backdrop = forumBackdrop,
+                                    isTop = false,
+                                    height = 96.dp,
+                                    modifier = Modifier.align(Alignment.BottomCenter),
+                                )
                                 }
                             }
                         }

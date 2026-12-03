@@ -79,6 +79,7 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
@@ -829,6 +830,14 @@ fun HomePage(
                     .padding(top = topClearance),
                 backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
                 contentColor = ExtendedTheme.colors.primary,
+            )
+
+            // Phase 37: progressive blur edge under the floating buttons.
+            ProgressiveBlurEdge(
+                backdrop = homeBackdrop,
+                isTop = true,
+                height = topClearance + 28.dp,
+                modifier = Modifier.align(Alignment.TopCenter),
             )
 
             // Phase 17: the three round controls float as an overlay —
