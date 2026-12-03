@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -477,6 +480,13 @@ fun ForumPage(
         drawRect(forumPageBackground)
         drawContent()
     }
+    // Phase 38: a second recording of the whole content column
+    // (header + tabs + pager) for the top progressive blur edge
+    // behind the floating forum toolbar.
+    val forumTopBackdrop = rememberLayerBackdrop {
+        drawRect(forumPageBackground)
+        drawContent()
+    }
     val latestListState = rememberLazyListState()
     val goodListState = rememberLazyListState()
 
@@ -620,66 +630,6 @@ fun ForumPage(
                 scaffoldState = scaffoldState,
                 backgroundColor = Color.Transparent,
                 modifier = Modifier.fillMaxSize(),
-                topBar = {
-                    ForumToolbar(
-                        forumName = forumName,
-                        showTitle = !isShowTopBarArea,
-                        menuContent = {
-                            DropdownMenuItem(
-                                onClick = {
-                                    shareForum(context, forumName)
-                                    dismiss()
-                                }
-                            ) {
-                                Text(text = stringResource(id = R.string.title_share))
-                            }
-                            DropdownMenuItem(
-                                onClick = {
-                                    if (forumInfo != null) {
-                                        val (forum) = forumInfo!!
-                                        coroutineScope.launch {
-                                            sendToDesktop(
-                                                context,
-                                                forum,
-                                                onSuccess = {
-                                                    coroutineScope.launch {
-                                                        snackbarHostState.showSnackbar(
-                                                            message = context.getString(
-                                                                R.string.toast_send_to_desktop_success
-                                                            )
-                                                        )
-                                                    }
-                                                },
-                                                onFailure = {
-                                                    coroutineScope.launch {
-                                                        snackbarHostState.showSnackbar(
-                                                            message = context.getString(
-                                                                R.string.toast_send_to_desktop_failed,
-                                                                it
-                                                            )
-                                                        )
-                                                    }
-                                                }
-                                            )
-                                        }
-                                    }
-                                    dismiss()
-                                }
-                            ) {
-                                Text(text = stringResource(id = R.string.title_send_to_desktop))
-                            }
-                            DropdownMenuItem(
-                                onClick = {
-                                    unlikeDialogState.show()
-                                    dismiss()
-                                }
-                            ) {
-                                Text(text = stringResource(id = R.string.title_unfollow))
-                            }
-                        },
-                        forumId = forumInfo?.get { id }
-                    )
-                },
                 floatingActionButton = {
                     if (context.appPreferences.forumFabFunction != "hide" || (context.appPreferences.hideReply == true && context.appPreferences.forumFabFunction == "post")) {
                         MiuixFloatingActionButton(
@@ -749,6 +699,11 @@ fun ForumPage(
                     }
                 }
             ) { contentPadding ->
+                // Phase 38: the forum toolbar floats over the content;
+                // this clearance (status bar + bar height) sizes the
+                // top blur strip and the collapsed-header rest stop.
+                val forumTopClearance =
+                    WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp
                 var isFakeLoading by remember { mutableStateOf(false) }
                 LaunchedEffect(isFakeLoading) {
                     if (isFakeLoading) {
@@ -757,9 +712,25 @@ fun ForumPage(
                     }
                 }
 
+                Box(modifier = Modifier.fillMaxSize()) {
                 PullToRefreshLayout(
                     refreshing = isFakeLoading,
                     enabled = enablePullToRefresh,
+                    indicator = { isRefreshing, willLoad ->
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = forumTopClearance)
+                        ) {
+                            Text(
+                                text = if (isRefreshing || willLoad)
+                                    stringResource(id = R.string.release_to_refresh)
+                                else stringResource(id = R.string.pull_down_to_refresh),
+                                modifier = Modifier.align(Alignment.Center),
+                                style = MaterialTheme.typography.caption,
+                            )
+                        }
+                    },
                     onRefresh = {
                         coroutineScope.emitGlobalEvent(
                             ForumThreadListUiEvent.Refresh(
@@ -813,13 +784,14 @@ fun ForumPage(
                     Box(
                         modifier = Modifier
                             .padding(contentPadding)
+                            .layerBackdrop(forumTopBackdrop)
                             .nestedScroll(headerNestedScrollConnection)
                     ) {
                         Column {
                             val containerHeight by remember {
                                 derivedStateOf {
                                     with(density) {
-                                        (headerHeight + heightOffset).toDp()
+                                        (headerHeight + heightOffset).toDp() + forumTopClearance
                                     }
                                 }
                             }
@@ -1082,6 +1054,71 @@ fun ForumPage(
                             }
                         }
                     }
+                    ProgressiveBlurEdge(
+                        backdrop = forumTopBackdrop,
+                        isTop = true,
+                        height = forumTopClearance,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                    ForumToolbar(
+                        forumName = forumName,
+                        showTitle = !isShowTopBarArea,
+                        menuContent = {
+                            DropdownMenuItem(
+                                onClick = {
+                                    shareForum(context, forumName)
+                                    dismiss()
+                                }
+                            ) {
+                                Text(text = stringResource(id = R.string.title_share))
+                            }
+                            DropdownMenuItem(
+                                onClick = {
+                                    if (forumInfo != null) {
+                                        val (forum) = forumInfo!!
+                                        coroutineScope.launch {
+                                            sendToDesktop(
+                                                context,
+                                                forum,
+                                                onSuccess = {
+                                                    coroutineScope.launch {
+                                                        snackbarHostState.showSnackbar(
+                                                            message = context.getString(
+                                                                R.string.toast_send_to_desktop_success
+                                                            )
+                                                        )
+                                                    }
+                                                },
+                                                onFailure = {
+                                                    coroutineScope.launch {
+                                                        snackbarHostState.showSnackbar(
+                                                            message = context.getString(
+                                                                R.string.toast_send_to_desktop_failed,
+                                                                it
+                                                            )
+                                                        )
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                    dismiss()
+                                }
+                            ) {
+                                Text(text = stringResource(id = R.string.title_send_to_desktop))
+                            }
+                            DropdownMenuItem(
+                                onClick = {
+                                    unlikeDialogState.show()
+                                    dismiss()
+                                }
+                            ) {
+                                Text(text = stringResource(id = R.string.title_unfollow))
+                            }
+                        },
+                        forumId = forumInfo?.get { id }
+                    )
+                }
                 }
             }
         }
@@ -1180,6 +1217,7 @@ private fun ForumToolbar(
     // HyperOS 4 shell (phase 8): Miuix small top bar; the title appears
     // once the header card has scrolled away (showTitle), as before.
     MiuixSmallTopAppBar(
+        color = Color.Transparent,
         title = if (showTitle) {
             stringResource(id = R.string.title_forum, forumName)
         } else {
