@@ -144,8 +144,7 @@ interface ITiebaApi {
     fun disagreeFlow(
         threadId: String,
         postId: String,
-        opType: Int,
-        objType: Int = 3
+        opType: Int
     ): Flow<AgreeBean>
 
     /**
