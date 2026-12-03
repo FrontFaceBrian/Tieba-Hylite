@@ -503,6 +503,17 @@ class ThreadViewModel @Inject constructor() :
                             subPostId,
                             agree
                         )
+                    } else if (code == "3280001") {
+                        // ERR_USER_HAS_AGREE: the server already counts
+                        // this account as having agreed (the local preview
+                        // data can lag behind, e.g. agrees recorded under
+                        // the phase-44 disagree experiment). Sync the UI
+                        // to the server's truth instead of rolling back.
+                        ThreadPartialChange.AgreeSubPost.Success(
+                            postId,
+                            subPostId,
+                            true
+                        )
                     } else {
                         ThreadPartialChange.AgreeSubPost.Failure(
                             postId,
