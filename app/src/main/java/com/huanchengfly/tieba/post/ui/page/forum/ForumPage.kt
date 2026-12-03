@@ -884,6 +884,16 @@ fun ForumPage(
                                     0f
                                 }
                             }
+                            // Phase 42: the card shadow lives outside
+                            // the alpha layer (inside it, it flickered
+                            // for a frame whenever the card reappeared)
+                            // and fades through its own colors instead.
+                            val fadeShadowAlpha = if (headerHeight > 0f) {
+                                (1f + collapseAnimValue / headerHeight)
+                                    .coerceIn(0f, 1f)
+                            } else {
+                                1f
+                            }
                             val fadeTint = glassTintColor(0.65f)
                             val fadeBlurPx = with(density) { 20.dp.toPx() }
                             Box(
@@ -899,16 +909,20 @@ fun ForumPage(
                                     }
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp)
-                                    .graphicsLayer {
-                                        alpha = (1f - fadeP())
-                                            .coerceIn(0f, 1f)
-                                    }
                                     .shadow(
                                         10.dp,
                                         RoundedCornerShape(24.dp),
-                                        clip = false
+                                        clip = false,
+                                        ambientColor = Color.Black.copy(
+                                            alpha = fadeShadowAlpha
+                                        ),
+                                        spotColor = Color.Black.copy(
+                                            alpha = fadeShadowAlpha
+                                        )
                                     )
                                     .graphicsLayer {
+                                        alpha = (1f - fadeP())
+                                            .coerceIn(0f, 1f)
                                         clip = true
                                         shape = RoundedCornerShape(24.dp)
                                     }

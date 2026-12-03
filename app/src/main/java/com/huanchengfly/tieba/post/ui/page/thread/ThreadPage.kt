@@ -15,6 +15,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -51,6 +55,7 @@ import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ChromeReaderMode
 import androidx.compose.material.icons.automirrored.rounded.ChromeReaderMode
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.AlignVerticalTop
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -1462,24 +1467,16 @@ fun ThreadPage(
                 drawRect(threadBackground)
                 drawContent()
             }
+            // Phase 42: the solid top bar is gone; the floating
+            // glass row overlays the content, so the list reserves
+            // this much room at the top.
+            val threadTopClearance = WindowInsets.statusBars
+                .asPaddingValues()
+                .calculateTopPadding() + 56.dp
             Box(modifier = Modifier.fillMaxSize()) {
             MyScaffold(
                 modifier = Modifier.layerBackdrop(threadBackdrop),
                 scaffoldState = scaffoldState,
-                topBar = {
-                    TopBar(
-                        forum = forum,
-                        onBack = { navigator.navigateUp() },
-                        onForumClick = {
-                            val forumName = forum?.get { name }
-                            if (forumName != null) navigator.navigate(
-                                ForumPageDestination(
-                                    forumName
-                                )
-                            )
-                        }
-                    )
-                },
             ) { paddingValues ->
                 Box(
                     modifier = Modifier
@@ -1529,7 +1526,10 @@ fun ThreadPage(
                         ) {
                             MyLazyColumn(
                                 state = lazyListState,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(
+                                    top = threadTopClearance
+                                )
                             ) {
                                 item(key = "FirstPost") {
                                     if (firstPost != null) {
@@ -1861,10 +1861,104 @@ fun ThreadPage(
                         PullRefreshIndicator(
                             refreshing = isRefreshing,
                             state = pullRefreshState,
-                            modifier = Modifier.align(Alignment.TopCenter),
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = threadTopClearance),
                             backgroundColor = ExtendedTheme.colors.pullRefreshIndicator,
                             contentColor = ExtendedTheme.colors.primary,
                         )
+                    }
+                }
+                // Phase 42: floating glass top bar, mirroring the
+                // forum page — a glass back button and a glass forum
+                // capsule over the scrolling content.
+                val threadGlassTint = glassTintColor(0.65f)
+                val threadBlurPx = with(LocalDensity.current) {
+                    20.dp.toPx()
+                }
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ThreadGlassButton(
+                        backdrop = threadBackdrop,
+                        onClick = { navigator.navigateUp() },
+                    ) {
+                        Icon(
+                            imageVector =
+                                Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(
+                                id = R.string.button_back
+                            ),
+                            tint = glassContentColor(),
+                        )
+                    }
+                    if (forum != null) {
+                        val topForumName = forum.get { name }
+                        if (topForumName.isNotBlank()) {
+                            Row(
+                                modifier = Modifier
+                                    .padding(start = 8.dp)
+                                    .height(40.dp)
+                                    .widthIn(max = 200.dp)
+                                    .clip(
+                                        RoundedCornerShape(percent = 50)
+                                    )
+                                    .drawBackdrop(
+                                        backdrop = threadBackdrop,
+                                        shape = {
+                                            RoundedCornerShape(
+                                                percent = 50
+                                            )
+                                        },
+                                        effects = {
+                                            blur(threadBlurPx)
+                                            vibrancy()
+                                        },
+                                        onDrawSurface = {
+                                            drawRect(threadGlassTint)
+                                        },
+                                    )
+                                    .debounceClickable {
+                                        navigator.navigate(
+                                            ForumPageDestination(
+                                                topForumName
+                                            )
+                                        )
+                                    }
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment =
+                                    Alignment.CenterVertically,
+                            ) {
+                                Avatar(
+                                    data = forum.get { avatar },
+                                    contentDescription = null,
+                                    size = 24.dp,
+                                )
+                                Spacer(
+                                    modifier = Modifier.width(8.dp)
+                                )
+                                Text(
+                                    text = stringResource(
+                                        id = R.string.title_forum,
+                                        topForumName
+                                    ),
+                                    style = MaterialTheme.typography
+                                        .subtitle1
+                                        .copy(
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 14.sp,
+                                        ),
+                                    color = glassContentColor(),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
                 }
                 // Phase 37: progressive blur edge under the reply capsule.
@@ -1960,6 +2054,36 @@ private fun TopBar(
             }
         },
     )
+}
+
+@Composable
+private fun ThreadGlassButton(
+    backdrop: Backdrop,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val tint = glassTintColor(0.65f)
+    val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .shadow(6.dp, CircleShape, clip = false)
+            .clip(CircleShape)
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { CircleShape },
+                effects = {
+                    blur(blurPx)
+                    vibrancy()
+                },
+                onDrawSurface = { drawRect(tint) },
+            )
+            .debounceClickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
 }
 
 @Composable
