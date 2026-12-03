@@ -809,10 +809,15 @@ fun ForumPage(
                             .nestedScroll(headerNestedScrollConnection)
                     ) {
                         Column {
+                            // Phase 39.1: the floating-buttons clearance
+                            // is a spacer ABOVE the collapsing header —
+                            // inside the container it was ignored because
+                            // the header content anchors to its top.
+                            Spacer(modifier = Modifier.height(forumTopClearance))
                             val containerHeight by remember {
                                 derivedStateOf {
                                     with(density) {
-                                        (headerHeight + heightOffset).toDp() + forumTopClearance
+                                        (headerHeight + heightOffset).toDp()
                                     }
                                 }
                             }
@@ -886,7 +891,7 @@ fun ForumPage(
                                             forumName = forumInfo!!.get { name },
                                             isGood = pageIndex == 1,
                                             lazyListState = if (pageIndex == 0) latestListState else goodListState,
-                                            topPadding = 56.dp
+                                            topPadding = 60.dp
                                         )
                                         else -> {
                                             val tabIndex = pageIndex - 2
@@ -896,7 +901,7 @@ fun ForumPage(
                                                     forumName = forumInfo!!.get { name },
                                                     navTabInfo = generalTabs[tabIndex],
                                                     viewModel = pageViewModel(key = "general_tab_$tabIndex"),
-                                                    topPadding = 56.dp,
+                                                    topPadding = 60.dp,
                                                 )
                                             }
                                         }
