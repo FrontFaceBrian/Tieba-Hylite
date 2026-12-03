@@ -900,66 +900,6 @@ fun ForumPage(
                                                     .roundToInt()
                                             },
                                         )
-                                if (morphProgress > 0.45f) {
-                                    forumInfo?.let { holder ->
-                                        val (forum) = holder
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .graphicsLayer {
-                                                    alpha =
-                                                        ((morphProgress - 0.55f) / 0.45f)
-                                                            .coerceIn(0f, 1f)
-                                                }
-                                                .debounceClickable(
-                                                    interactionSource =
-                                                        remember {
-                                                            MutableInteractionSource()
-                                                        },
-                                                    indication = null,
-                                                    onClick = {
-                                                        navigator.navigate(
-                                                            ForumDetailPageDestination(
-                                                                forumId =
-                                                                    holder.get { id }
-                                                            )
-                                                        )
-                                                    },
-                                                )
-                                                .padding(horizontal = 12.dp),
-                                            horizontalArrangement =
-                                                Arrangement.Center,
-                                            verticalAlignment =
-                                                Alignment.CenterVertically,
-                                        ) {
-                                            Avatar(
-                                                data = forum.avatar,
-                                                size = 24.dp,
-                                                contentDescription = null
-                                            )
-                                            Spacer(
-                                                modifier = Modifier.width(8.dp)
-                                            )
-                                            Text(
-                                                text = stringResource(
-                                                    id = R.string.title_forum,
-                                                    forum.name
-                                                ),
-                                                style =
-                                                    MaterialTheme.typography
-                                                        .subtitle1
-                                                        .copy(
-                                                            fontWeight =
-                                                                FontWeight.Medium,
-                                                            fontSize = 14.sp,
-                                                        ),
-                                                color = glassContentColor(),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
-                                }
                                     }
                                     .fillMaxWidth()
                                     .height(morphHeight)
@@ -1024,6 +964,66 @@ fun ForumPage(
                                             },
                                             modifier = Modifier.fillMaxWidth()
                                         )
+                                    }
+                                }
+                                if (morphProgress > 0.45f) {
+                                    forumInfo?.let { holder ->
+                                        val (forum) = holder
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    alpha =
+                                                        ((morphProgress - 0.55f) / 0.45f)
+                                                            .coerceIn(0f, 1f)
+                                                }
+                                                .debounceClickable(
+                                                    interactionSource =
+                                                        remember {
+                                                            MutableInteractionSource()
+                                                        },
+                                                    indication = null,
+                                                    onClick = {
+                                                        navigator.navigate(
+                                                            ForumDetailPageDestination(
+                                                                forumId =
+                                                                    holder.get { id }
+                                                            )
+                                                        )
+                                                    },
+                                                )
+                                                .padding(horizontal = 12.dp),
+                                            horizontalArrangement =
+                                                Arrangement.Center,
+                                            verticalAlignment =
+                                                Alignment.CenterVertically,
+                                        ) {
+                                            Avatar(
+                                                data = forum.avatar,
+                                                size = 24.dp,
+                                                contentDescription = null
+                                            )
+                                            Spacer(
+                                                modifier = Modifier.width(8.dp)
+                                            )
+                                            Text(
+                                                text = stringResource(
+                                                    id = R.string.title_forum,
+                                                    forum.name
+                                                ),
+                                                style =
+                                                    MaterialTheme.typography
+                                                        .subtitle1
+                                                        .copy(
+                                                            fontWeight =
+                                                                FontWeight.Medium,
+                                                            fontSize = 14.sp,
+                                                        ),
+                                                color = glassContentColor(),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1385,15 +1385,102 @@ fun LoadingPlaceholder(
     forumName: String
 ) {
     val context = LocalContext.current
+    val navigator = LocalNavigator.current
+    // Phase 41.1: the loading page mirrors the loaded forum page —
+    // floating glass buttons, a glass header card skeleton and a
+    // glass tab plate skeleton in the same positions, so entering
+    // a forum no longer flashes a differently styled page. The
+    // glass here uses the solid fallback tint: over the plain
+    // loading background there is nothing to blur yet.
+    val skeletonGlass = glassTintColor(0.78f)
+    val topClearance =
+        WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
+            56.dp
 
-    MyScaffold(
-        backgroundColor = Color.Transparent,
-        modifier = Modifier
-            .fillMaxSize(),
-        topBar = {
-            ForumToolbar(
-                forumName = forumName,
-                showTitle = false,
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Spacer(modifier = Modifier.height(topClearance))
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .fillMaxWidth()
+                    .shadow(10.dp, RoundedCornerShape(24.dp), clip = false)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(skeletonGlass)
+            ) {
+                ForumHeaderPlaceholder(
+                    forumName = forumName,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .shadow(8.dp, RoundedCornerShape(24.dp), clip = false)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(skeletonGlass)
+                    .padding(6.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(ExtendedTheme.colors.primary)
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.tab_forum_latest),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MiuixTheme.colorScheme.onPrimary,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(MiuixTheme.colorScheme.surfaceContainer)
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.tab_forum_good),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = glassContentColor(),
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            repeat(4) {
+                FeedCardPlaceholder()
+            }
+        }
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ForumGlassButton(
+                backdrop = null,
+                onClick = { navigator.navigateUp() },
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ArrowBack,
+                    contentDescription = stringResource(id = R.string.button_back),
+                    tint = glassContentColor(),
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            val placeholderMenuState = rememberMenuState()
+            ClickMenu(
                 menuContent = {
                     DropdownMenuItem(
                         onClick = {
@@ -1403,45 +1490,17 @@ fun LoadingPlaceholder(
                     ) {
                         Text(text = stringResource(id = R.string.title_share))
                     }
+                },
+                menuState = placeholderMenuState,
+                triggerShape = CircleShape,
+            ) {
+                ForumGlassCircle(backdrop = null) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = stringResource(id = R.string.btn_more),
+                        tint = glassContentColor(),
+                    )
                 }
-            )
-        }
-    ) { contentPadding ->
-        Column(modifier = Modifier.padding(contentPadding)) {
-            ForumHeaderPlaceholder(
-                forumName = forumName,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-            )
-            Row(modifier = Modifier.height(48.dp)) {
-                persistentListOf(
-                    stringResource(id = R.string.tab_forum_latest),
-                    stringResource(id = R.string.tab_forum_good),
-                ).fastForEach {
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .fillMaxHeight(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = it,
-                            modifier = Modifier.placeholder(
-                                visible = true,
-                                color = MaterialTheme.colors.surface,
-                                highlight = PlaceholderHighlight.fade(),
-                            ),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.sp,
-                            style = MaterialTheme.typography.button,
-                        )
-                    }
-                }
-            }
-            repeat(4) {
-                FeedCardPlaceholder()
             }
         }
     }
