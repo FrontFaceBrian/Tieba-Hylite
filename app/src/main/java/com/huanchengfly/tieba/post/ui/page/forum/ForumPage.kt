@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -266,7 +267,7 @@ private fun ForumHeader(
     MiuixCard(pressFeedbackType = PressFeedbackType.Tilt, 
         modifier = modifier,
         insideMargin = PaddingValues(16.dp),
-        colors = hyperCardColors(),
+        colors = CardDefaults.defaultColors(color = Color.Transparent),
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -800,13 +801,6 @@ fun ForumPage(
                             .padding(contentPadding)
                             .layerBackdrop(forumTopBackdrop)
                     ) {
-                            val containerHeight by remember {
-                                derivedStateOf {
-                                    with(density) {
-                                        (headerHeight + heightOffset).toDp()
-                                    }
-                                }
-                            }
 
 
                             if (forumInfo != null) {
@@ -857,25 +851,138 @@ fun ForumPage(
                                 )
                                 }
                             }
-                            // Phase 39.3: the header is an overlay pinned
-                            // below the floating top row while the pager
-                            // fills the whole screen underneath it.
+                            // Phase 41: the header is a glass card that
+                            // morphs into a capsule in the top row as it
+                            // collapses: height, corner radius and side
+                            // inset interpolate with the collapse progress
+                            // while the full content fades out and the
+                            // capsule content (avatar + name) fades in.
+                            val morphProgress by remember {
+                                derivedStateOf {
+                                    if (headerHeight > 0f) {
+                                        (-heightOffset / headerHeight)
+                                            .coerceIn(0f, 1f)
+                                    } else {
+                                        0f
+                                    }
+                                }
+                            }
+                            val morphHeight by remember {
+                                derivedStateOf {
+                                    with(density) {
+                                        (headerHeight * (1f - morphProgress) +
+                                            40.dp.toPx() * morphProgress).toDp()
+                                    }
+                                }
+                            }
+                            val morphRadius by remember {
+                                derivedStateOf {
+                                    (24f - 4f * morphProgress).dp
+                                }
+                            }
+                            val morphHPadding by remember {
+                                derivedStateOf {
+                                    (16f + 60f * morphProgress).dp
+                                }
+                            }
+                            val morphTint = glassTintColor(0.65f)
+                            val morphBlurPx = with(density) { 20.dp.toPx() }
+                            val morphShape = RoundedCornerShape(morphRadius)
                             Box(
                                 modifier = Modifier
                                     .offset {
                                         IntOffset(
                                             x = 0,
                                             y = with(density) {
-                                                forumTopClearance.toPx().roundToInt()
+                                                (forumTopClearance -
+                                                    48.dp * morphProgress)
+                                                    .toPx()
+                                                    .roundToInt()
                                             },
                                         )
+                                if (morphProgress > 0.45f) {
+                                    forumInfo?.let { holder ->
+                                        val (forum) = holder
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    alpha =
+                                                        ((morphProgress - 0.55f) / 0.45f)
+                                                            .coerceIn(0f, 1f)
+                                                }
+                                                .debounceClickable(
+                                                    interactionSource =
+                                                        remember {
+                                                            MutableInteractionSource()
+                                                        },
+                                                    indication = null,
+                                                    onClick = {
+                                                        navigator.navigate(
+                                                            ForumDetailPageDestination(
+                                                                forumId =
+                                                                    holder.get { id }
+                                                            )
+                                                        )
+                                                    },
+                                                )
+                                                .padding(horizontal = 12.dp),
+                                            horizontalArrangement =
+                                                Arrangement.Center,
+                                            verticalAlignment =
+                                                Alignment.CenterVertically,
+                                        ) {
+                                            Avatar(
+                                                data = forum.avatar,
+                                                size = 24.dp,
+                                                contentDescription = null
+                                            )
+                                            Spacer(
+                                                modifier = Modifier.width(8.dp)
+                                            )
+                                            Text(
+                                                text = stringResource(
+                                                    id = R.string.title_forum,
+                                                    forum.name
+                                                ),
+                                                style =
+                                                    MaterialTheme.typography
+                                                        .subtitle1
+                                                        .copy(
+                                                            fontWeight =
+                                                                FontWeight.Medium,
+                                                            fontSize = 14.sp,
+                                                        ),
+                                                color = glassContentColor(),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
                                     }
                                     .fillMaxWidth()
-                                    .height(containerHeight)
-                                    .clipToBounds()
+                                    .height(morphHeight)
+                                    .padding(horizontal = morphHPadding)
+                                    .shadow(10.dp, morphShape, clip = false)
+                                    .clip(morphShape)
+                                    .drawBackdrop(
+                                        backdrop = forumBackdrop,
+                                        shape = { morphShape },
+                                        effects = {
+                                            vibrancy()
+                                            blur(morphBlurPx)
+                                        },
+                                        onDrawSurface = { drawRect(morphTint) },
+                                    )
+                                    .clip(morphShape)
                             ) {
                                 Box(
                                     modifier = Modifier
+                                        .graphicsLayer {
+                                            alpha = (1f - morphProgress / 0.6f)
+                                                .coerceIn(0f, 1f)
+                                        }
                                         .wrapContentHeight(
                                             align = Alignment.Bottom,
                                             unbounded = true
@@ -915,9 +1022,7 @@ fun ForumPage(
                                                     }
                                                 }
                                             },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(16.dp)
+                                            modifier = Modifier.fillMaxWidth()
                                         )
                                     }
                                 }
@@ -969,44 +1074,6 @@ fun ForumPage(
                                 contentDescription = stringResource(id = R.string.button_back),
                                 tint = glassContentColor(),
                             )
-                        }
-                        val capsuleAlpha =
-                            ((collapseProgress - 0.5f) / 0.5f).coerceIn(0f, 1f)
-                        if (capsuleAlpha > 0.01f) {
-                            Box(
-                                modifier = Modifier
-                                    .padding(start = 10.dp)
-                                    .graphicsLayer { alpha = capsuleAlpha }
-                                    .height(40.dp)
-                                    .shadow(6.dp, RoundedCornerShape(percent = 50))
-                                    .clip(RoundedCornerShape(percent = 50))
-                                    .drawBackdrop(
-                                        backdrop = forumTopBackdrop,
-                                        shape = { RoundedCornerShape(percent = 50) },
-                                        effects = {
-                                            vibrancy()
-                                            blur(forumBlurPx)
-                                        },
-                                        onDrawSurface = {
-                                            drawRect(forumGlassTint)
-                                        },
-                                    )
-                                    .padding(horizontal = 14.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        id = R.string.title_forum,
-                                        forumName
-                                    ),
-                                    style = MaterialTheme.typography.subtitle1.copy(
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 14.sp,
-                                    ),
-                                    color = glassContentColor(),
-                                    maxLines = 1,
-                                )
-                            }
                         }
                         Spacer(modifier = Modifier.weight(1f))
                         val overlayForumId = forumInfo?.get { id }
