@@ -24,6 +24,11 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.graphicsLayer
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
@@ -918,6 +923,7 @@ fun ForumPage(
                     val forumNavigator = LocalNavigator.current
                     val forumDensity = LocalDensity.current
                     val forumBlurPx = with(forumDensity) { 20.dp.toPx() }
+                    val forumGlassTint = glassTintColor(0.65f)
                     val collapseProgress = if (headerHeight > 0f) {
                         (-heightOffset / headerHeight).coerceIn(0f, 1f)
                     } else {
@@ -937,7 +943,7 @@ fun ForumPage(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.ArrowBack,
-                                contentDescription = stringResource(id = R.string.btn_back),
+                                contentDescription = stringResource(id = R.string.button_back),
                                 tint = glassContentColor(),
                             )
                         }
@@ -959,7 +965,7 @@ fun ForumPage(
                                             blur(forumBlurPx)
                                         },
                                         onDrawSurface = {
-                                            drawRect(glassTintColor(0.65f))
+                                            drawRect(forumGlassTint)
                                         },
                                     )
                                     .padding(horizontal = 14.dp),
@@ -1109,7 +1115,7 @@ fun ForumPage(
                                         blur(forumBlurPx)
                                     },
                                     onDrawSurface = {
-                                        drawRect(glassTintColor(0.65f))
+                                        drawRect(forumGlassTint)
                                     },
                                 )
                                 .padding(horizontal = 6.dp, vertical = 6.dp),

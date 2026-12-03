@@ -221,6 +221,7 @@ fun GeneralTabListPage(
                 modifier = Modifier.weight(1f)
             ) {
                 ThreadList(
+                    topPadding = topPadding,
                     state = lazyListState,
                     items = threadList,
                     onItemClicked = {
@@ -301,6 +302,7 @@ private fun TopThreadItem(
 @Composable
 private fun ThreadList(
     state: androidx.compose.foundation.lazy.LazyListState,
+    topPadding: Dp = 0.dp,
     items: ImmutableList<ThreadItemData>,
     onItemClicked: (ThreadInfo) -> Unit,
     onItemReplyClicked: (ThreadInfo) -> Unit,
