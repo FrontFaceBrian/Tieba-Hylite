@@ -79,6 +79,7 @@ import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.effects.lens
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
