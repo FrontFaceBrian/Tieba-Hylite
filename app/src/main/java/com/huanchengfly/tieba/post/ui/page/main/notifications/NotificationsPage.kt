@@ -1,5 +1,12 @@
 package com.huanchengfly.tieba.post.ui.page.main.notifications
 
+import kotlin.math.roundToInt
+import com.huanchengfly.tieba.post.ui.common.advancedGlassTint
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
@@ -240,15 +247,24 @@ private fun FloatingNotificationsTabs(
     val coroutineScope = rememberCoroutineScope()
     val segmentWidth = 76.dp
     val segmentHeight = 40.dp
-    val tint = MiuixTheme.colorScheme.surfaceContainer
-    val glassTint = glassTintColor(0.65f)
+    // Phase 83: rebuilt with the explore page's recipe --
+    // advanced-material tint, vibrancy + blur only (no lens),
+    // a translucent slider and capsule dragging.
+    val glassTint = advancedGlassTint(0.4f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
+    val isDarkTheme = ExtendedTheme.colors.text.luminance() > 0.5f
+    val sliderColor = if (isDarkTheme) {
+        Color.White.copy(alpha = 0.13f)
+    } else {
+        Color.Black.copy(alpha = 0.075f)
+    }
+    val dragFraction = remember { Animatable(0f) }
     val fraction = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
         .coerceIn(0f, (pages.size - 1).toFloat())
+    val effectiveFraction = (fraction + dragFraction.value)
+        .coerceIn(0f, (pages.size - 1).toFloat())
     val capsuleOffset = with(LocalDensity.current) {
-        (fraction * segmentWidth.toPx()).toDp()
+        (effectiveFraction * segmentWidth.toPx()).toDp()
     }
     Box(
         modifier = modifier
@@ -262,9 +278,6 @@ private fun FloatingNotificationsTabs(
                         effects = {
                             vibrancy()
                             blur(blurRadiusPx)
-                            if (LIQUID_GLASS_ENABLED) {
-                                lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                            }
                         },
                         onDrawSurface = { drawRect(glassTint) },
                     )
@@ -272,6 +285,42 @@ private fun FloatingNotificationsTabs(
                     Modifier.background(glassTintColor(0.78f))
                 }
             )
+            .pointerInput(pages.size) {
+                val segmentPx = segmentWidth.toPx()
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        val current = pagerState.currentPage +
+                            pagerState.currentPageOffsetFraction
+                        val target = (current + dragFraction.value)
+                            .roundToInt()
+                            .coerceIn(0, pages.size - 1)
+                        coroutineScope.launch {
+                            launch {
+                                dragFraction.animateTo(
+                                    0f,
+                                    spring(
+                                        dampingRatio = Spring.DampingRatioLowBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
+                                )
+                            }
+                            if (target != pagerState.currentPage) {
+                                pagerState.animateScrollToPage(target)
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        coroutineScope.launch { dragFraction.animateTo(0f) }
+                    },
+                ) { change, dragAmount ->
+                    change.consume()
+                    val current = pagerState.currentPage +
+                        pagerState.currentPageOffsetFraction
+                    val next = (dragFraction.value + dragAmount / segmentPx)
+                        .coerceIn(-current, (pages.size - 1) - current)
+                    coroutineScope.launch { dragFraction.snapTo(next) }
+                }
+            }
             .padding(4.dp)
     ) {
         Box(
@@ -279,7 +328,7 @@ private fun FloatingNotificationsTabs(
                 .offset(x = capsuleOffset)
                 .size(width = segmentWidth, height = segmentHeight)
                 .clip(G2Capsule)
-                .background(MiuixTheme.colorScheme.primary)
+                .background(sliderColor)
         )
         Row {
             pages.forEachIndexed { index, pair ->
@@ -303,9 +352,9 @@ private fun FloatingNotificationsTabs(
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                         ),
                         color = if (selected) {
-                            MiuixTheme.colorScheme.onPrimary
-                        } else {
                             glassContentColor()
+                        } else {
+                            glassContentColor().copy(alpha = 0.55f)
                         }
                     )
                 }

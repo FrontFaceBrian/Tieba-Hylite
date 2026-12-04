@@ -15,12 +15,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
-import top.yukonga.miuix.kmp.blur.BlurColors
-import top.yukonga.miuix.kmp.blur.ProgressiveBlur
-import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -32,7 +27,6 @@ import com.kyant.backdrop.effects.vibrancy
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurDefaults
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
@@ -258,7 +252,7 @@ internal fun SubPostsContent(
 
     viewModel.onEvent<SubPostsUiEvent.ScrollToSubPosts> {
         delay(20)
-        lazyListState.scrollToItem(subPosts.indexOfFirst { it.id == subPostId })
+        lazyListState.scrollToItem(1 + subPosts.indexOfFirst { it.id == subPostId })
     }
 
     val confirmDeleteDialogState = rememberDialogState()
@@ -348,11 +342,11 @@ internal fun SubPostsContent(
     val glassTint = glassTintColor(0.65f)
     val glassTintStrong = glassTintColor(0.7f)
 
-    // Phase 82: top fade for the scrolling replies only -- a
-    // 24dp DstIn gradient mask over the list so replies
-    // dissolve at the top instead of cutting off hard. The
-    // pinned root comment lives outside the list and is not
-    // masked.
+    // Phase 82/83: top fade for the scrolling list -- a
+    // 24dp DstIn gradient mask so content dissolves at the
+    // top instead of cutting off hard. (Phase 82 pinned the
+    // root comment outside the list; phase 83 unpinned it
+    // again at the user's request.)
     val subFadeHeightPx = with(LocalDensity.current) { 24.dp.toPx() }
     val subListFadeModifier = Modifier
         .graphicsLayer { alpha = 0.99f }
@@ -392,12 +386,32 @@ internal fun SubPostsContent(
                     .miuixLayerBackdrop(pageMiuixBackdrop),
                 topPadding = topClearance,
             ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    // Phase 82: the root comment is pinned
-                    // above the scrolling replies and always
-                    // stays clear; only the reply list below
-                    // gets the top fade treatment.
-                    Box(modifier = Modifier.padding(top = topClearance)) {
+                LoadMoreLayout(
+                    modifier = Modifier.fillMaxSize(),
+                    isLoading = isLoading,
+                    onLoadMore = {
+                        viewModel.send(
+                            SubPostsUiIntent.LoadMore(
+                                forumId,
+                                threadId,
+                                postId,
+                                page = currentPage + 1,
+                            )
+                        )
+                    },
+                    loadEnd = !hasMore,
+                    lazyListState = lazyListState,
+                    isEmpty = post == null && subPosts.isEmpty(),
+                ) {
+                    MyLazyColumn(
+                        state = lazyListState,
+                        modifier = subListFadeModifier,
+                        contentPadding = PaddingValues(
+                            top = topClearance,
+                            bottom = bottomClearance
+                        ),
+                    ) {
+                        item(key = "Post$postId") {
                         post?.let {
                             PostCard(
                                 postHolder = it,
@@ -445,34 +459,7 @@ internal fun SubPostsContent(
                                 confirmDeleteDialogState.show()
                             }
                         }
-                    }
-                    LoadMoreLayout(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                    isLoading = isLoading,
-                    onLoadMore = {
-                        viewModel.send(
-                            SubPostsUiIntent.LoadMore(
-                                forumId,
-                                threadId,
-                                postId,
-                                page = currentPage + 1,
-                            )
-                        )
-                    },
-                    loadEnd = !hasMore,
-                    lazyListState = lazyListState,
-                    isEmpty = post == null && subPosts.isEmpty(),
-                ) {
-                    MyLazyColumn(
-                        state = lazyListState,
-                        modifier = subListFadeModifier,
-                        contentPadding = PaddingValues(
-                            top = 8.dp,
-                            bottom = bottomClearance
-                        ),
-                    ) {
+                        }
                         itemsIndexed(
                             items = subPosts,
                             key = { _, subPost -> subPost.id }
@@ -527,41 +514,12 @@ internal fun SubPostsContent(
                         }
                     }
                 }
-                }
             }
-            // Phase 82: progressive blur band under the
-            // floating header row -- native Miuix pipeline,
-            // ProgressiveBlur.Top with curve 0.25 so the blur
-            // concentrates at the edge and replies sliding
-            // under the header melt gradually. Without the
-            // glass pipeline the band degrades to a solid
-            // background strip; the reply list's DstIn fade
-            // applies either way.
-            if (LIQUID_GLASS_ENABLED) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(topClearance)
-                        .progressiveTextureBlur(
-                            backdrop = pageMiuixBackdrop,
-                            shape = RectangleShape,
-                            blurRadius = ProgressiveBlurDefaults.BlurRadius,
-                            gradient = ProgressiveBlur.Top.copy(curve = 0.25f),
-                            colors = BlurColors(
-                                saturation = ProgressiveBlurDefaults.Saturation
-                            ),
-                        )
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(topClearance)
-                        .background(MiuixTheme.colorScheme.background)
-                )
-            }
+            // Phase 83: the progressive blur band was
+            // removed again -- the Miuix pipeline
+            // renders it black inside the sheet.
+            // Only the reply list's DstIn top fade
+            // (phase 82) remains.
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)

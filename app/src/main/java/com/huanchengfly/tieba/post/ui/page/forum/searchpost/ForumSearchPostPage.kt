@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
@@ -74,8 +75,29 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.SearchBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.SearchThreadList
-import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarContainer
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.RectangleShape
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.huanchengfly.tieba.post.ui.common.G2Capsule
+import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
+import com.huanchengfly.tieba.post.ui.common.glassContentColor
+import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.picker.ListSinglePicker
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
@@ -296,72 +318,35 @@ fun ForumSearchPostPage(
     }
     var expanded by remember { mutableStateOf(false) }
 
+    // Phase 83: HyperOS 4 shell -- the solid top bar is gone;
+    // a floating glass search row floats over a recorded
+    // backdrop, same recipe as the other redone pages.
+    val searchPageBackground = ExtendedTheme.colors.background
+    val searchBackdrop = rememberLayerBackdrop {
+        drawRect(searchPageBackground)
+        drawContent()
+    }
+    val searchMiuixBackdrop = rememberMiuixLayerBackdrop {
+        drawRect(searchPageBackground)
+        drawContent()
+    }
+    ProvideTeakMorphBackdrop(searchMiuixBackdrop)
+    val searchTopClearance = WindowInsets.statusBars.asPaddingValues()
+        .calculateTopPadding() + 56.dp
+    val searchGlassTint = glassTintColor(0.65f)
+    val searchBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val searchLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
+    val searchLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
+
     MyScaffold(
-        topBar = {
-            TopAppBarContainer(
-                topBar = {
-                    Box(
-                        modifier = Modifier
-                            .height(64.dp)
-                            .background(ExtendedTheme.colors.topBar)
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        SearchBox(
-                            keyword = inputKeyword,
-                            onKeywordChange = { inputKeyword = it },
-                            modifier = Modifier.fillMaxSize(),
-                            onKeywordSubmit = {
-                                focusRequester.freeFocus()
-                                keyboardController?.hide()
-                                viewModel.send(
-                                    ForumSearchPostUiIntent.Refresh(
-                                        it,
-                                        forumName,
-                                        forumId,
-                                        currentSortType,
-                                        currentFilterType
-                                    )
-                                )
-                            },
-                            placeholder = {
-                                Text(
-                                    text = stringResource(
-                                        id = R.string.hint_search_in_ba,
-                                        forumName
-                                    ),
-                                    color = ExtendedTheme.colors.onTopBarSurface.copy(alpha = ContentAlpha.medium)
-                                )
-                            },
-                            prependIcon = {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(100))
-                                        .debounceClickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = LocalIndication.current,
-                                            role = Role.Button,
-                                            onClick = { navigator.navigateUp() }
-                                        ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = stringResource(id = R.string.button_back)
-                                    )
-                                }
-                            },
-                            focusRequester = focusRequester,
-                            shape = RoundedCornerShape(6.dp)
-                        )
-                    }
-                }
-            )
-        }
+        backgroundColor = Color.Transparent
     ) { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .layerBackdrop(searchBackdrop)
+                .miuixLayerBackdrop(searchMiuixBackdrop)
         ) {
             ProvideNavigator(navigator = navigator) {
                 if (!isKeywordEmpty) {
@@ -381,7 +366,8 @@ fun ForumSearchPostPage(
                             isRefreshing = isRefreshing,
                             onRefresh = ::refresh,
                             modifier = Modifier
-                                .fillMaxSize()
+                                .fillMaxSize(),
+                            topPadding = searchTopClearance
                         ) {
                             LoadMoreLayout(
                                 isLoading = isLoadingMore,
@@ -401,6 +387,7 @@ fun ForumSearchPostPage(
                                 lazyListState = lazyListState,
                             ) {
                                 SearchThreadList(
+                                    modifier = Modifier.padding(top = searchTopClearance),
                                     data = data,
                                     lazyListState = lazyListState,
                                     onItemClick = {
@@ -464,7 +451,21 @@ fun ForumSearchPostPage(
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier
-                                                .background(ExtendedTheme.colors.background)
+                                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                                .shadow(6.dp, G2Capsule)
+                                                .clip(G2Capsule)
+                                                .drawBackdrop(
+                                                    backdrop = searchBackdrop,
+                                                    shape = { G2Capsule },
+                                                    effects = {
+                                                        vibrancy()
+                                                        blur(searchBlurPx)
+                                                        if (LIQUID_GLASS_ENABLED) {
+                                                            lens(searchLensHeightPx, searchLensAmountPx, depthEffect = true)
+                                                        }
+                                                    },
+                                                    onDrawSurface = { drawRect(searchGlassTint) },
+                                                )
                                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                                                 .clickable(
                                                     interactionSource = remember { MutableInteractionSource() },
@@ -579,6 +580,7 @@ fun ForumSearchPostPage(
                         }
                     }
                 } else {
+                    Box(modifier = Modifier.padding(top = searchTopClearance)) {
                     SearchHistoryList(
                         searchHistories = searchHistories,
                         onSearchHistoryClick = {
@@ -601,8 +603,124 @@ fun ForumSearchPostPage(
                             viewModel.send(ForumSearchPostUiIntent.ClearHistory)
                         }
                     )
+                    }
+                }
+            }
+            // Phase 83: floating glass search row -- a glass
+            // back button and a glass search pill.
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ForumSearchGlassButton(
+                    backdrop = searchBackdrop,
+                    onClick = { navigator.navigateUp() }
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(id = R.string.button_back),
+                        tint = glassContentColor(),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .shadow(6.dp, G2Capsule, clip = false)
+                        .clip(G2Capsule)
+                        .drawBackdrop(
+                            backdrop = searchBackdrop,
+                            shape = { G2Capsule },
+                            effects = {
+                                vibrancy()
+                                blur(searchBlurPx)
+                                if (LIQUID_GLASS_ENABLED) {
+                                    lens(searchLensHeightPx, searchLensAmountPx, depthEffect = true)
+                                }
+                            },
+                            onDrawSurface = { drawRect(searchGlassTint) },
+                        )
+                ) {
+                    SearchBox(
+                        keyword = inputKeyword,
+                        onKeywordChange = { inputKeyword = it },
+                        modifier = Modifier.fillMaxSize(),
+                        onKeywordSubmit = {
+                            focusRequester.freeFocus()
+                            keyboardController?.hide()
+                            viewModel.send(
+                                ForumSearchPostUiIntent.Refresh(
+                                    it,
+                                    forumName,
+                                    forumId,
+                                    currentSortType,
+                                    currentFilterType
+                                )
+                            )
+                        },
+                        placeholder = {
+                            Text(
+                                text = stringResource(
+                                    id = R.string.hint_search_in_ba,
+                                    forumName
+                                ),
+                                color = glassContentColor().copy(alpha = 0.55f)
+                            )
+                        },
+                        prependIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = null,
+                                tint = glassContentColor().copy(alpha = 0.55f),
+                            )
+                        },
+                        focusRequester = focusRequester,
+                        shape = RectangleShape,
+                        color = Color.Transparent,
+                        contentColor = glassContentColor(),
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ForumSearchGlassButton(
+    backdrop: Backdrop,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val tint = glassTintColor(0.65f)
+    val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .shadow(6.dp, G2Capsule, clip = false)
+            .clip(G2Capsule)
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { G2Capsule },
+                effects = {
+                    blur(blurPx)
+                    vibrancy()
+                    if (LIQUID_GLASS_ENABLED) {
+                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
+                    }
+                },
+                onDrawSurface = { drawRect(tint) },
+            )
+            .debounceClickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
     }
 }

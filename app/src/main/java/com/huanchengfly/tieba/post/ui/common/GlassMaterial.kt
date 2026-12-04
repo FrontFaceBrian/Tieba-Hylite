@@ -389,3 +389,86 @@ fun HyperPullRefreshBox(
         content = content
     )
 }
+
+/**
+ * The Kyant-pipeline twin of [ProgressiveBlurEdge] (phase 37
+ * recipe): constant-strength platform blur whose visibility is
+ * ramped by a DstIn gradient mask, plus the background melt
+ * layer. Kept for pages where the Miuix progressive pipeline
+ * renders as a solid strip on the user's GPU (phase 83:
+ * profile page top).
+ */
+@Composable
+fun ProgressiveBlurEdgeKyant(
+    backdrop: Backdrop?,
+    isTop: Boolean,
+    modifier: Modifier = Modifier,
+    height: Dp = 96.dp,
+) {
+    val blurPx = with(LocalDensity.current) {
+        ProgressiveBlurDefaults.BlurRadius.dp.toPx()
+    }
+    val bg = MiuixTheme.colorScheme.background
+    val maskBrush = if (isTop) {
+        Brush.verticalGradient(
+            0f to Color.Black,
+            0.55f to Color.Black.copy(alpha = 0.5f),
+            1f to Color.Transparent,
+        )
+    } else {
+        Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.45f to Color.Black.copy(alpha = 0.5f),
+            1f to Color.Black,
+        )
+    }
+    val tintBrush = if (isTop) {
+        Brush.verticalGradient(
+            0f to bg.copy(alpha = ProgressiveBlurDefaults.MeltAlpha),
+            1f to bg.copy(alpha = 0f)
+        )
+    } else {
+        Brush.verticalGradient(
+            0f to bg.copy(alpha = 0f),
+            1f to bg.copy(alpha = ProgressiveBlurDefaults.MeltAlpha)
+        )
+    }
+    val edgeHeight = height * ProgressiveBlurDefaults.RangeScale
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(edgeHeight)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(edgeHeight)
+                .graphicsLayer { alpha = 0.99f }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(brush = maskBrush, blendMode = BlendMode.DstIn)
+                }
+                .then(
+                    if (backdrop != null) {
+                        Modifier.drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { RectangleShape },
+                            effects = {
+                                vibrancy()
+                                blur(blurPx)
+                            },
+                            onDrawSurface = { drawRect(bg.copy(alpha = 0.25f)) },
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(edgeHeight)
+                .background(tintBrush)
+        )
+    }
+}

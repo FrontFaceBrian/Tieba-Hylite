@@ -22,7 +22,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdgeKyant
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
@@ -804,8 +804,10 @@ private fun UserProfileContentNormal(
 
         // Phase 79: progressive blur edge under the glass
         // top row.
-        ProgressiveBlurEdge(
-            backdrop = profileMiuixBackdrop,
+        // Phase 83: Kyant variant -- the Miuix pipeline
+        // rendered this edge as a solid strip here.
+        ProgressiveBlurEdgeKyant(
+            backdrop = profileBackdrop,
             isTop = true,
             height = profileTopClearance,
             modifier = Modifier.align(Alignment.TopCenter),

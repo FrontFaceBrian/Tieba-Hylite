@@ -123,7 +123,10 @@ fun LoadMoreLayout(
         content()
 
         Box(modifier = Modifier.align(Alignment.BottomCenter)) {
-            if (enableLoadMore && (isLoading || loadEnd)) {
+            // Phase 83: the "no more" end pill is gone at the
+            // user's request; the indicator only shows while
+            // a load is actually running.
+            if (enableLoadMore && isLoading) {
                 indicator(isLoading, loadEnd, false)
             }
         }
