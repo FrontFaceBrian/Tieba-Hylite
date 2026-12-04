@@ -111,6 +111,7 @@ import com.kyant.backdrop.effects.lens
 import androidx.compose.foundation.border
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.teakGlassBase
+import com.huanchengfly.tieba.post.ui.common.advancedGlassTint
 import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.isTranslucentTheme
@@ -453,7 +454,7 @@ fun BottomNavigation(
     // gestures, no glass at all.
     val classic = backdrop == null || !LIQUID_GLASS_ENABLED
     val isDark = themeColors.text.luminance() > 0.5f
-    val glassTint = glassTintColor(0.65f)
+    val glassTint = advancedGlassTint(0.4f)
     val selectedColor = MiuixTheme.colorScheme.primary
     val unselectedColor = if (isTranslucentTheme()) glassContentColor().copy(alpha = 0.78f) else MiuixTheme.colorScheme.onSurfaceVariantSummary
     val density = LocalDensity.current

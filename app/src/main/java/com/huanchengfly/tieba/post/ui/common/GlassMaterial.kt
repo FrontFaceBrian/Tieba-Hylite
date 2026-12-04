@@ -216,6 +216,22 @@ fun glassTintColor(alpha: Float): Color {
     }
 }
 
+/**
+ * Phase 56: tint in the spirit of HyperOS's advanced material --
+ * bright white frost in light themes, smoky black in dark ones,
+ * instead of the gray surfaceContainer wash that made the liquid
+ * glass bars look dusty. [alpha] is the white/black opacity.
+ */
+@Composable
+fun advancedGlassTint(alpha: Float = 0.4f): Color {
+    val ext = ExtendedTheme.colors
+    return if (ext.text.luminance() > 0.5f) {
+        Color.Black.copy(alpha = alpha * 0.85f)
+    } else {
+        Color.White.copy(alpha = alpha)
+    }
+}
+
 @Composable
 fun glassContentColor(): Color = ExtendedTheme.colors.text
 

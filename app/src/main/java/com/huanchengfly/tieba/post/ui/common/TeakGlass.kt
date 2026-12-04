@@ -142,10 +142,13 @@ fun Modifier.teakGlassBase(
         shape = { shape },
         effects = {
             padding = 0f
+            // Phase 56: tuned toward HyperOS's "advanced material"
+            // look -- a brightness lift and strong saturation keep the
+            // backdrop vivid instead of washing out dusty gray.
             colorControls(
-                brightness = 0f,
+                brightness = 0.04f,
                 contrast = 0f,
-                saturation = 1.15f,
+                saturation = 1.5f,
             )
             effect(
                 BlurEffect(

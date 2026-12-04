@@ -77,6 +77,17 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.effects.lens
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import com.huanchengfly.tieba.post.ui.common.advancedGlassTint
+import com.huanchengfly.tieba.post.ui.common.teakGlassBase
+import kotlin.math.roundToInt
+import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
@@ -150,53 +161,104 @@ private fun TabText(
 
 /**
  * HyperOS 4 shell (phase 18): the section tabs as a floating glass
- * pill — same Kyant glass recipe as the bottom bar; the selected tab
- * is a primary capsule that slides with the pager. Tapping the
- * current tab refreshes it, as the old TabRow did.
+ * pill; the selected tab is a capsule that slides with the pager.
+ * Tapping the current tab refreshes it, as the old TabRow did.
+ * Phase 56: same liquid glass as the bottom bar -- Miuix backdrop
+ * pipeline + bdFun AGSL (TeakGlass.kt), advanced-material tint, a
+ * translucent slider instead of the solid primary one, and the pill
+ * itself can be dragged to switch tabs.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FloatingExploreTabs(
     pagerState: PagerState,
     pages: ImmutableList<ExplorePageItem>,
-    backdrop: Backdrop?,
+    backdrop: MiuixBackdrop?,
     modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val segmentWidth = 76.dp
     val segmentHeight = 40.dp
-    val tint = MiuixTheme.colorScheme.surfaceContainer
-    val glassTint = glassTintColor(0.65f)
+    val glassTint = advancedGlassTint(0.4f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 14.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val lensCornerPx = with(LocalDensity.current) { (segmentHeight / 2).toPx() }
+    val lensChromaPx = with(LocalDensity.current) { 1.dp.toPx() }
+    val lensHighlightWidthPx = with(LocalDensity.current) { 1.5.dp.toPx() }
+    val isDarkTheme = ExtendedTheme.colors.text.luminance() > 0.5f
+    val sliderColor = if (isDarkTheme) {
+        Color.White.copy(alpha = 0.13f)
+    } else {
+        Color.Black.copy(alpha = 0.075f)
+    }
+    val dragFraction = remember { Animatable(0f) }
     val fraction = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
         .coerceIn(0f, (pages.size - 1).toFloat())
+    val effectiveFraction = (fraction + dragFraction.value)
+        .coerceIn(0f, (pages.size - 1).toFloat())
     val capsuleOffset = with(LocalDensity.current) {
-        (fraction * segmentWidth.toPx()).toDp()
+        (effectiveFraction * segmentWidth.toPx()).toDp()
     }
     Box(
         modifier = modifier
             .shadow(8.dp, G2Capsule)
             .clip(G2Capsule)
             .then(
-                if (backdrop != null) {
-                    Modifier.drawBackdrop(
+                if (backdrop != null && LIQUID_GLASS_ENABLED) {
+                    Modifier.teakGlassBase(
                         backdrop = backdrop,
-                        shape = { G2Capsule },
-                        effects = {
-                            vibrancy()
-                            blur(blurRadiusPx)
-                            if (LIQUID_GLASS_ENABLED) {
-                                lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                            }
-                        },
-                        onDrawSurface = { drawRect(glassTint) },
+                        shape = G2Capsule,
+                        tint = glassTint,
+                        blurRadiusPx = blurRadiusPx,
+                        refractionHeightPx = lensHeightPx,
+                        refractionAmountPx = lensAmountPx,
+                        cornerRadiusPx = lensCornerPx,
+                        chromaticAberrationPx = lensChromaPx,
+                        noiseCoefficient = 0.012f,
+                        highlightWidthPx = lensHighlightWidthPx,
+                        highlightAlpha = 0.45f,
                     )
                 } else {
                     Modifier.background(glassTintColor(0.78f))
                 }
             )
+            .pointerInput(pages.size) {
+                val segmentPx = segmentWidth.toPx()
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        val current = pagerState.currentPage +
+                            pagerState.currentPageOffsetFraction
+                        val target = (current + dragFraction.value)
+                            .roundToInt()
+                            .coerceIn(0, pages.size - 1)
+                        coroutineScope.launch {
+                            launch {
+                                dragFraction.animateTo(
+                                    0f,
+                                    spring(
+                                        dampingRatio = Spring.DampingRatioLowBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
+                                )
+                            }
+                            if (target != pagerState.currentPage) {
+                                pagerState.animateScrollToPage(target)
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        coroutineScope.launch { dragFraction.animateTo(0f) }
+                    },
+                ) { change, dragAmount ->
+                    change.consume()
+                    val current = pagerState.currentPage +
+                        pagerState.currentPageOffsetFraction
+                    val next = (dragFraction.value + dragAmount / segmentPx)
+                        .coerceIn(-current, (pages.size - 1) - current)
+                    coroutineScope.launch { dragFraction.snapTo(next) }
+                }
+            }
             .padding(4.dp)
     ) {
         Box(
@@ -204,7 +266,7 @@ private fun FloatingExploreTabs(
                 .offset(x = capsuleOffset)
                 .size(width = segmentWidth, height = segmentHeight)
                 .clip(G2Capsule)
-                .background(MiuixTheme.colorScheme.primary)
+                .background(sliderColor)
         )
         Row {
             pages.fastForEachIndexed { index, item ->
@@ -228,9 +290,9 @@ private fun FloatingExploreTabs(
                 ) {
                     CompositionLocalProvider(
                         LocalContentColor provides if (selected) {
-                            MiuixTheme.colorScheme.onPrimary
-                        } else {
                             glassContentColor()
+                        } else {
+                            glassContentColor().copy(alpha = 0.55f)
                         }
                     ) {
                         item.name(selected)
@@ -291,6 +353,10 @@ fun ExplorePage() {
         drawRect(exploreBackground)
         drawContent()
     }
+    // Phase 56: the tabs pill runs on Miuix's backdrop pipeline like
+    // the bottom bar, so the pager is recorded a second time into a
+    // Miuix LayerBackdrop (the Kyant one still feeds the blur edge).
+    val exploreMiuixBackdrop = rememberMiuixLayerBackdrop(backgroundColor = exploreBackground)
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             backgroundColor = Color.Transparent,
@@ -304,7 +370,8 @@ fun ExplorePage() {
                 key = { pages[it].id },
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(exploreBackdrop),
+                    .layerBackdrop(exploreBackdrop)
+                    .miuixLayerBackdrop(exploreMiuixBackdrop),
                 verticalAlignment = Alignment.Top,
                 userScrollEnabled = true,
             ) {
@@ -321,7 +388,7 @@ fun ExplorePage() {
         FloatingExploreTabs(
             pagerState = pagerState,
             pages = pages,
-            backdrop = exploreBackdrop,
+            backdrop = exploreMiuixBackdrop,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.statusBars)
