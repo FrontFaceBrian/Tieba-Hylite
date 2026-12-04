@@ -1786,6 +1786,14 @@ fun ThreadPage(
 
                     }
                 }
+                // Phase 81: progressive blur edge under the
+                // floating glass top row.
+                ProgressiveBlurEdge(
+                    backdrop = threadMiuixBackdrop,
+                    isTop = true,
+                    height = threadTopClearance,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
                 // Phase 42: floating glass top bar, mirroring the
                 // forum page — a glass back button and a glass forum
                 // capsule over the scrolling content.

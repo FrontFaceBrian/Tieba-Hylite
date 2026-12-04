@@ -271,6 +271,11 @@ object ProgressiveBlurDefaults {
     const val EndFraction: Float = 1f
     const val Curve: Float = 1f
     const val MeltAlpha: Float = 0.72f
+
+    /** Phase 81: every edge band renders at this fraction of
+     * the height its call site asks for -- the user found the
+     * full bands too wide. */
+    const val RangeScale: Float = 0.75f
 }
 
 /**
@@ -314,16 +319,17 @@ fun ProgressiveBlurEdge(
             1f to bg.copy(alpha = ProgressiveBlurDefaults.MeltAlpha)
         )
     }
+    val edgeHeight = height * ProgressiveBlurDefaults.RangeScale
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
+            .height(edgeHeight)
     ) {
         if (backdrop != null) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(height)
+                    .height(edgeHeight)
                     .progressiveTextureBlur(
                         backdrop = backdrop,
                         shape = RectangleShape,
@@ -338,7 +344,91 @@ fun ProgressiveBlurEdge(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(height)
+                .height(edgeHeight)
+                .background(tintBrush)
+        )
+    }
+}
+
+/**
+ * Phase 81: the phase 37/79 Kyant implementation of the edge,
+ * kept for hosts where the Miuix pipeline cannot sample
+ * correctly -- the sub-posts sheet lives in the Miuix popup
+ * host layer, and the native progressive blur renders black
+ * bands there on the user's GPU. Constant-strength platform
+ * blur, visibility ramped by a DstIn gradient mask, plus the
+ * same background melt layer as the native variant.
+ */
+@Composable
+fun ProgressiveBlurEdgeKyant(
+    backdrop: Backdrop?,
+    isTop: Boolean,
+    modifier: Modifier = Modifier,
+    height: Dp = 96.dp,
+) {
+    val blurPx = with(LocalDensity.current) {
+        ProgressiveBlurDefaults.BlurRadius.dp.toPx()
+    }
+    val bg = MiuixTheme.colorScheme.background
+    val maskBrush = if (isTop) {
+        Brush.verticalGradient(
+            0f to Color.Black,
+            0.55f to Color.Black.copy(alpha = 0.5f),
+            1f to Color.Transparent,
+        )
+    } else {
+        Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.45f to Color.Black.copy(alpha = 0.5f),
+            1f to Color.Black,
+        )
+    }
+    val tintBrush = if (isTop) {
+        Brush.verticalGradient(
+            0f to bg.copy(alpha = ProgressiveBlurDefaults.MeltAlpha),
+            1f to bg.copy(alpha = 0f)
+        )
+    } else {
+        Brush.verticalGradient(
+            0f to bg.copy(alpha = 0f),
+            1f to bg.copy(alpha = ProgressiveBlurDefaults.MeltAlpha)
+        )
+    }
+    val edgeHeight = height * ProgressiveBlurDefaults.RangeScale
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(edgeHeight)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(edgeHeight)
+                .graphicsLayer { alpha = 0.99f }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(brush = maskBrush, blendMode = BlendMode.DstIn)
+                }
+                .then(
+                    if (backdrop != null) {
+                        Modifier.drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { RectangleShape },
+                            effects = {
+                                vibrancy()
+                                blur(blurPx)
+                            },
+                            onDrawSurface = { drawRect(bg.copy(alpha = 0.25f)) },
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(edgeHeight)
                 .background(tintBrush)
         )
     }
