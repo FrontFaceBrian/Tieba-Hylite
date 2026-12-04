@@ -93,6 +93,9 @@ import androidx.compose.ui.platform.LocalDensity
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
@@ -1457,6 +1460,13 @@ fun ThreadPage(
                 drawRect(threadBackground)
                 drawContent()
             }
+            // Phase 61: Miuix-pipeline twin recording for the morph
+            // menu, published to the activity-root overlay.
+            val threadMiuixBackdrop = rememberMiuixLayerBackdrop {
+                drawRect(threadBackground)
+                drawContent()
+            }
+            ProvideTeakMorphBackdrop(threadMiuixBackdrop)
             // Phase 42: the solid top bar is gone; the floating
             // glass row overlays the content, so the list reserves
             // this much room at the top.
@@ -1465,7 +1475,8 @@ fun ThreadPage(
                 .calculateTopPadding() + 56.dp
             Box(modifier = Modifier.fillMaxSize()) {
             MyScaffold(
-                modifier = Modifier.layerBackdrop(threadBackdrop),
+                modifier = Modifier.layerBackdrop(threadBackdrop)
+                    .miuixLayerBackdrop(threadMiuixBackdrop),
                 scaffoldState = scaffoldState,
             ) { paddingValues ->
                 HyperPullRefreshBox(

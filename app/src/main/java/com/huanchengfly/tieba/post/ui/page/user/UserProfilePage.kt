@@ -18,6 +18,9 @@ import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
@@ -601,6 +604,13 @@ private fun UserProfileContentNormal(
         drawRect(profileBackground)
         drawContent()
     }
+    // Phase 61: Miuix-pipeline twin recording for the morph menu,
+    // published to the activity-root overlay.
+    val profileMiuixBackdrop = rememberMiuixLayerBackdrop {
+        drawRect(profileBackground)
+        drawContent()
+    }
+    ProvideTeakMorphBackdrop(profileMiuixBackdrop)
     val profileTopClearance = WindowInsets.statusBars.asPaddingValues()
         .calculateTopPadding() + 56.dp
     Box(modifier = modifier.fillMaxSize()) {
@@ -621,7 +631,8 @@ private fun UserProfileContentNormal(
             },
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(profileBackdrop),
+                .layerBackdrop(profileBackdrop)
+                .miuixLayerBackdrop(profileMiuixBackdrop),
             topPadding = profileTopClearance,
         ) {
             val headerNestedScrollConnection = remember {

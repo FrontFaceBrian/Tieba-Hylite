@@ -5,12 +5,15 @@ import android.os.Bundle
 import android.os.Parcelable
 import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
@@ -21,6 +24,9 @@ import com.stoyanvuchev.systemuibarstweaker.SystemUIBarsTweaker
 import com.stoyanvuchev.systemuibarstweaker.rememberSystemUIBarsTweaker
 import com.huanchengfly.tieba.post.activities.BaseActivity
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTeakMorphMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuOverlay
+import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuProvider
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowSizeClass
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.calculateWindowSizeClass
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccountProvider
@@ -93,7 +99,21 @@ abstract class BaseComposeActivity : BaseActivity<Nothing>() {
                     CompositionLocalProvider(
                         LocalWindowSizeClass provides calculateWindowSizeClass(activity = this)
                     ) {
-                        Content()
+                        // Phase 61: one morph-menu controller + overlay
+                        // per activity, at the very root -- outside
+                        // every page's backdrop recording layers.
+                        TeakMorphMenuProvider {
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                Content()
+                                val morphController = LocalTeakMorphMenu.current
+                                if (morphController != null) {
+                                    TeakMorphMenuOverlay(
+                                        controller = morphController,
+                                        backdrop = morphController.backdrop,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

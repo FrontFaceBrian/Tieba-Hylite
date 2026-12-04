@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -25,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import kotlinx.coroutines.flow.filterIsInstance
@@ -36,7 +39,18 @@ class MenuScope(
     private val menuState: MenuState,
     private val onDismiss: (() -> Unit)? = null,
 ) {
+    /**
+     * Phase 61: when the morph bridge renders this menu, dismiss()
+     * routes to the morph host instead of the legacy popup state.
+     */
+    internal var morphDismiss: (() -> Unit)? = null
+
     fun dismiss() {
+        val morph = morphDismiss
+        if (morph != null) {
+            morph()
+            return
+        }
         onDismiss?.invoke()
         menuState.expanded = false
     }
@@ -66,6 +80,62 @@ fun ClickMenu(
                     menuState.offset = it.pressPosition
                 }
         }
+    }
+    // Phase 61: when the activity-root morph controller is in scope,
+    // this menu rides the glass morph host; the legacy WindowListPopup
+    // below remains as the fallback when it is not.
+    val morphController = LocalTeakMorphMenu.current
+    if (morphController != null) {
+        val morphState = remember { TeakMorphMenuState() }
+        DisposableEffect(morphController, morphState) {
+            onDispose {
+                if (morphController.state === morphState) morphController.hide()
+            }
+        }
+        val openMorph: () -> Unit = {
+            morphController.showContent(
+                state = morphState,
+                onDismiss = { onDismiss?.invoke() },
+            ) { dismiss ->
+                val scope = MenuScope(menuState, onDismiss)
+                scope.morphDismiss = { dismiss {} }
+                ProvideContentColor(color = ExtendedTheme.colors.text) {
+                    scope.menuContent()
+                }
+            }
+        }
+        // Sites that open via the menu state itself (TabClickMenu's
+        // toggle on the selected tab) bridge through here too.
+        LaunchedEffect(menuState.expanded) {
+            if (menuState.expanded) {
+                menuState.expanded = false
+                openMorph()
+            }
+        }
+        TeakMorphMenuAnchor(
+            state = morphState,
+            cornerRadius = 20.dp,
+            autoOpen = false,
+            onClick = {
+                val currentTime = System.currentTimeMillis()
+                if (currentTime - lastClickTime >= clickableInterval) {
+                    openMorph()
+                }
+                lastClickTime = currentTime
+            },
+        ) { injectedOnClick ->
+            Box(
+                modifier = (if (triggerShape != null) Modifier.clip(triggerShape) else Modifier)
+                    .combinedClickable(
+                        interactionSource = interactionSource,
+                        indication = indication,
+                        onClick = injectedOnClick,
+                    )
+            ) {
+                content()
+            }
+        }
+        return
     }
     Box {
         val triggerModifier = if (triggerShape != null) Modifier.clip(triggerShape) else Modifier
@@ -124,6 +194,48 @@ fun LongClickMenu(
                     menuState.offset = it.pressPosition
                 }
         }
+    }
+    // Phase 61: morph bridge, same idea as ClickMenu -- the menu
+    // grows out of the finger position, with no anchor copy.
+    val morphController = LocalTeakMorphMenu.current
+    if (morphController != null) {
+        val morphState = remember { TeakMorphMenuState() }
+        var windowOffset by remember { mutableStateOf(Offset.Zero) }
+        DisposableEffect(morphController, morphState) {
+            onDispose {
+                if (morphController.state === morphState) morphController.hide()
+            }
+        }
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .onGloballyPositioned { windowOffset = it.positionInWindow() }
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = indication,
+                    enabled = enabled,
+                    onLongClick = {
+                        morphController.showContent(
+                            state = morphState,
+                            showAnchorCopy = false,
+                            point = windowOffset + menuState.offset,
+                        ) { _ ->
+                            ProvideContentColor(color = ExtendedTheme.colors.text) {
+                                menuContent()
+                            }
+                        }
+                    }
+                ) {
+                    val currentTime = System.currentTimeMillis()
+                    if (currentTime - lastClickTime >= clickableInterval) {
+                        onClick?.invoke()
+                    }
+                    lastClickTime = currentTime
+                }
+        ) {
+            content()
+        }
+        return
     }
     Box(
         modifier = modifier

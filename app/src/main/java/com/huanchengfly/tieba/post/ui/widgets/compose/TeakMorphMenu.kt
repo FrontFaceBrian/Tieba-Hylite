@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -91,6 +92,41 @@ class TeakMorphMenuController {
     var generation by mutableIntStateOf(0)
         private set
 
+    /**
+     * Phase 61 extension (not in bdFun): an arbitrary-content
+     * channel so the app's existing ClickMenu/LongClickMenu DSL can
+     * ride the morph host without rewriting every call site. When
+     * set, the overlay renders this instead of [items].
+     */
+    var customContent by mutableStateOf<
+        (@Composable ColumnScope.(dismiss: (after: () -> Unit) -> Unit) -> Unit)?
+        >(null)
+        private set
+
+    /**
+     * Phase 61 extension: the current page's Miuix backdrop, handed
+     * over via [ProvideTeakMorphBackdrop]. The overlay lives at the
+     * activity root (outside every page), so it cannot read a
+     * page-local CompositionLocal; pages publish theirs here.
+     */
+    var backdrop by mutableStateOf<Backdrop?>(null)
+
+    fun showContent(
+        state: TeakMorphMenuState,
+        onDismiss: () -> Unit = {},
+        showAnchorCopy: Boolean = true,
+        point: Offset? = null,
+        content: @Composable ColumnScope.(dismiss: (after: () -> Unit) -> Unit) -> Unit,
+    ) {
+        this.state = state
+        this.items = emptyList()
+        this.onDismiss = onDismiss
+        this.showAnchorCopy = showAnchorCopy
+        this.point = point
+        this.customContent = content
+        generation += 1
+    }
+
     fun show(
         state: TeakMorphMenuState,
         items: List<TeakMorphMenuItem>,
@@ -103,6 +139,7 @@ class TeakMorphMenuController {
         this.onDismiss = onDismiss
         this.showAnchorCopy = showAnchorCopy
         this.point = point
+        this.customContent = null
         generation += 1
     }
 
@@ -116,6 +153,7 @@ class TeakMorphMenuController {
         items = emptyList()
         onDismiss = null
         point = null
+        customContent = null
     }
 }
 
@@ -159,6 +197,7 @@ fun TeakMorphMenuOverlay(
             if (controller.state === state && !state.open) controller.clear()
         }
     }
+    val customContent = controller.customContent
     TeakMorphMenuHost(
         state = state,
         backdrop = backdrop,
@@ -167,7 +206,9 @@ fun TeakMorphMenuOverlay(
             controller.hide()
         },
     ) { close ->
-        items.forEach { item ->
+        if (customContent != null) {
+            customContent(close)
+        } else items.forEach { item ->
             GlassPopupItem(
                 text = item.text,
                 enabled = item.enabled,
@@ -338,6 +379,26 @@ fun TeakMorphMenuHost(
             sizing = GlassPopupSizing(minWidth = minWidth, maxWidth = maxWidth, maxHeight = maxHeight),
         ) {
             content(dismiss)
+        }
+    }
+}
+
+/**
+ * Phase 61: a page publishes its Miuix backdrop to the root
+ * overlay through the controller (see [TeakMorphMenuController.backdrop]).
+ * Leaving the page withdraws the backdrop and closes any open
+ * menu, so a menu can never outlive its page holding a stale anchor.
+ */
+@Composable
+fun ProvideTeakMorphBackdrop(backdrop: Backdrop?) {
+    val controller = LocalTeakMorphMenu.current ?: return
+    DisposableEffect(controller, backdrop) {
+        controller.backdrop = backdrop
+        onDispose {
+            if (controller.backdrop === backdrop) {
+                controller.backdrop = null
+            }
+            controller.hide()
         }
     }
 }

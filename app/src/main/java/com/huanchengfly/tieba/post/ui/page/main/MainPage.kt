@@ -43,6 +43,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -305,10 +308,18 @@ fun MainPage(
                 drawRect(pageBackground)
                 drawContent()
             }
+            // Phase 61: Miuix-pipeline twin recording for the morph
+            // menu, published to the activity-root overlay.
+            val miuixBackdrop = rememberMiuixLayerBackdrop {
+                drawRect(pageBackground)
+                drawContent()
+            }
+            ProvideTeakMorphBackdrop(miuixBackdrop)
             Box(modifier = Modifier.fillMaxSize()) {
                 MyScaffold(
                     backgroundColor = Color.Transparent,
-                    modifier = Modifier.fillMaxSize().layerBackdrop(backdrop),
+                    modifier = Modifier.fillMaxSize().layerBackdrop(backdrop)
+                    .miuixLayerBackdrop(miuixBackdrop),
                 ) { paddingValues ->
                     LazyLoadHorizontalPager(
                         contentPadding = PaddingValues(top = paddingValues.calculateTopPadding()),

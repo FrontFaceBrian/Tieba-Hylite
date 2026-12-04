@@ -152,10 +152,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarPlaceholder
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTeakMorphMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuAnchor
-import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuController
 import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuItem
-import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuOverlay
 import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuState
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
@@ -534,17 +534,13 @@ fun ForumPage(
         drawRect(forumPageBackground)
         drawContent()
     }
-    // Phase 59: glass morph menu (top-bar overflow). Leaving the
-    // page closes and clears it so it can never linger over another
-    // page holding a stale anchor.
-    val forumMorphController = remember { TeakMorphMenuController() }
+    // Phase 59/61: glass morph menu (top-bar overflow) on the
+    // activity-global controller; the page only keeps its anchor
+    // state and publishes its Miuix backdrop. ProvideTeakMorphBackdrop
+    // withdraws both when the page leaves, so the menu can never
+    // linger over another page holding a stale anchor.
     val forumMorphState = remember { TeakMorphMenuState() }
-    DisposableEffect(forumMorphController) {
-        onDispose {
-            forumMorphController.hide()
-            forumMorphController.clear()
-        }
-    }
+    ProvideTeakMorphBackdrop(forumMiuixBackdrop)
     val latestListState = rememberLazyListState()
     val goodListState = rememberLazyListState()
     // Phase 40: general tabs keep their own list states here so the
@@ -1157,6 +1153,7 @@ fun ForumPage(
                             }
                         }
                         Box(modifier = Modifier.padding(start = 8.dp)) {
+                            val morphController = LocalTeakMorphMenu.current
                             val shareText = stringResource(id = R.string.title_share)
                             val sendToDesktopText =
                                 stringResource(id = R.string.title_send_to_desktop)
@@ -1166,7 +1163,7 @@ fun ForumPage(
                                 cornerRadius = 20.dp,
                                 autoOpen = false,
                                 onClick = {
-                                    forumMorphController.show(
+                                    morphController?.show(
                                         state = forumMorphState,
                                         items = listOf(
                                             TeakMorphMenuItem(text = shareText) {
@@ -1424,13 +1421,9 @@ fun ForumPage(
                             }
                             }
                     }
-                    // Phase 59: morph menu host -- last child of the page
-                    // root so it renders above every overlay, and outside
-                    // both backdrop recording layers (never self-samples).
-                    TeakMorphMenuOverlay(
-                        controller = forumMorphController,
-                        backdrop = forumMiuixBackdrop,
-                    )
+                    // Phase 61: the morph menu host lives at the
+                    // activity root now (BaseComposeActivity); this
+                    // page only publishes its backdrop and anchors.
                 }
                 }
             }
