@@ -4,7 +4,6 @@ import android.util.Log
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -115,6 +114,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
@@ -215,6 +215,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.serialization.Serializable
 import kotlin.concurrent.thread
@@ -1661,22 +1662,37 @@ fun ThreadPage(
                                     // the list's top edge (the list's
                                     // content padding does not move the
                                     // pin point), so on scroll the sort
-                                    // bar slid into the status bar. Once
-                                    // the first post has left the screen
-                                    // the header is stuck; offset it by
-                                    // the top clearance so it parks
-                                    // under the floating top row instead.
-                                    val headerStuck by remember {
+                                    // bar slid into the status bar.
+                                    // Phase 69: phase 68 flipped a boolean
+                                    // once the first post left the screen
+                                    // and sprang the bar down into place,
+                                    // which read as vanish-then-pop. The
+                                    // push is continuous now: derived
+                                    // from the header's own layout offset
+                                    // and read in the placement phase, so
+                                    // the bar decelerates onto the
+                                    // clearance line and parks under the
+                                    // floating top row.
+                                    val clearancePx = with(LocalDensity.current) {
+                                        threadTopClearance.toPx()
+                                    }
+                                    val headerPushPx by remember(clearancePx) {
                                         derivedStateOf {
-                                            lazyListState.firstVisibleItemIndex >= 1
+                                            val info = lazyListState.layoutInfo
+                                                .visibleItemsInfo
+                                                .firstOrNull { it.index == 1 }
+                                            when {
+                                                info != null -> (clearancePx - info.offset)
+                                                    .coerceIn(0f, clearancePx)
+                                                lazyListState.firstVisibleItemIndex > 1 -> clearancePx
+                                                else -> 0f
+                                            }
                                         }
                                     }
-                                    val headerOffset by animateDpAsState(
-                                        targetValue = if (headerStuck) threadTopClearance else 0.dp,
-                                        label = "threadHeaderOffset"
-                                    )
                                     Container(
-                                        modifier = Modifier.offset(y = headerOffset)
+                                        modifier = Modifier.offset {
+                                            IntOffset(0, headerPushPx.roundToInt())
+                                        }
                                     ) {
                                         Row(
                                             modifier = Modifier
