@@ -90,6 +90,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -151,6 +152,11 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarPlaceholder
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuAnchor
+import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuController
+import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuHost
+import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuItem
+import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCardPlaceholder
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
@@ -518,6 +524,17 @@ fun ForumPage(
     val forumTopBackdrop = rememberLayerBackdrop {
         drawRect(forumPageBackground)
         drawContent()
+    }
+    // Phase 59: glass morph menu (top-bar overflow). Leaving the
+    // page closes and clears it so it can never linger over another
+    // page holding a stale anchor.
+    val forumMorphController = remember { MorphMenuController() }
+    val forumMorphState = remember { MorphMenuState() }
+    DisposableEffect(forumMorphController) {
+        onDispose {
+            forumMorphController.hide()
+            forumMorphController.clear()
+        }
     }
     val latestListState = rememberLazyListState()
     val goodListState = rememberLazyListState()
@@ -1130,65 +1147,60 @@ fun ForumPage(
                             }
                         }
                         Box(modifier = Modifier.padding(start = 8.dp)) {
-                            val forumMenuState = rememberMenuState()
-                            ClickMenu(
-                                                        menuContent = {
-                            DropdownMenuItem(
-                                onClick = {
-                                    shareForum(context, forumName)
-                                    dismiss()
-                                }
+                            val shareText = stringResource(id = R.string.title_share)
+                            val sendToDesktopText =
+                                stringResource(id = R.string.title_send_to_desktop)
+                            val unfollowText = stringResource(id = R.string.title_unfollow)
+                            MorphMenuAnchor(
+                                state = forumMorphState,
+                                cornerRadius = 20.dp,
                             ) {
-                                Text(text = stringResource(id = R.string.title_share))
-                            }
-                            DropdownMenuItem(
-                                onClick = {
-                                    if (forumInfo != null) {
-                                        val (forum) = forumInfo!!
-                                        coroutineScope.launch {
-                                            sendToDesktop(
-                                                context,
-                                                forum,
-                                                onSuccess = {
-                                                    coroutineScope.launch {
-                                                        snackbarHostState.showSnackbar(
-                                                            message = context.getString(
-                                                                R.string.toast_send_to_desktop_success
+                                ForumGlassButton(
+                                    backdrop = forumTopBackdrop,
+                                    onClick = {
+                                        forumMorphController.show(
+                                            state = forumMorphState,
+                                            items = listOf(
+                                                MorphMenuItem(text = shareText) {
+                                                    shareForum(context, forumName)
+                                                },
+                                                MorphMenuItem(text = sendToDesktopText) {
+                                                    if (forumInfo != null) {
+                                                        val (forum) = forumInfo!!
+                                                        coroutineScope.launch {
+                                                            sendToDesktop(
+                                                                context,
+                                                                forum,
+                                                                onSuccess = {
+                                                                    coroutineScope.launch {
+                                                                        snackbarHostState.showSnackbar(
+                                                                            message = context.getString(
+                                                                                R.string.toast_send_to_desktop_success
+                                                                            )
+                                                                        )
+                                                                    }
+                                                                },
+                                                                onFailure = {
+                                                                    coroutineScope.launch {
+                                                                        snackbarHostState.showSnackbar(
+                                                                            message = context.getString(
+                                                                                R.string.toast_send_to_desktop_failed,
+                                                                                it
+                                                                            )
+                                                                        )
+                                                                    }
+                                                                },
                                                             )
-                                                        )
+                                                        }
                                                     }
                                                 },
-                                                onFailure = {
-                                                    coroutineScope.launch {
-                                                        snackbarHostState.showSnackbar(
-                                                            message = context.getString(
-                                                                R.string.toast_send_to_desktop_failed,
-                                                                it
-                                                            )
-                                                        )
-                                                    }
-                                                }
-                                            )
-                                        }
-                                    }
-                                    dismiss()
-                                }
-                            ) {
-                                Text(text = stringResource(id = R.string.title_send_to_desktop))
-                            }
-                            DropdownMenuItem(
-                                onClick = {
-                                    unlikeDialogState.show()
-                                    dismiss()
-                                }
-                            ) {
-                                Text(text = stringResource(id = R.string.title_unfollow))
-                            }
-                        },
-                                menuState = forumMenuState,
-                                triggerShape = CircleShape,
-                            ) {
-                                ForumGlassCircle(backdrop = forumTopBackdrop) {
+                                                MorphMenuItem(text = unfollowText) {
+                                                    unlikeDialogState.show()
+                                                },
+                                            ),
+                                        )
+                                    },
+                                ) {
                                     Icon(
                                         imageVector = Icons.Rounded.MoreVert,
                                         contentDescription = stringResource(
@@ -1399,6 +1411,13 @@ fun ForumPage(
                             }
                             }
                     }
+                    // Phase 59: morph menu host -- last child of the page
+                    // root so it renders above every overlay, and outside
+                    // both backdrop recording layers (never self-samples).
+                    MorphMenuHost(
+                        controller = forumMorphController,
+                        backdrop = forumBackdrop,
+                    )
                 }
                 }
             }
