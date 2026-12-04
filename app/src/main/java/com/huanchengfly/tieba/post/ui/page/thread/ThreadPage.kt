@@ -76,6 +76,9 @@ import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.material.rememberModalBottomSheetState
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
@@ -2313,400 +2316,292 @@ fun PostCard(
         hideBlockedContent = context.appPreferences.hideBlockedContent || immersiveMode,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp, horizontal = 16.dp)
+            .padding(
+                horizontal = if (immersiveMode) 16.dp else 12.dp,
+                vertical = if (immersiveMode) 8.dp else 5.dp
+            )
     ) {
-        LongClickMenu(
-            menuState = menuState,
-            indication = null,
-            onClick = {
-                onReplyClick(post)
-            }.takeIf { !context.appPreferences.hideReply && account != null },
-            menuContent = {
-                if (onMenuCopyClick != null) {
-                    DropdownMenuItem(
-                        onClick = {
-                            val copyText =
-                                if (post.floor == 1) post.title + "\n" + post.content.plainText else post.content.plainText
-                            onMenuCopyClick(copyText)
-                            menuState.expanded = false
-                        }
-                    ) {
-                        Text(text = stringResource(id = R.string.menu_copy))
-                    }
-                }
-                if (account != null) {
-                    if (!context.appPreferences.hideReply) {
+        // Phase 65: every floor is a real HyperOS card,
+        // same as the thread-list post cards (MiuixCard,
+        // Tilt press feedback, hyperCardColors). The old
+        // app "Card" was a plain padded Column with no
+        // surface at all, so floors never read as cards
+        // and the phase-64 sub-post inner card (page
+        // background tone) was invisible on top of it.
+        val floorContent: @Composable () -> Unit = {
+            LongClickMenu(
+                menuState = menuState,
+                indication = null,
+                onClick = {
+                    onReplyClick(post)
+                }.takeIf { !context.appPreferences.hideReply && account != null },
+                menuContent = {
+                    if (onMenuCopyClick != null) {
                         DropdownMenuItem(
                             onClick = {
-                                onReplyClick(post)
+                                val copyText =
+                                    if (post.floor == 1) post.title + "\n" + post.content.plainText else post.content.plainText
+                                onMenuCopyClick(copyText)
                                 menuState.expanded = false
                             }
                         ) {
-                            Text(text = stringResource(id = R.string.btn_reply))
+                            Text(text = stringResource(id = R.string.menu_copy))
                         }
                     }
-                    DropdownMenuItem(
-                        onClick = {
-                            coroutineScope.launch {
-                                TiebaUtil.reportPost(context, navigator, post.id.toString())
-                            }
-                            menuState.expanded = false
-                        }
-                    ) {
-                        Text(text = stringResource(id = R.string.title_report))
-                    }
-                    if (onMenuFavoriteClick != null) {
-                        DropdownMenuItem(
-                            onClick = {
-                                onMenuFavoriteClick(post)
-                                menuState.expanded = false
-                            }
-                        ) {
-                            if (isCollected(post)) {
-                                Text(text = stringResource(id = R.string.title_collect_on))
-                            } else {
-                                Text(text = stringResource(id = R.string.title_collect_floor))
-                            }
-                        }
-                    }
-                    if ((canDelete(post) || threadAuthorId == account.uid.toLong()) && onMenuDeleteClick != null) {
-                        DropdownMenuItem(
-                            onClick = {
-                                onMenuDeleteClick(post)
-                                menuState.expanded = false
-                            }
-                        ) {
-                            Text(text = stringResource(id = R.string.title_delete))
-                        }
-                    }
-                }
-            }
-        ) {
-            Card(
-                header = {
-                    if (!immersiveMode) {
-                        UserHeader(
-                            avatar = {
-                                Avatar(
-                                    data = StringUtil.getAvatarUrl(author.portrait),
-                                    size = Sizes.Small,
-                                    contentDescription = stringResource(id = R.string.user_portrait)
-                                )
-                            },
-                            name = {
-                                UserNameText(
-                                    userName = StringUtil.getUsernameAnnotatedString(
-                                        LocalContext.current,
-                                        author.name,
-                                        author.nameShow
-                                    ),
-                                    userLevel = author.level_id,
-                                    isLz = author.id == threadAuthorId,
-                                    bawuType = author.bawuType,
-                                )
-                            },
-                            desc = {
-                                Text(
-                                    text = getDescText(
-                                        post.time.toLong(),
-                                        post.floor,
-                                        author.ip_address
-                                    )
-                                )
-                            },
-                            onClick = {
-                                onUserClick(author)
-                            }
-                        ) {
-                            if (post.floor > 1) {
-                                PostAgreeBtn(
-                                    hasAgreed = hasAgreed,
-                                    agreeNum = agreeNum,
-                                    onClick = onAgree
-                                )
-                            }
-                        }
-                    }
-                },
-                content = {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = paddingModifier
-                            .fillMaxWidth()
-                    ) {
-                        if (showTitle) {
-                            Text(
-                                text = post.title,
-                                style = MaterialTheme.typography.subtitle1,
-                                fontSize = 15.sp
-                            )
-                        }
-
-                        if (isCollected(post)) {
-                            Chip(
-                                text = stringResource(id = R.string.title_collected_floor),
-                                invertColor = true,
-                                prefixIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Star,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
+                    if (account != null) {
+                        if (!context.appPreferences.hideReply) {
+                            DropdownMenuItem(
+                                onClick = {
+                                    onReplyClick(post)
+                                    menuState.expanded = false
                                 }
-                            )
-                        }
-
-                        var waterfallImages: MutableList<PicContentRender>? = null
-
-                        contentRenders.forEach { render ->
-                            if (render is PicContentRender) {
-                                if (waterfallImages == null) waterfallImages = mutableListOf()
-                                waterfallImages!!.add(render)
-                            } else {
-                                waterfallImages?.let { PicWaterfallContentRender(it) }
-                                waterfallImages = null
-                                render.Render()
-                            }
-                        }
-                        waterfallImages?.let { PicWaterfallContentRender(it) }
-                    }
-
-                    if (showSubPosts && post.sub_post_number > 0 && subPosts.isNotEmpty() && !immersiveMode) {
-                        var subPostsCollapsed by remember(post.id) { mutableStateOf(false) }
-                        var expandedSubPosts by remember(post.id) {
-                            mutableStateOf<ImmutableList<SubPostItemData>?>(null)
-                        }
-                        var loadingAllSubPosts by remember(post.id) { mutableStateOf(false) }
-                        // Phase 62: expansion used to fetch up to 30
-                        // pages strictly one by one and then compose
-                        // every sub-post at once -- with hundreds of
-                        // replies that meant a very long load and, on
-                        // big threads, a crash. Pages are now fetched
-                        // in small parallel chunks and appended
-                        // incrementally; past 200 in-place items the
-                        // footer hands off to the sub-posts page.
-                        var subPostsNextPage by remember(post.id) { mutableIntStateOf(1) }
-                        var subPostsTotalPage by remember(post.id) { mutableIntStateOf(1) }
-                        suspend fun fetchSubPostChunk(
-                            fromPage: Int,
-                            toPage: Int,
-                        ): Pair<List<SubPostItemData>, Int> {
-                            val results = (fromPage..toPage).map { page ->
-                                coroutineScope.async {
-                                    val data = TiebaApi.getInstance()
-                                        .pbFloorFlow(threadId, post.id, forumId, page, 0L)
-                                        .first()
-                                        .data_
-                                    val items = data?.subpost_list.orEmpty().map { sub ->
-                                        SubPostItemData(
-                                            sub.wrapImmutable(),
-                                            sub.getContentText(threadAuthorId)
-                                        )
-                                    }
-                                    items to (data?.page?.total_page ?: 1)
-                                }
-                            }.awaitAll()
-                            val total = results.maxOfOrNull { it.second } ?: 1
-                            return results.flatMap { it.first } to total
-                        }
-                        // Phase 63: scrollable sub-post box state.
-                        var subSectionHeight by remember(post.id) { mutableStateOf(0.dp) }
-                        val subBoxDensity = LocalDensity.current
-                        val subBoxListState = rememberLazyListState()
-                        LaunchedEffect(subBoxListState) {
-                            snapshotFlow {
-                                val info = subBoxListState.layoutInfo
-                                (info.visibleItemsInfo.lastOrNull()?.index ?: -1) to
-                                    info.totalItemsCount
-                            }.collect { (lastVisible, totalItems) ->
-                                if (expandedSubPosts != null && totalItems > 0 &&
-                                    lastVisible >= totalItems - 3 &&
-                                    subPostsNextPage <= subPostsTotalPage &&
-                                    !loadingAllSubPosts && threadId != 0L
-                                ) {
-                                    loadingAllSubPosts = true
-                                    try {
-                                        val from = subPostsNextPage
-                                        val to = minOf(from + 3, subPostsTotalPage)
-                                        val (items, _) = fetchSubPostChunk(from, to)
-                                        expandedSubPosts =
-                                            (expandedSubPosts.orEmpty() + items)
-                                                .toImmutableList()
-                                        subPostsNextPage = to + 1
-                                    } catch (e: Exception) {
-                                        // Keep what is loaded; scrolling
-                                        // again retries the chunk.
-                                    } finally {
-                                        loadingAllSubPosts = false
-                                    }
-                                }
-                            }
-                        }
-                        val shownSubPosts = expandedSubPosts ?: subPosts
-                        // Phase 63: sub-posts live in their own
-                        // scrollable box inside the floor card. The
-                        // section is a rail overlay plus an indented
-                        // content column; when expanded, the items
-                        // move into a height-capped LazyColumn, so
-                        // only visible sub-posts are composed and
-                        // scrolling the box loads the next chunk.
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .then(paddingModifier)
-                                // Phase 64: the sub-post section sits in
-                                // its own HyperOS inner card -- a step
-                                // down in color from the floor card
-                                // (page background tone), G2 corners,
-                                // no border, per the user's layering
-                                // rule.
-                                .clip(g2Rounded(16.dp))
-                                .background(ExtendedTheme.colors.background)
-                                .padding(10.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .padding(start = 24.dp)
-                                    .onSizeChanged {
-                                        subSectionHeight =
-                                            with(subBoxDensity) { it.height.toDp() }
-                                    },
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                            if (subPostsCollapsed) {
-                                Text(
-                                    text = stringResource(
-                                        id = R.string.sub_posts_collapsed,
-                                        post.sub_post_number
-                                    ),
-                                    style = MaterialTheme.typography.caption,
-                                    fontSize = 13.sp,
-                                    color = ExtendedTheme.colors.textSecondary,
-                                    modifier = Modifier
-                                        .padding(start = 8.dp)
-                                        .debounceClickable(onClick = { subPostsCollapsed = false })
-                                )
-                            } else if (expandedSubPosts == null) {
-                                shownSubPosts.fastForEach { item ->
-                                    BlockableContent(
-                                        blocked = item.blocked,
-                                        blockedTip = {
-                                            Text(
-                                                text = stringResource(id = R.string.tip_blocked_sub_post),
-                                                style = MaterialTheme.typography.body2.copy(
-                                                    color = ExtendedTheme.colors.textDisabled,
-                                                    fontSize = 13.sp
-                                                ),
-                                                modifier = Modifier.padding(horizontal = 4.dp)
-                                            )
-                                        },
-                                    ) {
-                                        SubPostItem(
-                                            subPostList = item.subPost,
-                                            subPostContent = item.subPostContent,
-                                            threadAuthorId = threadAuthorId,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 4.dp),
-                                            onReplyClick = {
-                                                onSubPostReplyClick?.invoke(post, it)
-                                            },
-                                            onAgreeClick = { sub ->
-                                                expandedSubPosts =
-                                                    expandedSubPosts?.map { data ->
-                                                        if (data.id == sub.id) {
-                                                            data.copy(
-                                                                subPost = sub
-                                                                    .updateAgreeStatus(
-                                                                        if (sub.agree?.hasAgree == 1) 0 else 1
-                                                                    )
-                                                                    .wrapImmutable()
-                                                            )
-                                                        } else {
-                                                            data
-                                                        }
-                                                    }?.toImmutableList()
-                                                onSubPostAgreeClick?.invoke(
-                                                    post,
-                                                    sub
-                                                )
-                                            },
-                                            onOpenSubPosts = onOpenSubPosts,
-                                            onMenuCopyClick = {
-                                                onMenuCopyClick?.invoke(it.content.plainText)
-                                            }
-                                        )
-                                    }
+                                Text(text = stringResource(id = R.string.btn_reply))
+                            }
+                        }
+                        DropdownMenuItem(
+                            onClick = {
+                                coroutineScope.launch {
+                                    TiebaUtil.reportPost(context, navigator, post.id.toString())
                                 }
-                                if (post.sub_post_number > subPosts.size) {
+                                menuState.expanded = false
+                            }
+                        ) {
+                            Text(text = stringResource(id = R.string.title_report))
+                        }
+                        if (onMenuFavoriteClick != null) {
+                            DropdownMenuItem(
+                                onClick = {
+                                    onMenuFavoriteClick(post)
+                                    menuState.expanded = false
+                                }
+                            ) {
+                                if (isCollected(post)) {
+                                    Text(text = stringResource(id = R.string.title_collect_on))
+                                } else {
+                                    Text(text = stringResource(id = R.string.title_collect_floor))
+                                }
+                            }
+                        }
+                        if ((canDelete(post) || threadAuthorId == account.uid.toLong()) && onMenuDeleteClick != null) {
+                            DropdownMenuItem(
+                                onClick = {
+                                    onMenuDeleteClick(post)
+                                    menuState.expanded = false
+                                }
+                            ) {
+                                Text(text = stringResource(id = R.string.title_delete))
+                            }
+                        }
+                    }
+                }
+            ) {
+                Card(
+                    header = {
+                        if (!immersiveMode) {
+                            UserHeader(
+                                avatar = {
+                                    Avatar(
+                                        data = StringUtil.getAvatarUrl(author.portrait),
+                                        size = Sizes.Small,
+                                        contentDescription = stringResource(id = R.string.user_portrait)
+                                    )
+                                },
+                                name = {
+                                    UserNameText(
+                                        userName = StringUtil.getUsernameAnnotatedString(
+                                            LocalContext.current,
+                                            author.name,
+                                            author.nameShow
+                                        ),
+                                        userLevel = author.level_id,
+                                        isLz = author.id == threadAuthorId,
+                                        bawuType = author.bawuType,
+                                    )
+                                },
+                                desc = {
                                     Text(
-                                        text = if (loadingAllSubPosts) {
-                                            stringResource(id = R.string.sub_posts_loading)
-                                        } else {
-                                            stringResource(
-                                                id = R.string.open_all_sub_posts,
-                                                post.sub_post_number
-                                            )
-                                        },
-                                        style = MaterialTheme.typography.caption,
-                                        fontSize = 13.sp,
-                                        color = ExtendedTheme.colors.accent,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = 2.dp)
-                                            .debounceClickable(onClick = {
-                                                if (loadingAllSubPosts) {
-                                                    // already loading
-                                                } else if (threadId != 0L) {
-                                                    loadingAllSubPosts = true
-                                                    coroutineScope.launch {
-                                                        try {
-                                                            // Phase 62: page 1 first (it
-                                                            // carries the page count),
-                                                            // then the rest of the
-                                                            // first chunk in parallel.
-                                                            val (firstItems, total) =
-                                                                fetchSubPostChunk(1, 1)
-                                                            val cappedTotal = total
-                                                            subPostsTotalPage = cappedTotal
-                                                            val chunkEnd =
-                                                                minOf(4, cappedTotal)
-                                                            val all = if (chunkEnd > 1) {
-                                                                val (rest, _) =
-                                                                    fetchSubPostChunk(2, chunkEnd)
-                                                                firstItems + rest
-                                                            } else {
-                                                                firstItems
-                                                            }
-                                                            subPostsNextPage = chunkEnd + 1
-                                                            if (all.isNotEmpty()) {
-                                                                expandedSubPosts = all.toImmutableList()
-                                                                subPostsCollapsed = false
-                                                            } else {
-                                                                onOpenSubPosts(0)
-                                                            }
-                                                        } catch (e: Exception) {
-                                                            onOpenSubPosts(0)
-                                                        } finally {
-                                                            loadingAllSubPosts = false
-                                                        }
-                                                    }
-                                                } else {
-                                                    onOpenSubPosts(0)
-                                                }
-                                            })
-                                            .padding(horizontal = 4.dp)
+                                        text = getDescText(
+                                            post.time.toLong(),
+                                            post.floor,
+                                            author.ip_address
+                                        )
+                                    )
+                                },
+                                onClick = {
+                                    onUserClick(author)
+                                }
+                            ) {
+                                if (post.floor > 1) {
+                                    PostAgreeBtn(
+                                        hasAgreed = hasAgreed,
+                                        agreeNum = agreeNum,
+                                        onClick = onAgree
                                     )
                                 }
-                            } else {
-                                LazyColumn(
-                                    state = subBoxListState,
+                            }
+                        }
+                    },
+                    content = {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = paddingModifier
+                                .fillMaxWidth()
+                        ) {
+                            if (showTitle) {
+                                Text(
+                                    text = post.title,
+                                    style = MaterialTheme.typography.subtitle1,
+                                    fontSize = 15.sp
+                                )
+                            }
+
+                            if (isCollected(post)) {
+                                Chip(
+                                    text = stringResource(id = R.string.title_collected_floor),
+                                    invertColor = true,
+                                    prefixIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Star,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                )
+                            }
+
+                            var waterfallImages: MutableList<PicContentRender>? = null
+
+                            contentRenders.forEach { render ->
+                                if (render is PicContentRender) {
+                                    if (waterfallImages == null) waterfallImages = mutableListOf()
+                                    waterfallImages!!.add(render)
+                                } else {
+                                    waterfallImages?.let { PicWaterfallContentRender(it) }
+                                    waterfallImages = null
+                                    render.Render()
+                                }
+                            }
+                            waterfallImages?.let { PicWaterfallContentRender(it) }
+                        }
+
+                        if (showSubPosts && post.sub_post_number > 0 && subPosts.isNotEmpty() && !immersiveMode) {
+                            var subPostsCollapsed by remember(post.id) { mutableStateOf(false) }
+                            var expandedSubPosts by remember(post.id) {
+                                mutableStateOf<ImmutableList<SubPostItemData>?>(null)
+                            }
+                            var loadingAllSubPosts by remember(post.id) { mutableStateOf(false) }
+                            // Phase 62: expansion used to fetch up to 30
+                            // pages strictly one by one and then compose
+                            // every sub-post at once -- with hundreds of
+                            // replies that meant a very long load and, on
+                            // big threads, a crash. Pages are now fetched
+                            // in small parallel chunks and appended
+                            // incrementally; past 200 in-place items the
+                            // footer hands off to the sub-posts page.
+                            var subPostsNextPage by remember(post.id) { mutableIntStateOf(1) }
+                            var subPostsTotalPage by remember(post.id) { mutableIntStateOf(1) }
+                            suspend fun fetchSubPostChunk(
+                                fromPage: Int,
+                                toPage: Int,
+                            ): Pair<List<SubPostItemData>, Int> {
+                                val results = (fromPage..toPage).map { page ->
+                                    coroutineScope.async {
+                                        val data = TiebaApi.getInstance()
+                                            .pbFloorFlow(threadId, post.id, forumId, page, 0L)
+                                            .first()
+                                            .data_
+                                        val items = data?.subpost_list.orEmpty().map { sub ->
+                                            SubPostItemData(
+                                                sub.wrapImmutable(),
+                                                sub.getContentText(threadAuthorId)
+                                            )
+                                        }
+                                        items to (data?.page?.total_page ?: 1)
+                                    }
+                                }.awaitAll()
+                                val total = results.maxOfOrNull { it.second } ?: 1
+                                return results.flatMap { it.first } to total
+                            }
+                            // Phase 63: scrollable sub-post box state.
+                            var subSectionHeight by remember(post.id) { mutableStateOf(0.dp) }
+                            val subBoxDensity = LocalDensity.current
+                            val subBoxListState = rememberLazyListState()
+                            LaunchedEffect(subBoxListState) {
+                                snapshotFlow {
+                                    val info = subBoxListState.layoutInfo
+                                    (info.visibleItemsInfo.lastOrNull()?.index ?: -1) to
+                                        info.totalItemsCount
+                                }.collect { (lastVisible, totalItems) ->
+                                    if (expandedSubPosts != null && totalItems > 0 &&
+                                        lastVisible >= totalItems - 3 &&
+                                        subPostsNextPage <= subPostsTotalPage &&
+                                        !loadingAllSubPosts && threadId != 0L
+                                    ) {
+                                        loadingAllSubPosts = true
+                                        try {
+                                            val from = subPostsNextPage
+                                            val to = minOf(from + 3, subPostsTotalPage)
+                                            val (items, _) = fetchSubPostChunk(from, to)
+                                            expandedSubPosts =
+                                                (expandedSubPosts.orEmpty() + items)
+                                                    .toImmutableList()
+                                            subPostsNextPage = to + 1
+                                        } catch (e: Exception) {
+                                            // Keep what is loaded; scrolling
+                                            // again retries the chunk.
+                                        } finally {
+                                            loadingAllSubPosts = false
+                                        }
+                                    }
+                                }
+                            }
+                            val shownSubPosts = expandedSubPosts ?: subPosts
+                            // Phase 63: sub-posts live in their own
+                            // scrollable box inside the floor card. The
+                            // section is a rail overlay plus an indented
+                            // content column; when expanded, the items
+                            // move into a height-capped LazyColumn, so
+                            // only visible sub-posts are composed and
+                            // scrolling the box loads the next chunk.
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(paddingModifier)
+                                    // Phase 64: the sub-post section sits in
+                                    // its own HyperOS inner card -- a step
+                                    // down in color from the floor card
+                                    // (page background tone), G2 corners,
+                                    // no border, per the user's layering
+                                    // rule.
+                                    .clip(g2Rounded(16.dp))
+                                    .background(ExtendedTheme.colors.background)
+                                    .padding(10.dp)
+                            ) {
+                                Column(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(max = 440.dp),
+                                        .padding(start = 24.dp)
+                                        .onSizeChanged {
+                                            subSectionHeight =
+                                                with(subBoxDensity) { it.height.toDp() }
+                                        },
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    items(shownSubPosts) { item ->
+                                if (subPostsCollapsed) {
+                                    Text(
+                                        text = stringResource(
+                                            id = R.string.sub_posts_collapsed,
+                                            post.sub_post_number
+                                        ),
+                                        style = MaterialTheme.typography.caption,
+                                        fontSize = 13.sp,
+                                        color = ExtendedTheme.colors.textSecondary,
+                                        modifier = Modifier
+                                            .padding(start = 8.dp)
+                                            .debounceClickable(onClick = { subPostsCollapsed = false })
+                                    )
+                                } else if (expandedSubPosts == null) {
+                                    shownSubPosts.fastForEach { item ->
                                         BlockableContent(
                                             blocked = item.blocked,
                                             blockedTip = {
@@ -2757,71 +2652,203 @@ fun PostCard(
                                             )
                                         }
                                     }
-                                    if (loadingAllSubPosts) {
-                                        item {
-                                            Text(
-                                                text = stringResource(id = R.string.sub_posts_loading),
-                                                style = MaterialTheme.typography.caption,
-                                                fontSize = 13.sp,
-                                                color = ExtendedTheme.colors.textSecondary,
-                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
-                                            )
+                                    if (post.sub_post_number > subPosts.size) {
+                                        Text(
+                                            text = if (loadingAllSubPosts) {
+                                                stringResource(id = R.string.sub_posts_loading)
+                                            } else {
+                                                stringResource(
+                                                    id = R.string.open_all_sub_posts,
+                                                    post.sub_post_number
+                                                )
+                                            },
+                                            style = MaterialTheme.typography.caption,
+                                            fontSize = 13.sp,
+                                            color = ExtendedTheme.colors.accent,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 2.dp)
+                                                .debounceClickable(onClick = {
+                                                    if (loadingAllSubPosts) {
+                                                        // already loading
+                                                    } else if (threadId != 0L) {
+                                                        loadingAllSubPosts = true
+                                                        coroutineScope.launch {
+                                                            try {
+                                                                // Phase 62: page 1 first (it
+                                                                // carries the page count),
+                                                                // then the rest of the
+                                                                // first chunk in parallel.
+                                                                val (firstItems, total) =
+                                                                    fetchSubPostChunk(1, 1)
+                                                                val cappedTotal = total
+                                                                subPostsTotalPage = cappedTotal
+                                                                val chunkEnd =
+                                                                    minOf(4, cappedTotal)
+                                                                val all = if (chunkEnd > 1) {
+                                                                    val (rest, _) =
+                                                                        fetchSubPostChunk(2, chunkEnd)
+                                                                    firstItems + rest
+                                                                } else {
+                                                                    firstItems
+                                                                }
+                                                                subPostsNextPage = chunkEnd + 1
+                                                                if (all.isNotEmpty()) {
+                                                                    expandedSubPosts = all.toImmutableList()
+                                                                    subPostsCollapsed = false
+                                                                } else {
+                                                                    onOpenSubPosts(0)
+                                                                }
+                                                            } catch (e: Exception) {
+                                                                onOpenSubPosts(0)
+                                                            } finally {
+                                                                loadingAllSubPosts = false
+                                                            }
+                                                        }
+                                                    } else {
+                                                        onOpenSubPosts(0)
+                                                    }
+                                                })
+                                                .padding(horizontal = 4.dp)
+                                        )
+                                    }
+                                } else {
+                                    LazyColumn(
+                                        state = subBoxListState,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 440.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        items(shownSubPosts) { item ->
+                                            BlockableContent(
+                                                blocked = item.blocked,
+                                                blockedTip = {
+                                                    Text(
+                                                        text = stringResource(id = R.string.tip_blocked_sub_post),
+                                                        style = MaterialTheme.typography.body2.copy(
+                                                            color = ExtendedTheme.colors.textDisabled,
+                                                            fontSize = 13.sp
+                                                        ),
+                                                        modifier = Modifier.padding(horizontal = 4.dp)
+                                                    )
+                                                },
+                                            ) {
+                                                SubPostItem(
+                                                    subPostList = item.subPost,
+                                                    subPostContent = item.subPostContent,
+                                                    threadAuthorId = threadAuthorId,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 4.dp),
+                                                    onReplyClick = {
+                                                        onSubPostReplyClick?.invoke(post, it)
+                                                    },
+                                                    onAgreeClick = { sub ->
+                                                        expandedSubPosts =
+                                                            expandedSubPosts?.map { data ->
+                                                                if (data.id == sub.id) {
+                                                                    data.copy(
+                                                                        subPost = sub
+                                                                            .updateAgreeStatus(
+                                                                                if (sub.agree?.hasAgree == 1) 0 else 1
+                                                                            )
+                                                                            .wrapImmutable()
+                                                                    )
+                                                                } else {
+                                                                    data
+                                                                }
+                                                            }?.toImmutableList()
+                                                        onSubPostAgreeClick?.invoke(
+                                                            post,
+                                                            sub
+                                                        )
+                                                    },
+                                                    onOpenSubPosts = onOpenSubPosts,
+                                                    onMenuCopyClick = {
+                                                        onMenuCopyClick?.invoke(it.content.plainText)
+                                                    }
+                                                )
+                                            }
+                                        }
+                                        if (loadingAllSubPosts) {
+                                            item {
+                                                Text(
+                                                    text = stringResource(id = R.string.sub_posts_loading),
+                                                    style = MaterialTheme.typography.caption,
+                                                    fontSize = 13.sp,
+                                                    color = ExtendedTheme.colors.textSecondary,
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                                                )
+                                            }
                                         }
                                     }
-                                }
-                                Text(
-                                    text = stringResource(id = R.string.sub_posts_collapse),
-                                    style = MaterialTheme.typography.caption,
-                                    fontSize = 13.sp,
-                                    color = ExtendedTheme.colors.accent,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 2.dp)
-                                        .debounceClickable(onClick = {
-                                            expandedSubPosts = null
-                                            subPostsNextPage = 1
-                                            subPostsTotalPage = 1
-                                        })
-                                        .padding(horizontal = 4.dp)
-                                )
-                            }
-                            }
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .padding(start = 10.dp, top = 10.dp)
-                                    .width(24.dp)
-                                    .height(subSectionHeight)
-                                    .debounceClickable(onClick = { subPostsCollapsed = !subPostsCollapsed })
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(16.dp)
-                                        .clip(CircleShape)
-                                        .border(1.dp, ExtendedTheme.colors.divider, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
                                     Text(
-                                        text = if (subPostsCollapsed) "+" else "\u2212",
-                                        fontSize = 11.sp,
-                                        color = ExtendedTheme.colors.textSecondary
+                                        text = stringResource(id = R.string.sub_posts_collapse),
+                                        style = MaterialTheme.typography.caption,
+                                        fontSize = 13.sp,
+                                        color = ExtendedTheme.colors.accent,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 2.dp)
+                                            .debounceClickable(onClick = {
+                                                expandedSubPosts = null
+                                                subPostsNextPage = 1
+                                                subPostsTotalPage = 1
+                                            })
+                                            .padding(horizontal = 4.dp)
                                     )
                                 }
-                                if (!subPostsCollapsed) {
+                                }
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .padding(start = 10.dp, top = 10.dp)
+                                        .width(24.dp)
+                                        .height(subSectionHeight)
+                                        .debounceClickable(onClick = { subPostsCollapsed = !subPostsCollapsed })
+                                ) {
                                     Box(
                                         modifier = Modifier
-                                            .padding(top = 4.dp)
-                                            .width(2.dp)
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(1.dp))
-                                            .background(ExtendedTheme.colors.divider)
-                                    )
+                                            .size(16.dp)
+                                            .clip(CircleShape)
+                                            .border(1.dp, ExtendedTheme.colors.divider, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = if (subPostsCollapsed) "+" else "\u2212",
+                                            fontSize = 11.sp,
+                                            color = ExtendedTheme.colors.textSecondary
+                                        )
+                                    }
+                                    if (!subPostsCollapsed) {
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(top = 4.dp)
+                                                .width(2.dp)
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(1.dp))
+                                                .background(ExtendedTheme.colors.divider)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
-            )
+                )
+            }
+        }
+        if (immersiveMode) {
+            floorContent()
+        } else {
+            MiuixCard(
+                pressFeedbackType = PressFeedbackType.Tilt,
+                modifier = Modifier.fillMaxWidth(),
+                insideMargin = PaddingValues(0.dp),
+                colors = hyperCardColors(),
+            ) {
+                floorContent()
+            }
         }
     }
 }
