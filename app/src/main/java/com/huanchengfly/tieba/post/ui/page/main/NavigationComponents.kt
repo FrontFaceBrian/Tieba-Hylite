@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ExperimentalMaterialApi
@@ -42,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
@@ -65,14 +68,20 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import kotlinx.collections.immutable.ImmutableList
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.Spring
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
+import kotlin.math.abs
+import kotlin.math.sign
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -86,7 +95,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.shadow
@@ -102,6 +110,7 @@ import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.effects.lens
 import androidx.compose.foundation.border
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.common.liquidLens
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.isTranslucentTheme
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
@@ -428,38 +437,63 @@ fun BottomNavigation(
     themeColors: ExtendedColors = ExtendedTheme.colors,
     backdrop: Backdrop? = null
 ) {
-    // HyperOS 4 shell (phase 6): hand-built glass bar, boldly HyperOS.
-    // Why not Miuix's FloatingNavigationBarItem (phase 4)? Reading the
-    // rc02 source showed its feedback is nearly nonexistent: indication =
-    // null, no selected pill, and the label is only a contentDescription
-    // (never drawn). The lively bar in KernelSU comes from Miuix's glass
-    // module, whose shaders crash on the user's GPU. So the container is
-    // ours now: Kyant Backdrop frosted glass (phase 5 recipe), a springy
-    // sliding selection capsule, press-scale bounce on the items, real
-    // icon + label pairs, and a haptic tick on selection.
-    val surfaceColor = MiuixTheme.colorScheme.surfaceContainer
+    // Phase 54: rebuilt after QxTeak/bdFun's TeakFloatingTabBar (TeakUI,
+    // GPL-3.0; the motion system lives in FloatingTabMotion.kt). Two
+    // layers: an outer glass base (Capsule shape, backdrop blur + the
+    // custom AGSL liquid lens in GlassMaterial.kt, shadow drawn outside
+    // the glass clip) and an inner translucent slider driven by ONE
+    // continuous Animatable position, moved only in the layout phase.
+    // The backdrop plumbing stays Kyant Backdrop instead of Miuix's:
+    // the miuix-blur AAR declares minSdk 33 (this app is minSdk 24) and
+    // its shader stack is the one that crashes on the user's GPU, while
+    // Kyant's runtime-shader pipeline runs the same AGSL safely here.
+    // Classic fallback (backdrop == null or liquid glass switched
+    // off): flat surface color + underline indicator, same motion and
+    // gestures, no glass at all.
+    val classic = backdrop == null || !LIQUID_GLASS_ENABLED
+    val isDark = themeColors.text.luminance() > 0.5f
     val glassTint = glassTintColor(0.65f)
     val selectedColor = MiuixTheme.colorScheme.primary
     val unselectedColor = if (isTranslucentTheme()) glassContentColor().copy(alpha = 0.78f) else MiuixTheme.colorScheme.onSurfaceVariantSummary
-    val indicatorColor = MiuixTheme.colorScheme.secondaryContainer
-    val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 24.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 36.dp.toPx() }
+    val density = LocalDensity.current
+    val blurRadiusPx = with(density) { 20.dp.toPx() }
+    val lensHeightPx = with(density) { 16.dp.toPx() }
+    val lensAmountPx = with(density) { 22.dp.toPx() }
+    val lensCornerPx = with(density) { 32.dp.toPx() }
+    val lensChromaPx = with(density) { 1.dp.toPx() }
+    val lensHighlightWidthPx = with(density) { 1.5.dp.toPx() }
     val haptic = LocalHapticFeedback.current
     val barShape = G2Capsule
 
-    // Phase 10: the outer insets/margins moved to MainPage, which now
-    // lays this bar out in a Row beside the floating search button.
-    val barScope = rememberCoroutineScope()
-    // Phase 53: the indicator position lives in an Animatable so a
-    // horizontal drag can drive it 1:1 (liquid-glass style); taps and
-    // external selection changes spring it to the target instead.
-    val indicatorAnim = remember { Animatable(0f) }
-    var barDragging by remember { mutableStateOf(false) }
-    var barDragMovedAt by remember { mutableLongStateOf(0L) }
+    val motion = remember { FloatingTabMotionState(currentPosition) }
+    val motionScope = rememberCoroutineScope()
+    val panelReturnOffset = remember { Animatable(0f) }
+    var directPanelDragOffset by remember { mutableStateOf<Float?>(null) }
+
+    val latestDispatch by rememberUpdatedState { index: Int ->
+        if (index == currentPosition) {
+            onReselected(index)
+        } else {
+            onChangePosition(index)
+            navigationItems[index].onClick?.invoke()
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
     val curPositionState = rememberUpdatedState(currentPosition)
-    val curItemsState = rememberUpdatedState(navigationItems)
-    val curOnChangeState = rememberUpdatedState(onChangePosition)
+
+    LaunchedEffect(currentPosition) {
+        motion.syncExternalSelection(currentPosition)
+    }
+
+    val indicatorPressScale by animateFloatAsState(
+        targetValue = if (motion.isPressed) FloatingTabMotionDefaults.PressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "teakBarIndicatorPressScale",
+    )
+
     Box(
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -467,187 +501,239 @@ fun BottomNavigation(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .shadow(elevation = 8.dp, shape = barShape)
-                .then(
-                    if (backdrop != null) {
-                        Modifier.drawBackdrop(
-                            backdrop = backdrop,
-                            shape = { barShape },
-                            effects = {
-                                vibrancy()
-                                blur(blurRadiusPx)
-                                if (LIQUID_GLASS_ENABLED) {
-                                    lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                                }
-                            },
-                            onDrawSurface = { drawRect(glassTint) },
+        ) {
+            val panelWidthPx = constraints.maxWidth.toFloat()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .offset {
+                        val dragFraction = floatingTabPanelDragFraction(
+                            directPanelDragOffset ?: panelReturnOffset.value, panelWidthPx,
                         )
-                    } else {
-                        Modifier.background(glassTintColor(0.92f), barShape)
+                        val offsetPx = FloatingTabMotionDefaults.MaximumPanelOffsetDp.dp.toPx() *
+                            sign(dragFraction) * EaseOut.transform(abs(dragFraction))
+                        IntOffset(offsetPx.roundToInt(), 0)
                     }
+                    .shadow(elevation = 8.dp, shape = barShape)
+                    .then(
+                        if (!classic) {
+                            Modifier.drawBackdrop(
+                                backdrop = backdrop!!,
+                                shape = { barShape },
+                                effects = {
+                                    vibrancy()
+                                    blur(blurRadiusPx)
+                                    liquidLens(
+                                        refractionHeightPx = lensHeightPx,
+                                        refractionAmountPx = lensAmountPx,
+                                        cornerRadiusPx = lensCornerPx,
+                                        depthEffect = 0.6f,
+                                        chromaticAberrationPx = lensChromaPx,
+                                        noiseCoefficient = 0.012f,
+                                        highlightWidthPx = lensHighlightWidthPx,
+                                        highlightAlpha = 0.45f,
+                                        highlightGray = 1f,
+                                    )
+                                },
+                                onDrawSurface = { drawRect(glassTint) },
+                            )
+                        } else {
+                            Modifier.background(MiuixTheme.colorScheme.surfaceContainer, barShape)
+                        }
+                    )
+                    .clip(barShape)
+            ) {
+                val itemWidth = maxWidth / navigationItems.size
+                val itemWidthPx = with(density) { itemWidth.toPx() }
+                val stretch by animateFloatAsState(
+                    targetValue = floatingTabStretch(motion.velocityPxPerSecond, itemWidthPx),
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessHigh,
+                    ),
+                    label = "teakBarIndicatorStretch",
                 )
-                .clip(barShape)
-                .pointerInput(navigationItems.size) {
-                    val itemWidthPx = size.width.toFloat() / navigationItems.size
-                    var dragStartX = 0f
-                    var indicatorStartX = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { offset ->
-                            barDragging = true
-                            dragStartX = offset.x
-                            indicatorStartX = indicatorAnim.value
-                            barScope.launch { indicatorAnim.stop() }
-                        },
-                        onDragEnd = {
-                            barDragging = false
-                            val targetIndex = (indicatorAnim.value / itemWidthPx)
-                                .roundToInt()
-                                .coerceIn(0, navigationItems.size - 1)
-                            if (targetIndex != curPositionState.value) {
-                                curOnChangeState.value(targetIndex)
-                                curItemsState.value[targetIndex].onClick?.invoke()
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            } else {
-                                barScope.launch {
-                                    indicatorAnim.animateTo(
-                                        itemWidthPx * curPositionState.value,
-                                        spring(dampingRatio = 0.68f, stiffness = 340f),
+                if (!classic) {
+                    // Inner slider: translucent capsule (black 7.5% on
+                    // light themes, white 13% on dark), positioned by
+                    // the continuous motion value in the layout phase.
+                    val indicatorColor = if (isDark) {
+                        Color.White.copy(alpha = 0.13f)
+                    } else {
+                        Color.Black.copy(alpha = 0.075f)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .offset {
+                                val x = itemWidth * motion.visualPosition - 3.dp
+                                IntOffset(x.roundToPx(), 0)
+                            }
+                            .width(itemWidth + 6.dp)
+                            .fillMaxHeight()
+                            .padding(horizontal = 3.dp, vertical = 5.dp)
+                            .graphicsLayer {
+                                scaleX = indicatorPressScale * (1f + stretch)
+                                scaleY = indicatorPressScale
+                                transformOrigin = TransformOrigin(
+                                    floatingTabTransformOriginX(motion.velocityPxPerSecond, stretch),
+                                    0.5f,
+                                )
+                            }
+                            .clip(G2Capsule)
+                            .background(indicatorColor)
+                    )
+                } else {
+                    // Classic fallback indicator: a simple underline.
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .offset {
+                                val x = itemWidth * motion.visualPosition +
+                                    (itemWidth - 20.dp) / 2
+                                IntOffset(x.roundToPx(), (-6).dp.roundToPx())
+                            }
+                            .width(20.dp)
+                            .height(3.dp)
+                            .clip(G2Capsule)
+                            .background(selectedColor)
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(navigationItems, itemWidthPx) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val indicatorStartPx = motion.visualPosition * itemWidthPx
+                                if (down.position.x !in indicatorStartPx..(indicatorStartPx + itemWidthPx)) {
+                                    return@awaitEachGesture
+                                }
+                                motion.press()
+                                val downX = down.position.x
+                                val startPosition = motion.visualPosition
+                                val velocityTracker = VelocityTracker()
+                                velocityTracker.addPosition(down.uptimeMillis, down.position)
+                                var dragging = false
+                                var cancelled = false
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                    if (change == null) {
+                                        cancelled = true
+                                        break
+                                    }
+                                    velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                    val totalDragPx = change.position.x - downX
+                                    if (!dragging && abs(totalDragPx) > viewConfiguration.touchSlop) {
+                                        dragging = true
+                                        motion.startDrag()
+                                    }
+                                    if (dragging) {
+                                        change.consume()
+                                        directPanelDragOffset = totalDragPx
+                                        motion.dragTo(
+                                            positionInTabs = startPosition + totalDragPx / itemWidthPx,
+                                            tabCount = navigationItems.size,
+                                            velocityPxPerSecond = velocityTracker.calculateVelocity().x,
+                                        )
+                                    }
+                                    if (!change.pressed) break
+                                }
+                                if (dragging && !cancelled) {
+                                    val targetIndex = resolveFloatingTabTarget(
+                                        position = motion.visualPosition,
+                                        tabCount = navigationItems.size,
+                                        enabledIndices = navigationItems.indices.toList(),
+                                    )
+                                    motion.finishGesture(targetIndex)
+                                    motionScope.launch { motion.settleTo(targetIndex) }
+                                    latestDispatch(targetIndex)
+                                } else {
+                                    motion.cancelGesture()
+                                    if (cancelled) {
+                                        motionScope.launch { motion.settleTo(curPositionState.value) }
+                                    }
+                                }
+                                val releasedPanelOffset = directPanelDragOffset ?: 0f
+                                motionScope.launch {
+                                    panelReturnOffset.snapTo(releasedPanelOffset)
+                                    directPanelDragOffset = null
+                                    panelReturnOffset.animateTo(
+                                        targetValue = 0f,
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = Spring.StiffnessMedium,
+                                            visibilityThreshold = 0.5f,
+                                        ),
                                     )
                                 }
                             }
-                        },
-                        onDragCancel = {
-                            barDragging = false
-                            barScope.launch {
-                                indicatorAnim.animateTo(
-                                    itemWidthPx * curPositionState.value,
-                                    spring(dampingRatio = 0.68f, stiffness = 340f),
-                                )
-                            }
-                        },
-                    ) { change, _ ->
-                        val dragged = change.position.x - dragStartX
-                        if (kotlin.math.abs(dragged) > 40f) {
-                            barDragMovedAt = System.currentTimeMillis()
                         }
-                        val target = (indicatorStartX + dragged)
-                            .coerceIn(0f, size.width - itemWidthPx)
-                        barScope.launch { indicatorAnim.snapTo(target) }
-                        change.consume()
-                    }
-                }
-        ) {
-            val itemWidth = maxWidth / navigationItems.size
-            val density = LocalDensity.current
-            val itemWidthPx = with(density) { itemWidth.toPx() }
-            var firstComposition by remember { mutableStateOf(true) }
-            LaunchedEffect(currentPosition, itemWidthPx) {
-                if (!barDragging) {
-                    val target = itemWidthPx * currentPosition
-                    if (firstComposition) {
-                        indicatorAnim.snapTo(target)
-                        firstComposition = false
-                    } else {
-                        indicatorAnim.animateTo(
-                            target,
-                            spring(dampingRatio = 0.68f, stiffness = 340f),
+                        .selectableGroup(),
+                ) {
+                    navigationItems.fastForEachIndexed { index, navigationItem ->
+                        val selected = index == currentPosition
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val isPressed by interactionSource.collectIsPressedAsState()
+                        val pressScale by animateFloatAsState(
+                            targetValue = if (isPressed) 0.82f else 1f,
+                            animationSpec = spring(dampingRatio = 0.5f, stiffness = 600f),
+                            label = "bottomBarItemPressScale",
                         )
-                    }
-                }
-            }
-            val indicatorScale by animateFloatAsState(
-                targetValue = if (barDragging) 1.08f else 1f,
-                animationSpec = spring(dampingRatio = 0.5f, stiffness = 500f),
-                label = "bottomBarIndicatorScale",
-            )
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(indicatorAnim.value.roundToInt(), 0) }
-                    .width(itemWidth)
-                    .fillMaxHeight()
-                    .padding(horizontal = 5.dp, vertical = 5.dp)
-                    .graphicsLayer {
-                        scaleX = indicatorScale
-                        scaleY = indicatorScale
-                    }
-                    .background(indicatorColor.copy(alpha = 0.85f), G2Capsule)
-            )
-            Row(modifier = Modifier.fillMaxSize()) {
-                navigationItems.fastForEachIndexed { index, navigationItem ->
-                    val selected = index == currentPosition
-                    val interactionSource = remember { MutableInteractionSource() }
-                    val isPressed by interactionSource.collectIsPressedAsState()
-                    val pressScale by animateFloatAsState(
-                        targetValue = if (isPressed) 0.82f else 1f,
-                        animationSpec = spring(dampingRatio = 0.5f, stiffness = 600f),
-                        label = "bottomBarItemPressScale",
-                    )
-                    val contentColor = if (selected) selectedColor else unselectedColor
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .selectable(
-                                selected = selected,
-                                interactionSource = interactionSource,
-                                indication = null,
-                                role = Role.Tab,
-                                onClick = {
-                                    // A real drag also lifts the finger over an
-                                    // item; ignore the tap it would otherwise fire.
-                                    if (System.currentTimeMillis() - barDragMovedAt < 400L) {
-                                        return@selectable
-                                    }
-                                    if (index == currentPosition) {
-                                        onReselected(index)
-                                    } else {
-                                        onChangePosition(index)
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    }
-                                    navigationItem.onClick?.invoke()
-                                },
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            modifier = Modifier.graphicsLayer {
-                                scaleX = pressScale
-                                scaleY = pressScale
-                            },
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                        val contentColor = if (selected) selectedColor else unselectedColor
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .selectable(
+                                    selected = selected,
+                                    interactionSource = interactionSource,
+                                    indication = null,
+                                    role = Role.Tab,
+                                    onClick = { latestDispatch(index) },
+                                ),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Box {
-                                Icon(
-                                    imageVector = navigationItem.icon(),
-                                    contentDescription = navigationItem.title(selected),
-                                    tint = contentColor,
-                                    modifier = Modifier.size(25.dp),
-                                )
-                                if (navigationItem.badge) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .offset(x = 8.dp, y = (-2).dp)
-                                            .clip(CircleShape)
-                                            .background(MiuixTheme.colorScheme.error)
-                                            .padding(horizontal = 4.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = navigationItem.badgeText ?: "",
-                                            color = MiuixTheme.colorScheme.onError,
-                                            fontSize = 9.sp,
-                                            textAlign = TextAlign.Center,
-                                        )
+                            Column(
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = pressScale
+                                    scaleY = pressScale
+                                },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Box {
+                                    Icon(
+                                        imageVector = navigationItem.icon(),
+                                        contentDescription = navigationItem.title(selected),
+                                        tint = contentColor,
+                                        modifier = Modifier.size(25.dp),
+                                    )
+                                    if (navigationItem.badge) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .offset(x = 8.dp, y = (-2).dp)
+                                                .clip(CircleShape)
+                                                .background(MiuixTheme.colorScheme.error)
+                                                .padding(horizontal = 4.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = navigationItem.badgeText ?: "",
+                                                color = MiuixTheme.colorScheme.onError,
+                                                fontSize = 9.sp,
+                                                textAlign = TextAlign.Center,
+                                            )
+                                        }
                                     }
                                 }
+                                Text(
+                                    text = navigationItem.title(selected),
+                                    color = contentColor,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                )
                             }
-                            Text(
-                                text = navigationItem.title(selected),
-                                color = contentColor,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                            )
                         }
                     }
                 }
