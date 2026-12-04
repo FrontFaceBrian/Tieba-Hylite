@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
@@ -212,7 +213,13 @@ fun TeakMorphMenuOverlay(
             GlassPopupItem(
                 text = item.text,
                 enabled = item.enabled,
-                contentColor = if (item.danger) Color(0xFFE5484D) else Color.Unspecified,
+                // Phase 74: do NOT pass Color.Unspecified here --
+                // it overrides GlassPopupItem's theme default and
+                // falls back to LocalContentColor, which at the
+                // activity root is the M2 light palette's black:
+                // black text on the dark glass in dark mode.
+                contentColor = if (item.danger) Color(0xFFE5484D)
+                else MiuixTheme.colorScheme.onSurfaceContainer,
                 onClick = {
                     if (!item.enabled) return@GlassPopupItem
                     close { item.onClick() }

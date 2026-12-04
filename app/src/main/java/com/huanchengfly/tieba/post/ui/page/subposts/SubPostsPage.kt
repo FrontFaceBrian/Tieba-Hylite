@@ -1,6 +1,36 @@
 package com.huanchengfly.tieba.post.ui.page.subposts
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.sp
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.huanchengfly.tieba.post.ui.common.G2Capsule
+import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
+import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
+import com.huanchengfly.tieba.post.ui.common.g2Rounded
+import com.huanchengfly.tieba.post.ui.common.glassContentColor
+import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -158,6 +188,7 @@ internal fun SubPostsContent(
 ) {
     val navigator = LocalNavigator.current
     val account = LocalAccount.current
+    val context = LocalContext.current
 
     LazyLoad(key = viewModel, loaded = viewModel.initialized) {
         viewModel.send(
@@ -275,23 +306,37 @@ internal fun SubPostsContent(
         ReplyDialog(args = currentReplyArgs!!, state = replyDialogState)
     }
 
-//    onGlobalEvent<GlobalEvent.ReplySuccess>(
-//        filter = { it.threadId == threadId && it.postId == postId }
-//    ) { event ->
-//        viewModel.send(
-//            SubPostsUiIntent.Load(
-//                forumId,
-//                threadId,
-//                postId,
-//                subPostId.takeIf { loadFromSubPost } ?: 0L
-//            )
-//        )
-//    }
-
     fun showReplyDialog(args: ReplyArgs) {
         currentReplyArgs = args
         replyDialogState.show()
     }
+
+    // Phase 74: HyperOS 4 shell -- the solid toolbar and bottom
+    // bar give way to a floating glass top row and a floating
+    // glass reply capsule over a backdrop-recorded list; the
+    // sub-posts ride the same real Miuix cards as the thread
+    // floors, and pull-to-refresh is the shared Miuix box.
+    val pageBackground = ExtendedTheme.colors.background
+    val pageBackdrop = rememberLayerBackdrop {
+        drawRect(pageBackground)
+        drawContent()
+    }
+    val pageMiuixBackdrop = rememberMiuixLayerBackdrop {
+        drawRect(pageBackground)
+        drawContent()
+    }
+    ProvideTeakMorphBackdrop(pageMiuixBackdrop)
+    val topClearance = if (isSheet) 64.dp else WindowInsets.statusBars
+        .asPaddingValues()
+        .calculateTopPadding() + 64.dp
+    val showReplyBar = account != null && !context.appPreferences.hideReply
+    val bottomClearance = if (showReplyBar) 88.dp else 24.dp
+    val titleText = post?.let {
+        stringResource(id = R.string.title_sub_posts, it.get { floor })
+    } ?: stringResource(id = R.string.title_sub_posts_default)
+    val glassBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val glassLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
+    val glassLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
 
     StateScreen(
         modifier = Modifier.fillMaxSize(),
@@ -299,142 +344,51 @@ internal fun SubPostsContent(
         isError = false,
         isLoading = isRefreshing
     ) {
-        MyScaffold(
-            modifier = Modifier.fillMaxSize(),
-            topBar = {
-                TitleCentredToolbar(
-                    title = {
-                        Text(text = post?.let {
-                            stringResource(
-                                id = R.string.title_sub_posts,
-                                it.get { floor })
-                        } ?: stringResource(id = R.string.title_sub_posts_default),
-                            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.h6)
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onNavigateUp) {
-                            Icon(
-                                imageVector = if (isSheet) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(id = R.string.btn_close)
-                            )
-                        }
-                    },
-                    actions = {
-                        if (!isSheet) {
-                            IconButton(onClick = {
-                                navigator.navigate(
-                                    ThreadPageDestination(
-                                        forumId = forum?.get { id } ?: forumId,
-                                        threadId = threadId,
-                                        postId = post?.get { id } ?: postId
-                                    )
-                                )
-                            }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.OpenInBrowser,
-                                    contentDescription = stringResource(id = R.string.btn_open_origin_thread)
-                                )
-                            }
-                        }
-                    }
-                )
-            },
-            bottomBar = {
-                if (account != null && !LocalContext.current.appPreferences.hideReply) {
-                    Column(
-                        modifier = Modifier.background(ExtendedTheme.colors.threadBottomBar)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Avatar(
-                                data = StringUtil.getAvatarUrl(account.portrait),
-                                size = Sizes.Tiny,
-                                contentDescription = account.name,
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .padding(vertical = 8.dp)
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(ExtendedTheme.colors.bottomBarSurface)
-//                                    .clickable {
-//                                        val fid = forum?.get { id } ?: forumId
-//                                        val forumName = forum?.get { name }
-//                                        if (fid != 0L) {
-//                                            showReplyDialog(
-//                                                ReplyArgs(
-//                                                    forumId = fid,
-//                                                    forumName = forumName.toString(),
-//                                                    threadId = threadId,
-//                                                    postId = postId,
-//                                                )
-//                                            )
-//                                        }
-//                                    }
-                                    .debounceClickable(onClick = {
-                                        val fid = forum?.get { id } ?: forumId
-                                        val forumName = forum?.get { name }
-                                        if (fid != 0L) {
-                                            showReplyDialog(
-                                                ReplyArgs(
-                                                    forumId = fid,
-                                                    forumName = forumName.toString(),
-                                                    threadId = threadId,
-                                                    postId = post?.get { id } ?: postId,
-                                                )
-                                            )
-                                        }
-                                    })
-                                    .padding(8.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(id = R.string.tip_reply_thread),
-                                    style = MaterialTheme.typography.caption,
-                                    color = ExtendedTheme.colors.onBottomBarSurface,
-                                )
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .requiredHeightIn(min = if (LocalContext.current.appPreferences.liftUpBottomBar) 16.dp else 0.dp)
-                        ) {
-                            Spacer(
-                                modifier = Modifier
-                                    .windowInsetsBottomHeight(WindowInsets.navigationBars)
-                            )
-                        }
-                    }
-                }
-            }
-        ) { paddingValues ->
-            LoadMoreLayout(
-                modifier = Modifier.padding(paddingValues),
-                isLoading = isLoading,
-                onLoadMore = {
+        Box(modifier = Modifier.fillMaxSize()) {
+            HyperPullRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = {
                     viewModel.send(
-                        SubPostsUiIntent.LoadMore(
+                        SubPostsUiIntent.Load(
                             forumId,
                             threadId,
                             postId,
-//                            subPostId,
-                            page = currentPage + 1,
+                            subPostId.takeIf { loadFromSubPost } ?: 0L
                         )
                     )
                 },
-                loadEnd = !hasMore,
-                lazyListState = lazyListState,
-                isEmpty = post == null && subPosts.isEmpty(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(pageBackdrop)
+                    .miuixLayerBackdrop(pageMiuixBackdrop),
+                topPadding = topClearance,
             ) {
-                MyLazyColumn(state = lazyListState) {
-                    item(key = "Post$postId") {
-                        post?.let {
-                            Column {
+                LoadMoreLayout(
+                    modifier = Modifier.fillMaxSize(),
+                    isLoading = isLoading,
+                    onLoadMore = {
+                        viewModel.send(
+                            SubPostsUiIntent.LoadMore(
+                                forumId,
+                                threadId,
+                                postId,
+                                page = currentPage + 1,
+                            )
+                        )
+                    },
+                    loadEnd = !hasMore,
+                    lazyListState = lazyListState,
+                    isEmpty = post == null && subPosts.isEmpty(),
+                ) {
+                    MyLazyColumn(
+                        state = lazyListState,
+                        contentPadding = PaddingValues(
+                            top = topClearance,
+                            bottom = bottomClearance
+                        ),
+                    ) {
+                        item(key = "Post$postId") {
+                            post?.let {
                                 PostCard(
                                     postHolder = it,
                                     contentRenders = postContentRenders,
@@ -480,77 +434,210 @@ internal fun SubPostsContent(
                                     deleteSubPost = null
                                     confirmDeleteDialogState.show()
                                 }
-                                VerticalDivider(thickness = 2.dp)
                             }
                         }
-                    }
-                    stickyHeader(key = "SubPostsHeader") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    id = R.string.title_sub_posts_header,
-                                    totalCount
-                                ),
-                                style = MaterialTheme.typography.subtitle1
+                        stickyHeader(key = "SubPostsHeader") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(ExtendedTheme.colors.background)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(G2Capsule)
+                                        .background(ExtendedTheme.colors.chip)
+                                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            id = R.string.title_sub_posts_header,
+                                            totalCount
+                                        ),
+                                        fontSize = 13.sp,
+                                        color = ExtendedTheme.colors.onChip,
+                                    )
+                                }
+                            }
+                        }
+                        itemsIndexed(
+                            items = subPosts,
+                            key = { _, subPost -> subPost.id }
+                        ) { _, item ->
+                            SubPostItem(
+                                item = item,
+                                canDelete = { it.author_id == account?.uid?.toLongOrNull() || it.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } ==  account?.uid?.toLongOrNull() },
+                                threadAuthorId = thread?.get { author?.id },
+                                onUserClick = {
+                                    navigator.navigate(UserProfilePageDestination(it.id))
+                                },
+                                onAgree = {
+                                    val hasAgreed = it.agree?.hasAgree != 0
+                                    viewModel.send(
+                                        SubPostsUiIntent.Agree(
+                                            forumId,
+                                            threadId,
+                                            post?.get { id } ?: postId,
+                                            subPostId = it.id,
+                                            agree = !hasAgreed
+                                        )
+                                    )
+                                },
+                                onReplyClick = {
+                                    val fid = forum?.get { id } ?: forumId
+                                    if (fid != 0L) {
+                                        showReplyDialog(
+                                            ReplyArgs(
+                                                forumId = fid,
+                                                forumName = forum?.get { name } ?: "",
+                                                threadId = threadId,
+                                                postId = post?.get { id } ?: postId,
+                                                subPostId = it.id,
+                                                replyUserId = it.author?.id ?: it.author_id,
+                                                replyUserName = it.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
+                                                    ?: it.author?.name,
+                                                replyUserPortrait = it.author?.portrait,
+                                            )
+                                        )
+                                    }
+                                },
+                                onMenuCopyClick = {
+                                    navigator.navigate(
+                                        CopyTextDialogPageDestination(it)
+                                    )
+                                },
+                                onMenuDeleteClick = {
+                                    deleteSubPost = it.wrapImmutable()
+                                    confirmDeleteDialogState.show()
+                                },
                             )
                         }
                     }
-                    itemsIndexed(
-                        items = subPosts,
-                        key = { _, subPost -> subPost.id }
-                    ) { _, item ->
-                        SubPostItem(
-                            item = item,
-                            canDelete = { it.author_id == account?.uid?.toLongOrNull() || it.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } ==  account?.uid?.toLongOrNull() },
-                            threadAuthorId = thread?.get { author?.id },
-                            onUserClick = {
-                                navigator.navigate(UserProfilePageDestination(it.id))
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .then(
+                        if (isSheet) Modifier.padding(top = 12.dp)
+                        else Modifier.statusBarsPadding().padding(top = 8.dp)
+                    )
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SubPostsGlassButton(backdrop = pageBackdrop, onClick = onNavigateUp) {
+                    Icon(
+                        imageVector = if (isSheet) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(id = R.string.btn_close),
+                        tint = glassContentColor(),
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .height(40.dp)
+                        .shadow(6.dp, G2Capsule, clip = false)
+                        .clip(G2Capsule)
+                        .drawBackdrop(
+                            backdrop = pageBackdrop,
+                            shape = { G2Capsule },
+                            effects = {
+                                blur(glassBlurPx)
+                                vibrancy()
+                                if (LIQUID_GLASS_ENABLED) {
+                                    lens(glassLensHeightPx, glassLensAmountPx, depthEffect = true)
+                                }
                             },
-                            onAgree = {
-                                val hasAgreed = it.agree?.hasAgree != 0
-                                viewModel.send(
-                                    SubPostsUiIntent.Agree(
-                                        forumId,
-                                        threadId,
-                                        post?.get { id } ?: postId,
-                                        subPostId = it.id,
-                                        agree = !hasAgreed
-                                    )
+                            onDrawSurface = { drawRect(glassTintColor(0.65f)) },
+                        )
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = titleText,
+                        color = glassContentColor(),
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                if (!isSheet) {
+                    SubPostsGlassButton(
+                        backdrop = pageBackdrop,
+                        onClick = {
+                            navigator.navigate(
+                                ThreadPageDestination(
+                                    forumId = forum?.get { id } ?: forumId,
+                                    threadId = threadId,
+                                    postId = post?.get { id } ?: postId
                                 )
+                            )
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.OpenInBrowser,
+                            contentDescription = stringResource(id = R.string.btn_open_origin_thread),
+                            tint = glassContentColor(),
+                        )
+                    }
+                }
+            }
+            if (account != null && !context.appPreferences.hideReply) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(bottom = if (context.appPreferences.liftUpBottomBar) 16.dp else 0.dp)
+                        .shadow(8.dp, g2Rounded(24.dp), clip = false)
+                        .clip(g2Rounded(24.dp))
+                        .drawBackdrop(
+                            backdrop = pageBackdrop,
+                            shape = { g2Rounded(24.dp) },
+                            effects = {
+                                vibrancy()
+                                blur(glassBlurPx)
+                                if (LIQUID_GLASS_ENABLED) {
+                                    lens(glassLensHeightPx, glassLensAmountPx, depthEffect = true)
+                                }
                             },
-                            onReplyClick = {
+                            onDrawSurface = { drawRect(glassTintColor(0.7f)) },
+                        )
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Avatar(
+                        data = StringUtil.getAvatarUrl(account.portrait),
+                        size = Sizes.Tiny,
+                        contentDescription = account.name,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .debounceClickable {
                                 val fid = forum?.get { id } ?: forumId
+                                val forumName = forum?.get { name }
                                 if (fid != 0L) {
                                     showReplyDialog(
                                         ReplyArgs(
                                             forumId = fid,
-                                            forumName = forum?.get { name } ?: "",
+                                            forumName = forumName.toString(),
                                             threadId = threadId,
                                             postId = post?.get { id } ?: postId,
-                                            subPostId = it.id,
-                                            replyUserId = it.author?.id ?: it.author_id,
-                                            replyUserName = it.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
-                                                ?: it.author?.name,
-                                            replyUserPortrait = it.author?.portrait,
                                         )
                                     )
                                 }
-                            },
-                            onMenuCopyClick = {
-                                navigator.navigate(
-                                    CopyTextDialogPageDestination(it)
-                                )
-//                                TiebaUtil.copyText(context, it)
-                            },
-                            onMenuDeleteClick = {
-                                deleteSubPost = it.wrapImmutable()
-                                confirmDeleteDialogState.show()
-                            },
+                            }
+                            .padding(vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.tip_reply_thread),
+                            fontSize = 13.sp,
+                            color = glassContentColor().copy(alpha = 0.55f),
                         )
                     }
                 }
@@ -598,10 +685,19 @@ private fun SubPostItem(
     BlockableContent(
         blocked = blocked,
         blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_sub_post)) }) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
+        // Phase 74: the same real Miuix card as the thread floors
+        // (phase 65). The margins live on the card itself, because
+        // BlockableContent drops its modifier when not blocked.
+        MiuixCard(
+            pressFeedbackType = PressFeedbackType.Tilt,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            insideMargin = PaddingValues(0.dp),
+            colors = hyperCardColors(),
+        ) {
         LongClickMenu(
             menuState = menuState,
             indication = null,
@@ -709,5 +805,45 @@ private fun SubPostItem(
                 }
             )
         }
+        }
+    }
+}
+/**
+ * Phase 74: the thread page's floating glass circle button,
+ * same recipe (Kyant backdrop, 20dp blur + vibrancy + lens,
+ * 65% tint, G2 capsule).
+ */
+@Composable
+private fun SubPostsGlassButton(
+    backdrop: Backdrop,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val tint = glassTintColor(0.65f)
+    val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .shadow(6.dp, G2Capsule, clip = false)
+            .clip(G2Capsule)
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { G2Capsule },
+                effects = {
+                    blur(blurPx)
+                    vibrancy()
+                    if (LIQUID_GLASS_ENABLED) {
+                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
+                    }
+                },
+                onDrawSurface = { drawRect(tint) },
+            )
+            .debounceClickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
     }
 }

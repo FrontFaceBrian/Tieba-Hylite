@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -89,6 +90,7 @@ fun ClickMenu(
         val morphState = remember { TeakMorphMenuState() }
         DisposableEffect(morphController, morphState) {
             onDispose {
+                menuState.morphDismissHook = null
                 if (morphController.state === morphState) morphController.hide()
             }
         }
@@ -97,6 +99,7 @@ fun ClickMenu(
                 state = morphState,
                 onDismiss = { onDismiss?.invoke() },
             ) { dismiss ->
+                SideEffect { menuState.morphDismissHook = { dismiss {} } }
                 val scope = MenuScope(menuState, onDismiss)
                 scope.morphDismiss = { dismiss {} }
                 ProvideContentColor(color = ExtendedTheme.colors.text) {
@@ -203,6 +206,7 @@ fun LongClickMenu(
         var windowOffset by remember { mutableStateOf(Offset.Zero) }
         DisposableEffect(morphController, morphState) {
             onDispose {
+                menuState.morphDismissHook = null
                 if (morphController.state === morphState) morphController.hide()
             }
         }
@@ -219,7 +223,12 @@ fun LongClickMenu(
                             state = morphState,
                             showAnchorCopy = false,
                             point = windowOffset + menuState.offset,
-                        ) { _ ->
+                        ) { close ->
+                            // Phase 74: hand the host's dismiss to
+                            // the menu state, so an item's legacy
+                            // "expanded = false" closes this popup
+                            // in the same frame it is tapped.
+                            SideEffect { menuState.morphDismissHook = { close {} } }
                             ProvideContentColor(color = ExtendedTheme.colors.text) {
                                 menuContent()
                             }
@@ -296,9 +305,20 @@ class MenuState internal constructor() {
         expanded = false
     }
 
+    /**
+     * Phase 74: registered by the morph-menu bridge while a morph
+     * popup shows this state's menu. Items signal "close" the
+     * legacy way (expanded = false / dismiss()); on the morph path
+     * that alone changed nothing the host could see, so the popup
+     * lingered until something else tore it down. The hook routes
+     * the signal to the host's dismiss. Null on the legacy path.
+     */
+    internal var morphDismissHook: (() -> Unit)? = null
+
     var expanded: Boolean
         get() = _expanded
         set(value) {
+            if (!value) morphDismissHook?.invoke()
             if (value != _expanded) {
                 _expanded = value
             }
