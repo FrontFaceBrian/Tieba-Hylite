@@ -11,6 +11,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import top.yukonga.miuix.kmp.blur.BlurColors
+import top.yukonga.miuix.kmp.blur.ProgressiveBlur
+import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -22,6 +31,7 @@ import com.kyant.backdrop.effects.vibrancy
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurDefaults
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
@@ -247,7 +257,7 @@ internal fun SubPostsContent(
 
     viewModel.onEvent<SubPostsUiEvent.ScrollToSubPosts> {
         delay(20)
-        lazyListState.scrollToItem(1 + subPosts.indexOfFirst { it.id == subPostId })
+        lazyListState.scrollToItem(subPosts.indexOfFirst { it.id == subPostId })
     }
 
     val confirmDeleteDialogState = rememberDialogState()
@@ -337,6 +347,25 @@ internal fun SubPostsContent(
     val glassTint = glassTintColor(0.65f)
     val glassTintStrong = glassTintColor(0.7f)
 
+    // Phase 82: top fade for the scrolling replies only -- a
+    // 24dp DstIn gradient mask over the list so replies
+    // dissolve at the top instead of cutting off hard. The
+    // pinned root comment lives outside the list and is not
+    // masked.
+    val subFadeHeightPx = with(LocalDensity.current) { 24.dp.toPx() }
+    val subListFadeModifier = Modifier
+        .graphicsLayer { alpha = 0.99f }
+        .drawWithContent {
+            drawContent()
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, Color.Black),
+                    startY = 0f,
+                    endY = subFadeHeightPx,
+                ),
+                blendMode = BlendMode.DstIn,
+            )
+        }
     StateScreen(
         modifier = Modifier.fillMaxSize(),
         isEmpty = subPosts.isEmpty(),
@@ -362,8 +391,64 @@ internal fun SubPostsContent(
                     .miuixLayerBackdrop(pageMiuixBackdrop),
                 topPadding = topClearance,
             ) {
-                LoadMoreLayout(
-                    modifier = Modifier.fillMaxSize(),
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Phase 82: the root comment is pinned
+                    // above the scrolling replies and always
+                    // stays clear; only the reply list below
+                    // gets the top fade treatment.
+                    Box(modifier = Modifier.padding(top = topClearance)) {
+                        post?.let {
+                            PostCard(
+                                postHolder = it,
+                                contentRenders = postContentRenders,
+                                canDelete = { it.author_id == account?.uid?.toLongOrNull() || it.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } ==  account?.uid?.toLongOrNull() },
+                                    showSubPosts = false,
+                                onUserClick = {
+                                    navigator.navigate(UserProfilePageDestination(it.id))
+                                },
+                                onAgree = {
+                                    val hasAgreed = it.get { agree?.hasAgree != 0 }
+                                    viewModel.send(
+                                        SubPostsUiIntent.Agree(
+                                            forumId,
+                                            threadId,
+                                            post?.get { id } ?: postId,
+                                            agree = !hasAgreed
+                                        )
+                                    )
+                                },
+                                onReplyClick = {
+                                    val fid = forum?.get { id } ?: forumId
+                                    if (fid != 0L) {
+                                        showReplyDialog(
+                                            ReplyArgs(
+                                                forumId = fid,
+                                                forumName = forum?.get { name } ?: "",
+                                                threadId = threadId,
+                                                postId =  post?.get { id } ?: postId,
+                                                replyUserId = it.author?.id ?: it.author_id,
+                                                replyUserName = it.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
+                                                    ?: it.author?.name,
+                                                replyUserPortrait = it.author?.portrait,
+                                            )
+                                        )
+                                    }
+                                },
+                                onMenuCopyClick = {
+                                    navigator.navigate(
+                                        CopyTextDialogPageDestination(it)
+                                    )
+                                },
+                            ) {
+                                deleteSubPost = null
+                                confirmDeleteDialogState.show()
+                            }
+                        }
+                    }
+                    LoadMoreLayout(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
                     isLoading = isLoading,
                     onLoadMore = {
                         viewModel.send(
@@ -381,60 +466,12 @@ internal fun SubPostsContent(
                 ) {
                     MyLazyColumn(
                         state = lazyListState,
+                        modifier = subListFadeModifier,
                         contentPadding = PaddingValues(
-                            top = topClearance,
+                            top = 8.dp,
                             bottom = bottomClearance
                         ),
                     ) {
-                        item(key = "Post$postId") {
-                            post?.let {
-                                PostCard(
-                                    postHolder = it,
-                                    contentRenders = postContentRenders,
-                                    canDelete = { it.author_id == account?.uid?.toLongOrNull() || it.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } ==  account?.uid?.toLongOrNull() },
-                                        showSubPosts = false,
-                                    onUserClick = {
-                                        navigator.navigate(UserProfilePageDestination(it.id))
-                                    },
-                                    onAgree = {
-                                        val hasAgreed = it.get { agree?.hasAgree != 0 }
-                                        viewModel.send(
-                                            SubPostsUiIntent.Agree(
-                                                forumId,
-                                                threadId,
-                                                post?.get { id } ?: postId,
-                                                agree = !hasAgreed
-                                            )
-                                        )
-                                    },
-                                    onReplyClick = {
-                                        val fid = forum?.get { id } ?: forumId
-                                        if (fid != 0L) {
-                                            showReplyDialog(
-                                                ReplyArgs(
-                                                    forumId = fid,
-                                                    forumName = forum?.get { name } ?: "",
-                                                    threadId = threadId,
-                                                    postId =  post?.get { id } ?: postId,
-                                                    replyUserId = it.author?.id ?: it.author_id,
-                                                    replyUserName = it.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
-                                                        ?: it.author?.name,
-                                                    replyUserPortrait = it.author?.portrait,
-                                                )
-                                            )
-                                        }
-                                    },
-                                    onMenuCopyClick = {
-                                        navigator.navigate(
-                                            CopyTextDialogPageDestination(it)
-                                        )
-                                    },
-                                ) {
-                                    deleteSubPost = null
-                                    confirmDeleteDialogState.show()
-                                }
-                            }
-                        }
                         itemsIndexed(
                             items = subPosts,
                             key = { _, subPost -> subPost.id }
@@ -489,12 +526,41 @@ internal fun SubPostsContent(
                         }
                     }
                 }
+                }
             }
-            // Phase 79 added progressive blur edges here;
-            // phase 81 removed them again at the user's
-            // request -- inside the sheet they rendered as
-            // stray masks, and the glass rows read fine
-            // without them.
+            // Phase 82: progressive blur band under the
+            // floating header row -- native Miuix pipeline,
+            // ProgressiveBlur.Top with curve 0.25 so the blur
+            // concentrates at the edge and replies sliding
+            // under the header melt gradually. Without the
+            // glass pipeline the band degrades to a solid
+            // background strip; the reply list's DstIn fade
+            // applies either way.
+            if (LIQUID_GLASS_ENABLED) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(topClearance)
+                        .progressiveTextureBlur(
+                            backdrop = pageMiuixBackdrop,
+                            shape = RectangleShape,
+                            blurRadius = ProgressiveBlurDefaults.BlurRadius,
+                            gradient = ProgressiveBlur.Top.copy(curve = 0.25f),
+                            colors = BlurColors(
+                                saturation = ProgressiveBlurDefaults.Saturation
+                            ),
+                        )
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(topClearance)
+                        .background(MiuixTheme.colorScheme.background)
+                )
+            }
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
