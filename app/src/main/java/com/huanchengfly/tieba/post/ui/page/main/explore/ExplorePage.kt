@@ -163,9 +163,10 @@ private fun TabText(
  * Tapping the current tab refreshes it, as the old TabRow did.
  * Phase 56: advanced-material tint, a translucent slider instead
  * of the solid primary one, and the pill itself can be dragged to
- * switch tabs. Phase 57: glass base back on Kyant Backdrop with the
- * bdFun AGSL (the Miuix pipeline rendered fixed dusty gray on the
- * user's GPU, same as the bottom bar).
+ * switch tabs. Phase 57: glass base back on Kyant Backdrop (the
+ * Miuix pipeline rendered fixed dusty gray on the user's GPU, same
+ * as the bottom bar). Phase 58 (user call): refraction removed --
+ * its band edge read as a visible seam; plain frosted glass only.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -211,19 +212,6 @@ private fun FloatingExploreTabs(
                         effects = {
                             vibrancy()
                             blur(blurRadiusPx)
-                            if (LIQUID_GLASS_ENABLED) {
-                                liquidLens(
-                                    refractionHeightPx = lensHeightPx,
-                                    refractionAmountPx = lensAmountPx,
-                                    cornerRadiusPx = lensCornerPx,
-                                    depthEffect = 0.6f,
-                                    chromaticAberrationPx = lensChromaPx,
-                                    noiseCoefficient = 0.012f,
-                                    highlightWidthPx = lensHighlightWidthPx,
-                                    highlightAlpha = 0.45f,
-                                    highlightGray = 1f,
-                                )
-                            }
                         },
                         onDrawSurface = { drawRect(glassTint) },
                     )

@@ -449,8 +449,9 @@ fun BottomNavigation(
     // dusty gray that ignored every tint/saturation parameter, while
     // the Kyant pipeline beside it (search button) stayed vivid.
     // Phase 57 (user choice): back to Kyant Backdrop for the base,
-    // keeping the advanced-material tint and the bdFun AGSL through
-    // GlassMaterial.liquidLens.
+    // keeping the advanced-material tint. Phase 58 (user call): the
+    // refraction shader is gone -- its band edge read as a visible
+    // seam across the bar; plain frosted glass only.
     // Classic fallback (backdrop == null or liquid glass switched
     // off): flat surface color + underline indicator, same motion and
     // gestures, no glass at all.
@@ -528,17 +529,6 @@ fun BottomNavigation(
                                 effects = {
                                     vibrancy()
                                     blur(blurRadiusPx)
-                                    liquidLens(
-                                        refractionHeightPx = lensHeightPx,
-                                        refractionAmountPx = lensAmountPx,
-                                        cornerRadiusPx = lensCornerPx,
-                                        depthEffect = 0.6f,
-                                        chromaticAberrationPx = lensChromaPx,
-                                        noiseCoefficient = 0.012f,
-                                        highlightWidthPx = lensHighlightWidthPx,
-                                        highlightAlpha = 0.45f,
-                                        highlightGray = 1f,
-                                    )
                                 },
                                 onDrawSurface = { drawRect(glassTint) },
                             )
