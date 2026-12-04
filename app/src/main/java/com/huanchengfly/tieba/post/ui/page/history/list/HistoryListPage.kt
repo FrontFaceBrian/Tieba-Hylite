@@ -8,8 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
@@ -116,7 +120,7 @@ fun HistoryListPage(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Chip(
                                 text = stringResource(id = R.string.title_history_today),
@@ -162,7 +166,7 @@ fun HistoryListPage(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Chip(text = stringResource(id = R.string.title_history_before))
                         }
@@ -212,6 +216,15 @@ private fun HistoryItem(
     onDelete: (History) -> Unit = {},
 ) {
     val menuState = rememberMenuState()
+    // Phase 78: same real Miuix card as the thread floors.
+    MiuixCard(
+        pressFeedbackType = PressFeedbackType.Tilt,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        insideMargin = PaddingValues(0.dp),
+        colors = hyperCardColors(),
+    ) {
     LongClickMenu(
         menuContent = {
             DropdownMenuItem(onClick = {
@@ -225,7 +238,7 @@ private fun HistoryItem(
         onClick = { onClick(info) }
     ) {
         Column(
-            modifier = modifier
+            modifier = Modifier
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -261,5 +274,6 @@ private fun HistoryItem(
                 )
             }
         }
+    }
     }
 }

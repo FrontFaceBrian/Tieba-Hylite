@@ -4,8 +4,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,10 +24,30 @@ import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.material.Icon
 import androidx.compose.material.LocalContentColor
-import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
+import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
+import com.huanchengfly.tieba.post.ui.common.glassContentColor
+import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -51,15 +82,15 @@ import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFrom
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFromStoreExtra
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadSortType
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.StringUtil
@@ -125,30 +156,40 @@ fun ThreadStorePage(
     viewModel.onEvent<ThreadStoreUiEvent.Delete.Success> {
         scaffoldState.snackbarHostState.showSnackbar(context.getString(R.string.delete_store_success))
     }
+    // Phase 78: HyperOS pass -- no solid toolbar; a floating
+    // glass top row (back button + title capsule) floats over
+    // the list, which records the backdrops it samples.
+    val pageBackground = ExtendedTheme.colors.background
+    val storeBackdrop = rememberLayerBackdrop {
+        drawRect(pageBackground)
+        drawContent()
+    }
+    val storeMiuixBackdrop = rememberMiuixLayerBackdrop {
+        drawRect(pageBackground)
+        drawContent()
+    }
+    ProvideTeakMorphBackdrop(storeMiuixBackdrop)
+    val storeTopClearance = WindowInsets.statusBars
+        .asPaddingValues()
+        .calculateTopPadding() + 56.dp
+    val glassTint = glassTintColor(0.65f)
+    val glassBlurPx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.toPx() }
+    val glassLensHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
+    val glassLensAmountPx = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
     MyScaffold(
         backgroundColor = Color.Transparent,
         scaffoldState = scaffoldState,
-        topBar = {
-            TitleCentredToolbar(
-                title = {
-                    Text(
-                        text = stringResource(id = R.string.title_my_collect),
-                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.h6
-                    )
-                },
-                navigationIcon = {
-                    BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
-                }
-            )
-        }
     ) { contentPaddings ->
+      Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(contentPaddings)
+      ) {
         StateScreen(
             isEmpty = data.isEmpty(),
             isError = isError,
             isLoading = isRefreshing,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPaddings),
+            modifier = Modifier.fillMaxSize(),
             onReload = {
                 viewModel.send(ThreadStoreUiIntent.Refresh)
             },
@@ -164,7 +205,12 @@ fun ThreadStorePage(
 
             HyperPullRefreshBox(
                 isRefreshing = isRefreshing,
-                onRefresh = { viewModel.send(ThreadStoreUiIntent.Refresh) }
+                onRefresh = { viewModel.send(ThreadStoreUiIntent.Refresh) },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(storeBackdrop)
+                    .miuixLayerBackdrop(storeMiuixBackdrop),
+                topPadding = storeTopClearance,
             ) {
                 LoadMoreLayout(
                     isLoading = isLoadingMore,
@@ -172,7 +218,13 @@ fun ThreadStorePage(
                     loadEnd = !hasMore,
                     lazyListState = lazyListState
                 ) {
-                    MyLazyColumn(state = lazyListState) {
+                    MyLazyColumn(
+                        state = lazyListState,
+                        contentPadding = PaddingValues(
+                            top = storeTopClearance,
+                            bottom = 24.dp
+                        )
+                    ) {
                         items(
                             items = data,
                             key = { it.threadId }
@@ -213,6 +265,52 @@ fun ThreadStorePage(
 
             }
         }
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StoreGlassButton(backdrop = storeBackdrop, onClick = { navigator.navigateUp() }) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(id = R.string.button_back),
+                    tint = glassContentColor(),
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .height(40.dp)
+                    .shadow(6.dp, G2Capsule, clip = false)
+                    .clip(G2Capsule)
+                    .drawBackdrop(
+                        backdrop = storeBackdrop,
+                        shape = { G2Capsule },
+                        effects = {
+                            blur(glassBlurPx)
+                            vibrancy()
+                            if (LIQUID_GLASS_ENABLED) {
+                                lens(glassLensHeightPx, glassLensAmountPx, depthEffect = true)
+                            }
+                        },
+                        onDrawSurface = { drawRect(glassTint) },
+                    )
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(id = R.string.title_my_collect),
+                    color = glassContentColor(),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                )
+            }
+        }
+      }
     }
 }
 
@@ -228,6 +326,15 @@ private fun StoreItem(
     val hasUpdate = remember(info) { info.count != "0" && info.postNo != "0" }
     val isDeleted = remember(info) { info.isDeleted == "1" }
     val textMeasurer = rememberTextMeasurer()
+    // Phase 78: same real Miuix card as the thread floors.
+    MiuixCard(
+        pressFeedbackType = PressFeedbackType.Tilt,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        insideMargin = PaddingValues(0.dp),
+        colors = hyperCardColors(),
+    ) {
     LongClickMenu(
         menuContent = {
             DropdownMenuItem(onClick = onDelete) {
@@ -237,7 +344,7 @@ private fun StoreItem(
         onClick = onClick
     ) {
         Column(
-            modifier = modifier
+            modifier = Modifier
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -322,5 +429,46 @@ private fun StoreItem(
                 )
             }
         }
+    }
+    }
+}
+
+/**
+ * Phase 78: floating glass circle button, same recipe as the
+ * other pages (Kyant backdrop, 20dp blur + vibrancy + lens,
+ * 65% tint, G2 capsule).
+ */
+@Composable
+private fun StoreGlassButton(
+    backdrop: Backdrop,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val tint = glassTintColor(0.65f)
+    val blurPx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.toPx() }
+    val lensHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
+    val lensAmountPx = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .shadow(6.dp, G2Capsule, clip = false)
+            .clip(G2Capsule)
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { G2Capsule },
+                effects = {
+                    blur(blurPx)
+                    vibrancy()
+                    if (LIQUID_GLASS_ENABLED) {
+                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
+                    }
+                },
+                onDrawSurface = { drawRect(tint) },
+            )
+            .debounceClickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
     }
 }

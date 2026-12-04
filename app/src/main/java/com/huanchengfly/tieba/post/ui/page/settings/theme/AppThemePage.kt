@@ -9,6 +9,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,14 +29,30 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Checkbox
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
-import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedTextField
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalDensity
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.huanchengfly.tieba.post.ui.common.G2Capsule
+import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
+import com.huanchengfly.tieba.post.ui.common.g2Rounded
+import com.huanchengfly.tieba.post.ui.common.glassContentColor
+import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.material.Text
 import androidx.compose.material.TextFieldDefaults
 import androidx.compose.material.icons.Icons
@@ -60,6 +81,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.toColorInt
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import com.github.panpf.sketch.compose.AsyncImage
@@ -77,13 +99,11 @@ import com.huanchengfly.tieba.post.rememberPreferenceAsMutableState
 import com.huanchengfly.tieba.post.rememberPreferenceAsState
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.dynamicTonalPalette
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
@@ -299,30 +319,30 @@ fun AppThemePage(
         }
     }
 
-    MyScaffold(
-        backgroundColor = Color.Transparent,
-        topBar = {
-            TitleCentredToolbar(
-                title = {
-                    Text(
-                        text = stringResource(id = R.string.title_theme),
-                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.h6
-                    )
-                },
-                navigationIcon = {
-                    BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
-                }
-            )
-        },
-    ) { paddingValues ->
-        Column(
+    // Phase 78: HyperOS pass -- floating glass top row over
+    // the theme list; entries become Miuix cards / G2 shapes.
+    val pageBackground = ExtendedTheme.colors.background
+    val themeBackdrop = rememberLayerBackdrop {
+        drawRect(pageBackground)
+        drawContent()
+    }
+    val themeTopClearance = WindowInsets.statusBars
+        .asPaddingValues()
+        .calculateTopPadding() + 64.dp
+    val glassTint = glassTintColor(0.65f)
+    val glassBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val glassLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
+    val glassLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .layerBackdrop(themeBackdrop),
+            contentPadding = PaddingValues(
+                top = themeTopClearance,
+                bottom = 24.dp
+            )
         ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth()
-            ) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     item {
                         val tonalPalette = remember { dynamicTonalPalette(context) }
@@ -331,8 +351,8 @@ fun AppThemePage(
                             horizontalArrangement = Arrangement.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp)
-                                .clip(RoundedCornerShape(6.dp))
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .clip(g2Rounded(20.dp))
                                 .background(
                                     brush = Brush.sweepGradient(
                                         colors = listOf(
@@ -377,7 +397,7 @@ fun AppThemePage(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(IntrinsicSize.Min)
-                                .padding(horizontal = 16.dp),
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             Row(
@@ -386,7 +406,7 @@ fun AppThemePage(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(g2Rounded(20.dp))
                                     .background(
                                         color = customPrimaryColor,
                                     )
@@ -417,7 +437,7 @@ fun AppThemePage(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(g2Rounded(20.dp))
                                     .clickable {
                                         context.goToActivity<TranslucentThemeActivity>()
                                     },
@@ -518,9 +538,6 @@ fun AppThemePage(
                             )
                         )
                     }
-                    if (index == 0) {
-                        Spacer(modifier = Modifier.size(16.dp))
-                    }
                     if (ThemeUtil.isNightMode(item)) {
                         ThemeItem(
                             themeName = name,
@@ -549,6 +566,50 @@ fun AppThemePage(
                         )
                     }
                 }
+        }
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ThemeGlassButton(backdrop = themeBackdrop, onClick = { navigator.navigateUp() }) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(id = R.string.button_back),
+                    tint = glassContentColor(),
+                )
+            }
+            Spacer(modifier = Modifier.size(8.dp))
+            Box(
+                modifier = Modifier
+                    .height(40.dp)
+                    .shadow(6.dp, G2Capsule, clip = false)
+                    .clip(G2Capsule)
+                    .drawBackdrop(
+                        backdrop = themeBackdrop,
+                        shape = { G2Capsule },
+                        effects = {
+                            blur(glassBlurPx)
+                            vibrancy()
+                            if (LIQUID_GLASS_ENABLED) {
+                                lens(glassLensHeightPx, glassLensAmountPx, depthEffect = true)
+                            }
+                        },
+                        onDrawSurface = { drawRect(glassTint) },
+                    )
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(id = R.string.title_theme),
+                    color = glassContentColor(),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                )
             }
         }
     }
@@ -564,6 +625,16 @@ private fun ThemeItem(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    // Phase 78: theme entries ride in Miuix cards like the
+    // rest of the app.
+    MiuixCard(
+        pressFeedbackType = PressFeedbackType.Tilt,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        insideMargin = PaddingValues(0.dp),
+        colors = hyperCardColors(),
+    ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -609,5 +680,45 @@ private fun ThemeItem(
                 tint = ExtendedTheme.colors.primary
             )
         }
+    }
+    }
+}
+
+/**
+ * Phase 78: floating glass circle button (same recipe as the
+ * other pages).
+ */
+@Composable
+private fun ThemeGlassButton(
+    backdrop: Backdrop,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val tint = glassTintColor(0.65f)
+    val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .shadow(6.dp, G2Capsule, clip = false)
+            .clip(G2Capsule)
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { G2Capsule },
+                effects = {
+                    blur(blurPx)
+                    vibrancy()
+                    if (LIQUID_GLASS_ENABLED) {
+                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
+                    }
+                },
+                onDrawSurface = { drawRect(tint) },
+            )
+            .debounceClickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
     }
 }
