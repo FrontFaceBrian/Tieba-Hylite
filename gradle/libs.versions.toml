@@ -35,6 +35,7 @@ androidx-core = "1.18.0"
 compose-bom = "2026.05.01"
 miuix = "0.9.5-rc02"
 backdrop = "1.0.6"
+kyant-shapes = "1.2.0"
 compose-destinations = "1.11.9"
 androidx-navigation-compose = "2.9.8"
 
@@ -64,6 +65,7 @@ miuix-ui-android = { group = "top.yukonga.miuix.kmp", name = "miuix-ui-android",
 miuix-preference-android = { group = "top.yukonga.miuix.kmp", name = "miuix-preference-android", version.ref = "miuix" }
 miuix-icons-android = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-android", version.ref = "miuix" }
 backdrop = { group = "io.github.kyant0", name = "backdrop", version.ref = "backdrop" }
+kyant-shapes = { group = "io.github.kyant0", name = "shapes", version.ref = "kyant-shapes" }
 compose-material-navigation = { group = "androidx.compose.material", name = "material-navigation" }
 compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
 compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }

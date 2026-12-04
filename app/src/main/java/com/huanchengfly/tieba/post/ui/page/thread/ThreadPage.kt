@@ -71,6 +71,9 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
+import com.huanchengfly.tieba.post.ui.common.G2Capsule
+import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
+import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import androidx.compose.material.rememberModalBottomSheetState
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
@@ -93,6 +96,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.effects.lens
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -1900,6 +1904,8 @@ fun ThreadPage(
                 val threadBlurPx = with(LocalDensity.current) {
                     20.dp.toPx()
                 }
+                val threadLensHeightPx = with(LocalDensity.current) { 10.dp.toPx() }
+                val threadLensAmountPx = with(LocalDensity.current) { 14.dp.toPx() }
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -1930,19 +1936,16 @@ fun ThreadPage(
                                     .padding(start = 8.dp)
                                     .height(40.dp)
                                     .widthIn(max = 200.dp)
-                                    .clip(
-                                        RoundedCornerShape(percent = 50)
-                                    )
+                                    .clip(G2Capsule)
                                     .drawBackdrop(
                                         backdrop = threadBackdrop,
-                                        shape = {
-                                            RoundedCornerShape(
-                                                percent = 50
-                                            )
-                                        },
+                                        shape = { G2Capsule },
                                         effects = {
                                             blur(threadBlurPx)
                                             vibrancy()
+                                            if (LIQUID_GLASS_ENABLED) {
+                                                lens(threadLensHeightPx, threadLensAmountPx)
+                                            }
                                         },
                                         onDrawSurface = {
                                             drawRect(threadGlassTint)
@@ -2092,17 +2095,22 @@ private fun ThreadGlassButton(
 ) {
     val tint = glassTintColor(0.65f)
     val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 10.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 14.dp.toPx() }
     Box(
         modifier = modifier
             .size(40.dp)
-            .shadow(6.dp, CircleShape, clip = false)
-            .clip(CircleShape)
+            .shadow(6.dp, G2Capsule, clip = false)
+            .clip(G2Capsule)
             .drawBackdrop(
                 backdrop = backdrop,
-                shape = { CircleShape },
+                shape = { G2Capsule },
                 effects = {
                     blur(blurPx)
                     vibrancy()
+                    if (LIQUID_GLASS_ENABLED) {
+                        lens(lensHeightPx, lensAmountPx)
+                    }
                 },
                 onDrawSurface = { drawRect(tint) },
             )
@@ -2134,21 +2142,26 @@ private fun BottomBar(
     val capsuleColor = ExtendedTheme.colors.threadBottomBar
     val capsuleTint = if (isTranslucentTheme()) glassTintColor(0.7f) else capsuleColor.copy(alpha = 0.7f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 14.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 18.dp.toPx() }
     Column(
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(
             modifier = Modifier
-                .shadow(8.dp, RoundedCornerShape(24.dp))
-                .clip(RoundedCornerShape(24.dp))
+                .shadow(8.dp, g2Rounded(24.dp))
+                .clip(g2Rounded(24.dp))
                 .then(
                     if (backdrop != null) {
                         Modifier.drawBackdrop(
                             backdrop = backdrop,
-                            shape = { RoundedCornerShape(24.dp) },
+                            shape = { g2Rounded(24.dp) },
                             effects = {
                                 vibrancy()
                                 blur(blurRadiusPx)
+                                if (LIQUID_GLASS_ENABLED) {
+                                    lens(lensHeightPx, lensAmountPx)
+                                }
                             },
                             onDrawSurface = { drawRect(capsuleTint) },
                         )

@@ -76,11 +76,14 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.effects.lens
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
+import com.huanchengfly.tieba.post.ui.common.G2Capsule
+import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 
 
 @Immutable
@@ -165,6 +168,8 @@ private fun FloatingExploreTabs(
     val tint = MiuixTheme.colorScheme.surfaceContainer
     val glassTint = glassTintColor(0.65f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 10.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 14.dp.toPx() }
     val fraction = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
         .coerceIn(0f, (pages.size - 1).toFloat())
     val capsuleOffset = with(LocalDensity.current) {
@@ -172,16 +177,19 @@ private fun FloatingExploreTabs(
     }
     Box(
         modifier = modifier
-            .shadow(8.dp, RoundedCornerShape(100))
-            .clip(RoundedCornerShape(100))
+            .shadow(8.dp, G2Capsule)
+            .clip(G2Capsule)
             .then(
                 if (backdrop != null) {
                     Modifier.drawBackdrop(
                         backdrop = backdrop,
-                        shape = { RoundedCornerShape(100) },
+                        shape = { G2Capsule },
                         effects = {
                             vibrancy()
                             blur(blurRadiusPx)
+                            if (LIQUID_GLASS_ENABLED) {
+                                lens(lensHeightPx, lensAmountPx)
+                            }
                         },
                         onDrawSurface = { drawRect(glassTint) },
                     )
@@ -195,7 +203,7 @@ private fun FloatingExploreTabs(
             modifier = Modifier
                 .offset(x = capsuleOffset)
                 .size(width = segmentWidth, height = segmentHeight)
-                .clip(RoundedCornerShape(100))
+                .clip(G2Capsule)
                 .background(MiuixTheme.colorScheme.primary)
         )
         Row {

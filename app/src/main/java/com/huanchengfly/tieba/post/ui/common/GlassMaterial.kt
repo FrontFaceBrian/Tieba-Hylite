@@ -28,6 +28,26 @@ import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedRectangle
+
+/**
+ * Phase 52: liquid glass (Kyant AndroidLiquidGlass) + G2 corners (Kyant
+ * Shapes). The lens refraction is what turns the frosted glass into
+ * liquid glass; its AGSL shader reads the shape's corner radii, which is
+ * why the glass shapes switch from RoundedCornerShape to the Shapes
+ * library's G2 continuous shapes (Capsule / RoundedRectangle). Kill
+ * switch: if the refraction shader misbehaves on the device GPU, flip
+ * this to false and every glass surface falls back to plain frosted
+ * glass (the shapes stay G2, only the lens turns off).
+ */
+const val LIQUID_GLASS_ENABLED = true
+
+/** G2 continuous capsule for pills and circles. */
+val G2Capsule = Capsule()
+
+/** G2 continuous rounded rectangle for fixed-radius glass surfaces. */
+fun g2Rounded(radius: Dp): RoundedRectangle = RoundedRectangle(radius)
 
 /**
  * HyperOS 4 shell (phase 28): "advanced material" colors for the floating

@@ -15,12 +15,15 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.common.G2Capsule
+import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -485,17 +488,22 @@ private fun ProfileGlassButton(
 ) {
     val tint = glassTintColor(0.65f)
     val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 10.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 14.dp.toPx() }
     Box(
         modifier = modifier
             .size(40.dp)
-            .shadow(6.dp, CircleShape, clip = false)
-            .clip(CircleShape)
+            .shadow(6.dp, G2Capsule, clip = false)
+            .clip(G2Capsule)
             .drawBackdrop(
                 backdrop = backdrop,
-                shape = { CircleShape },
+                shape = { G2Capsule },
                 effects = {
                     blur(blurPx)
                     vibrancy()
+                    if (LIQUID_GLASS_ENABLED) {
+                        lens(lensHeightPx, lensAmountPx)
+                    }
                 },
                 onDrawSurface = { drawRect(tint) },
             )
@@ -813,6 +821,8 @@ private fun UserProfileContentNormal(
             )
             val capsuleTint = glassTintColor(0.65f)
             val capsuleBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
+            val capsuleLensHeightPx = with(LocalDensity.current) { 10.dp.toPx() }
+            val capsuleLensAmountPx = with(LocalDensity.current) { 14.dp.toPx() }
             Row(
                 modifier = Modifier
                     .padding(start = 8.dp)
@@ -821,14 +831,17 @@ private fun UserProfileContentNormal(
                     // itself — placed after drawBackdrop it would only
                     // fade the text, leaving an empty glass shell.
                     .graphicsLayer { alpha = titleAlpha }
-                    .shadow(6.dp, RoundedCornerShape(50), clip = false)
-                    .clip(RoundedCornerShape(50))
+                    .shadow(6.dp, G2Capsule, clip = false)
+                    .clip(G2Capsule)
                     .drawBackdrop(
                         backdrop = profileBackdrop,
-                        shape = { RoundedCornerShape(50) },
+                        shape = { G2Capsule },
                         effects = {
                             blur(capsuleBlurPx)
                             vibrancy()
+                            if (LIQUID_GLASS_ENABLED) {
+                                lens(capsuleLensHeightPx, capsuleLensAmountPx)
+                            }
                         },
                         onDrawSurface = { drawRect(capsuleTint) },
                     )

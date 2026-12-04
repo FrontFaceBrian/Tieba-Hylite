@@ -32,10 +32,14 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.graphicsLayer
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.common.G2Capsule
+import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
+import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.effects.lens
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
@@ -896,6 +900,8 @@ fun ForumPage(
                             }
                             val fadeTint = glassTintColor(0.65f)
                             val fadeBlurPx = with(density) { 20.dp.toPx() }
+                            val fadeLensHeightPx = with(density) { 14.dp.toPx() }
+                            val fadeLensAmountPx = with(density) { 18.dp.toPx() }
                             Box(
                                 modifier = Modifier
                                     .offset {
@@ -911,7 +917,7 @@ fun ForumPage(
                                     .padding(horizontal = 16.dp)
                                     .shadow(
                                         10.dp,
-                                        RoundedCornerShape(24.dp),
+                                        g2Rounded(24.dp),
                                         clip = false,
                                         ambientColor = Color.Black.copy(
                                             alpha = fadeShadowAlpha
@@ -924,20 +930,23 @@ fun ForumPage(
                                         alpha = (1f - fadeP())
                                             .coerceIn(0f, 1f)
                                         clip = true
-                                        shape = RoundedCornerShape(24.dp)
+                                        shape = g2Rounded(24.dp)
                                     }
                                     .drawBackdrop(
                                         backdrop = forumBackdrop,
-                                        shape = { RoundedCornerShape(24.dp) },
+                                        shape = { g2Rounded(24.dp) },
                                         effects = {
                                             vibrancy()
                                             blur(fadeBlurPx)
+                                            if (LIQUID_GLASS_ENABLED) {
+                                                lens(fadeLensHeightPx, fadeLensAmountPx)
+                                            }
                                         },
                                         onDrawSurface = {
                                             drawRect(fadeTint)
                                         },
                                     )
-                                    .clip(RoundedCornerShape(24.dp))
+                                    .clip(g2Rounded(24.dp))
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -995,6 +1004,8 @@ fun ForumPage(
                     val forumNavigator = LocalNavigator.current
                     val forumDensity = LocalDensity.current
                     val forumBlurPx = with(forumDensity) { 20.dp.toPx() }
+                    val forumLensHeightPx = with(forumDensity) { 10.dp.toPx() }
+                    val forumLensAmountPx = with(forumDensity) { 14.dp.toPx() }
                     val forumGlassTint = glassTintColor(0.65f)
                     val collapseProgress = if (headerHeight > 0f) {
                         (-collapseAnimValue / headerHeight)
@@ -1045,15 +1056,16 @@ fun ForumPage(
                                 .height(40.dp)
                                 .widthIn(max = 180.dp)
                                 .graphicsLayer { alpha = capsuleAlpha }
-                                .clip(RoundedCornerShape(percent = 50))
+                                .clip(G2Capsule)
                                 .drawBackdrop(
                                     backdrop = forumTopBackdrop,
-                                    shape = {
-                                        RoundedCornerShape(percent = 50)
-                                    },
+                                    shape = { G2Capsule },
                                     effects = {
                                         blur(forumBlurPx)
                                         vibrancy()
+                                        if (LIQUID_GLASS_ENABLED) {
+                                            lens(forumLensHeightPx, forumLensAmountPx)
+                                        }
                                     },
                                     onDrawSurface = {
                                         drawRect(forumGlassTint)
@@ -1214,14 +1226,17 @@ fun ForumPage(
                             val plateTint = glassTintColor(0.65f)
                             Box(
                                 modifier = Modifier
-                                    .shadow(8.dp, RoundedCornerShape(24.dp), clip = false)
-                                    .clip(RoundedCornerShape(24.dp))
+                                    .shadow(8.dp, g2Rounded(24.dp), clip = false)
+                                    .clip(g2Rounded(24.dp))
                                     .drawBackdrop(
                                         backdrop = forumTopBackdrop,
-                                        shape = { RoundedCornerShape(24.dp) },
+                                        shape = { g2Rounded(24.dp) },
                                         effects = {
                                             blur(20.dp.toPx())
                                             vibrancy()
+                                            if (LIQUID_GLASS_ENABLED) {
+                                                lens(10.dp.toPx(), 14.dp.toPx())
+                                            }
                                         },
                                         onDrawSurface = { drawRect(plateTint) },
                                     )
@@ -1543,19 +1558,24 @@ private fun ForumGlassCircle(
 ) {
     val glassTint = glassTintColor(0.65f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 10.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 14.dp.toPx() }
     Box(
         modifier = modifier
             .size(size)
-            .shadow(6.dp, CircleShape)
-            .clip(CircleShape)
+            .shadow(6.dp, G2Capsule)
+            .clip(G2Capsule)
             .then(
                 if (backdrop != null) {
                     Modifier.drawBackdrop(
                         backdrop = backdrop,
-                        shape = { CircleShape },
+                        shape = { G2Capsule },
                         effects = {
                             vibrancy()
                             blur(blurRadiusPx)
+                            if (LIQUID_GLASS_ENABLED) {
+                                lens(lensHeightPx, lensAmountPx)
+                            }
                         },
                         onDrawSurface = { drawRect(glassTint) },
                     )

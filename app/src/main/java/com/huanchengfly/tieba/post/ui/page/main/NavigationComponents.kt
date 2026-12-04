@@ -87,10 +87,13 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.effects.lens
 import androidx.compose.foundation.border
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.isTranslucentTheme
+import com.huanchengfly.tieba.post.ui.common.G2Capsule
+import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 
 enum class LayoutType {
     HEADER, CONTENT
@@ -428,8 +431,10 @@ fun BottomNavigation(
     val unselectedColor = if (isTranslucentTheme()) glassContentColor().copy(alpha = 0.78f) else MiuixTheme.colorScheme.onSurfaceVariantSummary
     val indicatorColor = MiuixTheme.colorScheme.secondaryContainer
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 20.dp.toPx() }
     val haptic = LocalHapticFeedback.current
-    val barShape = RoundedCornerShape(50.dp)
+    val barShape = G2Capsule
 
     // Phase 10: the outer insets/margins moved to MainPage, which now
     // lays this bar out in a Row beside the floating search button.
@@ -449,6 +454,9 @@ fun BottomNavigation(
                             effects = {
                                 vibrancy()
                                 blur(blurRadiusPx)
+                                if (LIQUID_GLASS_ENABLED) {
+                                    lens(lensHeightPx, lensAmountPx)
+                                }
                             },
                             onDrawSurface = { drawRect(glassTint) },
                         )
@@ -577,6 +585,8 @@ fun FloatingSearchButton(
     val surfaceColor = MiuixTheme.colorScheme.surfaceContainer
     val glassTint = glassTintColor(0.65f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 10.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 14.dp.toPx() }
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -592,23 +602,26 @@ fun FloatingSearchButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .shadow(elevation = 8.dp, shape = CircleShape)
+            .shadow(elevation = 8.dp, shape = G2Capsule)
             .then(
                 if (backdrop != null) {
                     Modifier.drawBackdrop(
                         backdrop = backdrop,
-                        shape = { CircleShape },
+                        shape = { G2Capsule },
                         effects = {
                             vibrancy()
                             blur(blurRadiusPx)
+                            if (LIQUID_GLASS_ENABLED) {
+                                lens(lensHeightPx, lensAmountPx)
+                            }
                         },
                         onDrawSurface = { drawRect(glassTint) },
                     )
                 } else {
-                    Modifier.background(glassTintColor(0.92f), CircleShape)
+                    Modifier.background(glassTintColor(0.92f), G2Capsule)
                 }
             )
-            .clip(CircleShape)
+            .clip(G2Capsule)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

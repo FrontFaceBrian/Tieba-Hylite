@@ -120,6 +120,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.effects.lens
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.basic.SmallTitle as MiuixSmallTitle
@@ -140,6 +141,8 @@ import androidx.compose.ui.draw.shadow
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.common.G2Capsule
+import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import androidx.compose.material.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
@@ -474,21 +477,26 @@ private fun GlassTopBarButton(
     val tint = MiuixTheme.colorScheme.surfaceContainer
     val glassTint = glassTintColor(0.65f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 10.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 14.dp.toPx() }
     Box(
         modifier = modifier
             .padding(horizontal = 4.dp)
             .size(40.dp)
             .scale(scale)
-            .shadow(6.dp, CircleShape)
-            .clip(CircleShape)
+            .shadow(6.dp, G2Capsule)
+            .clip(G2Capsule)
             .then(
                 if (backdrop != null) {
                     Modifier.drawBackdrop(
                         backdrop = backdrop,
-                        shape = { CircleShape },
+                        shape = { G2Capsule },
                         effects = {
                             vibrancy()
                             blur(blurRadiusPx)
+                            if (LIQUID_GLASS_ENABLED) {
+                                lens(lensHeightPx, lensAmountPx)
+                            }
                         },
                         onDrawSurface = { drawRect(glassTint) },
                     )
