@@ -62,9 +62,10 @@ android {
         // Coexistence build (user choice 2026-12-02): suffix .hyperos so this
         // fork installs side-by-side with the user's existing TiebaLite.
         applicationId = "com.huanchengfly.tieba.post.hyperos"
-        // Raised 23 -> 24 (user-approved 2026-12-02): the whole Miuix 0.9.5-rc02
-        // dependency tree declares minSdk 24; per-library overrides were whack-a-mole.
-        minSdk = 24
+        // Raised 24 -> 33 (user choice 2026-12-04): admits the Miuix blur/glass
+        // artifacts (their AARs declare minSdk 33) for the bdFun-style liquid
+        // glass port. Drops Android 12 and below; the user's device is on 15.
+        minSdk = 33
         //noinspection OldTargetApi
         targetSdk = 36
         versionCode = applicationVersionCode
@@ -204,9 +205,12 @@ dependencies {
     implementation(libs.compose.animation)
     implementation(libs.compose.animation.graphics)
     implementation(libs.compose.material)
-    // Miuix 0.9.5-rc02 core (HyperOS 4 style shell). No miuix-glass / miuix-blur:
-    // their shaders crash on some GPUs and their AARs require minSdk 33.
+    // Miuix 0.9.5-rc02 core (HyperOS 4 style shell). miuix-blur joined in
+    // phase 55 (user choice, minSdk raised to 33): only its LayerBackdrop /
+    // drawBackdrop pipeline carries the bottom bar's liquid glass; the rest
+    // of the app's glass stays on Kyant Backdrop.
     implementation(libs.miuix.ui.android)
+    implementation(libs.miuix.blur.android)
     implementation(libs.miuix.preference.android)
     implementation(libs.miuix.icons.android)
     // Kyant Backdrop 1.0.6 (Jetpack Compose line; the 2.x line targets
