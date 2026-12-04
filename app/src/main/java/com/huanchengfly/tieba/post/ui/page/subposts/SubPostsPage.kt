@@ -337,6 +337,8 @@ internal fun SubPostsContent(
     val glassBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
     val glassLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
     val glassLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
+    val glassTint = glassTintColor(0.65f)
+    val glassTintStrong = glassTintColor(0.7f)
 
     StateScreen(
         modifier = Modifier.fillMaxSize(),
@@ -549,7 +551,7 @@ internal fun SubPostsContent(
                                     lens(glassLensHeightPx, glassLensAmountPx, depthEffect = true)
                                 }
                             },
-                            onDrawSurface = { drawRect(glassTintColor(0.65f)) },
+                            onDrawSurface = { drawRect(glassTint) },
                         )
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center,
@@ -604,7 +606,7 @@ internal fun SubPostsContent(
                                     lens(glassLensHeightPx, glassLensAmountPx, depthEffect = true)
                                 }
                             },
-                            onDrawSurface = { drawRect(glassTintColor(0.7f)) },
+                            onDrawSurface = { drawRect(glassTintStrong) },
                         )
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -618,7 +620,7 @@ internal fun SubPostsContent(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .debounceClickable {
+                            .debounceClickable(onClick = {
                                 val fid = forum?.get { id } ?: forumId
                                 val forumName = forum?.get { name }
                                 if (fid != 0L) {
@@ -631,7 +633,7 @@ internal fun SubPostsContent(
                                         )
                                     )
                                 }
-                            }
+                            })
                             .padding(vertical = 4.dp),
                     ) {
                         Text(
