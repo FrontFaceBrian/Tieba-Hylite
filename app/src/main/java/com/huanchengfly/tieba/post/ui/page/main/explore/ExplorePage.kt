@@ -84,11 +84,8 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import com.huanchengfly.tieba.post.ui.common.advancedGlassTint
-import com.huanchengfly.tieba.post.ui.common.teakGlassBase
+import com.huanchengfly.tieba.post.ui.common.liquidLens
 import kotlin.math.roundToInt
-import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
-import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
@@ -164,17 +161,18 @@ private fun TabText(
  * HyperOS 4 shell (phase 18): the section tabs as a floating glass
  * pill; the selected tab is a capsule that slides with the pager.
  * Tapping the current tab refreshes it, as the old TabRow did.
- * Phase 56: same liquid glass as the bottom bar -- Miuix backdrop
- * pipeline + bdFun AGSL (TeakGlass.kt), advanced-material tint, a
- * translucent slider instead of the solid primary one, and the pill
- * itself can be dragged to switch tabs.
+ * Phase 56: advanced-material tint, a translucent slider instead
+ * of the solid primary one, and the pill itself can be dragged to
+ * switch tabs. Phase 57: glass base back on Kyant Backdrop with the
+ * bdFun AGSL (the Miuix pipeline rendered fixed dusty gray on the
+ * user's GPU, same as the bottom bar).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FloatingExploreTabs(
     pagerState: PagerState,
     pages: ImmutableList<ExplorePageItem>,
-    backdrop: MiuixBackdrop?,
+    backdrop: Backdrop?,
     modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -183,7 +181,7 @@ private fun FloatingExploreTabs(
     val glassTint = advancedGlassTint(0.4f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
     val lensHeightPx = with(LocalDensity.current) { 14.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 24.dp.toPx() }
     val lensCornerPx = with(LocalDensity.current) { (segmentHeight / 2).toPx() }
     val lensChromaPx = with(LocalDensity.current) { 1.dp.toPx() }
     val lensHighlightWidthPx = with(LocalDensity.current) { 1.5.dp.toPx() }
@@ -206,19 +204,28 @@ private fun FloatingExploreTabs(
             .shadow(8.dp, G2Capsule)
             .clip(G2Capsule)
             .then(
-                if (backdrop != null && LIQUID_GLASS_ENABLED) {
-                    Modifier.teakGlassBase(
+                if (backdrop != null) {
+                    Modifier.drawBackdrop(
                         backdrop = backdrop,
-                        shape = G2Capsule,
-                        tint = glassTint,
-                        blurRadiusPx = blurRadiusPx,
-                        refractionHeightPx = lensHeightPx,
-                        refractionAmountPx = lensAmountPx,
-                        cornerRadiusPx = lensCornerPx,
-                        chromaticAberrationPx = lensChromaPx,
-                        noiseCoefficient = 0.012f,
-                        highlightWidthPx = lensHighlightWidthPx,
-                        highlightAlpha = 0.45f,
+                        shape = { G2Capsule },
+                        effects = {
+                            vibrancy()
+                            blur(blurRadiusPx)
+                            if (LIQUID_GLASS_ENABLED) {
+                                liquidLens(
+                                    refractionHeightPx = lensHeightPx,
+                                    refractionAmountPx = lensAmountPx,
+                                    cornerRadiusPx = lensCornerPx,
+                                    depthEffect = 0.6f,
+                                    chromaticAberrationPx = lensChromaPx,
+                                    noiseCoefficient = 0.012f,
+                                    highlightWidthPx = lensHighlightWidthPx,
+                                    highlightAlpha = 0.45f,
+                                    highlightGray = 1f,
+                                )
+                            }
+                        },
+                        onDrawSurface = { drawRect(glassTint) },
                     )
                 } else {
                     Modifier.background(glassTintColor(0.78f))
@@ -354,10 +361,6 @@ fun ExplorePage() {
         drawRect(exploreBackground)
         drawContent()
     }
-    // Phase 56: the tabs pill runs on Miuix's backdrop pipeline like
-    // the bottom bar, so the pager is recorded a second time into a
-    // Miuix LayerBackdrop (the Kyant one still feeds the blur edge).
-    val exploreMiuixBackdrop = rememberMiuixLayerBackdrop(backgroundColor = exploreBackground)
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             backgroundColor = Color.Transparent,
@@ -371,8 +374,7 @@ fun ExplorePage() {
                 key = { pages[it].id },
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(exploreBackdrop)
-                    .miuixLayerBackdrop(exploreMiuixBackdrop),
+                    .layerBackdrop(exploreBackdrop),
                 verticalAlignment = Alignment.Top,
                 userScrollEnabled = true,
             ) {
@@ -389,7 +391,7 @@ fun ExplorePage() {
         FloatingExploreTabs(
             pagerState = pagerState,
             pages = pages,
-            backdrop = exploreMiuixBackdrop,
+            backdrop = exploreBackdrop,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.statusBars)

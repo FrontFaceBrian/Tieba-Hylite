@@ -1,3 +1,9 @@
+/**
+ * CURRENTLY UNUSED (phase 57): the bar and the explore pill went
+ * back to the Kyant pipeline after the Miuix pipeline rendered a
+ * fixed dusty gray on the user's GPU. Kept as the reference
+ * implementation of the Miuix-pipeline port.
+ */
 package com.huanchengfly.tieba.post.ui.common
 
 import androidx.compose.foundation.background

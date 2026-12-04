@@ -42,8 +42,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.kyant.backdrop.backdrops.layerBackdrop
-import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -307,16 +305,10 @@ fun MainPage(
                 drawRect(pageBackground)
                 drawContent()
             }
-            // Phase 55: the bottom bar's liquid glass runs on Miuix's
-            // own backdrop pipeline (bdFun port), so the same pager
-            // layer is recorded a second time into a Miuix
-            // LayerBackdrop. The bar itself stays outside both
-            // recording layers (no self-sampling).
-            val miuixBackdrop = rememberMiuixLayerBackdrop(backgroundColor = pageBackground)
             Box(modifier = Modifier.fillMaxSize()) {
                 MyScaffold(
                     backgroundColor = Color.Transparent,
-                    modifier = Modifier.fillMaxSize().layerBackdrop(backdrop).miuixLayerBackdrop(miuixBackdrop),
+                    modifier = Modifier.fillMaxSize().layerBackdrop(backdrop),
                 ) { paddingValues ->
                     LazyLoadHorizontalPager(
                         contentPadding = PaddingValues(top = paddingValues.calculateTopPadding()),
@@ -365,7 +357,7 @@ fun MainPage(
                                 onReselected = onReselected,
                                 navigationItems = navigationItems,
                                 themeColors = themeColors,
-                                backdrop = miuixBackdrop,
+                                backdrop = backdrop,
                             )
                         }
                         FloatingSearchButton(

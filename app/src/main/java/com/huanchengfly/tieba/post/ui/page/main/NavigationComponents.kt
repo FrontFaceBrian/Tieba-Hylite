@@ -110,9 +110,8 @@ import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.effects.lens
 import androidx.compose.foundation.border
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
-import com.huanchengfly.tieba.post.ui.common.teakGlassBase
 import com.huanchengfly.tieba.post.ui.common.advancedGlassTint
-import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
+import com.huanchengfly.tieba.post.ui.common.liquidLens
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.isTranslucentTheme
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
@@ -437,7 +436,7 @@ fun BottomNavigation(
     onReselected: (position: Int) -> Unit,
     navigationItems: ImmutableList<NavigationItem>,
     themeColors: ExtendedColors = ExtendedTheme.colors,
-    backdrop: MiuixBackdrop? = null
+    backdrop: Backdrop? = null
 ) {
     // Phase 54: rebuilt after QxTeak/bdFun's TeakFloatingTabBar (TeakUI,
     // GPL-3.0; the motion system lives in FloatingTabMotion.kt). Two
@@ -445,10 +444,13 @@ fun BottomNavigation(
     // custom AGSL liquid lens in GlassMaterial.kt, shadow drawn outside
     // the glass clip) and an inner translucent slider driven by ONE
     // continuous Animatable position, moved only in the layout phase.
-    // Phase 55: the plumbing is Miuix's own (user choice 2026-12-04,
-    // minSdk raised to 33 for the miuix-blur AAR): the page records a
-    // Miuix LayerBackdrop and the base below is bdFun's optical stack
-    // (see TeakGlass.kt). The rest of the app's glass stays on Kyant.
+    // Phase 55/56 tried Miuix's own backdrop plumbing (bdFun port);
+    // on the user's GPU its internal blur grading rendered a fixed
+    // dusty gray that ignored every tint/saturation parameter, while
+    // the Kyant pipeline beside it (search button) stayed vivid.
+    // Phase 57 (user choice): back to Kyant Backdrop for the base,
+    // keeping the advanced-material tint and the bdFun AGSL through
+    // GlassMaterial.liquidLens.
     // Classic fallback (backdrop == null or liquid glass switched
     // off): flat surface color + underline indicator, same motion and
     // gestures, no glass at all.
@@ -460,7 +462,7 @@ fun BottomNavigation(
     val density = LocalDensity.current
     val blurRadiusPx = with(density) { 20.dp.toPx() }
     val lensHeightPx = with(density) { 16.dp.toPx() }
-    val lensAmountPx = with(density) { 22.dp.toPx() }
+    val lensAmountPx = with(density) { 26.dp.toPx() }
     val lensCornerPx = with(density) { 32.dp.toPx() }
     val lensChromaPx = with(density) { 1.dp.toPx() }
     val lensHighlightWidthPx = with(density) { 1.5.dp.toPx() }
@@ -520,18 +522,25 @@ fun BottomNavigation(
                     .shadow(elevation = 8.dp, shape = barShape)
                     .then(
                         if (!classic) {
-                            Modifier.teakGlassBase(
-                                backdrop = backdrop,
-                                shape = barShape,
-                                tint = glassTint,
-                                blurRadiusPx = blurRadiusPx,
-                                refractionHeightPx = lensHeightPx,
-                                refractionAmountPx = lensAmountPx,
-                                cornerRadiusPx = lensCornerPx,
-                                chromaticAberrationPx = lensChromaPx,
-                                noiseCoefficient = 0.012f,
-                                highlightWidthPx = lensHighlightWidthPx,
-                                highlightAlpha = 0.45f,
+                            Modifier.drawBackdrop(
+                                backdrop = backdrop!!,
+                                shape = { barShape },
+                                effects = {
+                                    vibrancy()
+                                    blur(blurRadiusPx)
+                                    liquidLens(
+                                        refractionHeightPx = lensHeightPx,
+                                        refractionAmountPx = lensAmountPx,
+                                        cornerRadiusPx = lensCornerPx,
+                                        depthEffect = 0.6f,
+                                        chromaticAberrationPx = lensChromaPx,
+                                        noiseCoefficient = 0.012f,
+                                        highlightWidthPx = lensHighlightWidthPx,
+                                        highlightAlpha = 0.45f,
+                                        highlightGray = 1f,
+                                    )
+                                },
+                                onDrawSurface = { drawRect(glassTint) },
                             )
                         } else {
                             Modifier.background(MiuixTheme.colorScheme.surfaceContainer, barShape)
