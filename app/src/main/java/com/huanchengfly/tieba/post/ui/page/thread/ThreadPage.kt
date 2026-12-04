@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeightIn
@@ -1655,7 +1657,27 @@ fun ThreadPage(
                                     }
                                 }
                                 stickyHeader(key = "ThreadHeader") {
-                                    Container {
+                                    // Phase 68: a sticky header pins to
+                                    // the list's top edge (the list's
+                                    // content padding does not move the
+                                    // pin point), so on scroll the sort
+                                    // bar slid into the status bar. Once
+                                    // the first post has left the screen
+                                    // the header is stuck; offset it by
+                                    // the top clearance so it parks
+                                    // under the floating top row instead.
+                                    val headerStuck by remember {
+                                        derivedStateOf {
+                                            lazyListState.firstVisibleItemIndex >= 1
+                                        }
+                                    }
+                                    val headerOffset by animateDpAsState(
+                                        targetValue = if (headerStuck) threadTopClearance else 0.dp,
+                                        label = "threadHeaderOffset"
+                                    )
+                                    Container(
+                                        modifier = Modifier.offset(y = headerOffset)
+                                    ) {
                                         Row(
                                             modifier = Modifier
                                                 .background(MaterialTheme.colors.background)
@@ -2808,7 +2830,7 @@ fun PostCard(
                 pressFeedbackType = PressFeedbackType.Tilt,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 insideMargin = PaddingValues(0.dp),
                 colors = hyperCardColors(),
             ) {
