@@ -273,8 +273,12 @@ fun PostAgreeBtn(
         onClick = onClick,
         shape = RoundedCornerShape(4.dp),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+        // Phase 77: transparent, no elevation -- the solid page-
+        // background fill read as a black slab on the glass
+        // sub-posts sheet (and as a grey box on floor cards).
+        elevation = null,
         colors = ButtonDefaults.buttonColors(
-            backgroundColor = ExtendedTheme.colors.background,
+            backgroundColor = Color.Transparent,
             contentColor = animatedColor
         ),
         modifier = modifier
@@ -2734,6 +2738,7 @@ fun PostCard(
                                                         },
                                                     ) {
                                                         SubPostItem(
+                                                            showAgreeBtn = expandedSubPosts != null,
                                                             subPostList = item.subPost,
                                                             subPostContent = item.subPostContent,
                                                             threadAuthorId = threadAuthorId,
@@ -2933,6 +2938,7 @@ private fun SubPostItem(
     threadAuthorId: Long = 0L,
     onReplyClick: ((SubPostList) -> Unit)?,
     onAgreeClick: (SubPostList) -> Unit = {},
+    showAgreeBtn: Boolean = true,
     onOpenSubPosts: (Long) -> Unit,
     onMenuCopyClick: ((SubPostList) -> Unit)?,
 ) {
@@ -3067,12 +3073,17 @@ private fun SubPostItem(
                 val subAgreeNum = remember(subPostList) {
                     subPostList.get { agree?.diffAgreeNum ?: 0L }
                 }
-                PostAgreeBtn(
-                    hasAgreed = subHasAgreed,
-                    agreeNum = subAgreeNum,
-                    onClick = { onAgreeClick(subPostList.get()) },
-                    modifier = Modifier.padding(start = 32.dp, top = 4.dp)
-                )
+                // Phase 77: hidden in the inline preview state;
+                // liking lives in the expanded list and the
+                // sub-posts sheet.
+                if (showAgreeBtn) {
+                    PostAgreeBtn(
+                        hasAgreed = subHasAgreed,
+                        agreeNum = subAgreeNum,
+                        onClick = { onAgreeClick(subPostList.get()) },
+                        modifier = Modifier.padding(start = 32.dp, top = 4.dp)
+                    )
+                }
             }
         }
     }
