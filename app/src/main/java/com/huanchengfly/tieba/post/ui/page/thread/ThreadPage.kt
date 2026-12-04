@@ -2554,6 +2554,15 @@ fun PostCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(paddingModifier)
+                                // Phase 64: the sub-post section sits in
+                                // its own HyperOS inner card -- a step
+                                // down in color from the floor card
+                                // (page background tone), G2 corners,
+                                // no border, per the user's layering
+                                // rule.
+                                .clip(g2Rounded(16.dp))
+                                .background(ExtendedTheme.colors.background)
+                                .padding(10.dp)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -2780,6 +2789,7 @@ fun PostCard(
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier
+                                    .padding(start = 10.dp, top = 10.dp)
                                     .width(24.dp)
                                     .height(subSectionHeight)
                                     .debounceClickable(onClick = { subPostsCollapsed = !subPostsCollapsed })
