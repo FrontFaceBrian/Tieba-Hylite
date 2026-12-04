@@ -326,7 +326,7 @@ internal fun SubPostsContent(
         drawContent()
     }
     ProvideTeakMorphBackdrop(pageMiuixBackdrop)
-    val topClearance = if (isSheet) 64.dp else WindowInsets.statusBars
+    val topClearance = if (isSheet) 56.dp else WindowInsets.statusBars
         .asPaddingValues()
         .calculateTopPadding() + 64.dp
     val showReplyBar = account != null && !context.appPreferences.hideReply
@@ -522,7 +522,7 @@ internal fun SubPostsContent(
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .then(
-                        if (isSheet) Modifier.padding(top = 12.dp)
+                        if (isSheet) Modifier.padding(top = 2.dp)
                         else Modifier.statusBarsPadding().padding(top = 8.dp)
                     )
                     .padding(horizontal = 12.dp),

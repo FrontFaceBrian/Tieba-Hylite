@@ -100,6 +100,11 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsContent
+import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsViewModel
+import androidx.compose.ui.unit.DpSize
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
@@ -166,7 +171,6 @@ import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.CopyTextDialogPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ReplyPageDestination
-import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsSheetPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
@@ -704,6 +708,15 @@ fun ThreadPage(
     val curTbs = remember(anti) { anti?.get { tbs } }
     var waitLoadSuccessAndScrollToFirstReply by remember { mutableStateOf(scrollToReply) }
 
+    // Phase 75: the sub-posts sheet is a Miuix glass bottom
+    // sheet overlaid on this page (same window, so its glass
+    // can sample this page's backdrop). Declared early: the
+    // PostCard callbacks below already open it.
+    var subPostsSheetTarget by remember {
+        mutableStateOf<SubPostsSheetTarget?>(null)
+    }
+    var subPostsSheetShow by remember { mutableStateOf(false) }
+
     val lazyListState = rememberLazyListState()
     val bottomSheetState = rememberModalBottomSheetState(
         initialValue = ModalBottomSheetValue.Hidden,
@@ -1206,15 +1219,12 @@ fun ThreadPage(
             },
             onOpenSubPosts = {
                 if (curForumId != null) {
-                    navigator.navigate(
-                        SubPostsSheetPageDestination(
-                            forumId = curForumId,
-                            threadId = threadId,
-                            postId = item.get { id },
-                            subPostId = it,
-                            loadFromSubPost = false
-                        )
+                    subPostsSheetTarget = SubPostsSheetTarget(
+                        forumId = curForumId,
+                        postId = item.get { id },
+                        subPostId = it,
                     )
+                    subPostsSheetShow = true
                 }
             },
             onMenuCopyClick = {
@@ -2080,6 +2090,42 @@ fun ThreadPage(
                             onClick = {}
                         )
                 )
+                }
+                // Phase 75: glass sub-posts sheet (Miuix
+                // GlassBottomSheet, SheetMotion.Glass motion).
+                // The local Miuix Scaffold exists only to host
+                // the popup; the panel's glass samples this
+                // page's Miuix backdrop, whose recording (the
+                // scaffold above) excludes this overlay.
+                MiuixScaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = Color.Transparent,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                ) { _ ->
+                    GlassBottomSheet(
+                        show = subPostsSheetShow,
+                        onDismissRequest = { subPostsSheetShow = false },
+                        onDismissFinished = { subPostsSheetTarget = null },
+                        backdrop = threadMiuixBackdrop,
+                        insideMargin = DpSize(0.dp, 0.dp),
+                    ) { _ ->
+                        subPostsSheetTarget?.let { target ->
+                            val sheetViewModel =
+                                pageViewModel<SubPostsViewModel>(
+                                    key = "subposts-${target.postId}"
+                                )
+                            SubPostsContent(
+                                viewModel = sheetViewModel,
+                                forumId = target.forumId,
+                                threadId = threadId,
+                                postId = target.postId,
+                                subPostId = target.subPostId,
+                                loadFromSubPost = false,
+                                isSheet = true,
+                                onNavigateUp = { subPostsSheetShow = false },
+                            )
+                        }
+                    }
                 }
             }
             }
@@ -3228,3 +3274,10 @@ private fun ThreadMenu(
         Spacer(modifier = Modifier.height(28.dp))
     }
 }
+
+/** Phase 75: what the glass sub-posts sheet is showing. */
+private data class SubPostsSheetTarget(
+    val forumId: Long,
+    val postId: Long,
+    val subPostId: Long,
+)

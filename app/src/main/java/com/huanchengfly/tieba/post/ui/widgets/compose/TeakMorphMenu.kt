@@ -400,10 +400,15 @@ fun TeakMorphMenuHost(
 fun ProvideTeakMorphBackdrop(backdrop: Backdrop?) {
     val controller = LocalTeakMorphMenu.current ?: return
     DisposableEffect(controller, backdrop) {
+        val previous = controller.backdrop
         controller.backdrop = backdrop
         onDispose {
             if (controller.backdrop === backdrop) {
-                controller.backdrop = null
+                // Phase 75: restore whoever published before us
+                // (e.g. the thread page under a sheet) instead of
+                // leaving the slot empty when an overlay page
+                // that published its own backdrop goes away.
+                controller.backdrop = previous
             }
             controller.hide()
         }
