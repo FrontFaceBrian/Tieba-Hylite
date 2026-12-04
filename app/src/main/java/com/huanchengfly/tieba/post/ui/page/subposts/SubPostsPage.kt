@@ -21,8 +21,6 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdgeKyant
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
@@ -492,17 +490,11 @@ internal fun SubPostsContent(
                     }
                 }
             }
-            // Phase 79: progressive blur edges under the
-            // floating glass rows (top and bottom).
-            // Phase 81: the sheet's edges use the Kyant
-            // variant -- the native Miuix progressive blur
-            // samples black inside the popup host layer.
-            ProgressiveBlurEdgeKyant(
-                backdrop = pageBackdrop,
-                isTop = true,
-                height = topClearance,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
+            // Phase 79 added progressive blur edges here;
+            // phase 81 removed them again at the user's
+            // request -- inside the sheet they rendered as
+            // stray masks, and the glass rows read fine
+            // without them.
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -606,12 +598,6 @@ internal fun SubPostsContent(
                     }
                 }
             }
-            ProgressiveBlurEdgeKyant(
-                backdrop = pageBackdrop,
-                isTop = false,
-                height = 124.dp,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
             if (account != null && !context.appPreferences.hideReply) {
                 Row(
                     modifier = Modifier
