@@ -204,6 +204,8 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlin.concurrent.thread
@@ -2471,6 +2473,38 @@ fun PostCard(
                             mutableStateOf<ImmutableList<SubPostItemData>?>(null)
                         }
                         var loadingAllSubPosts by remember(post.id) { mutableStateOf(false) }
+                        // Phase 62: expansion used to fetch up to 30
+                        // pages strictly one by one and then compose
+                        // every sub-post at once -- with hundreds of
+                        // replies that meant a very long load and, on
+                        // big threads, a crash. Pages are now fetched
+                        // in small parallel chunks and appended
+                        // incrementally; past 200 in-place items the
+                        // footer hands off to the sub-posts page.
+                        var subPostsNextPage by remember(post.id) { mutableIntStateOf(1) }
+                        var subPostsTotalPage by remember(post.id) { mutableIntStateOf(1) }
+                        suspend fun fetchSubPostChunk(
+                            fromPage: Int,
+                            toPage: Int,
+                        ): Pair<List<SubPostItemData>, Int> {
+                            val results = (fromPage..toPage).map { page ->
+                                coroutineScope.async {
+                                    val data = TiebaApi.getInstance()
+                                        .pbFloorFlow(threadId, post.id, forumId, page, 0L)
+                                        .first()
+                                        .data_
+                                    val items = data?.subpost_list.orEmpty().map { sub ->
+                                        SubPostItemData(
+                                            sub.wrapImmutable(),
+                                            sub.getContentText(threadAuthorId)
+                                        )
+                                    }
+                                    items to (data?.page?.total_page ?: 1)
+                                }
+                            }.awaitAll()
+                            val total = results.maxOfOrNull { it.second } ?: 1
+                            return results.flatMap { it.first } to total
+                        }
                         val shownSubPosts = expandedSubPosts ?: subPosts
                         Row(
                             modifier = Modifier
@@ -2588,10 +2622,72 @@ fun PostCard(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(top = 2.dp)
-                                        .debounceClickable(onClick = { expandedSubPosts = null })
+                                        .debounceClickable(onClick = {
+                                            expandedSubPosts = null
+                                            subPostsNextPage = 1
+                                            subPostsTotalPage = 1
+                                        })
                                         .padding(horizontal = 4.dp)
                                 )
-                            } else if (post.sub_post_number > subPosts.size) {
+                            }
+                            if (expandedSubPosts != null && subPostsNextPage <= subPostsTotalPage) {
+                                if ((expandedSubPosts?.size ?: 0) >= 200) {
+                                    Text(
+                                        text = stringResource(id = R.string.sub_posts_open_page),
+                                        style = MaterialTheme.typography.caption,
+                                        fontSize = 13.sp,
+                                        color = ExtendedTheme.colors.accent,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 2.dp)
+                                            .debounceClickable(onClick = { onOpenSubPosts(0) })
+                                            .padding(horizontal = 4.dp)
+                                    )
+                                } else {
+                                    Text(
+                                        text = if (loadingAllSubPosts) {
+                                            stringResource(id = R.string.sub_posts_loading)
+                                        } else {
+                                            stringResource(
+                                                id = R.string.sub_posts_load_more,
+                                                expandedSubPosts?.size ?: 0
+                                            )
+                                        },
+                                        style = MaterialTheme.typography.caption,
+                                        fontSize = 13.sp,
+                                        color = ExtendedTheme.colors.accent,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 2.dp)
+                                            .debounceClickable(onClick = {
+                                                if (!loadingAllSubPosts && threadId != 0L) {
+                                                    loadingAllSubPosts = true
+                                                    coroutineScope.launch {
+                                                        try {
+                                                            val from = subPostsNextPage
+                                                            val to = minOf(
+                                                                from + 3,
+                                                                subPostsTotalPage
+                                                            )
+                                                            val (items, _) =
+                                                                fetchSubPostChunk(from, to)
+                                                            expandedSubPosts =
+                                                                (expandedSubPosts.orEmpty() + items)
+                                                                    .toImmutableList()
+                                                            subPostsNextPage = to + 1
+                                                        } catch (e: Exception) {
+                                                            // Keep what is loaded; the
+                                                            // user can tap to retry.
+                                                        } finally {
+                                                            loadingAllSubPosts = false
+                                                        }
+                                                    }
+                                                }
+                                            })
+                                            .padding(horizontal = 4.dp)
+                                    )
+                                }
+                            } else if (expandedSubPosts == null && post.sub_post_number > subPosts.size) {
                                 Text(
                                     text = if (loadingAllSubPosts) {
                                         stringResource(id = R.string.sub_posts_loading)
@@ -2614,23 +2710,24 @@ fun PostCard(
                                                 loadingAllSubPosts = true
                                                 coroutineScope.launch {
                                                     try {
-                                                        val all = mutableListOf<SubPostItemData>()
-                                                        var page = 1
-                                                        var totalPage = 1
-                                                        while (page <= totalPage && page <= 30) {
-                                                            val response = TiebaApi.getInstance()
-                                                                .pbFloorFlow(threadId, post.id, forumId, page, 0L)
-                                                                .first()
-                                                            val data = response.data_
-                                                            totalPage = data?.page?.total_page ?: 1
-                                                            data?.subpost_list.orEmpty().forEach { sub ->
-                                                                all += SubPostItemData(
-                                                                    sub.wrapImmutable(),
-                                                                    sub.getContentText(threadAuthorId)
-                                                                )
-                                                            }
-                                                            page++
+                                                        // Phase 62: page 1 first (it
+                                                        // carries the page count),
+                                                        // then the rest of the
+                                                        // first chunk in parallel.
+                                                        val (firstItems, total) =
+                                                            fetchSubPostChunk(1, 1)
+                                                        val cappedTotal = minOf(total, 30)
+                                                        subPostsTotalPage = cappedTotal
+                                                        val chunkEnd =
+                                                            minOf(4, cappedTotal)
+                                                        val all = if (chunkEnd > 1) {
+                                                            val (rest, _) =
+                                                                fetchSubPostChunk(2, chunkEnd)
+                                                            firstItems + rest
+                                                        } else {
+                                                            firstItems
                                                         }
+                                                        subPostsNextPage = chunkEnd + 1
                                                         if (all.isNotEmpty()) {
                                                             expandedSubPosts = all.toImmutableList()
                                                             subPostsCollapsed = false
