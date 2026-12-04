@@ -1487,8 +1487,14 @@ fun ThreadPage(
                                     viewModel.send(
                                         ThreadUiIntent.LoadMore(
                                             threadId = threadId,
-                                            page = if (curSortType == ThreadSortType.SORT_TYPE_DESC) totalPage - currentPageMax
-                                            else currentPageMax + 1,
+                                            // pbPage's pn counts in the requested
+                                            // sort order for BOTH directions (page 1
+                                            // is the first chunk you see). The old
+                                            // DESC formula (totalPage - currentPageMax)
+                                            // ping-ponged between two page numbers,
+                                            // so descending threads stopped loading
+                                            // after at most one extra chunk.
+                                            page = currentPageMax + 1,
                                             forumId = forumId,
                                             postId = nextPagePostId,
                                             seeLz = isSeeLz,
