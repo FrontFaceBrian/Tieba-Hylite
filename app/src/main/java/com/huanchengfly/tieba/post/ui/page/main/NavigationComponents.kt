@@ -503,6 +503,7 @@ fun BottomNavigation(
                 .height(64.dp)
         ) {
             val panelWidthPx = constraints.maxWidth.toFloat()
+            val barWidth = maxWidth
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -543,7 +544,7 @@ fun BottomNavigation(
                     )
                     .clip(barShape)
             ) {
-                val itemWidth = maxWidth / navigationItems.size
+                val itemWidth = barWidth / navigationItems.size
                 val itemWidthPx = with(density) { itemWidth.toPx() }
                 val stretch by animateFloatAsState(
                     targetValue = floatingTabStretch(motion.velocityPxPerSecond, itemWidthPx),
