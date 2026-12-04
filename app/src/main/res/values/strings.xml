@@ -145,6 +145,7 @@
     <string name="button_retry">重试</string>
     <string name="tip_copy_text">长按自由复制</string>
     <string name="menu_copy">复制</string>
+    <string name="menu_view_sub_posts">查看评论</string>
     <string name="button_load_new">加载最新</string>
     <string name="menu_top">置顶</string>
     <string name="menu_top_del">取消置顶</string>

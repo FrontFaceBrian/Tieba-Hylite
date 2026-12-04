@@ -2543,22 +2543,28 @@ fun PostCard(
                             val subBoxDensity = LocalDensity.current
                             val subBoxListState = rememberLazyListState()
                             // Phase 72: trap scroll inside the box.
-                            // Whatever the box cannot consume at its
-                            // top/bottom edge (drag leftovers and
-                            // flings) is swallowed here instead of
-                            // chaining into the thread list.
+                            // Phase 73: only once the replies are
+                            // expanded -- in the preview the box
+                            // scrolls (and chains) like any other
+                            // part of the page. Whatever the box
+                            // cannot consume at its top/bottom edge
+                            // (drag leftovers and flings) is swallowed
+                            // here instead of chaining into the
+                            // thread list.
                             val subBoxScrollTrap = remember {
                                 object : NestedScrollConnection {
                                     override fun onPostScroll(
                                         consumed: Offset,
                                         available: Offset,
                                         source: NestedScrollSource
-                                    ): Offset = available
+                                    ): Offset =
+                                        if (expandedSubPosts != null) available else Offset.Zero
 
                                     override suspend fun onPostFling(
                                         consumed: Velocity,
                                         available: Velocity
-                                    ): Velocity = available
+                                    ): Velocity =
+                                        if (expandedSubPosts != null) available else Velocity.Zero
                                 }
                             }
                             LaunchedEffect(subBoxListState) {
@@ -2892,6 +2898,16 @@ private fun SubPostItem(
                 ) {
                     Text(text = stringResource(id = R.string.menu_copy))
                 }
+            }
+            // Phase 73: jump from any sub-post straight into
+            // the sub-posts page.
+            DropdownMenuItem(
+                onClick = {
+                    onOpenSubPosts(subPostList.get { id })
+                    menuState.expanded = false
+                }
+            ) {
+                Text(text = stringResource(id = R.string.menu_view_sub_posts))
             }
             if (LocalAccount.current != null) {
                 if (!context.appPreferences.hideReply) {
