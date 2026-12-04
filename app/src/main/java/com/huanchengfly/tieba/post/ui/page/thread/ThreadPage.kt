@@ -91,6 +91,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -716,6 +717,16 @@ fun ThreadPage(
         mutableStateOf<SubPostsSheetTarget?>(null)
     }
     var subPostsSheetShow by remember { mutableStateOf(false) }
+    // Phase 75.1: the sheet overlay is only composed while a
+    // target exists (see below), so flip show one frame after
+    // the target lands -- the sheet then still plays its enter
+    // animation instead of popping in fully open.
+    LaunchedEffect(subPostsSheetTarget) {
+        if (subPostsSheetTarget != null) {
+            withFrameNanos { }
+            subPostsSheetShow = true
+        }
+    }
 
     val lazyListState = rememberLazyListState()
     val bottomSheetState = rememberModalBottomSheetState(
@@ -1224,7 +1235,6 @@ fun ThreadPage(
                         postId = item.get { id },
                         subPostId = it,
                     )
-                    subPostsSheetShow = true
                 }
             },
             onMenuCopyClick = {
@@ -2093,6 +2103,12 @@ fun ThreadPage(
                 }
                 // Phase 75: glass sub-posts sheet (Miuix
                 // GlassBottomSheet, SheetMotion.Glass motion).
+                // Phase 75.1: composed only while a sheet
+                // session is active -- the Miuix popup host
+                // otherwise parks a full-screen touch layer
+                // over the page even when nothing is shown.
+                if (subPostsSheetTarget != null) {
+                // (block kept at its original indentation)
                 // The local Miuix Scaffold exists only to host
                 // the popup; the panel's glass samples this
                 // page's Miuix backdrop, whose recording (the
@@ -2126,6 +2142,7 @@ fun ThreadPage(
                             )
                         }
                     }
+                }
                 }
             }
             }
