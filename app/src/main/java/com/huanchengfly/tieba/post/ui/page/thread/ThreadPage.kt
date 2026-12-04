@@ -2318,7 +2318,9 @@ fun PostCard(
             .fillMaxWidth()
             .padding(
                 horizontal = if (immersiveMode) 16.dp else 12.dp,
-                vertical = if (immersiveMode) 8.dp else 5.dp
+                // Phase 66: floors felt cramped at the list cards'
+                // 5dp rhythm; taller floor cards get more air.
+                vertical = if (immersiveMode) 8.dp else 10.dp
             )
     ) {
         // Phase 65: every floor is a real HyperOS card,
@@ -2576,11 +2578,11 @@ fun PostCard(
                                     // rule.
                                     .clip(g2Rounded(16.dp))
                                     .background(ExtendedTheme.colors.background)
-                                    .padding(10.dp)
+                                    .padding(start = 6.dp, top = 10.dp, end = 10.dp, bottom = 10.dp)
                             ) {
                                 Column(
                                     modifier = Modifier
-                                        .padding(start = 24.dp)
+                                        .padding(start = 20.dp)
                                         .onSizeChanged {
                                             subSectionHeight =
                                                 with(subBoxDensity) { it.height.toDp() }
@@ -2803,8 +2805,8 @@ fun PostCard(
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier
-                                        .padding(start = 10.dp, top = 10.dp)
-                                        .width(24.dp)
+                                        .padding(start = 6.dp, top = 10.dp)
+                                        .width(20.dp)
                                         .height(subSectionHeight)
                                         .debounceClickable(onClick = { subPostsCollapsed = !subPostsCollapsed })
                                 ) {
