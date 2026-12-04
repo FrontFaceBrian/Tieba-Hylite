@@ -25,12 +25,9 @@ import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
-import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
-import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -250,7 +247,7 @@ internal fun SubPostsContent(
 
     viewModel.onEvent<SubPostsUiEvent.ScrollToSubPosts> {
         delay(20)
-        lazyListState.scrollToItem(2 + subPosts.indexOfFirst { it.id == subPostId })
+        lazyListState.scrollToItem(1 + subPosts.indexOfFirst { it.id == subPostId })
     }
 
     val confirmDeleteDialogState = rememberDialogState()
@@ -438,30 +435,6 @@ internal fun SubPostsContent(
                                 }
                             }
                         }
-                        stickyHeader(key = "SubPostsHeader") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(ExtendedTheme.colors.background)
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(G2Capsule)
-                                        .background(ExtendedTheme.colors.chip)
-                                        .padding(horizontal = 12.dp, vertical = 5.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(
-                                            id = R.string.title_sub_posts_header,
-                                            totalCount
-                                        ),
-                                        fontSize = 13.sp,
-                                        color = ExtendedTheme.colors.onChip,
-                                    )
-                                }
-                            }
-                        }
                         itemsIndexed(
                             items = subPosts,
                             key = { _, subPost -> subPost.id }
@@ -561,6 +534,40 @@ internal fun SubPostsContent(
                         color = glassContentColor(),
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                // Phase 76: the reply count rides in the top
+                // row as a glass capsule of the same recipe,
+                // replacing the old sticky header row.
+                Box(
+                    modifier = Modifier
+                        .height(40.dp)
+                        .shadow(6.dp, G2Capsule, clip = false)
+                        .clip(G2Capsule)
+                        .drawBackdrop(
+                            backdrop = pageBackdrop,
+                            shape = { G2Capsule },
+                            effects = {
+                                blur(glassBlurPx)
+                                vibrancy()
+                                if (LIQUID_GLASS_ENABLED) {
+                                    lens(glassLensHeightPx, glassLensAmountPx, depthEffect = true)
+                                }
+                            },
+                            onDrawSurface = { drawRect(glassTint) },
+                        )
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(
+                            id = R.string.title_sub_posts_header,
+                            totalCount
+                        ),
+                        color = glassContentColor(),
+                        fontSize = 13.sp,
                         maxLines = 1,
                     )
                 }
@@ -689,17 +696,8 @@ private fun SubPostItem(
         blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_sub_post)) }) },
         modifier = Modifier.fillMaxWidth(),
     ) {
-        // Phase 74: the same real Miuix card as the thread floors
-        // (phase 65). The margins live on the card itself, because
-        // BlockableContent drops its modifier when not blocked.
-        MiuixCard(
-            pressFeedbackType = PressFeedbackType.Tilt,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            insideMargin = PaddingValues(0.dp),
-            colors = hyperCardColors(),
-        ) {
+        // Phase 76: no card around sub-post items (the user's
+        // call) -- plain rows again, as before phase 74.
         LongClickMenu(
             menuState = menuState,
             indication = null,
@@ -806,7 +804,6 @@ private fun SubPostItem(
                     }
                 }
             )
-        }
         }
     }
 }
