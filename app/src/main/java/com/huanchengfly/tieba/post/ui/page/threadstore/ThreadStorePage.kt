@@ -40,6 +40,7 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
@@ -265,6 +266,14 @@ fun ThreadStorePage(
 
             }
         }
+        // Phase 79: progressive blur edge under the glass
+        // top row.
+        ProgressiveBlurEdge(
+            backdrop = storeBackdrop,
+            isTop = true,
+            height = storeTopClearance,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)

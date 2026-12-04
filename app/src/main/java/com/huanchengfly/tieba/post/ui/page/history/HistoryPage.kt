@@ -53,6 +53,7 @@ import com.kyant.backdrop.effects.vibrancy
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import kotlin.math.roundToInt
 import com.huanchengfly.tieba.post.R
@@ -142,6 +143,14 @@ fun HistoryPage(
                     }
                 }
             }
+            // Phase 79: progressive blur edge under the
+            // glass top rows.
+            ProgressiveBlurEdge(
+                backdrop = historyBackdrop,
+                isTop = true,
+                height = historyTopClearance,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)

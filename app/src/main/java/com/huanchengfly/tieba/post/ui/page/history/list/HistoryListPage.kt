@@ -115,19 +115,6 @@ fun HistoryListPage(
                 state = lazyListState
             ) {
                 if (todayHistoryData.isNotEmpty()) {
-                    stickyHeader(key = "TodayHistoryHeader") {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            Chip(
-                                text = stringResource(id = R.string.title_history_today),
-                                invertColor = true
-                            )
-                        }
-                    }
                     items(
                         items = todayHistoryData,
                         key = { it.id }

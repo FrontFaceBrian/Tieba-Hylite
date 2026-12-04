@@ -21,6 +21,7 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
@@ -490,6 +491,14 @@ internal fun SubPostsContent(
                     }
                 }
             }
+            // Phase 79: progressive blur edges under the
+            // floating glass rows (top and bottom).
+            ProgressiveBlurEdge(
+                backdrop = pageBackdrop,
+                isTop = true,
+                height = topClearance,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -593,6 +602,12 @@ internal fun SubPostsContent(
                     }
                 }
             }
+            ProgressiveBlurEdge(
+                backdrop = pageBackdrop,
+                isTop = false,
+                height = 124.dp,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
             if (account != null && !context.appPreferences.hideReply) {
                 Row(
                     modifier = Modifier

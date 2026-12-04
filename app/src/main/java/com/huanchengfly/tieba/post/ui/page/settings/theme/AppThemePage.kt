@@ -49,6 +49,7 @@ import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
@@ -567,6 +568,14 @@ fun AppThemePage(
                     }
                 }
         }
+        // Phase 79: progressive blur edge under the glass
+        // top row.
+        ProgressiveBlurEdge(
+            backdrop = themeBackdrop,
+            isTop = true,
+            height = themeTopClearance,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
