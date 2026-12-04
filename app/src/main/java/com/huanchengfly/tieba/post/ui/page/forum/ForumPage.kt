@@ -152,11 +152,13 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarPlaceholder
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
-import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuAnchor
-import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuController
-import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuHost
-import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuItem
-import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuState
+import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuAnchor
+import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuController
+import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuItem
+import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuOverlay
+import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuState
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCardPlaceholder
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
@@ -525,11 +527,18 @@ fun ForumPage(
         drawRect(forumPageBackground)
         drawContent()
     }
+    // Phase 60: a Miuix-pipeline recording of the same content for
+    // the ported TeakMorphMenu's GlassTransformPopup (it samples
+    // top.yukonga.miuix.kmp.blur.Backdrop, not Kyant's).
+    val forumMiuixBackdrop = rememberMiuixLayerBackdrop {
+        drawRect(forumPageBackground)
+        drawContent()
+    }
     // Phase 59: glass morph menu (top-bar overflow). Leaving the
     // page closes and clears it so it can never linger over another
     // page holding a stale anchor.
-    val forumMorphController = remember { MorphMenuController() }
-    val forumMorphState = remember { MorphMenuState() }
+    val forumMorphController = remember { TeakMorphMenuController() }
+    val forumMorphState = remember { TeakMorphMenuState() }
     DisposableEffect(forumMorphController) {
         onDispose {
             forumMorphController.hide()
@@ -848,7 +857,8 @@ fun ForumPage(
                                 Box(modifier = Modifier.fillMaxSize()) {
                                 LazyLoadHorizontalPager(
                                     state = pagerState,
-                                    modifier = Modifier.fillMaxSize().layerBackdrop(forumBackdrop),
+                                    modifier = Modifier.fillMaxSize().layerBackdrop(forumBackdrop)
+                                    .miuixLayerBackdrop(forumMiuixBackdrop),
                                     key = { it },
                                     verticalAlignment = Alignment.Top,
                                     userScrollEnabled = true,
@@ -1151,55 +1161,58 @@ fun ForumPage(
                             val sendToDesktopText =
                                 stringResource(id = R.string.title_send_to_desktop)
                             val unfollowText = stringResource(id = R.string.title_unfollow)
-                            MorphMenuAnchor(
+                            TeakMorphMenuAnchor(
                                 state = forumMorphState,
                                 cornerRadius = 20.dp,
-                            ) {
+                                autoOpen = false,
+                                onClick = {
+                                    forumMorphController.show(
+                                        state = forumMorphState,
+                                        items = listOf(
+                                            TeakMorphMenuItem(text = shareText) {
+                                                shareForum(context, forumName)
+                                            },
+                                            TeakMorphMenuItem(text = sendToDesktopText) {
+                                                if (forumInfo != null) {
+                                                    val (forum) = forumInfo!!
+                                                    coroutineScope.launch {
+                                                        sendToDesktop(
+                                                            context,
+                                                            forum,
+                                                            onSuccess = {
+                                                                coroutineScope.launch {
+                                                                    snackbarHostState.showSnackbar(
+                                                                        message = context.getString(
+                                                                            R.string.toast_send_to_desktop_success
+                                                                        )
+                                                                    )
+                                                                }
+                                                            },
+                                                            onFailure = {
+                                                                coroutineScope.launch {
+                                                                    snackbarHostState.showSnackbar(
+                                                                        message = context.getString(
+                                                                            R.string.toast_send_to_desktop_failed,
+                                                                            it
+                                                                        )
+                                                                    )
+                                                                }
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            TeakMorphMenuItem(text = unfollowText) {
+                                                unlikeDialogState.show()
+                                            },
+                                        ),
+                                        onDismiss = {},
+                                    )
+                                },
+                            ) { openMenu ->
                                 ForumGlassButton(
                                     backdrop = forumTopBackdrop,
-                                    onClick = {
-                                        forumMorphController.show(
-                                            state = forumMorphState,
-                                            items = listOf(
-                                                MorphMenuItem(text = shareText) {
-                                                    shareForum(context, forumName)
-                                                },
-                                                MorphMenuItem(text = sendToDesktopText) {
-                                                    if (forumInfo != null) {
-                                                        val (forum) = forumInfo!!
-                                                        coroutineScope.launch {
-                                                            sendToDesktop(
-                                                                context,
-                                                                forum,
-                                                                onSuccess = {
-                                                                    coroutineScope.launch {
-                                                                        snackbarHostState.showSnackbar(
-                                                                            message = context.getString(
-                                                                                R.string.toast_send_to_desktop_success
-                                                                            )
-                                                                        )
-                                                                    }
-                                                                },
-                                                                onFailure = {
-                                                                    coroutineScope.launch {
-                                                                        snackbarHostState.showSnackbar(
-                                                                            message = context.getString(
-                                                                                R.string.toast_send_to_desktop_failed,
-                                                                                it
-                                                                            )
-                                                                        )
-                                                                    }
-                                                                },
-                                                            )
-                                                        }
-                                                    }
-                                                },
-                                                MorphMenuItem(text = unfollowText) {
-                                                    unlikeDialogState.show()
-                                                },
-                                            ),
-                                        )
-                                    },
+                                    onClick = openMenu,
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.MoreVert,
@@ -1414,9 +1427,9 @@ fun ForumPage(
                     // Phase 59: morph menu host -- last child of the page
                     // root so it renders above every overlay, and outside
                     // both backdrop recording layers (never self-samples).
-                    MorphMenuHost(
+                    TeakMorphMenuOverlay(
                         controller = forumMorphController,
-                        backdrop = forumBackdrop,
+                        backdrop = forumMiuixBackdrop,
                     )
                 }
                 }
