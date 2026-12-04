@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
@@ -177,6 +179,12 @@ fun NotificationsPage(
         drawRect(notificationsBackground)
         drawContent()
     }
+    // Phase 80: Miuix twin recording for the migrated
+    // progressive blur edge.
+    val notificationsMiuixBackdrop = rememberMiuixLayerBackdrop {
+        drawRect(notificationsBackground)
+        drawContent()
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             backgroundColor = Color.Transparent,
@@ -190,7 +198,8 @@ fun NotificationsPage(
                 key = { pages[it].first },
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(notificationsBackdrop),
+                    .layerBackdrop(notificationsBackdrop)
+                    .miuixLayerBackdrop(notificationsMiuixBackdrop),
                 verticalAlignment = Alignment.Top,
                 userScrollEnabled = true,
             ) {
@@ -199,7 +208,7 @@ fun NotificationsPage(
         }
         // Phase 37: progressive blur edge under the floating tabs.
         ProgressiveBlurEdge(
-            backdrop = notificationsBackdrop,
+            backdrop = notificationsMiuixBackdrop,
             isTop = true,
             height = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp,
             modifier = Modifier.align(Alignment.TopCenter),

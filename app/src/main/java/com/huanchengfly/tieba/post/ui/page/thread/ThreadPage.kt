@@ -2055,7 +2055,7 @@ fun ThreadPage(
                 }
                 // Phase 37: progressive blur edge under the reply capsule.
                 ProgressiveBlurEdge(
-                    backdrop = threadBackdrop,
+                    backdrop = threadMiuixBackdrop,
                     isTop = false,
                     height = 124.dp,
                     modifier = Modifier.align(Alignment.BottomCenter),

@@ -41,6 +41,8 @@ import androidx.compose.ui.platform.LocalDensity
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
@@ -327,6 +329,12 @@ fun AppThemePage(
         drawRect(pageBackground)
         drawContent()
     }
+    // Phase 80: Miuix twin recording for the migrated
+    // progressive blur edge.
+    val themeMiuixBackdrop = rememberMiuixLayerBackdrop {
+        drawRect(pageBackground)
+        drawContent()
+    }
     val themeTopClearance = WindowInsets.statusBars
         .asPaddingValues()
         .calculateTopPadding() + 64.dp
@@ -338,7 +346,8 @@ fun AppThemePage(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(themeBackdrop),
+                .layerBackdrop(themeBackdrop)
+                .miuixLayerBackdrop(themeMiuixBackdrop),
             contentPadding = PaddingValues(
                 top = themeTopClearance,
                 bottom = 24.dp
@@ -571,7 +580,7 @@ fun AppThemePage(
         // Phase 79: progressive blur edge under the glass
         // top row.
         ProgressiveBlurEdge(
-            backdrop = themeBackdrop,
+            backdrop = themeMiuixBackdrop,
             isTop = true,
             height = themeTopClearance,
             modifier = Modifier.align(Alignment.TopCenter),

@@ -534,6 +534,12 @@ fun ForumPage(
         drawRect(forumPageBackground)
         drawContent()
     }
+    // Phase 80: Miuix twin of forumTopBackdrop (whole content
+    // column) for the migrated progressive blur edge.
+    val forumTopMiuixBackdrop = rememberMiuixLayerBackdrop {
+        drawRect(forumPageBackground)
+        drawContent()
+    }
     // Phase 59/61: glass morph menu (top-bar overflow) on the
     // activity-global controller; the page only keeps its anchor
     // state and publishes its Miuix backdrop. ProvideTeakMorphBackdrop
@@ -846,6 +852,7 @@ fun ForumPage(
                         modifier = Modifier
                             .padding(contentPadding)
                             .layerBackdrop(forumTopBackdrop)
+                            .miuixLayerBackdrop(forumTopMiuixBackdrop)
                     ) {
 
 
@@ -891,7 +898,7 @@ fun ForumPage(
                                 // Phase 37: progressive blur edge at the
                                 // bottom of the forum thread lists.
                                 ProgressiveBlurEdge(
-                                    backdrop = forumBackdrop,
+                                    backdrop = forumMiuixBackdrop,
                                     isTop = false,
                                     height = 96.dp,
                                     modifier = Modifier.align(Alignment.BottomCenter),
@@ -1042,7 +1049,7 @@ fun ForumPage(
                     // all the way up underneath it.
                     if (collapseProgress > 0.01f) {
                         ProgressiveBlurEdge(
-                            backdrop = forumTopBackdrop,
+                            backdrop = forumTopMiuixBackdrop,
                             isTop = true,
                             height = forumTopClearance,
                             modifier = Modifier

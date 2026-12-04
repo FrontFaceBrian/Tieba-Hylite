@@ -73,6 +73,8 @@ import androidx.compose.ui.platform.LocalDensity
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
@@ -349,6 +351,12 @@ fun ExplorePage() {
         drawRect(exploreBackground)
         drawContent()
     }
+    // Phase 80: Miuix twin recording for the migrated
+    // progressive blur edge.
+    val exploreMiuixBackdrop = rememberMiuixLayerBackdrop {
+        drawRect(exploreBackground)
+        drawContent()
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             backgroundColor = Color.Transparent,
@@ -362,7 +370,8 @@ fun ExplorePage() {
                 key = { pages[it].id },
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(exploreBackdrop),
+                    .layerBackdrop(exploreBackdrop)
+                    .miuixLayerBackdrop(exploreMiuixBackdrop),
                 verticalAlignment = Alignment.Top,
                 userScrollEnabled = true,
             ) {
@@ -371,7 +380,7 @@ fun ExplorePage() {
         }
         // Phase 37: progressive blur edge under the floating tabs.
         ProgressiveBlurEdge(
-            backdrop = exploreBackdrop,
+            backdrop = exploreMiuixBackdrop,
             isTop = true,
             height = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp,
             modifier = Modifier.align(Alignment.TopCenter),

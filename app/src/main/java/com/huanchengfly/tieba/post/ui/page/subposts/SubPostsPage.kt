@@ -494,7 +494,7 @@ internal fun SubPostsContent(
             // Phase 79: progressive blur edges under the
             // floating glass rows (top and bottom).
             ProgressiveBlurEdge(
-                backdrop = pageBackdrop,
+                backdrop = pageMiuixBackdrop,
                 isTop = true,
                 height = topClearance,
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -603,7 +603,7 @@ internal fun SubPostsContent(
                 }
             }
             ProgressiveBlurEdge(
-                backdrop = pageBackdrop,
+                backdrop = pageMiuixBackdrop,
                 isTop = false,
                 height = 124.dp,
                 modifier = Modifier.align(Alignment.BottomCenter),

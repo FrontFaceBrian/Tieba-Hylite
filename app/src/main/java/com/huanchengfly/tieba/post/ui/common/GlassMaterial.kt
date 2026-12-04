@@ -28,6 +28,10 @@ import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.blur.BlurColors
+import top.yukonga.miuix.kmp.blur.ProgressiveBlur
+import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
+import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
 import com.kyant.shapes.Capsule
 import android.graphics.RenderEffect
 import android.os.Build
@@ -252,74 +256,85 @@ fun hyperCardColors(): CardColors {
 }
 
 /**
- * Phase 37: progressive (gradient) blur edge, Bilibili/HyperOS style.
- * Scrolling content melts into the screen edge: a Kyant platform-blur
- * layer is masked with a DstIn gradient so the blur is strongest at the
- * edge and fades out inward, and a background-color gradient on top
- * melts the last stretch into the page background. No custom shaders.
+ * Phase 80: single source for the progressive blur numbers,
+ * so no call site carries its own magic values. BlurRadius is
+ * in dp at full strength (the edge of the screen); the
+ * gradient runs StartFraction -> EndFraction with Curve < 1
+ * concentrating the change toward the strong end; Saturation
+ * is the vibrancy equivalent inside BlurColors; MeltAlpha is
+ * the background wash of the separate fade layer.
+ */
+object ProgressiveBlurDefaults {
+    const val BlurRadius: Float = 18f
+    const val Saturation: Float = 1.5f
+    const val StartFraction: Float = 0f
+    const val EndFraction: Float = 1f
+    const val Curve: Float = 1f
+    const val MeltAlpha: Float = 0.72f
+}
+
+/**
+ * Progressive (gradient) blur edge, Bilibili/HyperOS style.
+ * Scrolling content melts into the screen edge. Phase 37 built
+ * this from a Kyant blur plus a DstIn mask; phase 80 migrated
+ * the blur to Miuix's native progressiveTextureBlur sampling a
+ * Miuix Backdrop, keeping only the background melt as a
+ * separate gradient layer.
  */
 @Composable
 fun ProgressiveBlurEdge(
-    backdrop: Backdrop?,
+    backdrop: MiuixBackdrop?,
     isTop: Boolean,
     modifier: Modifier = Modifier,
     height: Dp = 96.dp,
 ) {
-    val blurPx = with(LocalDensity.current) { 18.dp.toPx() }
     val bg = MiuixTheme.colorScheme.background
-    val maskBrush = if (isTop) {
-        Brush.verticalGradient(
-            0f to Color.Black,
-            0.55f to Color.Black.copy(alpha = 0.5f),
-            1f to Color.Transparent,
-        )
-    } else {
-        Brush.verticalGradient(
-            0f to Color.Transparent,
-            0.45f to Color.Black.copy(alpha = 0.5f),
-            1f to Color.Black,
-        )
-    }
+    // Phase 80: the blur itself is Miuix's native progressive
+    // texture blur now -- its strength ramps along the gradient
+    // (full at the screen edge, zero at the inner end). The
+    // direction follows the edge: Top (90 deg) for top bars,
+    // Bottom (270 deg) for bottom bars.
+    val gradient = ProgressiveBlur(
+        angle = if (isTop) 90f else 270f,
+        startFraction = ProgressiveBlurDefaults.StartFraction,
+        endFraction = ProgressiveBlurDefaults.EndFraction,
+        curve = ProgressiveBlurDefaults.Curve,
+    )
+    // The melt into the page background is a separate fade
+    // layer (a plain gradient wash), kept apart from the blur
+    // on purpose: fading out and blurring are different jobs.
     val tintBrush = if (isTop) {
-        Brush.verticalGradient(0f to bg.copy(alpha = 0.72f), 1f to bg.copy(alpha = 0f))
+        Brush.verticalGradient(
+            0f to bg.copy(alpha = ProgressiveBlurDefaults.MeltAlpha),
+            1f to bg.copy(alpha = 0f)
+        )
     } else {
-        Brush.verticalGradient(0f to bg.copy(alpha = 0f), 1f to bg.copy(alpha = 0.72f))
+        Brush.verticalGradient(
+            0f to bg.copy(alpha = 0f),
+            1f to bg.copy(alpha = ProgressiveBlurDefaults.MeltAlpha)
+        )
     }
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(height)
-                // Phase 37.1: the mask must wrap the backdrop draw —
-                // graphicsLayer + drawWithContent come FIRST in the
-                // chain so drawBackdrop draws inside the masked layer.
-                // (37.0 had them after, so the blur rendered unmasked
-                // as a solid panel with a hard edge.)
-                .graphicsLayer { alpha = 0.99f }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(brush = maskBrush, blendMode = BlendMode.DstIn)
-                }
-                .then(
-                    if (backdrop != null) {
-                        Modifier.drawBackdrop(
-                            backdrop = backdrop,
-                            shape = { RectangleShape },
-                            effects = {
-                                vibrancy()
-                                blur(blurPx)
-                            },
-                            onDrawSurface = { drawRect(bg.copy(alpha = 0.25f)) },
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
-        )
+        if (backdrop != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(height)
+                    .progressiveTextureBlur(
+                        backdrop = backdrop,
+                        shape = RectangleShape,
+                        blurRadius = ProgressiveBlurDefaults.BlurRadius,
+                        gradient = gradient,
+                        colors = BlurColors(
+                            saturation = ProgressiveBlurDefaults.Saturation
+                        ),
+                    )
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()

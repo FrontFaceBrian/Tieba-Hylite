@@ -269,7 +269,7 @@ fun ThreadStorePage(
         // Phase 79: progressive blur edge under the glass
         // top row.
         ProgressiveBlurEdge(
-            backdrop = storeBackdrop,
+            backdrop = storeMiuixBackdrop,
             isTop = true,
             height = storeTopClearance,
             modifier = Modifier.align(Alignment.TopCenter),

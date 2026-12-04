@@ -805,7 +805,7 @@ private fun UserProfileContentNormal(
         // Phase 79: progressive blur edge under the glass
         // top row.
         ProgressiveBlurEdge(
-            backdrop = profileBackdrop,
+            backdrop = profileMiuixBackdrop,
             isTop = true,
             height = profileTopClearance,
             modifier = Modifier.align(Alignment.TopCenter),

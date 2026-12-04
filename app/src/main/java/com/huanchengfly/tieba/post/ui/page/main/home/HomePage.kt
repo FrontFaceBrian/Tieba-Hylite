@@ -117,6 +117,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
@@ -609,6 +611,12 @@ fun HomePage(
         drawRect(homeBackground)
         drawContent()
     }
+    // Phase 80: Miuix twin recording for the migrated
+    // progressive blur edge.
+    val homeMiuixBackdrop = rememberMiuixLayerBackdrop {
+        drawRect(homeBackground)
+        drawContent()
+    }
 
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -632,6 +640,7 @@ fun HomePage(
                 modifier = Modifier
                     .fillMaxSize()
                     .layerBackdrop(homeBackdrop)
+                    .miuixLayerBackdrop(homeMiuixBackdrop)
             ) {
                 // Phase 10: the in-page search entry is gone — search now
                 // lives in the floating glass button beside the bottom
@@ -830,7 +839,7 @@ fun HomePage(
 
             // Phase 37: progressive blur edge under the floating buttons.
             ProgressiveBlurEdge(
-                backdrop = homeBackdrop,
+                backdrop = homeMiuixBackdrop,
                 isTop = true,
                 height = topClearance + 28.dp,
                 modifier = Modifier.align(Alignment.TopCenter),

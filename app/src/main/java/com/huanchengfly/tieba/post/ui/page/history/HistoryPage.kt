@@ -146,7 +146,7 @@ fun HistoryPage(
             // Phase 79: progressive blur edge under the
             // glass top rows.
             ProgressiveBlurEdge(
-                backdrop = historyBackdrop,
+                backdrop = historyMiuixBackdrop,
                 isTop = true,
                 height = historyTopClearance,
                 modifier = Modifier.align(Alignment.TopCenter),
