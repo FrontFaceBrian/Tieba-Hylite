@@ -900,8 +900,8 @@ fun ForumPage(
                             }
                             val fadeTint = glassTintColor(0.65f)
                             val fadeBlurPx = with(density) { 20.dp.toPx() }
-                            val fadeLensHeightPx = with(density) { 14.dp.toPx() }
-                            val fadeLensAmountPx = with(density) { 18.dp.toPx() }
+                            val fadeLensHeightPx = with(density) { 20.dp.toPx() }
+                            val fadeLensAmountPx = with(density) { 32.dp.toPx() }
                             Box(
                                 modifier = Modifier
                                     .offset {
@@ -939,7 +939,7 @@ fun ForumPage(
                                             vibrancy()
                                             blur(fadeBlurPx)
                                             if (LIQUID_GLASS_ENABLED) {
-                                                lens(fadeLensHeightPx, fadeLensAmountPx)
+                                                lens(fadeLensHeightPx, fadeLensAmountPx, depthEffect = true)
                                             }
                                         },
                                         onDrawSurface = {
@@ -1004,8 +1004,8 @@ fun ForumPage(
                     val forumNavigator = LocalNavigator.current
                     val forumDensity = LocalDensity.current
                     val forumBlurPx = with(forumDensity) { 20.dp.toPx() }
-                    val forumLensHeightPx = with(forumDensity) { 10.dp.toPx() }
-                    val forumLensAmountPx = with(forumDensity) { 14.dp.toPx() }
+                    val forumLensHeightPx = with(forumDensity) { 16.dp.toPx() }
+                    val forumLensAmountPx = with(forumDensity) { 28.dp.toPx() }
                     val forumGlassTint = glassTintColor(0.65f)
                     val collapseProgress = if (headerHeight > 0f) {
                         (-collapseAnimValue / headerHeight)
@@ -1064,7 +1064,7 @@ fun ForumPage(
                                         blur(forumBlurPx)
                                         vibrancy()
                                         if (LIQUID_GLASS_ENABLED) {
-                                            lens(forumLensHeightPx, forumLensAmountPx)
+                                            lens(forumLensHeightPx, forumLensAmountPx, depthEffect = true)
                                         }
                                     },
                                     onDrawSurface = {
@@ -1235,7 +1235,7 @@ fun ForumPage(
                                             blur(20.dp.toPx())
                                             vibrancy()
                                             if (LIQUID_GLASS_ENABLED) {
-                                                lens(10.dp.toPx(), 14.dp.toPx())
+                                                lens(16.dp.toPx(), 28.dp.toPx(), depthEffect = true)
                                             }
                                         },
                                         onDrawSurface = { drawRect(plateTint) },
@@ -1558,8 +1558,8 @@ private fun ForumGlassCircle(
 ) {
     val glassTint = glassTintColor(0.65f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 10.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 14.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
     Box(
         modifier = modifier
             .size(size)
@@ -1574,7 +1574,7 @@ private fun ForumGlassCircle(
                             vibrancy()
                             blur(blurRadiusPx)
                             if (LIQUID_GLASS_ENABLED) {
-                                lens(lensHeightPx, lensAmountPx)
+                                lens(lensHeightPx, lensAmountPx, depthEffect = true)
                             }
                         },
                         onDrawSurface = { drawRect(glassTint) },

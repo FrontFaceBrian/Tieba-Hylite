@@ -168,8 +168,8 @@ private fun FloatingExploreTabs(
     val tint = MiuixTheme.colorScheme.surfaceContainer
     val glassTint = glassTintColor(0.65f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 10.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 14.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
     val fraction = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
         .coerceIn(0f, (pages.size - 1).toFloat())
     val capsuleOffset = with(LocalDensity.current) {
@@ -188,7 +188,7 @@ private fun FloatingExploreTabs(
                             vibrancy()
                             blur(blurRadiusPx)
                             if (LIQUID_GLASS_ENABLED) {
-                                lens(lensHeightPx, lensAmountPx)
+                                lens(lensHeightPx, lensAmountPx, depthEffect = true)
                             }
                         },
                         onDrawSurface = { drawRect(glassTint) },

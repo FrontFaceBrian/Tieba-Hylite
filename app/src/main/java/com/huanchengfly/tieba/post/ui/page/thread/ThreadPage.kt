@@ -1904,8 +1904,8 @@ fun ThreadPage(
                 val threadBlurPx = with(LocalDensity.current) {
                     20.dp.toPx()
                 }
-                val threadLensHeightPx = with(LocalDensity.current) { 10.dp.toPx() }
-                val threadLensAmountPx = with(LocalDensity.current) { 14.dp.toPx() }
+                val threadLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
+                val threadLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -1944,7 +1944,7 @@ fun ThreadPage(
                                             blur(threadBlurPx)
                                             vibrancy()
                                             if (LIQUID_GLASS_ENABLED) {
-                                                lens(threadLensHeightPx, threadLensAmountPx)
+                                                lens(threadLensHeightPx, threadLensAmountPx, depthEffect = true)
                                             }
                                         },
                                         onDrawSurface = {
@@ -2095,8 +2095,8 @@ private fun ThreadGlassButton(
 ) {
     val tint = glassTintColor(0.65f)
     val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 10.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 14.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
     Box(
         modifier = modifier
             .size(40.dp)
@@ -2109,7 +2109,7 @@ private fun ThreadGlassButton(
                     blur(blurPx)
                     vibrancy()
                     if (LIQUID_GLASS_ENABLED) {
-                        lens(lensHeightPx, lensAmountPx)
+                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
                     }
                 },
                 onDrawSurface = { drawRect(tint) },
@@ -2142,8 +2142,8 @@ private fun BottomBar(
     val capsuleColor = ExtendedTheme.colors.threadBottomBar
     val capsuleTint = if (isTranslucentTheme()) glassTintColor(0.7f) else capsuleColor.copy(alpha = 0.7f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 14.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 18.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 32.dp.toPx() }
     Column(
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
@@ -2160,7 +2160,7 @@ private fun BottomBar(
                                 vibrancy()
                                 blur(blurRadiusPx)
                                 if (LIQUID_GLASS_ENABLED) {
-                                    lens(lensHeightPx, lensAmountPx)
+                                    lens(lensHeightPx, lensAmountPx, depthEffect = true)
                                 }
                             },
                             onDrawSurface = { drawRect(capsuleTint) },

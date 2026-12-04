@@ -488,8 +488,8 @@ private fun ProfileGlassButton(
 ) {
     val tint = glassTintColor(0.65f)
     val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 10.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 14.dp.toPx() }
+    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
+    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
     Box(
         modifier = modifier
             .size(40.dp)
@@ -502,7 +502,7 @@ private fun ProfileGlassButton(
                     blur(blurPx)
                     vibrancy()
                     if (LIQUID_GLASS_ENABLED) {
-                        lens(lensHeightPx, lensAmountPx)
+                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
                     }
                 },
                 onDrawSurface = { drawRect(tint) },
@@ -821,8 +821,8 @@ private fun UserProfileContentNormal(
             )
             val capsuleTint = glassTintColor(0.65f)
             val capsuleBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
-            val capsuleLensHeightPx = with(LocalDensity.current) { 10.dp.toPx() }
-            val capsuleLensAmountPx = with(LocalDensity.current) { 14.dp.toPx() }
+            val capsuleLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
+            val capsuleLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
             Row(
                 modifier = Modifier
                     .padding(start = 8.dp)
@@ -840,7 +840,7 @@ private fun UserProfileContentNormal(
                             blur(capsuleBlurPx)
                             vibrancy()
                             if (LIQUID_GLASS_ENABLED) {
-                                lens(capsuleLensHeightPx, capsuleLensAmountPx)
+                                lens(capsuleLensHeightPx, capsuleLensAmountPx, depthEffect = true)
                             }
                         },
                         onDrawSurface = { drawRect(capsuleTint) },
