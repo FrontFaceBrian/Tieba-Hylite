@@ -898,14 +898,8 @@ fun ForumPage(
                                         }
                                     }
                                 }
-                                // Phase 37: progressive blur edge at the
-                                // bottom of the forum thread lists.
-                                ProgressiveBlurEdge(
-                                    backdrop = forumMiuixBackdrop,
-                                    isTop = false,
-                                    height = 96.dp,
-                                    modifier = Modifier.align(Alignment.BottomCenter),
-                                )
+                                // Phase 86: the bottom progressive blur
+                                // edge is removed at the user's request.
                                 }
                             }
                             // Phase 41.5: the morph is gone, per the user's
