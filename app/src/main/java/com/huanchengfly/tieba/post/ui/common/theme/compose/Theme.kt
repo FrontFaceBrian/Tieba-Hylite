@@ -3,29 +3,27 @@ package com.huanchengfly.tieba.post.ui.common.theme.compose
 import android.annotation.SuppressLint
 import android.os.Build
 import androidx.compose.material.Colors
-import androidx.compose.material.ContentAlpha
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.darkColors
 import androidx.compose.material.lightColors
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.isSpecified
-import androidx.compose.ui.platform.LocalContext
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.Colors as MiuixColors
-import top.yukonga.miuix.kmp.theme.darkColorScheme
-import top.yukonga.miuix.kmp.theme.lightColorScheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import com.huanchengfly.tieba.post.App
-import com.huanchengfly.tieba.post.R
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.huanchengfly.tieba.post.rememberPreferenceAsState
 import com.huanchengfly.tieba.post.utils.ThemeUtil
-import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.compose.darken
 
 @Stable
@@ -102,452 +100,144 @@ fun getColorPalette(
 }
 
 @Composable
-private fun getDynamicColor(
-    theme: String,
-    tonalPalette: TonalPalette,
-): ExtendedColors {
-    val isDarkColorPalette = ThemeUtil.isNightMode(theme)
-    return if (isDarkColorPalette) {
-        if (theme == ThemeUtil.THEME_AMOLED_DARK) {
-            getBlackDarkDynamicColor(tonalPalette)
-        } else {
-            getDarkDynamicColor(tonalPalette)
-        }
-    } else {
-        getLightDynamicColor(tonalPalette)
-    }
-}
-
-@Composable
-private fun getDynamicTopBarColor(
-    tonalPalette: TonalPalette,
-    isNightMode: Boolean = false,
-): Color {
-    val topBarUsePrimaryColor =
-        LocalContext.current.appPreferences.toolbarPrimaryColor
-    val primaryColor = tonalPalette.primary40
-    val backgroundColor = tonalPalette.neutralVariant99
-    return if (topBarUsePrimaryColor) {
-        primaryColor
-    } else {
-        backgroundColor
-    }
-}
-
-@Composable
-private fun getDynamicOnTopBarColor(
-    tonalPalette: TonalPalette,
-): Color {
-    val topBarUsePrimaryColor =
-        LocalContext.current.appPreferences.toolbarPrimaryColor
-    val onPrimaryColor = tonalPalette.primary100
-    val onBackgroundColor = tonalPalette.neutralVariant10
-    return if (topBarUsePrimaryColor) {
-        onPrimaryColor
-    } else {
-        onBackgroundColor
-    }
-}
-
-@Composable
-private fun getDynamicOnTopBarSecondaryColor(
-    tonalPalette: TonalPalette,
-    isNightMode: Boolean = false,
-): Color {
-    val topBarUsePrimaryColor =
-        LocalContext.current.appPreferences.toolbarPrimaryColor
-    val primaryColor = tonalPalette.primary80
-    val backgroundColor = tonalPalette.neutralVariant40
-    return if (topBarUsePrimaryColor) {
-        primaryColor
-    } else {
-        backgroundColor
-    }
-}
-
-@Composable
-private fun getDynamicOnTopBarActiveColor(
-    tonalPalette: TonalPalette,
-): Color {
-    val topBarUsePrimaryColor =
-        LocalContext.current.appPreferences.toolbarPrimaryColor
-    val primaryColor = tonalPalette.primary100
-    val backgroundColor = tonalPalette.neutralVariant0
-    return if (topBarUsePrimaryColor) {
-        primaryColor
-    } else {
-        backgroundColor
-    }
-}
-
-@Composable
-private fun getDynamicTopBarSurfaceColor(
-    tonalPalette: TonalPalette,
-): Color {
-    val topBarUsePrimaryColor =
-        LocalContext.current.appPreferences.toolbarPrimaryColor
-    val primaryColor = tonalPalette.primary90
-    val backgroundColor = tonalPalette.neutralVariant95
-    return if (topBarUsePrimaryColor) {
-        primaryColor
-    } else {
-        backgroundColor
-    }
-}
-
-@Composable
-private fun getDynamicOnTopBarSurfaceColor(
-    tonalPalette: TonalPalette,
-): Color {
-    val topBarUsePrimaryColor =
-        LocalContext.current.appPreferences.toolbarPrimaryColor
-    val primaryColor = tonalPalette.primary10
-    val backgroundColor = tonalPalette.neutralVariant30
-    return if (topBarUsePrimaryColor) {
-        primaryColor
-    } else {
-        backgroundColor
-    }
-}
-
-@Composable
-private fun getLightDynamicColor(tonalPalette: TonalPalette): ExtendedColors {
-    return ExtendedColors(
-        theme = "dynamic",
-        isNightMode = false,
-        primary = tonalPalette.primary40,
-        onPrimary = tonalPalette.primary100,
-        accent = tonalPalette.secondary40,
-        onAccent = tonalPalette.secondary100,
-        topBar = getDynamicTopBarColor(tonalPalette),
-        onTopBar = getDynamicOnTopBarColor(tonalPalette),
-        onTopBarSecondary = getDynamicOnTopBarSecondaryColor(tonalPalette),
-        onTopBarActive = getDynamicOnTopBarActiveColor(tonalPalette),
-        topBarSurface = getDynamicTopBarSurfaceColor(tonalPalette),
-        onTopBarSurface = getDynamicOnTopBarSurfaceColor(tonalPalette),
-        bottomBar = tonalPalette.neutralVariant99,
-        bottomBarSurface = tonalPalette.neutralVariant95,
-        onBottomBarSurface = tonalPalette.neutralVariant30,
-        text = tonalPalette.neutralVariant10,
-        textSecondary = tonalPalette.neutralVariant40,
-        textDisabled = tonalPalette.neutralVariant70,
-        background = tonalPalette.neutralVariant95,
-        chip = tonalPalette.neutralVariant90,
-        onChip = tonalPalette.neutralVariant40,
-        unselected = tonalPalette.neutralVariant60,
-        card = tonalPalette.neutralVariant100,
-        floorCard = tonalPalette.neutralVariant100,
-        divider = tonalPalette.neutralVariant90,
-        shadow = tonalPalette.neutralVariant90,
-        indicator = tonalPalette.neutralVariant95,
-        windowBackground = tonalPalette.neutralVariant95,
-        placeholder = tonalPalette.neutralVariant100,
-    )
-}
-
-@Composable
-private fun getDarkDynamicColor(tonalPalette: TonalPalette): ExtendedColors {
-    return ExtendedColors(
-        theme = "dynamic",
-        isNightMode = true,
-        primary = tonalPalette.primary80,
-        onPrimary = tonalPalette.primary10,
-        accent = tonalPalette.secondary80,
-        onAccent = tonalPalette.secondary20,
-        topBar = tonalPalette.neutralVariant10,
-        onTopBar = tonalPalette.neutralVariant90,
-        onTopBarSecondary = tonalPalette.neutralVariant70,
-        onTopBarActive = tonalPalette.neutralVariant100,
-        topBarSurface = tonalPalette.neutralVariant20,
-        onTopBarSurface = tonalPalette.neutralVariant70,
-        bottomBar = tonalPalette.neutralVariant10,
-        bottomBarSurface = tonalPalette.neutralVariant20,
-        onBottomBarSurface = tonalPalette.neutralVariant70,
-        text = tonalPalette.neutralVariant90,
-        textSecondary = tonalPalette.neutralVariant70,
-        textDisabled = tonalPalette.neutralVariant50,
-        background = tonalPalette.neutralVariant10,
-        chip = tonalPalette.neutralVariant20,
-        onChip = tonalPalette.neutralVariant60,
-        unselected = tonalPalette.neutralVariant40,
-        card = tonalPalette.neutralVariant20,
-        floorCard = tonalPalette.neutralVariant20,
-        divider = tonalPalette.neutralVariant20,
-        shadow = tonalPalette.neutralVariant20,
-        indicator = tonalPalette.neutralVariant10,
-        windowBackground = tonalPalette.neutralVariant10,
-        placeholder = tonalPalette.neutralVariant50,
-    )
-}
-
-@Composable
-private fun getBlackDarkDynamicColor(tonalPalette: TonalPalette): ExtendedColors {
-    return ExtendedColors(
-        theme = "dynamic",
-        isNightMode = true,
-        primary = tonalPalette.primary80,
-        onPrimary = tonalPalette.primary10,
-        accent = tonalPalette.secondary80,
-        onAccent = tonalPalette.secondary20,
-        topBar = tonalPalette.neutralVariant0,
-        onTopBar = tonalPalette.neutralVariant90,
-        onTopBarSecondary = tonalPalette.neutralVariant70,
-        onTopBarActive = tonalPalette.neutralVariant100,
-        topBarSurface = tonalPalette.neutralVariant10,
-        onTopBarSurface = tonalPalette.neutralVariant70,
-        bottomBar = tonalPalette.neutralVariant0,
-        bottomBarSurface = tonalPalette.neutralVariant10,
-        onBottomBarSurface = tonalPalette.neutralVariant70,
-        text = tonalPalette.neutralVariant90,
-        textSecondary = tonalPalette.neutralVariant70,
-        textDisabled = tonalPalette.neutralVariant50,
-        background = tonalPalette.neutralVariant0,
-        chip = tonalPalette.neutralVariant10,
-        onChip = tonalPalette.neutralVariant50,
-        unselected = tonalPalette.neutralVariant40,
-        card = tonalPalette.neutralVariant10,
-        floorCard = tonalPalette.neutralVariant10,
-        divider = tonalPalette.neutralVariant10,
-        shadow = tonalPalette.neutralVariant10,
-        indicator = tonalPalette.neutralVariant10,
-        windowBackground = tonalPalette.neutralVariant0,
-        placeholder = tonalPalette.neutralVariant50,
-    )
-}
-
-@Composable
-private fun getThemeColorForTheme(theme: String): ExtendedColors {
-    val context = LocalContext.current
-    val nowTheme = ThemeUtil.getCurrentTheme(theme)
-    val textColor =
-        Color(App.ThemeDelegate.getColorByAttr(context, R.attr.colorText, nowTheme))
-    val bottomBarColor =
-        Color(App.ThemeDelegate.getColorByAttr(context, R.attr.colorNavBar, nowTheme))
-    return ExtendedColors(
-        theme = nowTheme,
-        isNightMode = ThemeUtil.isNightMode(nowTheme),
-        primary = Color(
-            App.ThemeDelegate.getColorByAttr(
-                context,
-                R.attr.colorNewPrimary,
-                nowTheme
-            )
-        ),
-        onPrimary = Color(
-            App.ThemeDelegate.getColorByAttr(
-                context,
-                R.attr.colorOnAccent,
-                nowTheme
-            )
-        ),
-        accent = Color(App.ThemeDelegate.getColorByAttr(context, R.attr.colorAccent, nowTheme)),
-        onAccent = Color(App.ThemeDelegate.getColorByAttr(context, R.attr.colorOnAccent, nowTheme)),
-        topBar = Color(App.ThemeDelegate.getColorByAttr(context, R.attr.colorToolbar, nowTheme)),
-        onTopBar = Color(
-            App.ThemeDelegate.getColorByAttr(
-                context,
-                R.attr.colorToolbarItem,
-                nowTheme
-            )
-        ),
-        onTopBarSecondary = Color(
-            App.ThemeDelegate.getColorByAttr(
-                context,
-                R.attr.colorToolbarItemSecondary,
-                nowTheme
-            )
-        ),
-        onTopBarActive = Color(
-            App.ThemeDelegate.getColorByAttr(
-                context,
-                R.attr.colorToolbarItemActive,
-                nowTheme
-            )
-        ),
-        topBarSurface = Color(
-            App.ThemeDelegate.getColorByAttr(
-                context,
-                R.attr.colorToolbarSurface,
-                nowTheme
-            )
-        ),
-        onTopBarSurface = Color(
-            App.ThemeDelegate.getColorByAttr(
-                context,
-                R.attr.colorOnToolbarSurface,
-                nowTheme
-            )
-        ),
-        bottomBar = bottomBarColor,
-        bottomBarSurface = Color(
-            App.ThemeDelegate.getColorByAttr(
-                context,
-                R.attr.colorNavBarSurface,
-                nowTheme
-            )
-        ),
-        onBottomBarSurface = Color(
-            App.ThemeDelegate.getColorByAttr(
-                context,
-                R.attr.colorOnNavBarSurface,
-                nowTheme
-            )
-        ),
-        text = textColor.copy(alpha = ContentAlpha.high),
-        textSecondary = textColor.copy(alpha = ContentAlpha.medium),
-        textDisabled = Color(
-            App.ThemeDelegate.getColorByAttr(
-                context,
-                R.attr.color_text_disabled,
-                nowTheme
-            )
-        ),
-        background = Color(
-            App.ThemeDelegate.getColorByAttr(
-                context,
-                R.attr.colorBackground,
-                nowTheme
-            )
-        ),
-        chip = Color(App.ThemeDelegate.getColorByAttr(context, R.attr.colorChip, nowTheme)),
-        onChip = Color(App.ThemeDelegate.getColorByAttr(context, R.attr.colorOnChip, nowTheme)),
-        unselected = Color(
-            App.ThemeDelegate.getColorByAttr(
-                context,
-                R.attr.colorUnselected,
-                nowTheme
-            )
-        ),
-        card = Color(App.ThemeDelegate.getColorByAttr(context, R.attr.colorCard, nowTheme)),
-        floorCard = Color(
-            App.ThemeDelegate.getColorByAttr(
-                context,
-                R.attr.colorFloorCard,
-                nowTheme
-            )
-        ),
-        divider = Color(App.ThemeDelegate.getColorByAttr(context, R.attr.colorDivider, nowTheme)),
-        shadow = Color(App.ThemeDelegate.getColorByAttr(context, R.attr.shadow_color, nowTheme)),
-        indicator = Color(
-            App.ThemeDelegate.getColorByAttr(
-                context,
-                R.attr.colorIndicator,
-                nowTheme
-            )
-        ),
-        windowBackground = Color(
-            App.ThemeDelegate.getColorByAttr(
-                context,
-                R.attr.colorWindowBackground,
-                nowTheme
-            )
-        ),
-        placeholder = Color(
-            App.ThemeDelegate.getColorByAttr(
-                context,
-                R.attr.colorPlaceholder,
-                nowTheme
-            )
-        ),
-    )
-}
-
-@Composable
 fun TiebaLiteTheme(
     content: @Composable () -> Unit
 ) {
-    val context = LocalContext.current
-    val theme by remember { ThemeUtil.themeState }
+    val selection by remember { ThemeUtil.themeSelectionState }
     val isDynamicTheme by rememberPreferenceAsState(
         key = booleanPreferencesKey("useDynamicColorTheme"),
         defaultValue = false
     )
-    val isDarkColorPalette by remember {
-        derivedStateOf {
-            ThemeUtil.isNightMode(theme)
-                    || (ThemeUtil.isTranslucentTheme(theme) && theme.contains("light"))
-        }
+    val customColorHex by rememberPreferenceAsState(
+        key = stringPreferencesKey(ThemeUtil.KEY_CUSTOM_PRIMARY_COLOR),
+        defaultValue = ""
+    )
+    val systemDark = isSystemInDarkTheme()
+    val dark = when (selection.appearance) {
+        ThemeUtil.APPEARANCE_LIGHT -> false
+        ThemeUtil.APPEARANCE_DARK -> true
+        else -> systemDark
+    }
+    val themeName = if (dark) selection.darkTheme else selection.lightTheme
+
+    // Keep the legacy mirror (themeState + stored theme key) in
+    // sync when the system appearance flips under
+    // APPEARANCE_SYSTEM, so the XML layer follows too.
+    LaunchedEffect(themeName) {
+        ThemeUtil.syncEffectiveTheme()
     }
 
     val useDynamicTheme = isDynamicTheme && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-    val extendedColors = if (!useDynamicTheme || ThemeUtil.isTranslucentTheme(theme)) {
-        getThemeColorForTheme(theme)
-    } else {
-        getDynamicColor(theme, dynamicTonalPalette(context))
+    val seed: Color? = when {
+        useDynamicTheme -> null
+        themeName == ThemeUtil.THEME_CUSTOM -> parseCustomSeed(customColorHex)
+        else -> themeSeedColor(themeName)
+    }
+    val paletteStyle = when (themeName) {
+        ThemeUtil.THEME_GREY_DARK, ThemeUtil.THEME_AMOLED_DARK -> ThemePaletteStyle.Neutral
+        else -> ThemePaletteStyle.TonalSpot
+    }
+    val controller = remember(dark, seed, paletteStyle) {
+        ThemeController(
+            colorSchemeMode = if (dark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight,
+            keyColor = seed,
+            paletteStyle = paletteStyle,
+        )
+    }
+    var miuixColors = controller.currentColors()
+    when (themeName) {
+        ThemeUtil.THEME_GREY_DARK -> {
+            // A neutral scheme generates a muted primary; the
+            // original grey_dark keeps the Tieba blue primary over
+            // neutral surfaces.
+            miuixColors = miuixColors.copy(primary = TiebaSeed)
+        }
+        ThemeUtil.THEME_AMOLED_DARK -> {
+            miuixColors = miuixColors.copy(
+                primary = TiebaSeed,
+                background = Color.Black,
+                surface = Color.Black,
+                surfaceContainer = Color(0xFF101010),
+                surfaceContainerHigh = Color(0xFF1A1A1A),
+                surfaceContainerHighest = Color(0xFF242424),
+            )
+        }
     }
 
-    val colors = getColorPalette(isDarkColorPalette, extendedColors)
+    val extendedColors = remember(miuixColors, themeName, dark) {
+        extendedColorsFromMiuix(miuixColors, themeName, dark)
+    }
+    val colors = getColorPalette(dark, extendedColors)
 
     CompositionLocalProvider(LocalExtendedColors provides extendedColors) {
         MaterialTheme(
             colors = colors,
             typography = Typography,
             shapes = Shapes,
-            content = content
+            content = {
+                MiuixTheme(colors = miuixColors, content = content)
+            }
         )
     }
 }
 
-/**
- * Builds the Miuix [Colors] for the HyperOS 4 style shell from the current
- * [ExtendedColors], so Miuix components follow the app's existing themes
- * (including night and translucent themes) instead of a fixed palette.
- *
- * Mapping notes:
- * - [ExtendedColors.accent] is the theme accent (it is also what the M2
- *   palette uses as `primary`), so it maps to Miuix `primary`.
- * - Roles with no ExtendedColors counterpart (error, primaryVariant,
- *   disabled* variants, slider roles, ...) keep the Miuix default values
- *   from [lightColorScheme] / [darkColorScheme].
- * - Any ExtendedColors value left [Color.Unspecified] falls back to the
- *   corresponding Miuix default.
- */
-fun miuixColorsFromExtended(extendedColors: ExtendedColors): MiuixColors {
-    val defaults = if (extendedColors.isNightMode) darkColorScheme() else lightColorScheme()
-    fun Color.orDefault(default: Color): Color = if (isSpecified) this else default
-    return if (extendedColors.isNightMode) {
-        darkColorScheme(
-            primary = extendedColors.accent.orDefault(defaults.primary),
-            onPrimary = extendedColors.onAccent.orDefault(defaults.onPrimary),
-            background = extendedColors.background.orDefault(defaults.background),
-            onBackground = extendedColors.text.orDefault(defaults.onBackground),
-            onBackgroundVariant = extendedColors.textSecondary.orDefault(defaults.onBackgroundVariant),
-            surface = extendedColors.background.orDefault(defaults.surface),
-            onSurface = extendedColors.text.orDefault(defaults.onSurface),
-            onSurfaceVariantSummary = extendedColors.textSecondary.orDefault(defaults.onSurfaceVariantSummary),
-            disabledOnSurface = extendedColors.textDisabled.orDefault(defaults.disabledOnSurface),
-            surfaceContainer = extendedColors.card.orDefault(defaults.surfaceContainer),
-            onSurfaceContainer = extendedColors.text.orDefault(defaults.onSurfaceContainer),
-            secondaryContainer = extendedColors.chip.orDefault(defaults.secondaryContainer),
-            onSecondaryContainer = extendedColors.onChip.orDefault(defaults.onSecondaryContainer),
-            tertiaryContainer = extendedColors.chip.orDefault(defaults.tertiaryContainer),
-            onTertiaryContainer = extendedColors.onChip.orDefault(defaults.onTertiaryContainer),
-            outline = extendedColors.divider.orDefault(defaults.outline),
-            dividerLine = extendedColors.divider.orDefault(defaults.dividerLine),
-        )
-    } else {
-        lightColorScheme(
-            primary = extendedColors.accent.orDefault(defaults.primary),
-            onPrimary = extendedColors.onAccent.orDefault(defaults.onPrimary),
-            background = extendedColors.background.orDefault(defaults.background),
-            onBackground = extendedColors.text.orDefault(defaults.onBackground),
-            onBackgroundVariant = extendedColors.textSecondary.orDefault(defaults.onBackgroundVariant),
-            surface = extendedColors.background.orDefault(defaults.surface),
-            onSurface = extendedColors.text.orDefault(defaults.onSurface),
-            onSurfaceVariantSummary = extendedColors.textSecondary.orDefault(defaults.onSurfaceVariantSummary),
-            disabledOnSurface = extendedColors.textDisabled.orDefault(defaults.disabledOnSurface),
-            surfaceContainer = extendedColors.card.orDefault(defaults.surfaceContainer),
-            onSurfaceContainer = extendedColors.text.orDefault(defaults.onSurfaceContainer),
-            secondaryContainer = extendedColors.chip.orDefault(defaults.secondaryContainer),
-            onSecondaryContainer = extendedColors.onChip.orDefault(defaults.onSecondaryContainer),
-            tertiaryContainer = extendedColors.chip.orDefault(defaults.tertiaryContainer),
-            onTertiaryContainer = extendedColors.onChip.orDefault(defaults.onTertiaryContainer),
-            outline = extendedColors.divider.orDefault(defaults.outline),
-            dividerLine = extendedColors.divider.orDefault(defaults.dividerLine),
-        )
-    }
+// Phase 90: the Miuix theme engine. Every app theme is a seed
+// color fed to Miuix's ThemeController in a Monet mode, which
+// generates the whole palette; the dynamic theme is the same
+// pipeline with no seed (platform dynamic colors), and the
+// custom color theme is the user's own seed. ExtendedColors are
+// derived FROM the generated Miuix colors, so the Compose UI has
+// exactly one color source (the old per-attribute XML resolution
+// in getThemeColorForTheme is retired).
+private val TiebaSeed = Color(0xFF4477E0)
+
+private fun themeSeedColor(themeName: String): Color = when (themeName) {
+    ThemeUtil.THEME_PINK -> Color(0xFFFF9A9E)
+    ThemeUtil.THEME_RED -> Color(0xFFC51100)
+    ThemeUtil.THEME_PURPLE -> Color(0xFF512DA8)
+    ThemeUtil.THEME_BLACK -> Color(0xFF000000)
+    else -> TiebaSeed
 }
+
+private fun parseCustomSeed(hex: String): Color =
+    runCatching { Color(android.graphics.Color.parseColor(hex)) }
+        .getOrDefault(TiebaSeed)
+
+fun extendedColorsFromMiuix(
+    colors: MiuixColors,
+    themeName: String,
+    isNight: Boolean,
+): ExtendedColors = ExtendedColors(
+    theme = themeName,
+    isNightMode = isNight,
+    primary = colors.primary,
+    onPrimary = colors.onPrimary,
+    accent = colors.primary,
+    onAccent = colors.onPrimary,
+    topBar = colors.background,
+    onTopBar = colors.onBackground,
+    onTopBarSecondary = colors.onSurfaceVariantSummary,
+    onTopBarActive = colors.primary,
+    topBarSurface = colors.surfaceContainer,
+    onTopBarSurface = colors.onSurfaceContainer,
+    bottomBar = colors.background,
+    bottomBarSurface = colors.surfaceContainer,
+    onBottomBarSurface = colors.onSurfaceContainer,
+    text = colors.onSurface,
+    textSecondary = colors.onSurfaceVariantSummary,
+    textDisabled = colors.disabledOnSurface,
+    background = colors.background,
+    chip = colors.secondaryContainer,
+    onChip = colors.onSecondaryContainer,
+    unselected = colors.onSurfaceVariantSummary,
+    card = colors.surfaceContainer,
+    floorCard = colors.surfaceContainer,
+    divider = colors.dividerLine,
+    shadow = if (isNight) Color.Black.copy(alpha = 0.4f) else Color.Black.copy(alpha = 0.15f),
+    indicator = colors.surfaceContainerHigh,
+    windowBackground = colors.background,
+    placeholder = colors.surfaceVariant,
+)
 
 object ExtendedTheme {
     val colors: ExtendedColors

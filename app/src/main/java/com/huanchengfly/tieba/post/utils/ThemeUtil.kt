@@ -16,6 +16,9 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.Preferences
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.github.panpf.sketch.fetch.newFileUri
@@ -38,21 +41,155 @@ import com.huanchengfly.tieba.post.putBoolean
 import com.huanchengfly.tieba.post.putString
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
 import com.huanchengfly.tieba.post.ui.widgets.theme.TintSwipeRefreshLayout
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.Locale
 
 object ThemeUtil {
+    // Phase 90: the theme selection lives in the Miuix theme
+    // engine state below; themeState is only the *effective* theme
+    // name, kept for the legacy XML layer (activity setTheme, attr
+    // color resolution, status-bar logic). It is written together
+    // with the selection in one atomic DataStore edit, through a
+    // mutex-ordered scope -- the old fire-and-forget putString
+    // writes could land out of order or get lost, which is how the
+    // stored theme could silently diverge from the shown one.
     val themeState: MutableState<String> by lazy(mode = LazyThreadSafetyMode.SYNCHRONIZED) {
         mutableStateOf(
-            if (App.isInitialized) {
-                val stored = dataStore.getString(KEY_THEME, THEME_DEFAULT)
-                // Phase 88: the translucent themes are removed --
-                // anyone still on one migrates to the default.
-                if (isTranslucentTheme(stored)) THEME_DEFAULT else stored
-            } else {
-                THEME_DEFAULT
-            }
+            if (App.isInitialized) effectiveThemeName(themeSelectionState.value)
+            else THEME_DEFAULT
         )
+    }
+
+    /** How the light/dark choice is resolved. */
+    const val APPEARANCE_SYSTEM = 0
+    const val APPEARANCE_LIGHT = 1
+    const val APPEARANCE_DARK = 2
+
+    const val KEY_THEME_ENGINE = "theme_engine_v2"
+    const val KEY_CUSTOM_PRIMARY_COLOR = "custom_primary_color"
+
+    data class ThemeSelection(
+        val appearance: Int,
+        val lightTheme: String,
+        val darkTheme: String,
+    )
+
+    private val themeWriteMutex = Mutex()
+    private val themeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    val themeSelectionState: MutableState<ThemeSelection> by lazy(
+        mode = LazyThreadSafetyMode.SYNCHRONIZED
+    ) {
+        mutableStateOf(loadInitialSelection())
+    }
+
+    private fun sanitizeLightTheme(name: String?): String? {
+        val n = name?.lowercase(Locale.getDefault()) ?: return null
+        if (isTranslucentTheme(n) || isNightMode(n)) return null
+        return when (n) {
+            THEME_DEFAULT, THEME_BLUE, THEME_BLACK, THEME_PINK,
+            THEME_RED, THEME_PURPLE, THEME_CUSTOM -> n
+            else -> null
+        }
+    }
+
+    private fun sanitizeDarkTheme(name: String?): String? {
+        return when (name?.lowercase(Locale.getDefault())) {
+            THEME_BLUE_DARK, THEME_GREY_DARK, THEME_AMOLED_DARK ->
+                name.lowercase(Locale.getDefault())
+            else -> null
+        }
+    }
+
+    private fun loadInitialSelection(): ThemeSelection {
+        if (!App.isInitialized) {
+            return ThemeSelection(APPEARANCE_LIGHT, THEME_DEFAULT, THEME_GREY_DARK)
+        }
+        val stored = dataStore.getString(KEY_THEME_ENGINE, "")
+        val parts = stored?.split("|") ?: emptyList()
+        if (parts.size == 3) {
+            val appearance = parts[0].toIntOrNull()
+            val light = sanitizeLightTheme(parts[1])
+            val dark = sanitizeDarkTheme(parts[2])
+            if (appearance != null && appearance in 0..2 && light != null && dark != null) {
+                return ThemeSelection(appearance, light, dark)
+            }
+        }
+        // First run of the engine: migrate the legacy keys. The
+        // translucent names sanitize to null and fall back to the
+        // defaults, which also covers the phase 88 migration.
+        val legacy = dataStore.getString(KEY_THEME, THEME_DEFAULT)
+        val light = sanitizeLightTheme(dataStore.getString(KEY_OLD_THEME, THEME_DEFAULT))
+            ?: sanitizeLightTheme(legacy)
+            ?: THEME_DEFAULT
+        val dark = sanitizeDarkTheme(dataStore.getString(KEY_DARK_THEME, THEME_GREY_DARK))
+            ?: sanitizeDarkTheme(legacy)
+            ?: THEME_GREY_DARK
+        val appearance = when {
+            INSTANCE.appPreferences.followSystemNight -> APPEARANCE_SYSTEM
+            isNightMode(legacy) -> APPEARANCE_DARK
+            else -> APPEARANCE_LIGHT
+        }
+        return ThemeSelection(appearance, light, dark)
+    }
+
+    fun effectiveThemeName(selection: ThemeSelection): String {
+        val dark = selection.appearance == APPEARANCE_DARK ||
+            (selection.appearance == APPEARANCE_SYSTEM && App.isInitialized && App.isSystemNight)
+        return if (dark) selection.darkTheme else selection.lightTheme
+    }
+
+    private fun encodeSelection(selection: ThemeSelection): String =
+        "${selection.appearance}|${selection.lightTheme}|${selection.darkTheme}"
+
+    /**
+     * Single funnel for every theme change: updates both states
+     * synchronously, then persists the selection and the effective
+     * legacy theme name in ONE edit, serialized by a mutex.
+     */
+    private fun persistSelection(
+        selection: ThemeSelection,
+        extra: (androidx.datastore.preferences.core.MutablePreferences) -> Unit = {},
+    ) {
+        themeSelectionState.value = selection
+        val effective = effectiveThemeName(selection)
+        themeState.value = effective
+        themeScope.launch {
+            themeWriteMutex.withLock {
+                dataStore.edit {
+                    it[stringPreferencesKey(KEY_THEME_ENGINE)] = encodeSelection(selection)
+                    it[stringPreferencesKey(KEY_THEME)] = effective
+                    extra(it)
+                }
+            }
+        }
+    }
+
+    /**
+     * Called from the Compose theme when the effective theme name
+     * changes under APPEARANCE_SYSTEM (system dark flip): mirrors
+     * the new effective name into the legacy key + state so the
+     * XML layer follows too.
+     */
+    fun syncEffectiveTheme() {
+        if (!App.isInitialized) return
+        val selection = themeSelectionState.value
+        if (selection.appearance != APPEARANCE_SYSTEM) return
+        val effective = effectiveThemeName(selection)
+        if (themeState.value == effective) return
+        themeState.value = effective
+        themeScope.launch {
+            themeWriteMutex.withLock {
+                dataStore.edit {
+                    it[stringPreferencesKey(KEY_THEME)] = effective
+                }
+            }
+        }
     }
 
     const val TAG = "ThemeUtil"
@@ -112,26 +249,56 @@ object ThemeUtil {
         ThemeUtils.refreshUI(activity)
     }
 
-    private fun getOldTheme(): String {
-        val oldTheme =
-            dataStore.getString(KEY_OLD_THEME, THEME_DEFAULT).takeUnless { isNightMode(it) }
-
-        return oldTheme ?: THEME_DEFAULT
+    fun switchTheme(newTheme: String, recordOldTheme: Boolean = true) {
+        // Phase 90: recordOldTheme is kept only for signature
+        // compatibility -- the KEY_OLD_THEME restore slot is
+        // retired. The picked theme becomes the light or dark
+        // selection of the engine; a fixed appearance flips to
+        // match, APPEARANCE_SYSTEM is left alone. A translucent
+        // target still degrades to the default theme (phase 88).
+        val target = if (isTranslucentTheme(newTheme)) THEME_DEFAULT else newTheme
+        val selection = themeSelectionState.value
+        val next = if (isNightMode(target)) {
+            selection.copy(
+                darkTheme = sanitizeDarkTheme(target) ?: selection.darkTheme,
+                appearance = if (selection.appearance == APPEARANCE_LIGHT) {
+                    APPEARANCE_DARK
+                } else {
+                    selection.appearance
+                },
+            )
+        } else {
+            selection.copy(
+                lightTheme = sanitizeLightTheme(target) ?: THEME_DEFAULT,
+                appearance = if (selection.appearance == APPEARANCE_DARK) {
+                    APPEARANCE_LIGHT
+                } else {
+                    selection.appearance
+                },
+            )
+        }
+        persistSelection(next)
     }
 
-    fun switchTheme(newTheme: String, recordOldTheme: Boolean = true) {
-        if (recordOldTheme) {
-            val oldTheme = getRawTheme()
-            if (!isNightMode(oldTheme)) {
-                dataStore.putString(KEY_OLD_THEME, oldTheme)
-            }
+    /**
+     * Phase 90: picking a custom color is one atomic engine write
+     * (color + selection + legacy mirror), so the stored color can
+     * never diverge from the active theme.
+     */
+    fun switchToCustomTheme(customColorHex: String) {
+        val selection = themeSelectionState.value
+        val next = selection.copy(
+            lightTheme = THEME_CUSTOM,
+            appearance = if (selection.appearance == APPEARANCE_DARK) {
+                APPEARANCE_LIGHT
+            } else {
+                selection.appearance
+            },
+        )
+        persistSelection(next) {
+            it[stringPreferencesKey(KEY_CUSTOM_PRIMARY_COLOR)] = customColorHex
+            it[booleanPreferencesKey(KEY_USE_DYNAMIC_THEME)] = false
         }
-        // Phase 88: never let a translucent theme become
-        // active again (a stored dark-theme preference can
-        // still name one).
-        val target = if (isTranslucentTheme(newTheme)) THEME_DEFAULT else newTheme
-        dataStore.putString(KEY_THEME, target)
-        themeState.value = target
     }
 
     fun switchDynamicTheme() {
@@ -148,15 +315,28 @@ object ThemeUtil {
     }
 
     fun switchNightMode() {
-        if (isNightMode()) {
-            switchTheme(getOldTheme(), recordOldTheme = false)
+        // Phase 90: the manual night toggle flips the fixed
+        // appearance; the light/dark selections stay untouched.
+        val selection = themeSelectionState.value
+        val next = if (isNightMode()) {
+            selection.copy(appearance = APPEARANCE_LIGHT)
         } else {
-            switchTheme(dataStore.getString(KEY_DARK_THEME, THEME_AMOLED_DARK))
+            selection.copy(appearance = APPEARANCE_DARK)
         }
+        persistSelection(next)
     }
 
     fun switchToNightMode(context: Activity, recreate: Boolean) {
-        switchTheme(dataStore.getString(KEY_DARK_THEME, THEME_AMOLED_DARK))
+        // Phase 90: under APPEARANCE_SYSTEM the engine already
+        // follows the system; this only re-syncs the legacy mirror.
+        // A fixed appearance flips to dark.
+        val selection = themeSelectionState.value
+        val next = if (selection.appearance == APPEARANCE_SYSTEM) {
+            selection
+        } else {
+            selection.copy(appearance = APPEARANCE_DARK)
+        }
+        persistSelection(next)
         if (recreate) {
             refreshUI(context)
         }
@@ -164,7 +344,16 @@ object ThemeUtil {
 
     @JvmOverloads
     fun switchFromNightMode(context: Activity, recreate: Boolean = true) {
-        switchTheme(getOldTheme(), recordOldTheme = false)
+        // Phase 90: restores the *light selection* -- the old
+        // KEY_OLD_THEME slot that could resurrect a stale theme
+        // (e.g. a long-forgotten custom color) is gone.
+        val selection = themeSelectionState.value
+        val next = if (selection.appearance == APPEARANCE_SYSTEM) {
+            selection
+        } else {
+            selection.copy(appearance = APPEARANCE_LIGHT)
+        }
+        persistSelection(next)
         if (recreate) {
             refreshUI(context)
         }

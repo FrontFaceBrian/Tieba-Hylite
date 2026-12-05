@@ -23,9 +23,7 @@ import com.stoyanvuchev.systemuibarstweaker.SystemBarStyle
 import com.stoyanvuchev.systemuibarstweaker.SystemUIBarsTweaker
 import com.stoyanvuchev.systemuibarstweaker.rememberSystemUIBarsTweaker
 import com.huanchengfly.tieba.post.activities.BaseActivity
-import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.miuixColorsFromExtended
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTeakMorphMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuOverlay
@@ -112,13 +110,13 @@ abstract class BaseComposeActivity : BaseActivity<Nothing>() {
                                 if (morphController != null) {
                                     // Phase 64: the overlay lives at the
                                     // activity root, outside every page's
-                                    // MiuixTheme (MainActivityV2 only wraps
-                                    // its own content), so the popup used
-                                    // to fall back to Miuix's default
-                                    // LIGHT scheme in dark mode. Give the
-                                    // overlay the app's own Miuix colors.
+                                    // own wrappers, so give it the app's
+                                    // Miuix colors explicitly. Phase 90:
+                                    // TiebaLiteTheme provides the engine
+                                    // MiuixTheme at the root; re-provide
+                                    // the ambient scheme here.
                                     MiuixTheme(
-                                        colors = miuixColorsFromExtended(ExtendedTheme.colors)
+                                        colors = MiuixTheme.colorScheme
                                     ) {
                                         TeakMorphMenuOverlay(
                                             controller = morphController,

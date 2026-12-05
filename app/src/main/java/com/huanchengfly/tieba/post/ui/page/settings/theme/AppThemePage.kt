@@ -161,12 +161,14 @@ fun AppThemePage(
                 text = stringResource(id = R.string.button_finish),
                 onClick = {
                     customStatusBarFontDark = customStatusBarFontDark || !customToolbarPrimaryColor
-                    context.appPreferences.customPrimaryColor =
-                        CustomThemeDialog.toString(customPrimaryColor.toArgb())
                     context.appPreferences.toolbarPrimaryColor = customToolbarPrimaryColor
                     context.appPreferences.customStatusBarFontDark = customStatusBarFontDark
-                    ThemeUtil.setUseDynamicTheme(false)
-                    ThemeUtil.switchTheme(ThemeUtil.THEME_CUSTOM)
+                    // Phase 90: the custom color, the dynamic-theme
+                    // opt-out and the theme switch are one atomic
+                    // engine write now.
+                    ThemeUtil.switchToCustomTheme(
+                        CustomThemeDialog.toString(customPrimaryColor.toArgb())
+                    )
                 }
             )
             DialogNegativeButton(
