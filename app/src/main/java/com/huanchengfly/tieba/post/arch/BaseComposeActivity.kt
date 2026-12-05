@@ -26,7 +26,6 @@ import com.huanchengfly.tieba.post.activities.BaseActivity
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.miuixColorsFromExtended
-import com.huanchengfly.tieba.post.ui.common.TranslucentWallpaperLayer
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTeakMorphMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuOverlay
@@ -108,10 +107,6 @@ abstract class BaseComposeActivity : BaseActivity<Nothing>() {
                         // every page's backdrop recording layers.
                         TeakMorphMenuProvider {
                             Box(modifier = Modifier.fillMaxSize()) {
-                                // Phase 87: the translucent theme's
-                                // wallpaper layer lives here, under
-                                // every Compose screen.
-                                TranslucentWallpaperLayer()
                                 Content()
                                 val morphController = LocalTeakMorphMenu.current
                                 if (morphController != null) {

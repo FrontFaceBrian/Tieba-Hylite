@@ -44,8 +44,14 @@ import java.util.Locale
 object ThemeUtil {
     val themeState: MutableState<String> by lazy(mode = LazyThreadSafetyMode.SYNCHRONIZED) {
         mutableStateOf(
-            if (App.isInitialized) dataStore.getString(KEY_THEME, THEME_DEFAULT)
-            else THEME_DEFAULT
+            if (App.isInitialized) {
+                val stored = dataStore.getString(KEY_THEME, THEME_DEFAULT)
+                // Phase 88: the translucent themes are removed --
+                // anyone still on one migrates to the default.
+                if (isTranslucentTheme(stored)) THEME_DEFAULT else stored
+            } else {
+                THEME_DEFAULT
+            }
         )
     }
 
@@ -120,8 +126,12 @@ object ThemeUtil {
                 dataStore.putString(KEY_OLD_THEME, oldTheme)
             }
         }
-        dataStore.putString(KEY_THEME, newTheme)
-        themeState.value = newTheme
+        // Phase 88: never let a translucent theme become
+        // active again (a stored dark-theme preference can
+        // still name one).
+        val target = if (isTranslucentTheme(newTheme)) THEME_DEFAULT else newTheme
+        dataStore.putString(KEY_THEME, target)
+        themeState.value = target
     }
 
     fun switchDynamicTheme() {
@@ -353,14 +363,7 @@ object ThemeUtil {
         }
         val backgroundFilePath = dataStore.getString(KEY_TRANSLUCENT_THEME_BACKGROUND_PATH)
         if (backgroundFilePath == null) {
-            view.setBackgroundColor(
-                // Phase 87: theme fallback color, not black.
-                if (getCurrentTheme() == THEME_TRANSLUCENT_DARK) {
-                    Color.rgb(32, 32, 32)
-                } else {
-                    Color.WHITE
-                }
-            )
+            view.setBackgroundColor(Color.BLACK)
             return
         }
         if (useCache && translucentBackground != null &&
@@ -379,14 +382,7 @@ object ThemeUtil {
                 }
                 view.background = result.drawable
             } else {
-                view.setBackgroundColor(
-                // Phase 87: theme fallback color, not black.
-                if (getCurrentTheme() == THEME_TRANSLUCENT_DARK) {
-                    Color.rgb(32, 32, 32)
-                } else {
-                    Color.WHITE
-                }
-            )
+                view.setBackgroundColor(Color.BLACK)
             }
         }
     }

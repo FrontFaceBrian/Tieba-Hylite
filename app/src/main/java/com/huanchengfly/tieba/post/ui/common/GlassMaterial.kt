@@ -1,9 +1,6 @@
 package com.huanchengfly.tieba.post.ui.common
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -301,39 +298,6 @@ fun DrawScope.drawBackdropBase(baseColor: Color, wallpaper: WallpaperBackdropSou
         ),
         dstSize = IntSize(dstW, dstH)
     )
-}
-
-/**
- * Phase 87: the translucent theme's wallpaper layer, painted
- * centrally by BaseComposeActivity under every Compose
- * screen: an opaque fallback color first, then the wallpaper
- * from the shared backdrop source. Non-translucent themes
- * paint nothing. Together with BaseActivity's opaque window
- * background this removes the see-through window the
- * long-standing black-background bug fed on.
- */
-@Composable
-fun TranslucentWallpaperLayer() {
-    if (!isTranslucentTheme()) return
-    val wallpaper = rememberWallpaperBackdropSource()
-    val fallback = if (ExtendedTheme.colors.text.luminance() > 0.5f) {
-        Color(0xFF202020)
-    } else {
-        Color.White
-    }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(fallback)
-    )
-    wallpaper.bitmap?.let { bmp ->
-        Image(
-            bitmap = bmp,
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
-    }
 }
 
 @Composable

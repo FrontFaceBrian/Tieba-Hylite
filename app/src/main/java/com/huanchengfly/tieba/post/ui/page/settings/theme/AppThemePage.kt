@@ -95,7 +95,6 @@ import com.godaddy.android.colorpicker.harmony.ColorHarmonyMode
 import com.godaddy.android.colorpicker.harmony.HarmonyColorPicker
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.activities.TranslucentThemeActivity
 import com.huanchengfly.tieba.post.components.dialogs.CustomThemeDialog
 import com.huanchengfly.tieba.post.goToActivity
 import com.huanchengfly.tieba.post.rememberPreferenceAsMutableState
@@ -446,14 +445,8 @@ fun AppThemePage(
                                     )
                                 }
                             }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .clip(g2Rounded(20.dp))
-                                    .clickable {
-                                        context.goToActivity<TranslucentThemeActivity>()
-                                    },
+                            // Phase 88: the translucent theme entry is gone --
+                            // the translucent themes are deleted.
                                 contentAlignment = Alignment.Center
                             ) {
                                 val previewImageUri =

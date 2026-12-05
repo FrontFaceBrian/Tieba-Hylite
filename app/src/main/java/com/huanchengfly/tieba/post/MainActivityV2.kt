@@ -62,6 +62,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.plusAssign
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
+import com.github.panpf.sketch.compose.AsyncImage
+import com.github.panpf.sketch.fetch.newFileUri
 import androidx.compose.material.navigation.BottomSheetNavigator
 import androidx.compose.material.navigation.ModalBottomSheetLayout
 import androidx.compose.material.navigation.bottomSheet
@@ -503,6 +505,7 @@ class MainActivityV2 : BaseComposeActivity() {
         // UI subtree is wrapped; the M2 dialogs above stay outside on purpose.
         MiuixTheme(colors = miuixColorsFromExtended(ExtendedTheme.colors)) {
         TiebaLiteLocalProvider {
+            TranslucentThemeBackground {
                 val navController = rememberNavController()
                 val engine = TiebaNavHostDefaults.rememberNavHostEngine()
                 val navigator = TiebaNavHostDefaults.rememberBottomSheetNavigator()
@@ -531,7 +534,34 @@ class MainActivityV2 : BaseComposeActivity() {
                 SideEffect {
                     myNavController = navController
                 }
+            }
         }
+        }
+    }
+
+    @Composable
+    private fun TranslucentThemeBackground(
+        modifier: Modifier = Modifier,
+        content: @Composable () -> Unit,
+    ) {
+        Surface(
+            color = ExtendedTheme.colors.background,
+            modifier = modifier
+        ) {
+            if (ThemeUtil.isTranslucentTheme(ExtendedTheme.colors.theme)) {
+                val backgroundPath by rememberPreferenceAsMutableState(
+                    key = stringPreferencesKey("translucent_theme_background_path"),
+                    defaultValue = ""
+                )
+                val backgroundUri by remember { derivedStateOf { newFileUri(backgroundPath) } }
+                AsyncImage(
+                    imageUri = backgroundUri,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            }
+            content()
         }
     }
 
