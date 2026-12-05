@@ -31,11 +31,10 @@ fun ListMenuItem(
     text: String,
     modifier: Modifier = Modifier,
     iconColor: Color = ExtendedTheme.colors.primary,
-    // Phase 33: HyperOS settings-row look. Phase 91: the colored
-    // squircle tile is gone per the user's request -- iconBackground
-    // now just tints the bare icon in that brand color.
-    // showChevron adds the right-hand navigation arrow.
-    iconBackground: Color? = null,
+    // Phase 33: HyperOS settings-row look; showChevron adds the
+    // right-hand navigation arrow. Phase 91 removed the colored
+    // icon tile; phase 92 tints the bare icon with the theme
+    // color (iconColor) so it follows theme changes.
     showChevron: Boolean = false,
     onClick: (() -> Unit)? = null,
     customContent: @Composable (RowScope.() -> Unit)? = null,
@@ -54,7 +53,7 @@ fun ListMenuItem(
         Icon(
             imageVector = icon,
             contentDescription = text,
-            tint = iconBackground ?: iconColor,
+            tint = iconColor,
             modifier = Modifier.size(24.dp),
         )
         Spacer(modifier = Modifier.width(14.dp))

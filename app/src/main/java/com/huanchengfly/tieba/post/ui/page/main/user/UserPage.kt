@@ -353,7 +353,6 @@ fun UserPage(
                     ListMenuItem(
                     modifier = Modifier.fillMaxWidth(),
                         icon = ImageVector.vectorResource(id = R.drawable.ic_favorite),
-                        iconBackground = Color(0xFFF2506E),
                         showChevron = true,
                         text = stringResource(id = R.string.title_my_collect),
                         onClick = {
@@ -364,7 +363,6 @@ fun UserPage(
                 ListMenuItem(
                     modifier = Modifier.fillMaxWidth(),
                     icon = ImageVector.vectorResource(id = R.drawable.ic_outline_watch_later_24),
-                    iconBackground = Color(0xFF5B8DEF),
                     showChevron = true,
                     text = stringResource(id = R.string.title_history),
                     onClick = {
@@ -374,7 +372,6 @@ fun UserPage(
                 ListMenuItem(
                     modifier = Modifier.fillMaxWidth(),
                     icon = ImageVector.vectorResource(id = R.drawable.ic_brush_24),
-                    iconBackground = Color(0xFF8B5CF6),
                     text = stringResource(id = R.string.title_theme),
                     onClick = {
                         navigator.navigate(AppThemePageDestination)
@@ -401,7 +398,6 @@ fun UserPage(
                     ListMenuItem(
                     modifier = Modifier.fillMaxWidth(),
                         icon = ImageVector.vectorResource(id = R.drawable.ic_help_outline_black_24),
-                        iconBackground = Color(0xFFF59E0B),
                         showChevron = true,
                         text = stringResource(id = R.string.my_info_service_center),
                         onClick = {
@@ -422,7 +418,6 @@ fun UserPage(
                 ListMenuItem(
                     modifier = Modifier.fillMaxWidth(),
                     icon = ImageVector.vectorResource(id = R.drawable.ic_settings_24),
-                    iconBackground = Color(0xFF64748B),
                     showChevron = true,
                     text = stringResource(id = R.string.my_info_settings),
                     onClick = { navigator.navigate(SettingsPageDestination) },
@@ -430,7 +425,6 @@ fun UserPage(
                 ListMenuItem(
                     modifier = Modifier.fillMaxWidth(),
                     icon = ImageVector.vectorResource(id = R.drawable.ic_info_black_24),
-                    iconBackground = Color(0xFF0EA5E9),
                     showChevron = true,
                     text = stringResource(id = R.string.my_info_about),
                     onClick = { navigator.navigate(AboutPageDestination) },

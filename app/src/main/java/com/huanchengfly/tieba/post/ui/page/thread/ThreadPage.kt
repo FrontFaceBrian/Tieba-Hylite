@@ -3273,21 +3273,18 @@ private fun ThreadMenu(
             ListMenuItem(
                 icon = Icons.Rounded.RocketLaunch,
                 text = stringResource(id = R.string.title_jump_page),
-                iconBackground = Color(0xFF5B8DEF),
                 onClick = onJumpPageClick,
                 modifier = Modifier.fillMaxWidth(),
             )
             ListMenuItem(
                 icon = Icons.Rounded.Share,
                 text = stringResource(id = R.string.title_share),
-                iconBackground = Color(0xFF0EA5E9),
                 onClick = onShareClick,
                 modifier = Modifier.fillMaxWidth(),
             )
             ListMenuItem(
                 icon = Icons.Rounded.ContentCopy,
                 text = stringResource(id = R.string.title_copy_link),
-                iconBackground = Color(0xFFF59E0B),
                 onClick = onCopyLinkClick,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -3295,7 +3292,6 @@ private fun ThreadMenu(
                 ListMenuItem(
                     icon = Icons.Rounded.Report,
                     text = stringResource(id = R.string.title_report),
-                    iconBackground = Color(0xFF64748B),
                     onClick = onReportClick,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -3304,7 +3300,6 @@ private fun ThreadMenu(
                 ListMenuItem(
                     icon = Icons.Rounded.Delete,
                     text = stringResource(id = R.string.title_delete),
-                    iconBackground = Color(0xFFF2506E),
                     onClick = onDeleteClick,
                     modifier = Modifier.fillMaxWidth(),
                 )

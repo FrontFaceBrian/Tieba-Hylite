@@ -23,6 +23,9 @@
     <string name="title_settings">设置</string>
     <string name="title_settings_general">通用设置</string>
     <string name="title_settings_custom">个性化</string>
+    <string name="title_frame_rate">帧率</string>
+    <string name="frame_rate_system">跟随系统</string>
+    <string name="frame_rate_max">最高刷新率</string>
     <string name="tip_signed">已签</string>
     <string name="title_oksign">一键签到</string>
     <string name="title_open_in_browser">在浏览器内打开</string>

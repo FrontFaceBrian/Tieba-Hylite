@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FontDownload
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.FormatColorFill
 import androidx.compose.material.icons.outlined.Upcoming
 import androidx.compose.material.icons.outlined.ViewAgenda
@@ -101,6 +102,30 @@ fun CustomSettingsPage(
                     onClick = {
                         context.goToActivity<AppFontSizeActivity>()
                     }
+                )
+            }
+            prefsItem {
+                ListPref(
+                    key = "frame_rate",
+                    title = stringResource(id = R.string.title_frame_rate),
+                    defaultValue = "system",
+                    leadingIcon = {
+                        LeadingIcon {
+                            AvatarIcon(
+                                icon = Icons.Outlined.Speed,
+                                size = Sizes.Small,
+                                contentDescription = null,
+                            )
+                        }
+                    },
+                    entries = mapOf(
+                        "system" to stringResource(id = R.string.frame_rate_system),
+                        "60" to "60 Hz",
+                        "90" to "90 Hz",
+                        "120" to "120 Hz",
+                        "max" to stringResource(id = R.string.frame_rate_max),
+                    ),
+                    useSelectedAsSummary = true,
                 )
             }
             prefsItem {
