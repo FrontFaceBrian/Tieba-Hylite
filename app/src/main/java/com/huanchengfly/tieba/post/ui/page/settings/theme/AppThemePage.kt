@@ -447,50 +447,6 @@ fun AppThemePage(
                             }
                             // Phase 88: the translucent theme entry is gone --
                             // the translucent themes are deleted.
-                                contentAlignment = Alignment.Center
-                            ) {
-                                val previewImageUri =
-                                    if (context.appPreferences.translucentThemeBackgroundPath != null) {
-                                        newFileUri(context.appPreferences.translucentThemeBackgroundPath!!)
-                                    } else {
-                                        newResourceUri(R.drawable.user_header)
-                                    }
-                                AsyncImage(
-                                    imageUri = previewImageUri,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(all = 16.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = if (ThemeUtil.isTranslucentTheme(
-                                                    currentTheme
-                                                )
-                                            ) {
-                                                Icons.Rounded.Check
-                                            } else {
-                                                Icons.Rounded.PhotoSizeSelectActual
-                                            },
-                                            contentDescription = null
-                                        )
-                                        Text(
-                                            text = stringResource(id = R.string.title_theme_translucent),
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
                 }
