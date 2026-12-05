@@ -79,7 +79,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdgeKyant
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
@@ -383,8 +383,8 @@ fun TopicDetailPage(
                     }
                 }
             }
-                ProgressiveBlurEdgeKyant(
-                    backdrop = dualBackdrops.kyant,
+                ProgressiveBlurEdge(
+                    backdrop = dualBackdrops.miuix,
                     isTop = true,
                     height = topClearance,
                     modifier = Modifier.align(Alignment.TopCenter),
@@ -398,7 +398,7 @@ fun TopicDetailPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     HyperGlassBackButton(
-                        backdrop = dualBackdrops.kyant,
+                        backdrop = dualBackdrops.miuix,
                         onClick = { navigator.navigateUp() }
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -408,7 +408,7 @@ fun TopicDetailPage(
                     )
                     Box(modifier = Modifier.graphicsLayer { alpha = topicTitleAlpha }) {
                         HyperGlassTitleCapsule(
-                            backdrop = dualBackdrops.kyant,
+                            backdrop = dualBackdrops.miuix,
                             title = stringResource(id = R.string.title_topic, topicName),
                         )
                     }

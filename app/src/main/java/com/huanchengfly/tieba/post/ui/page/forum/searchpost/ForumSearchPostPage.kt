@@ -73,6 +73,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.HorizontalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.SearchBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.SearchThreadList
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
@@ -618,6 +619,14 @@ fun ForumSearchPostPage(
             }
         }
     }
+    // Phase 98: Miuix progressive blur edge under the
+    // floating search row, like the other glass pages.
+    ProgressiveBlurEdge(
+        backdrop = searchMiuixBackdrop,
+        isTop = true,
+        height = searchTopClearance,
+        modifier = Modifier.align(Alignment.TopCenter),
+    )
     // Phase 83: floating glass search row -- a glass back
     // button and a glass search pill. Phase 89: the row moved
     // out of the recorded scaffold content (see the note at

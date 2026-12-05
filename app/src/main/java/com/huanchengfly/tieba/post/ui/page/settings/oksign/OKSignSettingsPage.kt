@@ -41,6 +41,14 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.utils.isIgnoringBatteryOptimizations
@@ -57,16 +65,14 @@ fun OKSignSettingsPage(
     navigator: DestinationsNavigator,
 ) {
     val coroutineScope = rememberCoroutineScope()
+    // Phase 97: HyperOS chrome -- floating glass title
+    // bar over the recorded content (shared GlassChrome).
+    val dualBackdrops = rememberDualGlassBackdrops()
+    ProvideTeakMorphBackdrop(dualBackdrops.miuix)
+    val topClearance = glassTopClearance()
+    Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
-        topBar = {
-            TitleCentredToolbar(
-                title = stringResource(id = R.string.title_oksign),
-                navigationIcon = {
-                    BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
-                }
-            )
-        },
     ) { paddingValues ->
         val context = LocalContext.current
         val dataStore = context.dataStore
@@ -76,7 +82,9 @@ fun OKSignSettingsPage(
             dividerThickness = 0.dp,
             modifier = Modifier
                 .padding(paddingValues)
-                .fillMaxSize(),
+                .fillMaxSize()
+                .glassRecord(dualBackdrops)
+                .padding(top = topClearance),
         ) {
             prefsItem {
                 SwitchPref(
@@ -221,5 +229,18 @@ fun OKSignSettingsPage(
                 )
             }
         }
+    }
+        ProgressiveBlurEdge(
+            backdrop = dualBackdrops.miuix,
+            isTop = true,
+            height = topClearance,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        HyperGlassTitleBar(
+            backdrop = dualBackdrops.miuix,
+            title = stringResource(id = R.string.title_oksign),
+            onBack = { navigator.navigateUp() },
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
 }

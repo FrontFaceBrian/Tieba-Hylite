@@ -38,6 +38,14 @@ import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.MoreSettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.OKSignSettingsPageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
 import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
@@ -113,21 +121,17 @@ fun SettingsPage(
     navigator: DestinationsNavigator,
 ) {
     ProvideNavigator(navigator = navigator) {
+    // Phase 98: the settings hub gets the glass chrome
+    // too (it was the last page still on the solid toolbar),
+    // so it can carry the Miuix progressive edge like the
+    // rest of the app.
+    val dualBackdrops = rememberDualGlassBackdrops()
+    ProvideTeakMorphBackdrop(dualBackdrops.miuix)
+    val topClearance = glassTopClearance()
+    Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
+            modifier = Modifier.glassRecord(dualBackdrops),
             backgroundColor = Color.Transparent,
-            topBar = {
-                TitleCentredToolbar(
-                    title = {
-                        Text(
-                            text = stringResource(id = R.string.title_settings),
-                            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.h6
-                        )
-                    },
-                    navigationIcon = {
-                        BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
-                    }
-                )
-            },
         ) {
             // HyperOS 4 shell: Miuix SmallTitle + Card grouping.
             // This page previously used PrefsScreen, but none of its rows are
@@ -141,6 +145,7 @@ fun SettingsPage(
             Column(
                 modifier = Modifier
                     .padding(it)
+                    .padding(top = topClearance)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp, vertical = 12.dp),
@@ -235,5 +240,17 @@ fun SettingsPage(
                 }
             }
         }
+        ProgressiveBlurEdge(
+            backdrop = dualBackdrops.miuix,
+            isTop = true,
+            height = topClearance,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        HyperGlassTitleBar(
+            backdrop = dualBackdrops.kyant,
+            title = stringResource(id = R.string.title_settings),
+            onBack = { navigator.navigateUp() },
+        )
+    }
     }
 }

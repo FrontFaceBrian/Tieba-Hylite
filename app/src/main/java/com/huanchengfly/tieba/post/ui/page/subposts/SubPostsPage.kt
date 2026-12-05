@@ -26,6 +26,7 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
@@ -519,10 +520,20 @@ internal fun SubPostsContent(
                 }
             }
             // Phase 83: the progressive blur band was
-            // removed again -- the Miuix pipeline
-            // renders it black inside the sheet.
-            // Only the reply list's DstIn top fade
-            // (phase 82) remains.
+            // removed -- the Miuix pipeline renders it
+            // black inside the sheet. Phase 98: the user
+            // asked for the Miuix edge everywhere it can
+            // go, so it returns for the full-page mode
+            // only; sheet mode keeps the phase-82 DstIn
+            // fade alone.
+            if (!isSheet) {
+                ProgressiveBlurEdge(
+                    backdrop = pageMiuixBackdrop,
+                    isTop = true,
+                    height = topClearance,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            }
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)

@@ -41,7 +41,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdgeKyant
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.launchUrl
@@ -140,14 +140,14 @@ fun AboutPage(
             Spacer(modifier = Modifier.height(48.dp))
         }
     }
-        ProgressiveBlurEdgeKyant(
-            backdrop = dualBackdrops.kyant,
+        ProgressiveBlurEdge(
+            backdrop = dualBackdrops.miuix,
             isTop = true,
             height = topClearance,
             modifier = Modifier.align(Alignment.TopCenter),
         )
         HyperGlassTitleBar(
-            backdrop = dualBackdrops.kyant,
+            backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_about),
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),

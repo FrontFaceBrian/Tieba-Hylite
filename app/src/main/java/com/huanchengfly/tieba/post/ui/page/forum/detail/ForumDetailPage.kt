@@ -53,7 +53,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdgeKyant
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.foundation.layout.Box
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
@@ -125,14 +125,14 @@ fun ForumDetailPage(
                 }
             }
         }
-            ProgressiveBlurEdgeKyant(
-                backdrop = dualBackdrops.kyant,
+            ProgressiveBlurEdge(
+                backdrop = dualBackdrops.miuix,
                 isTop = true,
                 height = topClearance,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
             HyperGlassTitleBar(
-                backdrop = dualBackdrops.kyant,
+                backdrop = dualBackdrops.miuix,
                 title = stringResource(id = R.string.title_forum_info),
                 onBack = { navigator.navigateUp() },
                 modifier = Modifier.align(Alignment.TopCenter),

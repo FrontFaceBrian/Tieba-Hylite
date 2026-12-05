@@ -101,7 +101,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdgeKyant
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -335,8 +335,8 @@ fun SearchPage(
             }
         }
     }
-        ProgressiveBlurEdgeKyant(
-            backdrop = dualBackdrops.kyant,
+        ProgressiveBlurEdge(
+            backdrop = dualBackdrops.miuix,
             isTop = true,
             height = topClearance,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -351,7 +351,7 @@ fun SearchPage(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             HyperGlassBackButton(
-                backdrop = dualBackdrops.kyant,
+                backdrop = dualBackdrops.miuix,
                 onClick = {
                     if (isKeywordEmpty) {
                         navigator.navigateUp()
@@ -367,7 +367,7 @@ fun SearchPage(
                     .shadow(6.dp, G2Capsule, clip = false)
                     .clip(G2Capsule)
                     .drawBackdrop(
-                        backdrop = dualBackdrops.kyant,
+                        backdrop = dualBackdrops.miuix,
                         shape = { G2Capsule },
                         effects = {
                             vibrancy()

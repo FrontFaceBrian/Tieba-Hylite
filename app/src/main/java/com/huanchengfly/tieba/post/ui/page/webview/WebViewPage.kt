@@ -74,7 +74,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleCapsule
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassIconVisual
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdgeKyant
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Spacer
@@ -225,8 +225,8 @@ fun WebViewPage(
             }
         }
     }
-        ProgressiveBlurEdgeKyant(
-            backdrop = dualBackdrops.kyant,
+        ProgressiveBlurEdge(
+            backdrop = dualBackdrops.miuix,
             isTop = true,
             height = topClearance,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -240,12 +240,12 @@ fun WebViewPage(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             HyperGlassBackButton(
-                backdrop = dualBackdrops.kyant,
+                backdrop = dualBackdrops.miuix,
                 onClick = { navigator.navigateUp() }
             )
             Spacer(modifier = Modifier.width(8.dp))
             HyperGlassTitleCapsule(
-                backdrop = dualBackdrops.kyant,
+                backdrop = dualBackdrops.miuix,
                 title = displayPageTitle,
                 subtitle = if (isExternalHost) currentHost else null,
             )
@@ -289,7 +289,7 @@ fun WebViewPage(
                 triggerShape = CircleShape
             ) {
                 HyperGlassIconVisual(
-                    backdrop = dualBackdrops.kyant,
+                    backdrop = dualBackdrops.miuix,
                     icon = Icons.Rounded.MoreVert,
                     contentDescription = stringResource(id = R.string.btn_more),
                 )

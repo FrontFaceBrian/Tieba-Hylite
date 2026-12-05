@@ -82,7 +82,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdgeKyant
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.foundation.layout.Box
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog
@@ -237,14 +237,14 @@ fun BlockListPage(
             }
         }
     }
-        ProgressiveBlurEdgeKyant(
-            backdrop = dualBackdrops.kyant,
+        ProgressiveBlurEdge(
+            backdrop = dualBackdrops.miuix,
             isTop = true,
             height = topClearance,
             modifier = Modifier.align(Alignment.TopCenter),
         )
         HyperGlassTitleBar(
-            backdrop = dualBackdrops.kyant,
+            backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_block_list),
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
@@ -259,13 +259,13 @@ fun BlockListPage(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             BlockListGlassTab(
-                backdrop = dualBackdrops.kyant,
+                backdrop = dualBackdrops.miuix,
                 text = stringResource(id = R.string.title_black_list),
                 selected = pagerState.currentPage == 0,
                 onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
             )
             BlockListGlassTab(
-                backdrop = dualBackdrops.kyant,
+                backdrop = dualBackdrops.miuix,
                 text = stringResource(id = R.string.title_white_list),
                 selected = pagerState.currentPage == 1,
                 onClick = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
@@ -280,7 +280,7 @@ fun BlockListPage(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             BlockListGlassAction(
-                backdrop = dualBackdrops.kyant,
+                backdrop = dualBackdrops.miuix,
                 icon = Icons.Outlined.Block,
                 text = stringResource(id = R.string.title_add_black),
                 modifier = Modifier.weight(1f),
@@ -290,7 +290,7 @@ fun BlockListPage(
                 },
             )
             BlockListGlassAction(
-                backdrop = dualBackdrops.kyant,
+                backdrop = dualBackdrops.miuix,
                 icon = Icons.Outlined.CheckCircle,
                 text = stringResource(id = R.string.title_add_white),
                 modifier = Modifier.weight(1f),
