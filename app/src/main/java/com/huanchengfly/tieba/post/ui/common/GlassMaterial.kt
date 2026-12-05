@@ -210,10 +210,14 @@ fun isTranslucentTheme(): Boolean =
 fun glassTintColor(alpha: Float): Color {
     val ext = ExtendedTheme.colors
     return if (ext.theme.contains("translucent")) {
+        // Phase 84: under a photo background the tint has to
+        // work harder to stay readable -- boost the requested
+        // alpha by a quarter (capped) on translucent themes.
+        val boosted = (alpha * 1.25f).coerceAtMost(1f)
         if (ext.text.luminance() > 0.5f) {
-            Color.Black.copy(alpha = alpha * 0.72f)
+            Color.Black.copy(alpha = boosted * 0.72f)
         } else {
-            Color.White.copy(alpha = alpha)
+            Color.White.copy(alpha = boosted)
         }
     } else {
         MiuixTheme.colorScheme.surfaceContainer.copy(alpha = alpha)
@@ -229,10 +233,16 @@ fun glassTintColor(alpha: Float): Color {
 @Composable
 fun advancedGlassTint(alpha: Float = 0.4f): Color {
     val ext = ExtendedTheme.colors
-    return if (ext.text.luminance() > 0.5f) {
-        Color.Black.copy(alpha = alpha * 0.85f)
+    // Phase 84: same readability boost on translucent themes.
+    val effective = if (ext.theme.contains("translucent")) {
+        (alpha * 1.4f).coerceAtMost(1f)
     } else {
-        Color.White.copy(alpha = alpha)
+        alpha
+    }
+    return if (ext.text.luminance() > 0.5f) {
+        Color.Black.copy(alpha = effective * 0.85f)
+    } else {
+        Color.White.copy(alpha = effective)
     }
 }
 
@@ -272,6 +282,12 @@ object ProgressiveBlurDefaults {
     const val Curve: Float = 1f
     const val MeltAlpha: Float = 0.72f
 
+    /** Phase 84: translucent-theme edge values -- a bigger
+     * radius abstracts the photo background into a color haze,
+     * and no saturation boost (it only muddies photos). */
+    const val BlurRadiusTranslucent: Float = 28f
+    const val SaturationTranslucent: Float = 1.0f
+
     /** Phase 81: every edge band renders at this fraction of
      * the height its call site asks for -- the user found the
      * full bands too wide. */
@@ -294,6 +310,10 @@ fun ProgressiveBlurEdge(
     height: Dp = 96.dp,
 ) {
     val bg = MiuixTheme.colorScheme.background
+    // Phase 84: on translucent themes the melt wash paints a
+    // flat color over the user's photo -- skip it there, use
+    // a bigger radius and no saturation boost instead.
+    val translucent = isTranslucentTheme()
     // Phase 80: the blur itself is Miuix's native progressive
     // texture blur now -- its strength ramps along the gradient
     // (full at the screen edge, zero at the inner end). The
@@ -333,20 +353,30 @@ fun ProgressiveBlurEdge(
                     .progressiveTextureBlur(
                         backdrop = backdrop,
                         shape = RectangleShape,
-                        blurRadius = ProgressiveBlurDefaults.BlurRadius,
+                        blurRadius = if (translucent) {
+                            ProgressiveBlurDefaults.BlurRadiusTranslucent
+                        } else {
+                            ProgressiveBlurDefaults.BlurRadius
+                        },
                         gradient = gradient,
                         colors = BlurColors(
-                            saturation = ProgressiveBlurDefaults.Saturation
+                            saturation = if (translucent) {
+                                ProgressiveBlurDefaults.SaturationTranslucent
+                            } else {
+                                ProgressiveBlurDefaults.Saturation
+                            }
                         ),
                     )
             )
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(edgeHeight)
-                .background(tintBrush)
-        )
+        if (!translucent) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(edgeHeight)
+                    .background(tintBrush)
+            )
+        }
     }
 }
 
@@ -405,10 +435,23 @@ fun ProgressiveBlurEdgeKyant(
     modifier: Modifier = Modifier,
     height: Dp = 96.dp,
 ) {
+    // Phase 84: same translucent treatment as the native
+    // variant -- no melt wash, no vibrancy, bigger radius,
+    // and the surface wash becomes a contrast tint.
+    val translucent = isTranslucentTheme()
     val blurPx = with(LocalDensity.current) {
-        ProgressiveBlurDefaults.BlurRadius.dp.toPx()
+        (if (translucent) {
+            ProgressiveBlurDefaults.BlurRadiusTranslucent
+        } else {
+            ProgressiveBlurDefaults.BlurRadius
+        }).dp.toPx()
     }
     val bg = MiuixTheme.colorScheme.background
+    val surfaceWash = if (translucent) {
+        glassTintColor(0.35f)
+    } else {
+        bg.copy(alpha = 0.25f)
+    }
     val maskBrush = if (isTop) {
         Brush.verticalGradient(
             0f to Color.Black,
@@ -454,21 +497,25 @@ fun ProgressiveBlurEdgeKyant(
                             backdrop = backdrop,
                             shape = { RectangleShape },
                             effects = {
-                                vibrancy()
+                                if (!translucent) {
+                                    vibrancy()
+                                }
                                 blur(blurPx)
                             },
-                            onDrawSurface = { drawRect(bg.copy(alpha = 0.25f)) },
+                            onDrawSurface = { drawRect(surfaceWash) },
                         )
                     } else {
                         Modifier
                     }
                 )
         )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(edgeHeight)
-                .background(tintBrush)
-        )
+        if (!translucent) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(edgeHeight)
+                    .background(tintBrush)
+            )
+        }
     }
 }
