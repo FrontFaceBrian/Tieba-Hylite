@@ -536,8 +536,6 @@ class MainActivityV2 : BaseComposeActivity() {
     }
 
     @Composable
-
-    @Composable
     fun TiebaLiteLocalProvider(content: @Composable () -> Unit) {
         CompositionLocalProvider(
             LocalNotificationCountFlow provides notificationCountFlow,
