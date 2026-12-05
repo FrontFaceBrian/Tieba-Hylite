@@ -341,15 +341,24 @@ fun ForumSearchPostPage(
     val searchLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
     val searchLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
 
+    // Phase 89: the backdrop recordings live on the scaffold (the
+    // ThreadPage pattern) and the glass search row sits in this
+    // outer Box as the scaffold's sibling. Phase 83 recorded the
+    // content Box that also contained the row, so the row sampled
+    // a layer that contained itself: the RenderNode tree became
+    // cyclic and the render thread died in unbounded
+    // prepareTreeImpl recursion (native crash on page entry).
+    Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
+        modifier = Modifier
+            .layerBackdrop(searchBackdrop)
+            .miuixLayerBackdrop(searchMiuixBackdrop),
         backgroundColor = Color.Transparent
     ) { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .layerBackdrop(searchBackdrop)
-                .miuixLayerBackdrop(searchMiuixBackdrop)
         ) {
             ProvideNavigator(navigator = navigator) {
                 if (!isKeywordEmpty) {
@@ -457,18 +466,16 @@ fun ForumSearchPostPage(
                                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                                                 .shadow(6.dp, G2Capsule)
                                                 .clip(G2Capsule)
-                                                .drawBackdrop(
-                                                    backdrop = searchBackdrop,
-                                                    shape = { G2Capsule },
-                                                    effects = {
-                                                        vibrancy()
-                                                        blur(searchBlurPx)
-                                                        if (LIQUID_GLASS_ENABLED) {
-                                                            lens(searchLensHeightPx, searchLensAmountPx, depthEffect = true)
-                                                        }
-                                                    },
-                                                    onDrawSurface = { drawRect(searchGlassTint) },
-                                                )
+                                                // Phase 89: no live backdrop
+                                                // sampling here. This header
+                                                // lives inside the recorded
+                                                // list, so sampling the page
+                                                // layer from it is the same
+                                                // self-reference cycle that
+                                                // crashed the page on entry.
+                                                // The tint surface keeps the
+                                                // frosted-capsule look.
+                                                .background(searchGlassTint, G2Capsule)
                                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                                                 .clickable(
                                                     interactionSource = remember { MutableInteractionSource() },
@@ -609,9 +616,13 @@ fun ForumSearchPostPage(
                     }
                 }
             }
-            // Phase 83: floating glass search row -- a glass
-            // back button and a glass search pill.
-            Row(
+        }
+    // Phase 83: floating glass search row -- a glass back
+    // button and a glass search pill. Phase 89: the row moved
+    // out of the recorded scaffold content (see the note at
+    // the scaffold): it samples searchBackdrop and must stay
+    // outside the recorded subtree.
+    Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -689,7 +700,6 @@ fun ForumSearchPostPage(
                     )
                 }
             }
-        }
     }
 }
 
