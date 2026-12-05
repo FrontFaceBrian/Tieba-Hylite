@@ -165,10 +165,18 @@ fun LoginPage(
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
     Box(modifier = Modifier.fillMaxSize()) {
+        // Phase 97.2: the backdrop recording lives on its own
+        // empty layer and must NOT contain the WebView -- recording
+        // a surface-backed AndroidView into a layer backdrop
+        // crashes natively while the page loads. The web content
+        // never slides under the glass row (it is padded by the
+        // top clearance), so recording the plain background loses
+        // nothing visually.
+        Box(modifier = Modifier.fillMaxSize().glassRecord(dualBackdrops))
     MyScaffold(
         backgroundColor = Color.Transparent,
     ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().glassRecord(dualBackdrops)) {
+        Box(modifier = Modifier.fillMaxSize()) {
             val snackbarHostState = LocalSnackbarHostState.current
             WebView(
                 state = webViewState,
