@@ -617,6 +617,7 @@ fun ForumSearchPostPage(
                 }
             }
         }
+    }
     // Phase 83: floating glass search row -- a glass back
     // button and a glass search pill. Phase 89: the row moved
     // out of the recorded scaffold content (see the note at
