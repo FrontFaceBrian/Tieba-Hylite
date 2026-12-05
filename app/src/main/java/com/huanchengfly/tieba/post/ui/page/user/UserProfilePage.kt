@@ -594,6 +594,10 @@ private fun UserProfileContentNormal(
         )
     }
 
+    // Phase 94: measured tab-row height, part of the list top
+    // padding now that the lists run full-height under the header.
+    var tabRowHeight by rememberSaveable { mutableFloatStateOf(0f) }
+
     val isShowHeaderArea by remember {
         derivedStateOf {
             heightOffset.absoluteValue < headerHeight
@@ -677,13 +681,7 @@ private fun UserProfileContentNormal(
             }
 
             ProvideContentColor(color = ExtendedTheme.colors.text) {
-                Column(
-                    modifier = Modifier
-                        .nestedScroll(headerNestedScrollConnection)
-                ) {
-                    Spacer(modifier = Modifier.height(profileTopClearance))
-
-                    val pages = remember {
+                val pages = remember {
                         listOfNotNull(
                             UserProfilePageData(
                                 id = "threads",
@@ -698,6 +696,10 @@ private fun UserProfileContentNormal(
                                         uid = user.get { id },
                                         isThread = true,
                                         fluid = fluid,
+                                        topPadding = profileTopClearance +
+                                            with(density) {
+                                                (headerHeight + tabRowHeight).toDp()
+                                            },
                                     )
                                 }
                             ),
@@ -714,6 +716,10 @@ private fun UserProfileContentNormal(
                                         uid = user.get { id },
                                         isThread = false,
                                         fluid = fluid,
+                                        topPadding = profileTopClearance +
+                                            with(density) {
+                                                (headerHeight + tabRowHeight).toDp()
+                                            },
                                     )
                                 }
                             ).takeIf { isSelf },
@@ -729,6 +735,10 @@ private fun UserProfileContentNormal(
                                     UserLikeForumPage(
                                         uid = user.get { id },
                                         fluid = fluid,
+                                        topPadding = profileTopClearance +
+                                            with(density) {
+                                                (headerHeight + tabRowHeight).toDp()
+                                            },
                                     )
                                 }
                             ),
@@ -744,66 +754,81 @@ private fun UserProfileContentNormal(
                         }
                     }
 
+                    // Phase 94: the pager fills the whole area so list
+                    // content scrolls under the floating top row and the
+                    // progressive blur edge at the top has moving content
+                    // to blur. The header card and the tab row float as an
+                    // overlay; the page lists pad their tops by clearance
+                    // + header + tab row heights (see the pages above).
                     Box(
                         modifier = Modifier
-                            .height(containerHeight)
-                            .clipToBounds()
+                            .fillMaxSize()
+                            .nestedScroll(headerNestedScrollConnection)
                     ) {
+                        LazyLoadHorizontalPager(
+                            state = pagerState,
+                            key = { pages[it].id },
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            pages[it].content(user, false)
+                        }
+
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Spacer(modifier = Modifier.height(profileTopClearance))
+
                         Box(
                             modifier = Modifier
-                                .wrapContentHeight(
-                                    align = Alignment.Bottom,
-                                    unbounded = true
-                                )
-                                .onSizeChanged {
-                                    headerHeight = it.height.toFloat()
-                                }
+                                .height(containerHeight)
+                                .clipToBounds()
                         ) {
-                            UserProfileDetail(
-                                user = user,
+                            Box(
                                 modifier = Modifier
-                                    .padding(horizontal = 12.dp, vertical = 5.dp),
-                                showBtn = showActionBtn,
-                                isSelf = isSelf,
-                                onBtnClick = {
-                                    if (disableButton || !showActionBtn) {
-                                        return@UserProfileDetail
-                                    }
-                                    if (isSelf) {
-                                        context.goToActivity<EditProfileActivity>()
-                                    } else if (user.get { has_concerned } == 0) {
-                                        onFollow()
-                                    } else {
-                                        onUnfollow()
-                                    }
-                                },
-                                onCopyIdClick = {
-                                    TiebaUtil.copyText(
-                                        context,
-                                        user.get { id }.toString()
+                                    .wrapContentHeight(
+                                        align = Alignment.Bottom,
+                                        unbounded = true
                                     )
-                                }
-                            )
+                                    .onSizeChanged {
+                                        headerHeight = it.height.toFloat()
+                                    }
+                            ) {
+                                UserProfileDetail(
+                                    user = user,
+                                    modifier = Modifier
+                                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                                    showBtn = showActionBtn,
+                                    isSelf = isSelf,
+                                    onBtnClick = {
+                                        if (disableButton || !showActionBtn) {
+                                            return@UserProfileDetail
+                                        }
+                                        if (isSelf) {
+                                            context.goToActivity<EditProfileActivity>()
+                                        } else if (user.get { has_concerned } == 0) {
+                                            onFollow()
+                                        } else {
+                                            onUnfollow()
+                                        }
+                                    },
+                                    onCopyIdClick = {
+                                        TiebaUtil.copyText(
+                                            context,
+                                            user.get { id }.toString()
+                                        )
+                                    }
+                                )
+                            }
                         }
-                    }
 
-                    UserProfileTabRow(
-                        user = user,
-                        pages = pages,
-                        pagerState = pagerState,
-//                                    modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-
-                    LazyLoadHorizontalPager(
-                        state = pagerState,
-                        key = { pages[it].id },
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        pages[it].content(user, false)
+                        UserProfileTabRow(
+                            user = user,
+                            pages = pages,
+                            pagerState = pagerState,
+                            modifier = Modifier.onSizeChanged { tabRowHeight = it.height.toFloat() },
+                        )
+                        }
                     }
                 }
             }
-        }
 
         // Phase 79: progressive blur edge under the glass
         // top row.

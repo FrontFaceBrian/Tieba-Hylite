@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.util.fastForEach
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
@@ -78,6 +79,10 @@ fun UserPostPage(
     isThread: Boolean = true,
     fluid: Boolean = false,
     enablePullRefresh: Boolean = false,
+    // Phase 94: top inset for full-height hosts (profile page
+    // overlay header); the list and the placeholder screens pad
+    // their tops by it while scrolling underneath.
+    topPadding: Dp = 0.dp,
     viewModel: UserPostViewModel = pageViewModel(key = if (isThread) "user_thread_$uid" else "user_post_$uid"),
 ) {
     val navigator = LocalNavigator.current
@@ -142,7 +147,7 @@ fun UserPostPage(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter
             ) {
-                Column {
+                Column(modifier = Modifier.padding(top = topPadding)) {
                     repeat(4) {
                         FeedCardPlaceholder()
                     }
@@ -155,7 +160,7 @@ fun UserPostPage(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(vertical = 16.dp),
+                    .padding(top = topPadding + 16.dp, bottom = 16.dp),
                 contentAlignment = Alignment.TopCenter
             ) {
                 if (hidePost) {
@@ -227,6 +232,7 @@ fun UserPostPage(
                 UserPostList(
                     data = posts,
                     fluid = fluid,
+                    topPadding = topPadding,
                     lazyListState = lazyListState,
                     onClickItem = { threadId, postId, isSubPost ->
                         if (postId == null) {
@@ -289,6 +295,7 @@ fun UserPostPage(
 private fun UserPostList(
     data: ImmutableList<PostListItemData>,
     fluid: Boolean = false,
+    topPadding: Dp = 0.dp,
     lazyListState: LazyListState = rememberLazyListState(),
     onClickItem: (threadId: Long, postId: Long?, isSubPost: Boolean) -> Unit = { _, _, _ -> },
     onAgreeItem: (PostInfoList) -> Unit = {},
@@ -297,7 +304,7 @@ private fun UserPostList(
     onClickForum: (name: String) -> Unit = {},
     onClickOriginThread: (threadId: Long) -> Unit = {},
 ) {
-    MyLazyColumn(state = lazyListState) {
+    MyLazyColumn(state = lazyListState, contentPadding = PaddingValues(top = topPadding)) {
         items(
             items = data,
             key = {
