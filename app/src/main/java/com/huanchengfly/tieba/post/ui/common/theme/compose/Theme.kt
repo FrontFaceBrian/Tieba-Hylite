@@ -137,14 +137,41 @@ fun TiebaLiteTheme(
         ThemeUtil.THEME_GREY_DARK, ThemeUtil.THEME_AMOLED_DARK -> ThemePaletteStyle.Neutral
         else -> ThemePaletteStyle.TonalSpot
     }
-    val controller = remember(dark, seed, paletteStyle) {
+    val lightController = remember(seed, paletteStyle) {
         ThemeController(
-            colorSchemeMode = if (dark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight,
+            colorSchemeMode = ColorSchemeMode.MonetLight,
             keyColor = seed,
             paletteStyle = paletteStyle,
         )
     }
-    var miuixColors = controller.currentColors()
+    val darkController = remember(seed, paletteStyle) {
+        ThemeController(
+            colorSchemeMode = ColorSchemeMode.MonetDark,
+            keyColor = seed,
+            paletteStyle = paletteStyle,
+        )
+    }
+    var miuixColors = if (dark) {
+        darkController.currentColors()
+    } else {
+        lightController.currentColors()
+    }
+    if (dark) {
+        // Phase 90.1: a Monet dark palette's primary is a pale
+        // tone-80 pastel by design (it is meant as an ink color),
+        // but this app's filled controls -- buttons, selected
+        // chips, progress bars -- have always used the saturated
+        // theme color with light content in dark themes, and the
+        // pastel reads as a washed-out default blue. Borrow the
+        // primary family from the light palette of the same seed.
+        val lightColors = lightController.currentColors()
+        miuixColors = miuixColors.copy(
+            primary = lightColors.primary,
+            onPrimary = lightColors.onPrimary,
+            sliderKeyPoint = lightColors.primary,
+            onBackgroundVariant = lightColors.primary,
+        )
+    }
     when (themeName) {
         ThemeUtil.THEME_GREY_DARK -> {
             // A neutral scheme generates a muted primary; the
