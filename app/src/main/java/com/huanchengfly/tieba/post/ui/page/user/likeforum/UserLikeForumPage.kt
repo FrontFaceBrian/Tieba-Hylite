@@ -52,6 +52,8 @@ fun UserLikeForumPage(
     enablePullRefresh: Boolean = false,
     // Phase 94: top inset for full-height hosts (profile page).
     topPadding: Dp = 0.dp,
+    // Phase 95: hoisted for the profile page's header collapse.
+    lazyListState: LazyListState = rememberLazyListState(),
     viewModel: UserLikeForumViewModel = pageViewModel(),
 ) {
     val navigator = LocalNavigator.current
@@ -108,8 +110,6 @@ fun UserLikeForumPage(
         },
         errorScreen = { ErrorScreen(error = error.getOrNull()) },
     ) {
-
-        val lazyListState = rememberLazyListState()
 
         HyperPullRefreshBox(
             isRefreshing = isRefreshing,

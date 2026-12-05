@@ -2,6 +2,7 @@ package com.huanchengfly.tieba.post.ui.page.user
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -38,6 +39,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -80,6 +83,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -598,6 +602,15 @@ private fun UserProfileContentNormal(
     // padding now that the lists run full-height under the header.
     var tabRowHeight by rememberSaveable { mutableFloatStateOf(0f) }
 
+    // Phase 95: the page lists' states are hoisted here so the
+    // header collapse can be driven by the visible list's own
+    // scroll offset (ForumPage-style), replacing the nested-scroll
+    // connection that used to swallow the first stretch of every
+    // scroll to collapse the header before the list itself moved.
+    val threadsListState = rememberLazyListState()
+    val postsListState = rememberLazyListState()
+    val forumsListState = rememberLazyListState()
+
     val isShowHeaderArea by remember {
         derivedStateOf {
             heightOffset.absoluteValue < headerHeight
@@ -643,42 +656,6 @@ private fun UserProfileContentNormal(
                 .miuixLayerBackdrop(profileMiuixBackdrop),
             topPadding = profileTopClearance,
         ) {
-            val headerNestedScrollConnection = remember {
-                object : NestedScrollConnection {
-                    override fun onPreScroll(
-                        available: Offset,
-                        source: NestedScrollSource,
-                    ): Offset {
-                        if (available.y < 0) {
-                            val prevHeightOffset = heightOffset
-                            heightOffset = max(heightOffset + available.y, -headerHeight)
-                            if (prevHeightOffset != heightOffset) {
-                                return available.copy(x = 0f)
-                            }
-                        }
-
-                        return Offset.Zero
-                    }
-
-                    override fun onPostScroll(
-                        consumed: Offset,
-                        available: Offset,
-                        source: NestedScrollSource,
-                    ): Offset {
-                        if (available.y > 0f) {
-                            // Adjust the height offset in case the consumed delta Y is less than what was
-                            // recorded as available delta Y in the pre-scroll.
-                            val prevHeightOffset = heightOffset
-                            heightOffset = min(heightOffset + available.y, 0f)
-                            if (prevHeightOffset != heightOffset) {
-                                return available.copy(x = 0f)
-                            }
-                        }
-
-                        return Offset.Zero
-                    }
-                }
-            }
 
             ProvideContentColor(color = ExtendedTheme.colors.text) {
                 val pages = remember {
@@ -700,6 +677,7 @@ private fun UserProfileContentNormal(
                                             with(density) {
                                                 (headerHeight + tabRowHeight).toDp()
                                             },
+                                        lazyListState = threadsListState,
                                     )
                                 }
                             ),
@@ -720,6 +698,7 @@ private fun UserProfileContentNormal(
                                             with(density) {
                                                 (headerHeight + tabRowHeight).toDp()
                                             },
+                                        lazyListState = postsListState,
                                     )
                                 }
                             ).takeIf { isSelf },
@@ -739,6 +718,7 @@ private fun UserProfileContentNormal(
                                             with(density) {
                                                 (headerHeight + tabRowHeight).toDp()
                                             },
+                                        lazyListState = forumsListState,
                                     )
                                 }
                             ),
@@ -746,11 +726,43 @@ private fun UserProfileContentNormal(
                     }
                     val pagerState = rememberPagerState { pages.size }
 
+                    // Phase 95: visuals read this spring-smoothed copy
+                    // of heightOffset (ForumPage 41.8 pattern) so the
+                    // header glide is continuous even though scroll
+                    // offsets arrive in steps.
+                    val collapseAnimValue by animateFloatAsState(
+                        targetValue = heightOffset,
+                        animationSpec = spring(1f, 1000f),
+                        label = "profileCollapseAnim",
+                    )
+
                     val containerHeight by remember {
                         derivedStateOf {
                             with(density) {
-                                (headerHeight + heightOffset).toDp()
+                                (headerHeight + collapseAnimValue).toDp()
                             }
+                        }
+                    }
+
+                    // Phase 95: collapse follows the visible list's
+                    // own scroll offset -- the list and the header
+                    // now move together in one motion, and switching
+                    // tabs re-derives the collapse from that list.
+                    val listStatesById = mapOf(
+                        "threads" to threadsListState,
+                        "posts" to postsListState,
+                        "concern_forums" to forumsListState,
+                    )
+                    val currentListState =
+                        listStatesById[pages[pagerState.currentPage].id] ?: threadsListState
+                    LaunchedEffect(currentListState) {
+                        snapshotFlow {
+                            currentListState.firstVisibleItemIndex to
+                                currentListState.firstVisibleItemScrollOffset
+                        }.collect { (index, offset) ->
+                            val scrolled =
+                                if (index == 0) offset.toFloat() else Float.POSITIVE_INFINITY
+                            heightOffset = -scrolled.coerceIn(0f, headerHeight)
                         }
                     }
 
@@ -763,7 +775,6 @@ private fun UserProfileContentNormal(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .nestedScroll(headerNestedScrollConnection)
                     ) {
                         LazyLoadHorizontalPager(
                             state = pagerState,

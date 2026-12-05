@@ -83,6 +83,9 @@ fun UserPostPage(
     // overlay header); the list and the placeholder screens pad
     // their tops by it while scrolling underneath.
     topPadding: Dp = 0.dp,
+    // Phase 95: hoisted so the profile page can drive its header
+    // collapse from this list's scroll offset.
+    lazyListState: LazyListState = rememberLazyListState(),
     viewModel: UserPostViewModel = pageViewModel(key = if (isThread) "user_thread_$uid" else "user_post_$uid"),
 ) {
     val navigator = LocalNavigator.current
@@ -213,8 +216,6 @@ fun UserPostPage(
             }
         },
     ) {
-
-        val lazyListState = rememberLazyListState()
 
         HyperPullRefreshBox(
             isRefreshing = isRefreshing,
