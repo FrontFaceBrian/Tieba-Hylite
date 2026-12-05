@@ -125,7 +125,7 @@ fun GeneralTabListPage(
     // list must not compose until the ViewModel's retained state
     // has been delivered once, or the restored scroll position is
     // clamped to zero by an empty first layout.
-    val threadListSnapshot by produceState(
+    val threadListSnapshot by produceState<Pair<Boolean, ImmutableList<ThreadItemData>>>(
         initialValue = Pair(false, persistentListOf<ThreadItemData>()),
         key1 = viewModel
     ) {

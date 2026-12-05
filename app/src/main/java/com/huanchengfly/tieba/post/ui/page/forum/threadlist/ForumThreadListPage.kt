@@ -360,7 +360,7 @@ fun ForumThreadListPage(
     // the initial empty list for a frame or two, and the layout
     // clamps its scroll position to zero -- the original app's
     // occasional "back to the top of the forum" bug.
-    val threadListSnapshot by produceState(
+    val threadListSnapshot by produceState<Triple<Boolean, ImmutableList<ThreadItemData>, ImmutableList<Long>>>(
         initialValue = Triple(
             false,
             persistentListOf<ThreadItemData>(),
