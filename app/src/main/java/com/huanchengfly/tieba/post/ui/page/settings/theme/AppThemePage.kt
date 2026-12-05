@@ -102,6 +102,8 @@ import com.huanchengfly.tieba.post.rememberPreferenceAsMutableState
 import com.huanchengfly.tieba.post.rememberPreferenceAsState
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.dynamicTonalPalette
+import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
+import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
@@ -325,14 +327,15 @@ fun AppThemePage(
     // Phase 78: HyperOS pass -- floating glass top row over
     // the theme list; entries become Miuix cards / G2 shapes.
     val pageBackground = ExtendedTheme.colors.background
+    val wallpaperSource = rememberWallpaperBackdropSource()
     val themeBackdrop = rememberLayerBackdrop {
-        drawRect(pageBackground)
+        drawBackdropBase(pageBackground, wallpaperSource)
         drawContent()
     }
     // Phase 80: Miuix twin recording for the migrated
     // progressive blur edge.
     val themeMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawRect(pageBackground)
+        drawBackdropBase(pageBackground, wallpaperSource)
         drawContent()
     }
     val themeTopClearance = WindowInsets.statusBars

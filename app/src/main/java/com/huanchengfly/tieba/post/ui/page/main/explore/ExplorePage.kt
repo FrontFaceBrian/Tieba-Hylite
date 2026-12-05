@@ -95,6 +95,8 @@ import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
+import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
+import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 
 
 @Immutable
@@ -347,14 +349,15 @@ fun ExplorePage() {
     // float as a glass pill over the pager (search lives in the
     // floating button beside the main bottom bar).
     val exploreBackground = MiuixTheme.colorScheme.background
+    val wallpaperSource = rememberWallpaperBackdropSource()
     val exploreBackdrop = rememberLayerBackdrop {
-        drawRect(exploreBackground)
+        drawBackdropBase(exploreBackground, wallpaperSource)
         drawContent()
     }
     // Phase 80: Miuix twin recording for the migrated
     // progressive blur edge.
     val exploreMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawRect(exploreBackground)
+        drawBackdropBase(exploreBackground, wallpaperSource)
         drawContent()
     }
     Box(modifier = Modifier.fillMaxSize()) {

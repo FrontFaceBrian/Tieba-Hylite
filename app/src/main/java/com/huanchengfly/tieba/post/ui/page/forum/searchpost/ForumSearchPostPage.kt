@@ -95,6 +95,8 @@ import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
+import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
@@ -322,12 +324,13 @@ fun ForumSearchPostPage(
     // a floating glass search row floats over a recorded
     // backdrop, same recipe as the other redone pages.
     val searchPageBackground = ExtendedTheme.colors.background
+    val wallpaperSource = rememberWallpaperBackdropSource()
     val searchBackdrop = rememberLayerBackdrop {
-        drawRect(searchPageBackground)
+        drawBackdropBase(searchPageBackground, wallpaperSource)
         drawContent()
     }
     val searchMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawRect(searchPageBackground)
+        drawBackdropBase(searchPageBackground, wallpaperSource)
         drawContent()
     }
     ProvideTeakMorphBackdrop(searchMiuixBackdrop)

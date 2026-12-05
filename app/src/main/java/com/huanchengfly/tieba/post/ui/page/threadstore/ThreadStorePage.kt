@@ -77,6 +77,8 @@ import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.dpToPxFloat
 import com.huanchengfly.tieba.post.pxToSp
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
+import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFrom
@@ -161,12 +163,13 @@ fun ThreadStorePage(
     // glass top row (back button + title capsule) floats over
     // the list, which records the backdrops it samples.
     val pageBackground = ExtendedTheme.colors.background
+    val wallpaperSource = rememberWallpaperBackdropSource()
     val storeBackdrop = rememberLayerBackdrop {
-        drawRect(pageBackground)
+        drawBackdropBase(pageBackground, wallpaperSource)
         drawContent()
     }
     val storeMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawRect(pageBackground)
+        drawBackdropBase(pageBackground, wallpaperSource)
         drawContent()
     }
     ProvideTeakMorphBackdrop(storeMiuixBackdrop)

@@ -238,6 +238,8 @@ import com.huanchengfly.tieba.post.api.models.protos.updateAgreeStatus
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.isTranslucentTheme
+import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
+import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 
 private fun getDescText(
     time: Long?,
@@ -1495,14 +1497,15 @@ fun ThreadPage(
             // Backdrop). Seeded with the theme background so unpainted
             // regions never sample transparent pixels.
             val threadBackground = ExtendedTheme.colors.background
+            val wallpaperSource = rememberWallpaperBackdropSource()
             val threadBackdrop = rememberLayerBackdrop {
-                drawRect(threadBackground)
+                drawBackdropBase(threadBackground, wallpaperSource)
                 drawContent()
             }
             // Phase 61: Miuix-pipeline twin recording for the morph
             // menu, published to the activity-root overlay.
             val threadMiuixBackdrop = rememberMiuixLayerBackdrop {
-                drawRect(threadBackground)
+                drawBackdropBase(threadBackground, wallpaperSource)
                 drawContent()
             }
             ProvideTeakMorphBackdrop(threadMiuixBackdrop)

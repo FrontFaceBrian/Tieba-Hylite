@@ -4,6 +4,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.platform.LocalContext
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.huanchengfly.tieba.post.rememberPreferenceAsMutableState
+import com.bumptech.glide.Glide
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.max
+import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -202,6 +221,85 @@ fun g2Rounded(radius: Dp): RoundedRectangle = RoundedRectangle(radius)
  * vibrancy underneath do the rest. Other themes keep the regular Miuix
  * surfaceContainer tint.
  */
+/**
+ * Phase 85: the translucent theme's wallpaper, made available
+ * to backdrop recordings. TranslucentThemeBackground paints
+ * the image at the activity root -- OUTSIDE every page
+ * recording -- so glass used to blur a flat-color fake of the
+ * scene. This source loads the same file once (shared cache)
+ * and [drawBackdropBase] stamps it into a recording's
+ * underlay with the same Crop math, so every blur in the app
+ * finally samples the real scene: wallpaper + content.
+ */
+class WallpaperBackdropSource {
+    var bitmap: ImageBitmap? by mutableStateOf(null)
+        internal set
+}
+
+private object WallpaperBitmapCache {
+    var path: String? = null
+    var bitmap: ImageBitmap? = null
+}
+
+@Composable
+fun rememberWallpaperBackdropSource(): WallpaperBackdropSource {
+    val source = remember { WallpaperBackdropSource() }
+    val translucent = isTranslucentTheme()
+    val context = LocalContext.current
+    val path by rememberPreferenceAsMutableState(
+        key = stringPreferencesKey("translucent_theme_background_path"),
+        defaultValue = ""
+    )
+    LaunchedEffect(translucent, path) {
+        source.bitmap = if (translucent && path.isNotEmpty()) {
+            if (WallpaperBitmapCache.path == path) {
+                WallpaperBitmapCache.bitmap
+            } else {
+                val loaded = withContext(Dispatchers.IO) {
+                    runCatching {
+                        Glide.with(context.applicationContext)
+                            .asBitmap()
+                            .load(File(path))
+                            .submit()
+                            .get()
+                            .asImageBitmap()
+                    }.getOrNull()
+                }
+                WallpaperBitmapCache.path = path
+                WallpaperBitmapCache.bitmap = loaded
+                loaded
+            }
+        } else {
+            null
+        }
+    }
+    return source
+}
+
+/**
+ * Phase 85: a recording's underlay -- the theme background,
+ * then the wallpaper (Crop, centered, against this layer's
+ * size; recorded layers fill the window, which is exactly
+ * the box TranslucentThemeBackground crops against). The
+ * caller draws its content right after.
+ */
+fun DrawScope.drawBackdropBase(baseColor: Color, wallpaper: WallpaperBackdropSource) {
+    drawRect(baseColor)
+    val bmp = wallpaper.bitmap ?: return
+    if (bmp.width <= 0 || bmp.height <= 0) return
+    val scale = max(size.width / bmp.width, size.height / bmp.height)
+    val dstW = (bmp.width * scale).roundToInt()
+    val dstH = (bmp.height * scale).roundToInt()
+    drawImage(
+        image = bmp,
+        dstOffset = IntOffset(
+            ((size.width - dstW) / 2f).roundToInt(),
+            ((size.height - dstH) / 2f).roundToInt()
+        ),
+        dstSize = IntSize(dstW, dstH)
+    )
+}
+
 @Composable
 fun isTranslucentTheme(): Boolean =
     ExtendedTheme.colors.theme.contains("translucent")

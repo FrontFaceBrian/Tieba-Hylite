@@ -204,6 +204,8 @@ import kotlin.math.min
 import androidx.compose.foundation.border
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
+import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 
 
 private val LoadDistance = 70.dp
@@ -516,28 +518,29 @@ fun ForumPage(
     val pagerState = rememberPagerState(pageCount = { 2 + generalTabs.size })
     // Phase 37: record the pager for the bottom progressive blur edge.
     val forumPageBackground = MiuixTheme.colorScheme.background
+    val wallpaperSource = rememberWallpaperBackdropSource()
     val forumBackdrop = rememberLayerBackdrop {
-        drawRect(forumPageBackground)
+        drawBackdropBase(forumPageBackground, wallpaperSource)
         drawContent()
     }
     // Phase 38: a second recording of the whole content column
     // (header + tabs + pager) for the top progressive blur edge
     // behind the floating forum toolbar.
     val forumTopBackdrop = rememberLayerBackdrop {
-        drawRect(forumPageBackground)
+        drawBackdropBase(forumPageBackground, wallpaperSource)
         drawContent()
     }
     // Phase 60: a Miuix-pipeline recording of the same content for
     // the ported TeakMorphMenu's GlassTransformPopup (it samples
     // top.yukonga.miuix.kmp.blur.Backdrop, not Kyant's).
     val forumMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawRect(forumPageBackground)
+        drawBackdropBase(forumPageBackground, wallpaperSource)
         drawContent()
     }
     // Phase 80: Miuix twin of forumTopBackdrop (whole content
     // column) for the migrated progressive blur edge.
     val forumTopMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawRect(forumPageBackground)
+        drawBackdropBase(forumPageBackground, wallpaperSource)
         drawContent()
     }
     // Phase 59/61: glass morph menu (top-bar overflow) on the
