@@ -265,39 +265,6 @@ fun CustomSettingsPage(
             }
             prefsItem {
                 SwitchPref(
-                    key = "status_bar_darker",
-                    title = stringResource(id = R.string.title_settings_status_bar_darker),
-                    summary = stringResource(id = R.string.summary_settings_status_bar_darker),
-                    defaultChecked = true,
-                ) {
-                    LeadingIcon {
-                        AvatarIcon(
-                            icon = ImageVector.vectorResource(id = R.drawable.ic_beaker),
-                            size = Sizes.Small,
-                            contentDescription = null,
-                        )
-                    }
-                }
-            }
-            prefsItem {
-                SwitchPref(
-                    key = "custom_toolbar_primary_color",
-                    title = stringResource(id = R.string.tip_toolbar_primary_color),
-                    defaultChecked = false,
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.FormatColorFill,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    summary = stringResource(id = R.string.tip_toolbar_primary_color_summary),
-                )
-            }
-            prefsItem {
-                SwitchPref(
                     key = "listSingle",
                     title = stringResource(id = R.string.settings_forum_single),
                     defaultChecked = false,
@@ -325,23 +292,6 @@ fun CustomSettingsPage(
                         )
                     }
                 }
-            }
-            prefsItem {
-                SwitchPref(
-                    key = "liftUpBottomBar",
-                    title = stringResource(id = R.string.title_lift_up_bottom_bar),
-                    defaultChecked = true,
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.Upcoming,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    summary = stringResource(id = R.string.summary_lift_up_bottom_bar),
-                )
             }
         }
     }
