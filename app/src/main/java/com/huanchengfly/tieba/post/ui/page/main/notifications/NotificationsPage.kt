@@ -3,6 +3,7 @@ package com.huanchengfly.tieba.post.ui.page.main.notifications
 import kotlin.math.roundToInt
 import com.huanchengfly.tieba.post.ui.common.advancedGlassTint
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
