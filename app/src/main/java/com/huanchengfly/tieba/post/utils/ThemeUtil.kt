@@ -353,7 +353,14 @@ object ThemeUtil {
         }
         val backgroundFilePath = dataStore.getString(KEY_TRANSLUCENT_THEME_BACKGROUND_PATH)
         if (backgroundFilePath == null) {
-            view.setBackgroundColor(Color.BLACK)
+            view.setBackgroundColor(
+                // Phase 87: theme fallback color, not black.
+                if (getCurrentTheme() == THEME_TRANSLUCENT_DARK) {
+                    Color.rgb(32, 32, 32)
+                } else {
+                    Color.WHITE
+                }
+            )
             return
         }
         if (useCache && translucentBackground != null &&
@@ -372,7 +379,14 @@ object ThemeUtil {
                 }
                 view.background = result.drawable
             } else {
-                view.setBackgroundColor(Color.BLACK)
+                view.setBackgroundColor(
+                // Phase 87: theme fallback color, not black.
+                if (getCurrentTheme() == THEME_TRANSLUCENT_DARK) {
+                    Color.rgb(32, 32, 32)
+                } else {
+                    Color.WHITE
+                }
+            )
             }
         }
     }

@@ -48,11 +48,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.foundation.background
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
@@ -508,7 +503,6 @@ class MainActivityV2 : BaseComposeActivity() {
         // UI subtree is wrapped; the M2 dialogs above stay outside on purpose.
         MiuixTheme(colors = miuixColorsFromExtended(ExtendedTheme.colors)) {
         TiebaLiteLocalProvider {
-            TranslucentThemeBackground {
                 val navController = rememberNavController()
                 val engine = TiebaNavHostDefaults.rememberNavHostEngine()
                 val navigator = TiebaNavHostDefaults.rememberBottomSheetNavigator()
@@ -537,57 +531,11 @@ class MainActivityV2 : BaseComposeActivity() {
                 SideEffect {
                     myNavController = navController
                 }
-            }
         }
         }
     }
 
     @Composable
-    private fun TranslucentThemeBackground(
-        modifier: Modifier = Modifier,
-        content: @Composable () -> Unit,
-    ) {
-        Surface(
-            color = ExtendedTheme.colors.background,
-            modifier = modifier
-        ) {
-            if (ThemeUtil.isTranslucentTheme(ExtendedTheme.colors.theme)) {
-                // Phase 86: fix the long-standing upstream bug
-                // where the translucent theme's background
-                // probabilistically turns pure black. The
-                // activity window is genuinely translucent and
-                // this Surface's color is transparent, so the
-                // Sketch AsyncImage was the ONLY thing painting
-                // the wallpaper -- whenever its load raced or
-                // failed, the app showed through to black (and
-                // to the launcher in recents). Now an opaque
-                // fallback is painted first, and the wallpaper
-                // comes from the shared backdrop source (phase
-                // 85: cached bitmap that also feeds every blur
-                // recording), drawn as a plain Image.
-                val wallpaper = rememberWallpaperBackdropSource()
-                val fallback = if (ExtendedTheme.colors.text.luminance() > 0.5f) {
-                    Color(0xFF202020)
-                } else {
-                    Color.White
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(fallback)
-                )
-                wallpaper.bitmap?.let { bmp ->
-                    Image(
-                        bitmap = bmp,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                }
-            }
-            content()
-        }
-    }
 
     @Composable
     fun TiebaLiteLocalProvider(content: @Composable () -> Unit) {

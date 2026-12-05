@@ -8,6 +8,7 @@ import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.text.TextUtils
 import android.util.DisplayMetrics
@@ -113,6 +114,15 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
         INSTANCE.addActivity(this)
         if (isNeedSetTheme) ThemeUtil.setTheme(this)
         oldTheme = ThemeUtil.getRawTheme()
+        if (ThemeUtil.isTranslucentTheme()) {
+            // Phase 87: translucent themes get an opaque window
+            // background, so no screen can ever show through
+            // to black or to the launcher behind the app --
+            // the window styles are translucent and every
+            // screen used to paint the wallpaper on its own,
+            // which probabilistically failed (upstream bug).
+            window.setBackgroundDrawable(ColorDrawable(translucentFallbackColor()))
+        }
         if (isNeedImmersionBar) {
             refreshStatusBarColor()
         }
@@ -131,8 +141,26 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
     private fun fixBackground() {
         val decor = window.decorView as ViewGroup
         val decorChild = decor.getChildAt(0) as ViewGroup
-        decorChild.setBackgroundColor(Color.BLACK)
+        // Phase 87: on translucent themes the decor backstop
+        // uses the theme's fallback color instead of black --
+        // the black was one half of the long-standing
+        // "background turns pure black" bug.
+        decorChild.setBackgroundColor(
+            if (ThemeUtil.isTranslucentTheme()) {
+                translucentFallbackColor()
+            } else {
+                Color.BLACK
+            }
+        )
     }
+
+    /** Phase 87: the opaque fallback color for translucent themes. */
+    protected fun translucentFallbackColor(): Int =
+        if (ThemeUtil.getCurrentTheme() == ThemeUtil.THEME_TRANSLUCENT_DARK) {
+            Color.rgb(32, 32, 32)
+        } else {
+            Color.WHITE
+        }
 
     fun refreshUIIfNeed() {
         if (TextUtils.equals(oldTheme, ThemeUtil.getRawTheme()) &&
