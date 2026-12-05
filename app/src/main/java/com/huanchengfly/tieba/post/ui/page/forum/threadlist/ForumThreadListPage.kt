@@ -26,6 +26,7 @@ import androidx.compose.material.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +44,8 @@ import com.huanchengfly.tieba.post.api.models.protos.frsPage.Classify
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
 import com.huanchengfly.tieba.post.arch.ImmutableHolder
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
@@ -349,14 +352,30 @@ fun ForumThreadListPage(
         prop1 = ForumThreadListUiState::forumRuleTitle,
         initial = null
     )
-    val threadList by viewModel.uiState.collectPartialAsState(
-        prop1 = ForumThreadListUiState::threadList,
-        initial = persistentListOf()
-    )
-    val threadListIds by viewModel.uiState.collectPartialAsState(
-        prop1 = ForumThreadListUiState::threadListIds,
-        initial = persistentListOf()
-    )
+    // Phase 96: the list data is read through a single produceState
+    // that also reports whether the ViewModel's retained state has
+    // been delivered at least once. The list below must not compose
+    // before that delivery: on returning from a thread page, the
+    // restored LazyListState would otherwise be laid out against
+    // the initial empty list for a frame or two, and the layout
+    // clamps its scroll position to zero -- the original app's
+    // occasional "back to the top of the forum" bug.
+    val threadListSnapshot by produceState(
+        initialValue = Triple(
+            false,
+            persistentListOf<ThreadItemData>(),
+            persistentListOf<Long>()
+        ),
+        key1 = viewModel
+    ) {
+        viewModel.uiState
+            .map { Triple(true, it.threadList, it.threadListIds) }
+            .distinctUntilChanged()
+            .collect { value = it }
+    }
+    val dataDelivered = threadListSnapshot.first
+    val threadList = threadListSnapshot.second
+    val threadListIds = threadListSnapshot.third
     val goodClassifyId by viewModel.uiState.collectPartialAsState(
         prop1 = ForumThreadListUiState::goodClassifyId,
         initial = null
@@ -391,7 +410,11 @@ fun ForumThreadListPage(
                 )
             }
 
-            LoadMoreLayout(
+            if (!dataDelivered) {
+                // Phase 96: hold the list's slot until the retained
+                // state arrives (see threadListSnapshot above).
+                Box(modifier = Modifier.weight(1f))
+            } else LoadMoreLayout(
                 isLoading = isLoadingMore,
                 onLoadMore = {
                     viewModel.send(

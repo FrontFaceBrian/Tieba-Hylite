@@ -25,6 +25,7 @@ import androidx.compose.material.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +42,8 @@ import com.huanchengfly.tieba.post.api.models.protos.User
 import com.huanchengfly.tieba.post.api.models.protos.abstractText
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
@@ -118,10 +121,21 @@ fun GeneralTabListPage(
         prop1 = GeneralTabListUiState::currentPage,
         initial = 1
     )
-    val threadList by viewModel.uiState.collectPartialAsState(
-        prop1 = GeneralTabListUiState::threadList,
-        initial = persistentListOf()
-    )
+    // Phase 96: same delivery gate as ForumThreadListPage -- the
+    // list must not compose until the ViewModel's retained state
+    // has been delivered once, or the restored scroll position is
+    // clamped to zero by an empty first layout.
+    val threadListSnapshot by produceState(
+        initialValue = Pair(false, persistentListOf<ThreadItemData>()),
+        key1 = viewModel
+    ) {
+        viewModel.uiState
+            .map { Pair(true, it.threadList) }
+            .distinctUntilChanged()
+            .collect { value = it }
+    }
+    val dataDelivered = threadListSnapshot.first
+    val threadList = threadListSnapshot.second
     val sortType by viewModel.uiState.collectPartialAsState(
         prop1 = GeneralTabListUiState::sortType,
         initial = -1
@@ -199,7 +213,11 @@ fun GeneralTabListPage(
                 }
             }
 
-            LoadMoreLayout(
+            if (!dataDelivered) {
+                // Phase 96: hold the list's slot until the retained
+                // state arrives (see threadListSnapshot above).
+                Box(modifier = Modifier.weight(1f))
+            } else LoadMoreLayout(
                 isLoading = isLoadingMore,
                 onLoadMore = {
                     viewModel.send(
