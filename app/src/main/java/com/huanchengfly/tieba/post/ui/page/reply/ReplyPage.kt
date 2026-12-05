@@ -103,6 +103,10 @@ import com.huanchengfly.tieba.post.ui.page.reply.ReplyPanelType.IMAGE
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyPanelType.NONE
 import com.huanchengfly.tieba.post.ui.utils.imeNestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.BaseDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
+import com.huanchengfly.tieba.post.ui.common.G2Capsule
+import androidx.compose.ui.draw.clip
 import com.huanchengfly.tieba.post.ui.widgets.compose.BaseTextField
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
@@ -648,8 +652,18 @@ internal fun ReplyPageContent(
                     color = ExtendedTheme.colors.primary
                 )
             } else {
-                IconButton(
-                    onClick = {
+                // Phase 97: the send action becomes a HyperOS
+                // primary capsule (Miuix colors) instead of a
+                // bare icon button; the send logic is unchanged.
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .clip(G2Capsule)
+                        .background(
+                            if (canSend) MiuixTheme.colorScheme.primary
+                            else MiuixTheme.colorScheme.primary.copy(alpha = 0.4f)
+                        )
+                        .debounceClickable(enabled = canSend, onClick = {
                         val replyContent = if (subPostId == null || subPostId == 0L) {
                             getText()
                         } else {
@@ -679,15 +693,27 @@ internal fun ReplyPageContent(
                                 )
                             )
                         }
-                    },
-                    enabled = canSend,
-                    modifier = Modifier.size(24.dp)
+                        })
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Send,
-                        contentDescription = stringResource(id = R.string.send_reply),
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Send,
+                            contentDescription = stringResource(id = R.string.send_reply),
+                            modifier = Modifier.size(16.dp),
+                            tint = MiuixTheme.colorScheme.onPrimary
+                        )
+                        Text(
+                            text = stringResource(id = R.string.send_reply),
+                            color = MiuixTheme.colorScheme.onPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }

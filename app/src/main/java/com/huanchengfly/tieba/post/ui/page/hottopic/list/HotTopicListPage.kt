@@ -50,6 +50,15 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.NetworkImage
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdgeKyant
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.ramcosta.composedestinations.annotation.Destination
@@ -170,21 +179,14 @@ fun HotTopicListPage(
         prop1 = HotTopicListUiState::topicList,
         initial = emptyList()
     )
+    // Phase 97: HyperOS chrome -- floating glass title
+    // bar over the recorded content (shared GlassChrome).
+    val dualBackdrops = rememberDualGlassBackdrops()
+    ProvideTeakMorphBackdrop(dualBackdrops.miuix)
+    val topClearance = glassTopClearance()
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         backgroundColor = Color.Transparent,
-        topBar = {
-            TitleCentredToolbar(
-                title = {
-                    Text(
-                        text = stringResource(id = R.string.title_hot_message_list),
-                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.h6
-                    )
-                },
-                navigationIcon = {
-                    BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
-                }
-            )
-        },
     ) { contentPaddings ->
         HyperPullRefreshBox(
             isRefreshing = isRefreshing,
@@ -192,15 +194,24 @@ fun HotTopicListPage(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(contentPaddings)
+                .glassRecord(dualBackdrops),
+            topPadding = topClearance
         ) {
             MyLazyColumn(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(16.dp)
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = topClearance + 16.dp)
             ) {
                 itemsIndexed(
                     items = topicList,
                     key = { _, item -> item.topic_id },
                 ) { index, item ->
+                    // Phase 97: topic rows become HyperOS cards.
+                    MiuixCard(
+                        pressFeedbackType = PressFeedbackType.Tilt,
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = PaddingValues(0.dp),
+                        colors = hyperCardColors(),
+                    ) {
                     if (index < 3) {
                         Column(
                             modifier = Modifier.fillMaxWidth()
@@ -210,14 +221,17 @@ fun HotTopicListPage(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             TopicImage(index = index, imageUri = item.topic_image)
-                            TopicBody(index = index, item = item)
+                            Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+                                TopicBody(index = index, item = item)
+                            }
                         }
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth()
                                 .debounceClickable(onClick =  {
                                     navigator.navigate(TopicDetailPageDestination(item.topic_id, item.topic_name))
-                                }),
+                                })
+                                .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -225,9 +239,23 @@ fun HotTopicListPage(
                             TopicBody(index = index, item = item)
                         }
                     }
+                    }
                 }
             }
 
         }
+    }
+        ProgressiveBlurEdgeKyant(
+            backdrop = dualBackdrops.kyant,
+            isTop = true,
+            height = topClearance,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        HyperGlassTitleBar(
+            backdrop = dualBackdrops.kyant,
+            title = stringResource(id = R.string.title_hot_message_list),
+            onBack = { navigator.navigateUp() },
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
 }

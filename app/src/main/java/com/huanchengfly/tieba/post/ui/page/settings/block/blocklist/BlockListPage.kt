@@ -65,6 +65,25 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.drawBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
+import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.common.glassContentColor
+import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
+import com.huanchengfly.tieba.post.ui.common.G2Capsule
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.PaddingValues
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdgeKyant
+import androidx.compose.foundation.layout.Box
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.TabRow
@@ -135,106 +154,14 @@ fun BlockListPage(
         prop1 = BlockListUiState::isLoading,
         initial = false
     )
+    // Phase 97: HyperOS chrome -- floating glass title
+    // bar over the recorded content (shared GlassChrome).
+    val dualBackdrops = rememberDualGlassBackdrops()
+    ProvideTeakMorphBackdrop(dualBackdrops.miuix)
+    val topClearance = glassTopClearance()
+    Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
-        topBar = {
-            TitleCentredToolbar(
-                title = {
-                    Text(
-                        text = stringResource(id = R.string.title_block_list),
-                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.h6
-                    )
-                },
-                navigationIcon = {
-                    BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
-                },
-                content = {
-                    TabRow(
-                        selectedTabIndex = pagerState.currentPage,
-                        indicator = { tabPositions ->
-                            PagerTabIndicator(
-                                pagerState = pagerState,
-                                tabPositions = tabPositions
-                            )
-                        },
-                        divider = {},
-                        backgroundColor = Color.Transparent,
-                        contentColor = ExtendedTheme.colors.onTopBar,
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .width(84.dp * 2),
-                    ) {
-                        Tab(
-                            selected = pagerState.currentPage == 0,
-                            onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
-                            text = { Text(text = stringResource(id = R.string.title_black_list)) },
-                        )
-                        Tab(
-                            selected = pagerState.currentPage == 1,
-                            onClick = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
-                            text = { Text(text = stringResource(id = R.string.title_white_list)) },
-                        )
-                    }
-                }
-            )
-        },
-        bottomBar = {
-            Column {
-                BottomNavigationDivider()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable {
-                                addBlockCategory = Block.CATEGORY_BLACK_LIST
-                                dialogState.show()
-                            }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Block,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Text(
-                            text = stringResource(id = R.string.title_add_black),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable {
-                                addBlockCategory = Block.CATEGORY_WHITE_LIST
-                                dialogState.show()
-                            }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CheckCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Text(
-                            text = stringResource(id = R.string.title_add_white),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
     ) { paddingValues ->
         val snackBarHostState = LocalSnackbarHostState.current
         viewModel.onEvent<BlockListUiEvent.Success> {
@@ -247,9 +174,11 @@ fun BlockListPage(
         }
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .glassRecord(dualBackdrops),
             key = { it },
-            contentPadding = paddingValues,
+            contentPadding = PaddingValues(top = topClearance + 52.dp, bottom = 96.dp),
             verticalAlignment = Alignment.Top
         ) { position ->
             val items by remember {
@@ -307,6 +236,71 @@ fun BlockListPage(
                 }
             }
         }
+    }
+        ProgressiveBlurEdgeKyant(
+            backdrop = dualBackdrops.kyant,
+            isTop = true,
+            height = topClearance,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        HyperGlassTitleBar(
+            backdrop = dualBackdrops.kyant,
+            title = stringResource(id = R.string.title_block_list),
+            onBack = { navigator.navigateUp() },
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        // Phase 97: black/white list switch as two glass
+        // capsules under the title bar; the add actions float
+        // at the bottom as glass capsules.
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = topClearance + 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            BlockListGlassTab(
+                backdrop = dualBackdrops.kyant,
+                text = stringResource(id = R.string.title_black_list),
+                selected = pagerState.currentPage == 0,
+                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
+            )
+            BlockListGlassTab(
+                backdrop = dualBackdrops.kyant,
+                text = stringResource(id = R.string.title_white_list),
+                selected = pagerState.currentPage == 1,
+                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
+            )
+        }
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            BlockListGlassAction(
+                backdrop = dualBackdrops.kyant,
+                icon = Icons.Outlined.Block,
+                text = stringResource(id = R.string.title_add_black),
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    addBlockCategory = Block.CATEGORY_BLACK_LIST
+                    dialogState.show()
+                },
+            )
+            BlockListGlassAction(
+                backdrop = dualBackdrops.kyant,
+                icon = Icons.Outlined.CheckCircle,
+                text = stringResource(id = R.string.title_add_white),
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    addBlockCategory = Block.CATEGORY_WHITE_LIST
+                    dialogState.show()
+                },
+            )
+        }
+
     }
 }
 
@@ -405,5 +399,100 @@ private fun BlockItem(
                 }
             }
         }
+    }
+}
+
+// Phase 97: glass capsule tab / action for the block list page,
+// following the shared glass recipe (Kyant backdrop sampling).
+@Composable
+private fun BlockListGlassTab(
+    backdrop: com.kyant.backdrop.Backdrop,
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val tint = glassTintColor(if (selected) 0.85f else 0.45f)
+    val blurPx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.toPx() }
+    val lensHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
+    val lensAmountPx = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
+    Box(
+        modifier = Modifier
+            .height(36.dp)
+            .shadow(6.dp, G2Capsule, clip = false)
+            .clip(G2Capsule)
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { G2Capsule },
+                effects = {
+                    blur(blurPx)
+                    vibrancy()
+                    if (LIQUID_GLASS_ENABLED) {
+                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
+                    }
+                },
+                onDrawSurface = { drawRect(tint) },
+            )
+            .debounceClickable(onClick = onClick)
+            .padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = glassContentColor(),
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontSize = 13.sp,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun BlockListGlassAction(
+    backdrop: com.kyant.backdrop.Backdrop,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val tint = glassTintColor(0.65f)
+    val blurPx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.toPx() }
+    val lensHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
+    val lensAmountPx = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
+    Row(
+        modifier = modifier
+            .height(48.dp)
+            .shadow(6.dp, G2Capsule, clip = false)
+            .clip(G2Capsule)
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { G2Capsule },
+                effects = {
+                    blur(blurPx)
+                    vibrancy()
+                    if (LIQUID_GLASS_ENABLED) {
+                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
+                    }
+                },
+                onDrawSurface = { drawRect(tint) },
+            )
+            .debounceClickable(onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = glassContentColor(),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = text,
+            color = glassContentColor(),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }

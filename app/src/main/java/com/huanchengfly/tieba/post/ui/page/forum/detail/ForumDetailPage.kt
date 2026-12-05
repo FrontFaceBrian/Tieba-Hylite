@@ -48,6 +48,13 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.HorizontalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdgeKyant
+import androidx.compose.foundation.layout.Box
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
@@ -87,6 +94,12 @@ fun ForumDetailPage(
         derivedStateOf { error != null }
     }
 
+        // Phase 97: HyperOS chrome -- floating glass title
+        // bar over the recorded content (shared GlassChrome).
+        val dualBackdrops = rememberDualGlassBackdrops()
+        ProvideTeakMorphBackdrop(dualBackdrops.miuix)
+        val topClearance = glassTopClearance()
+        Box(modifier = Modifier.fillMaxSize()) {
     StateScreen(
         isEmpty = isEmpty,
         isError = isError,
@@ -100,20 +113,10 @@ fun ForumDetailPage(
         modifier = Modifier.fillMaxSize(),
     ) {
         MyScaffold(
-            topBar = {
-                TitleCentredToolbar(
-                    title = {
-                        Text(text = stringResource(id = R.string.title_forum_info))
-                    },
-                    navigationIcon = {
-                        BackNavigationIcon {
-                            navigator.navigateUp()
-                        }
-                    }
-                )
-            }
+            backgroundColor = Color.Transparent,
+            modifier = Modifier.glassRecord(dualBackdrops),
         ) { paddingValues ->
-            Container(modifier = Modifier.padding(paddingValues)) {
+            Container(modifier = Modifier.padding(paddingValues).padding(top = topClearance)) {
                 forumInfo?.let {
                     ForumDetailContent(
                         forumInfo = it,
@@ -121,6 +124,19 @@ fun ForumDetailPage(
                     )
                 }
             }
+        }
+            ProgressiveBlurEdgeKyant(
+                backdrop = dualBackdrops.kyant,
+                isTop = true,
+                height = topClearance,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+            HyperGlassTitleBar(
+                backdrop = dualBackdrops.kyant,
+                title = stringResource(id = R.string.title_forum_info),
+                onBack = { navigator.navigateUp() },
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         }
     }
 }

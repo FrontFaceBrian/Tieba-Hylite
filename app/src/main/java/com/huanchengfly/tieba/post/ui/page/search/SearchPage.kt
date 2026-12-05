@@ -90,6 +90,26 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyBackHandler
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.drawBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
+import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.common.glassContentColor
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdgeKyant
+import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
+import com.huanchengfly.tieba.post.ui.common.G2Capsule
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.statusBarsPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.SearchBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.TabClickMenu
@@ -246,57 +266,32 @@ fun SearchPage(
     // immediately, which makes the InputField request focus and raise
     // the keyboard, like the old page did. Results stay in the page body
     // (the SearchBar's own expanded content is intentionally empty).
-    var searchExpanded by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { searchExpanded = true }
+    // Phase 97: the Miuix SearchBar header is replaced by a
+    // floating glass search row (forum-search pattern); focus is
+    // requested on open so the keyboard comes up like before.
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    // Phase 97: HyperOS chrome -- the page records dual
+    // backdrops on its scaffold; the glass search row and the
+    // tab capsule float as siblings outside the recorded subtree
+    // (phase 89 self-sampling rule).
+    val dualBackdrops = rememberDualGlassBackdrops()
+    ProvideTeakMorphBackdrop(dualBackdrops.miuix)
+    val topClearance = glassTopClearance()
+    val searchGlassTint = glassTintColor(0.65f)
+    val searchBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val searchLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
+    val searchLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
+    Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
-        topBar = {
-            Column(
-                modifier = Modifier
-                    .background(MiuixTheme.colorScheme.surface)
-                    .windowInsetsPadding(WindowInsets.statusBars)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    MiuixIconButton(
-                        onClick = {
-                            if (isKeywordEmpty) {
-                                navigator.navigateUp()
-                            } else {
-                                viewModel.send(SearchUiIntent.SubmitKeyword(""))
-                            }
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(id = R.string.button_back)
-                        )
-                    }
-                    MiuixSearchBar(
-                        modifier = Modifier.weight(1f),
-                        expanded = searchExpanded,
-                        onExpandedChange = { searchExpanded = it },
-                        inputField = {
-                            MiuixInputField(
-                                query = inputKeyword,
-                                onQueryChange = { inputKeyword = it },
-                                onSearch = {
-                                    viewModel.send(SearchUiIntent.SubmitKeyword(it))
-                                },
-                                expanded = searchExpanded,
-                                onExpandedChange = { searchExpanded = it },
-                                label = stringResource(id = R.string.hint_search),
-                            )
-                        },
-                    ) {}
-                }
-                if (!isKeywordEmpty) {
-                    SearchTabRow(pagerState = pagerState, pages = pages)
-                }
-            }
-        }
+        backgroundColor = Color.Transparent,
+        modifier = Modifier.glassRecord(dualBackdrops),
     ) { paddingValues ->
         Box(modifier = Modifier
             .fillMaxSize()
-            .padding(paddingValues)) {
+            .padding(paddingValues)
+            .padding(top = topClearance + if (!isKeywordEmpty) 48.dp else 0.dp)) {
             if (!isKeywordEmpty) {
                 ProvideNavigator(navigator = navigator) {
                     LazyLoadHorizontalPager(
@@ -337,6 +332,90 @@ fun SearchPage(
                         }
                     }
                 }
+            }
+        }
+    }
+        ProgressiveBlurEdgeKyant(
+            backdrop = dualBackdrops.kyant,
+            isTop = true,
+            height = topClearance,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            HyperGlassBackButton(
+                backdrop = dualBackdrops.kyant,
+                onClick = {
+                    if (isKeywordEmpty) {
+                        navigator.navigateUp()
+                    } else {
+                        viewModel.send(SearchUiIntent.SubmitKeyword(""))
+                    }
+                }
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .shadow(6.dp, G2Capsule, clip = false)
+                    .clip(G2Capsule)
+                    .drawBackdrop(
+                        backdrop = dualBackdrops.kyant,
+                        shape = { G2Capsule },
+                        effects = {
+                            vibrancy()
+                            blur(searchBlurPx)
+                            if (LIQUID_GLASS_ENABLED) {
+                                lens(searchLensHeightPx, searchLensAmountPx, depthEffect = true)
+                            }
+                        },
+                        onDrawSurface = { drawRect(searchGlassTint) },
+                    )
+            ) {
+                SearchBox(
+                    keyword = inputKeyword,
+                    onKeywordChange = { inputKeyword = it },
+                    modifier = Modifier.fillMaxSize(),
+                    onKeywordSubmit = {
+                        focusRequester.freeFocus()
+                        keyboardController?.hide()
+                        viewModel.send(SearchUiIntent.SubmitKeyword(it))
+                    },
+                    placeholder = {
+                        Text(
+                            text = stringResource(id = R.string.hint_search),
+                            color = glassContentColor().copy(alpha = 0.55f)
+                        )
+                    },
+                    prependIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = glassContentColor().copy(alpha = 0.55f),
+                        )
+                    },
+                    focusRequester = focusRequester,
+                    shape = RectangleShape,
+                    color = Color.Transparent,
+                    contentColor = glassContentColor(),
+                )
+            }
+        }
+        if (!isKeywordEmpty) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topClearance + 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                SearchTabRow(pagerState = pagerState, pages = pages)
             }
         }
     }

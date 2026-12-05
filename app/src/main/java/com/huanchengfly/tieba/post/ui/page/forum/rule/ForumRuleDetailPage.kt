@@ -28,6 +28,15 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import androidx.compose.ui.graphics.Color
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdgeKyant
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
@@ -80,6 +89,12 @@ fun ForumRuleDetailPage(
     )
 
     ProvideNavigator(navigator = navigator) {
+        // Phase 97: HyperOS chrome -- floating glass title
+        // bar over the recorded content (shared GlassChrome).
+        val dualBackdrops = rememberDualGlassBackdrops()
+        ProvideTeakMorphBackdrop(dualBackdrops.miuix)
+        val topClearance = glassTopClearance()
+        Box(modifier = Modifier.fillMaxSize()) {
         StateScreen(
             modifier = Modifier.fillMaxSize(),
             isEmpty = data.isEmpty(),
@@ -91,21 +106,14 @@ fun ForumRuleDetailPage(
             errorScreen = { ErrorScreen(error = error.getOrNull()) }
         ) {
             MyScaffold(
-                topBar = {
-                    TitleCentredToolbar(
-                        title = { Text(text = stringResource(id = R.string.title_forum_rule)) },
-                        navigationIcon = {
-                            BackNavigationIcon {
-                                navigator.navigateUp()
-                            }
-                        }
-                    )
-                }
+                backgroundColor = Color.Transparent,
+                modifier = Modifier.glassRecord(dualBackdrops),
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
+                        .padding(top = topClearance)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -158,6 +166,19 @@ fun ForumRuleDetailPage(
                     }
                 }
             }
+            ProgressiveBlurEdgeKyant(
+                backdrop = dualBackdrops.kyant,
+                isTop = true,
+                height = topClearance,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+            HyperGlassTitleBar(
+                backdrop = dualBackdrops.kyant,
+                title = stringResource(id = R.string.title_forum_rule),
+                onBack = { navigator.navigateUp() },
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        }
         }
     }
 }

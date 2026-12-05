@@ -49,6 +49,19 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadingState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import androidx.compose.ui.graphics.Color
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleCapsule
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassIconVisual
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdgeKyant
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.WebView
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
@@ -146,65 +159,23 @@ fun LoginPage(
 
     val animatedProgress by animateFloatAsState(targetValue = progress, label = "progress")
 
+    // Phase 97: HyperOS chrome -- floating glass title
+    // bar over the recorded web content (shared GlassChrome).
+    val dualBackdrops = rememberDualGlassBackdrops()
+    ProvideTeakMorphBackdrop(dualBackdrops.miuix)
+    val topClearance = glassTopClearance()
+    Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
-        topBar = {
-            Toolbar(
-                title = {
-                    Column {
-                        Text(
-                            text = displayPageTitle,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (isExternalHost) {
-                            Text(
-                                text = currentHost,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = ExtendedTheme.colors.onTopBarSecondary,
-                                style = MaterialTheme.typography.caption
-                            )
-                        }
-                    }
-                },
-                navigationIcon = { BackNavigationIcon(onBackPressed = { navigator.navigateUp() }) },
-                actions = {
-                    val menuState = rememberMenuState()
-                    ClickMenu(
-                        menuContent = {
-                            DropdownMenuItem(
-                                onClick = {
-                                    webViewNavigator.reload()
-                                    dismiss()
-                                }
-                            ) {
-                                Text(text = stringResource(id = R.string.title_refresh))
-                            }
-                        },
-                        menuState = menuState,
-                        triggerShape = CircleShape
-                    ) {
-                        Box(
-                            modifier = Modifier.size(48.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = stringResource(id = R.string.btn_more)
-                            )
-                        }
-                    }
-                },
-            )
-        }
+        backgroundColor = Color.Transparent,
     ) { paddingValues ->
-        Box {
+        Box(modifier = Modifier.fillMaxSize().glassRecord(dualBackdrops)) {
             val snackbarHostState = LocalSnackbarHostState.current
             WebView(
                 state = webViewState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues),
+                    .padding(paddingValues)
+                    .padding(top = topClearance),
                 navigator = webViewNavigator,
                 onCreated = {
                     it.settings.apply {
@@ -228,7 +199,58 @@ fun LoginPage(
             if (isLoading) {
                 LinearProgressIndicator(
                     progress = animatedProgress,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(top = topClearance)
+                )
+            }
+        }
+    }
+        ProgressiveBlurEdgeKyant(
+            backdrop = dualBackdrops.kyant,
+            isTop = true,
+            height = topClearance,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HyperGlassBackButton(
+                backdrop = dualBackdrops.kyant,
+                onClick = { navigator.navigateUp() }
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            HyperGlassTitleCapsule(
+                backdrop = dualBackdrops.kyant,
+                title = displayPageTitle,
+                subtitle = if (isExternalHost) currentHost else null,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            val menuState = rememberMenuState()
+            ClickMenu(
+                menuContent = {
+                    DropdownMenuItem(
+                        onClick = {
+                            webViewNavigator.reload()
+                            dismiss()
+                        }
+                    ) {
+                        Text(text = stringResource(id = R.string.title_refresh))
+                    }
+                },
+                menuState = menuState,
+                triggerShape = CircleShape
+            ) {
+                HyperGlassIconVisual(
+                    backdrop = dualBackdrops.kyant,
+                    icon = Icons.Rounded.MoreVert,
+                    contentDescription = stringResource(id = R.string.btn_more),
                 )
             }
         }

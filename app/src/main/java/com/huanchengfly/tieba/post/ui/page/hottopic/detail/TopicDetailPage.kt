@@ -69,6 +69,17 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleCapsule
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.animation.core.animateFloatAsState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdgeKyant
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
@@ -161,6 +172,11 @@ fun TopicDetailPage(
         }
     }
 
+    // Phase 97: HyperOS chrome -- floating glass title
+    // bar over the recorded content (shared GlassChrome).
+    val dualBackdrops = rememberDualGlassBackdrops()
+    ProvideTeakMorphBackdrop(dualBackdrops.miuix)
+    val topClearance = glassTopClearance()
     ProvideNavigator(navigator = navigator) {
         StateScreen(
             modifier = Modifier.fillMaxSize(),
@@ -177,17 +193,11 @@ fun TopicDetailPage(
                 )
             }
         ) {
+            Box(modifier = Modifier.fillMaxSize()) {
             MyScaffold(
                 scaffoldState = scaffoldState,
                 backgroundColor = Color.Transparent,
-                modifier = Modifier.fillMaxSize(),
-                topBar = {
-                    TopicToolbar(
-                        topicName = topicName,
-                        showTitle = !isShowTopBarArea,
-                        topicId = topicId
-                    )
-                }
+                modifier = Modifier.fillMaxSize().glassRecord(dualBackdrops),
             ) { contentPadding ->
                 var isFakeLoading by remember { mutableStateOf(false) }
                 LaunchedEffect(isFakeLoading) {
@@ -251,6 +261,7 @@ fun TopicDetailPage(
                         modifier = Modifier
                             .padding(contentPadding)
                             .nestedScroll(headerNestedScrollConnection)
+                            .padding(top = topClearance)
                     ) {
                         Column {
                             val containerHeight by remember {
@@ -369,6 +380,37 @@ fun TopicDetailPage(
                                 }
                             }
                         }
+                    }
+                }
+            }
+                ProgressiveBlurEdgeKyant(
+                    backdrop = dualBackdrops.kyant,
+                    isTop = true,
+                    height = topClearance,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(start = 12.dp, end = 12.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HyperGlassBackButton(
+                        backdrop = dualBackdrops.kyant,
+                        onClick = { navigator.navigateUp() }
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    val topicTitleAlpha by animateFloatAsState(
+                        targetValue = if (isShowTopBarArea) 0f else 1f,
+                        label = "topicTitleAlpha"
+                    )
+                    Box(modifier = Modifier.graphicsLayer { alpha = topicTitleAlpha }) {
+                        HyperGlassTitleCapsule(
+                            backdrop = dualBackdrops.kyant,
+                            title = stringResource(id = R.string.title_topic, topicName),
+                        )
                     }
                 }
             }

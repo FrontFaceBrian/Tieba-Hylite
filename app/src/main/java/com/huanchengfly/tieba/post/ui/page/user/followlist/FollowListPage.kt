@@ -54,6 +54,17 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import androidx.compose.ui.graphics.Color
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdgeKyant
+import androidx.compose.foundation.layout.PaddingValues
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
@@ -140,26 +151,21 @@ fun FollowListPage(
         }
     }
 
+    // Phase 97: HyperOS chrome -- floating glass title
+    // bar over the recorded content (shared GlassChrome).
+    val dualBackdrops = rememberDualGlassBackdrops()
+    ProvideTeakMorphBackdrop(dualBackdrops.miuix)
+    val topClearance = glassTopClearance()
+    Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
-        topBar = {
-            TitleCentredToolbar(
-                title = {
-                    Text(
-                        text = stringResource(id = R.string.title_follow_list),
-                        style = MaterialTheme.typography.h6,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                navigationIcon = {
-                    BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
-                }
-            )
-        }
+        backgroundColor = Color.Transparent,
     ) { contentPaddings ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(contentPaddings)
+                .glassRecord(dualBackdrops)
+                .padding(top = topClearance)
         ) {
             FollowListHeader(
                 filter = filter,
@@ -243,6 +249,19 @@ fun FollowListPage(
                 }
             }
         }
+    }
+        ProgressiveBlurEdgeKyant(
+            backdrop = dualBackdrops.kyant,
+            isTop = true,
+            height = topClearance,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        HyperGlassTitleBar(
+            backdrop = dualBackdrops.kyant,
+            title = stringResource(id = R.string.title_follow_list),
+            onBack = { navigator.navigateUp() },
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
 }
 
@@ -373,6 +392,16 @@ private fun FollowListItem(
     onButtonClick: () -> Unit,
     onClick: () -> Unit,
 ) {
+    // Phase 97: follow rows become HyperOS cards, same recipe
+    // as the other list pages.
+    MiuixCard(
+        pressFeedbackType = PressFeedbackType.Tilt,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+        insideMargin = PaddingValues(0.dp),
+        colors = hyperCardColors(),
+    ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -422,6 +451,7 @@ private fun FollowListItem(
                 onClick = onButtonClick,
             )
         }
+    }
     }
 }
 
