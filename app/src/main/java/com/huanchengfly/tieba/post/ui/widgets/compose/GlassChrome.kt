@@ -38,6 +38,7 @@ import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
@@ -46,7 +47,7 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
-import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
+import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 
 /**
  * Phase 97: shared HyperOS chrome for the pages that still had the
@@ -57,8 +58,8 @@ import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
  * never live inside the layer they sample (phase 89 crash).
  */
 class DualGlassBackdrops(
-    val kyant: Backdrop,
-    val miuix: MiuixBackdrop,
+    val kyant: LayerBackdrop,
+    val miuix: MiuixLayerBackdrop,
 )
 
 @Composable
