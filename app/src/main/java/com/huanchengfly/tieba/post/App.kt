@@ -276,12 +276,12 @@ class App : Application(), SketchFactory {
                         }
                     } else if (ThemeUtil.THEME_CUSTOM == theme) {
                         val customPrimaryColorStr = context.appPreferences.customPrimaryColor
-                        return if (customPrimaryColorStr != null) {
+                        return if (!customPrimaryColorStr.isNullOrEmpty()) {
                             Color.parseColor(customPrimaryColorStr)
                         } else getColorByAttr(context, attrId, ThemeUtil.THEME_DEFAULT)
                     } else if (ThemeUtil.isTranslucentTheme(theme)) {
                         val primaryColorStr = context.appPreferences.translucentPrimaryColor
-                        return if (primaryColorStr != null) {
+                        return if (!primaryColorStr.isNullOrEmpty()) {
                             Color.parseColor(primaryColorStr)
                         } else getColorByAttr(context, attrId, ThemeUtil.THEME_DEFAULT)
                     }

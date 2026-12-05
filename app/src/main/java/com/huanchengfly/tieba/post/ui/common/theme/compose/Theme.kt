@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.Colors as MiuixColors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -22,7 +23,8 @@ import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import com.huanchengfly.tieba.post.rememberPreferenceAsState
+import com.huanchengfly.tieba.post.collectPreferenceAsState
+import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.huanchengfly.tieba.post.utils.compose.darken
 
@@ -104,11 +106,16 @@ fun TiebaLiteTheme(
     content: @Composable () -> Unit
 ) {
     val selection by remember { ThemeUtil.themeSelectionState }
-    val isDynamicTheme by rememberPreferenceAsState(
+    // Phase 90.2: read-only collection here. The mutable-state
+    // helpers write their (default) value back on first
+    // composition, which wiped the stored custom color to "" and
+    // crashed the theme page in Color.parseColor.
+    val dataStore = LocalContext.current.dataStore
+    val isDynamicTheme by dataStore.collectPreferenceAsState(
         key = booleanPreferencesKey("useDynamicColorTheme"),
         defaultValue = false
     )
-    val customColorHex by rememberPreferenceAsState(
+    val customColorHex by dataStore.collectPreferenceAsState(
         key = stringPreferencesKey(ThemeUtil.KEY_CUSTOM_PRIMARY_COLOR),
         defaultValue = ""
     )
@@ -156,23 +163,11 @@ fun TiebaLiteTheme(
     } else {
         lightController.currentColors()
     }
-    if (dark) {
-        // Phase 90.1: a Monet dark palette's primary is a pale
-        // tone-80 pastel by design (it is meant as an ink color),
-        // but this app's filled controls -- buttons, selected
-        // chips, progress bars -- have always used the saturated
-        // theme color with light content in dark themes, and the
-        // pastel reads as a washed-out default blue. Borrow the
-        // primary family from the light palette of the same seed.
-        val lightColors = lightController.currentColors()
-        miuixColors = miuixColors.copy(
-            primary = lightColors.primary,
-            onPrimary = lightColors.onPrimary,
-            sliderKeyPoint = lightColors.primary,
-            onBackgroundVariant = lightColors.primary,
-        )
-    }
-    when (themeName) {
+    // Phase 90.2: with the dynamic theme on, the palette is the
+    // pure Miuix platform dynamic palette of the current mode --
+    // no seed-name overrides and no light-palette borrowing, so
+    // dark mode shows the dynamic palette's own dark version.
+    if (!useDynamicTheme) when (themeName) {
         ThemeUtil.THEME_GREY_DARK -> {
             // A neutral scheme generates a muted primary; the
             // original grey_dark keeps the Tieba blue primary over
