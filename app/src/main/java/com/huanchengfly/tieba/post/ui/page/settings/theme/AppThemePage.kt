@@ -10,10 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,8 +33,6 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.platform.LocalDensity
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -45,14 +40,9 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
-import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
-import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
-import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -109,6 +99,16 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeController
+import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaSeed
+import com.huanchengfly.tieba.post.ui.common.theme.compose.themePaletteStyle
+import com.huanchengfly.tieba.post.ui.common.theme.compose.themeSeedColor
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.extension.toHexString
@@ -124,6 +124,7 @@ fun AppThemePage(
     val themeValues = stringArrayResource(id = R.array.theme_values)
     val themeNames = stringArrayResource(id = R.array.themeNames)
     val currentTheme by remember { ThemeUtil.themeState }
+    val themeSelection by remember { ThemeUtil.themeSelectionState }
     val isDynamicTheme by rememberPreferenceAsState(
         key = booleanPreferencesKey("useDynamicColorTheme"),
         defaultValue = false
@@ -327,36 +328,90 @@ fun AppThemePage(
 
     // Phase 78: HyperOS pass -- floating glass top row over
     // the theme list; entries become Miuix cards / G2 shapes.
+    // Phase 114: the top row is the shared HyperGlassTitleBar
+    // on the Miuix recording (the bespoke Kyant row and its
+    // recording are retired, like the other pages in 112).
     val pageBackground = ExtendedTheme.colors.background
     val wallpaperSource = rememberWallpaperBackdropSource()
-    val themeBackdrop = rememberLayerBackdrop {
-        drawBackdropBase(pageBackground, wallpaperSource)
-        drawContent()
-    }
-    // Phase 80: Miuix twin recording for the migrated
-    // progressive blur edge.
     val themeMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(pageBackground, wallpaperSource)
         drawContent()
     }
-    val themeTopClearance = WindowInsets.statusBars
-        .asPaddingValues()
-        .calculateTopPadding() + 64.dp
-    val glassTint = glassTintColor(0.65f)
-    val glassBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val glassLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val glassLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
+    val themeTopClearance = glassTopClearance()
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(themeBackdrop)
                 .miuixLayerBackdrop(themeMiuixBackdrop),
             contentPadding = PaddingValues(
                 top = themeTopClearance,
                 bottom = 24.dp
             )
         ) {
+                item {
+                    // Phase 114: explicit appearance selector --
+                    // follow system / light / dark, written
+                    // through the engine's single persist funnel.
+                    val appearanceOptions = listOf(
+                        ThemeUtil.APPEARANCE_SYSTEM to
+                            stringResource(id = R.string.theme_appearance_system),
+                        ThemeUtil.APPEARANCE_LIGHT to
+                            stringResource(id = R.string.light_color),
+                        ThemeUtil.APPEARANCE_DARK to
+                            stringResource(id = R.string.dark_color),
+                    )
+                    MiuixCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        insideMargin = PaddingValues(16.dp),
+                        colors = hyperCardColors(),
+                    ) {
+                        MiuixText(
+                            text = stringResource(id = R.string.title_theme_appearance),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MiuixTheme.colorScheme.onSurface,
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            appearanceOptions.forEach { (appearance, label) ->
+                                val selected =
+                                    themeSelection.appearance == appearance
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(36.dp)
+                                        .clip(RoundedCornerShape(100))
+                                        .background(
+                                            if (selected) {
+                                                MiuixTheme.colorScheme.primary
+                                            } else {
+                                                MiuixTheme.colorScheme.surfaceContainer
+                                            }
+                                        )
+                                        .debounceClickable {
+                                            ThemeUtil.setAppearance(appearance)
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    MiuixText(
+                                        text = label,
+                                        fontSize = 13.sp,
+                                        color = if (selected) {
+                                            MiuixTheme.colorScheme.onPrimary
+                                        } else {
+                                            MiuixTheme.colorScheme.onSurface
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     item {
                         val tonalPalette = remember { dynamicTonalPalette(context) }
@@ -457,78 +512,41 @@ fun AppThemePage(
                     key = { _, item -> item }
                 ) { index, item ->
                     val name = themeNames[index]
-                    val backgroundColor = remember {
-                        Color(
-                            App.ThemeDelegate.getColorByAttr(
-                                context,
-                                R.attr.colorBackground,
-                                item
-                            )
+                    // Phase 114: the preview is generated from
+                    // the theme's own seed through the same
+                    // Monet pipeline the theme itself runs
+                    // (phase 90), in the theme's own brightness
+                    // -- the old XML attr colors described a
+                    // palette the engine no longer produces.
+                    val previewController = remember(item) {
+                        ThemeController(
+                            colorSchemeMode = if (ThemeUtil.isNightMode(item)) {
+                                ColorSchemeMode.MonetDark
+                            } else {
+                                ColorSchemeMode.MonetLight
+                            },
+                            keyColor = themeSeedColor(item),
+                            paletteStyle = themePaletteStyle(item),
                         )
                     }
-                    val primaryColor = remember {
-                        Color(
-                            App.ThemeDelegate.getColorByAttr(
-                                context,
-                                R.attr.colorNewPrimary,
-                                item
-                            )
-                        )
+                    var previewColors = previewController.currentColors()
+                    if (item == ThemeUtil.THEME_GREY_DARK ||
+                        item == ThemeUtil.THEME_AMOLED_DARK
+                    ) {
+                        previewColors = previewColors.copy(primary = TiebaSeed)
                     }
-                    val accentColor = remember {
-                        Color(
-                            App.ThemeDelegate.getColorByAttr(
-                                context,
-                                R.attr.colorAccent,
-                                item
-                            )
-                        )
-                    }
-                    val onAccentColor = remember {
-                        Color(
-                            App.ThemeDelegate.getColorByAttr(
-                                context,
-                                R.attr.colorOnAccent,
-                                item
-                            )
-                        )
-                    }
-                    val onBackgroundColor = remember {
-                        Color(
-                            App.ThemeDelegate.getColorByAttr(
-                                context,
-                                R.attr.colorText,
-                                item
-                            )
-                        )
-                    }
-                    if (ThemeUtil.isNightMode(item)) {
-                        ThemeItem(
-                            themeName = name,
-                            themeValue = item,
-                            primaryColor = backgroundColor,
-                            accentColor = backgroundColor,
-                            contentColor = onBackgroundColor,
-                            selected = !isDynamicTheme && currentTheme == item,
-                            onClick = {
-                                ThemeUtil.switchTheme(item)
-                                ThemeUtil.setUseDynamicTheme(false)
-                            }
-                        )
-                    } else {
-                        ThemeItem(
-                            themeName = name,
-                            themeValue = item,
-                            primaryColor = primaryColor,
-                            accentColor = accentColor,
-                            contentColor = onAccentColor,
-                            selected = !isDynamicTheme && currentTheme == item,
-                            onClick = {
-                                ThemeUtil.switchTheme(item)
-                                ThemeUtil.setUseDynamicTheme(false)
-                            }
-                        )
-                    }
+                    ThemeItem(
+                        themeName = name,
+                        themeValue = item,
+                        primaryColor = previewColors.primary,
+                        accentColor = previewColors.secondaryContainer,
+                        contentColor = previewColors.onBackground,
+                        selected = !isDynamicTheme && currentTheme == item,
+                        onClick = {
+                            ThemeUtil.switchTheme(item)
+                            ThemeUtil.setUseDynamicTheme(false)
+                        }
+                    )
                 }
         }
         // Phase 79: progressive blur edge under the glass
@@ -539,51 +557,12 @@ fun AppThemePage(
             height = themeTopClearance,
             modifier = Modifier.align(Alignment.TopCenter),
         )
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ThemeGlassButton(backdrop = themeBackdrop, onClick = { navigator.navigateUp() }) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(id = R.string.button_back),
-                    tint = glassContentColor(),
-                )
-            }
-            Spacer(modifier = Modifier.size(8.dp))
-            Box(
-                modifier = Modifier
-                    .height(40.dp)
-                    .shadow(6.dp, G2Capsule, clip = false)
-                    .clip(G2Capsule)
-                    .drawBackdrop(
-                        backdrop = themeBackdrop,
-                        shape = { G2Capsule },
-                        effects = {
-                            blur(glassBlurPx)
-                            vibrancy()
-                            if (LIQUID_GLASS_ENABLED) {
-                                lens(glassLensHeightPx, glassLensAmountPx, depthEffect = true)
-                            }
-                        },
-                        onDrawSurface = { drawRect(glassTint) },
-                    )
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(id = R.string.title_theme),
-                    color = glassContentColor(),
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                )
-            }
-        }
+        HyperGlassTitleBar(
+            backdrop = themeMiuixBackdrop,
+            title = stringResource(id = R.string.title_theme),
+            onBack = { navigator.navigateUp() },
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
 }
 
@@ -656,41 +635,3 @@ private fun ThemeItem(
     }
 }
 
-/**
- * Phase 78: floating glass circle button (same recipe as the
- * other pages).
- */
-@Composable
-private fun ThemeGlassButton(
-    backdrop: Backdrop,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val tint = glassTintColor(0.65f)
-    val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
-    Box(
-        modifier = modifier
-            .size(40.dp)
-            .shadow(6.dp, G2Capsule, clip = false)
-            .clip(G2Capsule)
-            .drawBackdrop(
-                backdrop = backdrop,
-                shape = { G2Capsule },
-                effects = {
-                    blur(blurPx)
-                    vibrancy()
-                    if (LIQUID_GLASS_ENABLED) {
-                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                    }
-                },
-                onDrawSurface = { drawRect(tint) },
-            )
-            .debounceClickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        content()
-    }
-}

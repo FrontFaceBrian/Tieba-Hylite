@@ -249,32 +249,62 @@ object ThemeUtil {
         ThemeUtils.refreshUI(activity)
     }
 
+    /**
+     * Phase 114: whether the CURRENT selection is effectively
+     * showing a dark theme (fixed dark, or system-following
+     * while the system itself is dark).
+     */
+    private fun isEffectivelyDark(selection: ThemeSelection): Boolean =
+        selection.appearance == APPEARANCE_DARK ||
+            (selection.appearance == APPEARANCE_SYSTEM &&
+                App.isInitialized && App.isSystemNight)
+
+    /**
+     * Phase 114: the appearance a theme pick should leave
+     * behind. Picking a theme means "show me this now": when
+     * its brightness differs from what is currently effective,
+     * the appearance becomes that brightness explicitly --
+     * including leaving APPEARANCE_SYSTEM, which phase 90
+     * used to preserve (a dark pick under a light system then
+     * waited for the system to flip). The theme page's
+     * appearance selector is the way back to following the
+     * system.
+     */
+    private fun appearanceAfterPick(
+        selection: ThemeSelection,
+        pickedDark: Boolean,
+    ): Int = when {
+        pickedDark && !isEffectivelyDark(selection) -> APPEARANCE_DARK
+        !pickedDark && isEffectivelyDark(selection) -> APPEARANCE_LIGHT
+        else -> selection.appearance
+    }
+
+    /** Phase 114: the theme page's explicit appearance row. */
+    fun setAppearance(appearance: Int) {
+        val selection = themeSelectionState.value
+        if (selection.appearance == appearance) return
+        persistSelection(selection.copy(appearance = appearance))
+    }
+
     fun switchTheme(newTheme: String, recordOldTheme: Boolean = true) {
         // Phase 90: recordOldTheme is kept only for signature
         // compatibility -- the KEY_OLD_THEME restore slot is
         // retired. The picked theme becomes the light or dark
-        // selection of the engine; a fixed appearance flips to
-        // match, APPEARANCE_SYSTEM is left alone. A translucent
-        // target still degrades to the default theme (phase 88).
+        // selection of the engine, and the appearance follows
+        // the pick (phase 114, see appearanceAfterPick). A
+        // translucent target still degrades to the default
+        // theme (phase 88).
         val target = if (isTranslucentTheme(newTheme)) THEME_DEFAULT else newTheme
         val selection = themeSelectionState.value
         val next = if (isNightMode(target)) {
             selection.copy(
                 darkTheme = sanitizeDarkTheme(target) ?: selection.darkTheme,
-                appearance = if (selection.appearance == APPEARANCE_LIGHT) {
-                    APPEARANCE_DARK
-                } else {
-                    selection.appearance
-                },
+                appearance = appearanceAfterPick(selection, pickedDark = true),
             )
         } else {
             selection.copy(
                 lightTheme = sanitizeLightTheme(target) ?: THEME_DEFAULT,
-                appearance = if (selection.appearance == APPEARANCE_DARK) {
-                    APPEARANCE_LIGHT
-                } else {
-                    selection.appearance
-                },
+                appearance = appearanceAfterPick(selection, pickedDark = false),
             )
         }
         persistSelection(next)
@@ -289,11 +319,7 @@ object ThemeUtil {
         val selection = themeSelectionState.value
         val next = selection.copy(
             lightTheme = THEME_CUSTOM,
-            appearance = if (selection.appearance == APPEARANCE_DARK) {
-                APPEARANCE_LIGHT
-            } else {
-                selection.appearance
-            },
+            appearance = appearanceAfterPick(selection, pickedDark = false),
         )
         persistSelection(next) {
             it[stringPreferencesKey(KEY_CUSTOM_PRIMARY_COLOR)] = customColorHex

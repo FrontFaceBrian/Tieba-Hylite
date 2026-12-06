@@ -140,10 +140,7 @@ fun TiebaLiteTheme(
         themeName == ThemeUtil.THEME_CUSTOM -> parseCustomSeed(customColorHex)
         else -> themeSeedColor(themeName)
     }
-    val paletteStyle = when (themeName) {
-        ThemeUtil.THEME_GREY_DARK, ThemeUtil.THEME_AMOLED_DARK -> ThemePaletteStyle.Neutral
-        else -> ThemePaletteStyle.TonalSpot
-    }
+    val paletteStyle = themePaletteStyle(themeName)
     val lightController = remember(seed, paletteStyle) {
         ThemeController(
             colorSchemeMode = ColorSchemeMode.MonetLight,
@@ -211,15 +208,23 @@ fun TiebaLiteTheme(
 // derived FROM the generated Miuix colors, so the Compose UI has
 // exactly one color source (the old per-attribute XML resolution
 // in getThemeColorForTheme is retired).
-private val TiebaSeed = Color(0xFF4477E0)
+internal val TiebaSeed = Color(0xFF4477E0)
 
-private fun themeSeedColor(themeName: String): Color = when (themeName) {
+internal fun themeSeedColor(themeName: String): Color = when (themeName) {
     ThemeUtil.THEME_PINK -> Color(0xFFFF9A9E)
     ThemeUtil.THEME_RED -> Color(0xFFC51100)
     ThemeUtil.THEME_PURPLE -> Color(0xFF512DA8)
     ThemeUtil.THEME_BLACK -> Color(0xFF000000)
     else -> TiebaSeed
 }
+
+/** Phase 114: the palette style a theme generates with. */
+internal fun themePaletteStyle(themeName: String): ThemePaletteStyle =
+    when (themeName) {
+        ThemeUtil.THEME_GREY_DARK, ThemeUtil.THEME_AMOLED_DARK ->
+            ThemePaletteStyle.Neutral
+        else -> ThemePaletteStyle.TonalSpot
+    }
 
 private fun parseCustomSeed(hex: String): Color =
     runCatching { Color(android.graphics.Color.parseColor(hex)) }
