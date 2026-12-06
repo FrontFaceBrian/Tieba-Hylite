@@ -312,6 +312,7 @@ fun rememberElasticCollapseState(
     // the offset lagged. Only the spring-back animates, via
     // an AnimationState writing the same state per frame.
     val elasticState = remember { mutableFloatStateOf(0f) }
+    val springAnim = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val jobRef = remember { ElasticJobRef() }
     fun setElastic(target: Float) {
@@ -351,7 +352,8 @@ fun rememberElasticCollapseState(
             if (!scrolling && elasticState.floatValue > 0f) {
                 jobRef.job?.cancel()
                 jobRef.job = scope.launch {
-                    AnimationState(elasticState.floatValue).animateTo(
+                    springAnim.snapTo(elasticState.floatValue)
+                    springAnim.animateTo(
                         0f,
                         spring(dampingRatio = 0.7f, stiffness = 300f),
                     ) {
