@@ -357,6 +357,7 @@ fun Modifier.topGlassShadow(isDark: Boolean): Modifier {
  * the same chain runs minus the lens, and the caller
  * draws the fallback rim instead.
  */
+@Composable
 fun Modifier.topGlassBackdrop(
     backdrop: MiuixLayerBackdrop,
     isDark: Boolean,
