@@ -15,7 +15,6 @@ import com.huanchengfly.tieba.post.getFloat
 import com.huanchengfly.tieba.post.getInt
 import com.huanchengfly.tieba.post.getLong
 import com.huanchengfly.tieba.post.getString
-import com.huanchengfly.tieba.post.utils.ThemeUtil.TRANSLUCENT_THEME_LIGHT
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -203,22 +202,6 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
     )
 
     var theme by DataStoreDelegates.string(defaultValue = ThemeUtil.THEME_DEFAULT)
-
-    var translucentBackgroundAlpha by DataStoreDelegates.int(
-        defaultValue = 255,
-        key = "translucent_background_alpha"
-    )
-
-    var translucentBackgroundBlur by DataStoreDelegates.int(key = "translucent_background_blur")
-
-    var translucentBackgroundTheme by DataStoreDelegates.int(
-        defaultValue = TRANSLUCENT_THEME_LIGHT,
-        key = "translucent_background_theme"
-    )
-
-    var translucentThemeBackgroundPath by DataStoreDelegates.string(key = "translucent_theme_background_path")
-
-    var translucentPrimaryColor by DataStoreDelegates.string(key = "translucent_primary_color")
 
     var useCustomTabs by DataStoreDelegates.boolean(
         defaultValue = true,

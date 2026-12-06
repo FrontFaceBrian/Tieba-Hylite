@@ -66,7 +66,6 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowHeightSizeClass
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
-import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.main.explore.ExplorePage
 import com.huanchengfly.tieba.post.ui.page.main.home.HomePage
@@ -306,15 +305,14 @@ fun MainPage(
             // layer is seeded with the theme background so regions the
             // pager does not paint never sample transparent pixels.
             val pageBackground = themeColors.background
-            val wallpaperSource = rememberWallpaperBackdropSource()
             val backdrop = rememberLayerBackdrop {
-                drawBackdropBase(pageBackground, wallpaperSource)
+                drawBackdropBase(pageBackground)
                 drawContent()
             }
             // Phase 61: Miuix-pipeline twin recording for the morph
             // menu, published to the activity-root overlay.
             val miuixBackdrop = rememberMiuixLayerBackdrop {
-                drawBackdropBase(pageBackground, wallpaperSource)
+                drawBackdropBase(pageBackground)
                 drawContent()
             }
             ProvideTeakMorphBackdrop(miuixBackdrop)

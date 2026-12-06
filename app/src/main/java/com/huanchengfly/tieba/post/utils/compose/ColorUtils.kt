@@ -17,7 +17,7 @@ fun Color.calcStatusBarColor(): Color {
     val isToolbarPrimaryColor =
         context.appPreferences.toolbarPrimaryColor
     val isDynamicColor = context.appPreferences.useDynamicColorTheme
-    if (ThemeUtil.isTranslucentTheme() || !isToolbarPrimaryColor || isDynamicColor) {
+    if (!isToolbarPrimaryColor || isDynamicColor) {
         darkerStatusBar = false
     } else if (!context.appPreferences.statusBarDarker) {
         darkerStatusBar = false

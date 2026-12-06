@@ -50,7 +50,6 @@ class AppFontSizeActivity : BaseActivity<ActivityAppFontSizeBinding>() {
         setViewBinding(ActivityAppFontSizeBinding.inflate(layoutInflater))
 
         // 背景透明处理
-        ThemeUtil.setTranslucentThemeBackground(this, binding?.background)
 
         setSupportActionBar(binding?.appbar?.collapsingToolbar?.toolbar)
         supportActionBar?.apply {

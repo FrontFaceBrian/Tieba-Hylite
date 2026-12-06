@@ -34,7 +34,6 @@ import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
-import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -68,13 +67,12 @@ class DualGlassBackdrops(
 @Composable
 fun rememberDualGlassBackdrops(): DualGlassBackdrops {
     val pageBackground = ExtendedTheme.colors.background
-    val wallpaperSource = rememberWallpaperBackdropSource()
     val kyant = rememberLayerBackdrop {
-        drawBackdropBase(pageBackground, wallpaperSource)
+        drawBackdropBase(pageBackground)
         drawContent()
     }
     val miuix = rememberMiuixLayerBackdrop {
-        drawBackdropBase(pageBackground, wallpaperSource)
+        drawBackdropBase(pageBackground)
         drawContent()
     }
     return remember(kyant, miuix) { DualGlassBackdrops(kyant, miuix) }

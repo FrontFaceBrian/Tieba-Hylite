@@ -147,7 +147,6 @@ import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
-import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import androidx.compose.material.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 
@@ -609,15 +608,14 @@ fun HomePage(
     // Phase 14: backdrop recorded from the page content, sampled by the
     // round glass top-bar buttons (same glass recipe as the bottom bar).
     val homeBackground = MiuixTheme.colorScheme.background
-    val wallpaperSource = rememberWallpaperBackdropSource()
     val homeBackdrop = rememberLayerBackdrop {
-        drawBackdropBase(homeBackground, wallpaperSource)
+        drawBackdropBase(homeBackground)
         drawContent()
     }
     // Phase 80: Miuix twin recording for the migrated
     // progressive blur edge.
     val homeMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawBackdropBase(homeBackground, wallpaperSource)
+        drawBackdropBase(homeBackground)
         drawContent()
     }
 

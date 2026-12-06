@@ -186,8 +186,7 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
 
     fun refreshUIIfNeed() {
         if (TextUtils.equals(oldTheme, ThemeUtil.getRawTheme()) &&
-            ThemeUtil.THEME_CUSTOM != ThemeUtil.getRawTheme() &&
-            !ThemeUtil.isTranslucentTheme()
+            ThemeUtil.THEME_CUSTOM != ThemeUtil.getRawTheme()
         ) {
             return
         }
@@ -292,45 +291,36 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
     }
 
     fun setCustomStatusColor(customStatusColor: Int) {
-        if (ThemeUtil.isTranslucentTheme()) {
-            return
-        }
         this.customStatusColor = customStatusColor
         refreshStatusBarColor()
     }
 
     open fun refreshStatusBarColor() {
-        if (ThemeUtil.isTranslucentTheme()) {
-            ImmersionBar.with(this)
-                .transparentBar()
-                .init()
-        } else {
-            ImmersionBar.with(this).apply {
-                if (customStatusColor != -1) {
-                    statusBarColorInt(customStatusColor)
-                    autoStatusBarDarkModeEnable(true)
-                } else {
-                    statusBarColorInt(
-                        calcStatusBarColorInt(
-                            this@BaseActivity,
-                            ThemeUtils.getColorByAttr(this@BaseActivity, R.attr.colorToolbar)
-                        )
-                    )
-                    statusBarDarkFont(ThemeUtil.isStatusBarFontDark())
-                }
-                fitsSystemWindowsInt(
-                    true,
-                    ThemeUtils.getColorByAttr(this@BaseActivity, R.attr.colorBackground)
-                )
-                navigationBarColorInt(
-                    ThemeUtils.getColorByAttr(
+        ImmersionBar.with(this).apply {
+            if (customStatusColor != -1) {
+                statusBarColorInt(customStatusColor)
+                autoStatusBarDarkModeEnable(true)
+            } else {
+                statusBarColorInt(
+                    calcStatusBarColorInt(
                         this@BaseActivity,
-                        R.attr.colorNavBar
+                        ThemeUtils.getColorByAttr(this@BaseActivity, R.attr.colorToolbar)
                     )
                 )
-                navigationBarDarkIcon(ThemeUtil.isNavigationBarFontDark())
-            }.init()
-        }
+                statusBarDarkFont(ThemeUtil.isStatusBarFontDark())
+            }
+            fitsSystemWindowsInt(
+                true,
+                ThemeUtils.getColorByAttr(this@BaseActivity, R.attr.colorBackground)
+            )
+            navigationBarColorInt(
+                ThemeUtils.getColorByAttr(
+                    this@BaseActivity,
+                    R.attr.colorNavBar
+                )
+            )
+            navigationBarDarkIcon(ThemeUtil.isNavigationBarFontDark())
+        }.init()
         if (!statusBarTinted) {
             statusBarTinted = true
         }
@@ -347,13 +337,6 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
     private fun recreateIfNeed(): Boolean {
         if (ThemeUtil.isNightMode() && !ThemeUtil.isNightMode(oldTheme) ||
             !ThemeUtil.isNightMode() && ThemeUtil.isNightMode(oldTheme)
-        ) {
-            recreate()
-            return true
-        }
-        if (oldTheme.contains(ThemeUtil.THEME_TRANSLUCENT) &&
-            !ThemeUtil.isTranslucentTheme() || ThemeUtil.isTranslucentTheme() &&
-            !oldTheme.contains(ThemeUtil.THEME_TRANSLUCENT)
         ) {
             recreate()
             return true
