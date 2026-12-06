@@ -218,7 +218,6 @@ dependencies {
     // Compose Multiplatform and cannot mix with this app). Real frosted
     // glass for the floating bars via platform RenderEffect blur — NOT
     // Miuix true glass, whose custom shaders crash on the user's GPU.
-    implementation(libs.backdrop)
     implementation(libs.kyant.shapes)
     implementation(libs.compose.material.navigation)
     implementation(libs.compose.material.icons.core)

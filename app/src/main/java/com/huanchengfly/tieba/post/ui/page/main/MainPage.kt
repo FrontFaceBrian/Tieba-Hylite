@@ -41,8 +41,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
@@ -307,10 +305,6 @@ fun MainPage(
             // pager does not paint never sample transparent pixels.
             val pageBackground = themeColors.background
             val wallpaperSource = rememberWallpaperBackdropSource()
-            val backdrop = rememberLayerBackdrop {
-                drawBackdropBase(pageBackground, wallpaperSource)
-                drawContent()
-            }
             // Phase 61: Miuix-pipeline twin recording for the morph
             // menu, published to the activity-root overlay.
             val miuixBackdrop = rememberMiuixLayerBackdrop {
@@ -321,7 +315,7 @@ fun MainPage(
             Box(modifier = Modifier.fillMaxSize()) {
                 MyScaffold(
                     backgroundColor = Color.Transparent,
-                    modifier = Modifier.fillMaxSize().layerBackdrop(backdrop)
+                    modifier = Modifier.fillMaxSize()
                     .miuixLayerBackdrop(miuixBackdrop),
                 ) { paddingValues ->
                     LazyLoadHorizontalPager(

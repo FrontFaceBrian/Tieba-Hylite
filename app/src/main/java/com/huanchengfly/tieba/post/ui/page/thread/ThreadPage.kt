@@ -99,8 +99,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsContent
 import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsViewModel
@@ -109,10 +107,6 @@ import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.effects.lens
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -1499,10 +1493,6 @@ fun ThreadPage(
             // regions never sample transparent pixels.
             val threadBackground = ExtendedTheme.colors.background
             val wallpaperSource = rememberWallpaperBackdropSource()
-            val threadBackdrop = rememberLayerBackdrop {
-                drawBackdropBase(threadBackground, wallpaperSource)
-                drawContent()
-            }
             // Phase 61: Miuix-pipeline twin recording for the morph
             // menu, published to the activity-root overlay.
             val threadMiuixBackdrop = rememberMiuixLayerBackdrop {
@@ -1518,7 +1508,7 @@ fun ThreadPage(
                 .calculateTopPadding() + 56.dp
             Box(modifier = Modifier.fillMaxSize()) {
             MyScaffold(
-                modifier = Modifier.layerBackdrop(threadBackdrop)
+                modifier = Modifier
                     .miuixLayerBackdrop(threadMiuixBackdrop),
                 scaffoldState = scaffoldState,
             ) { paddingValues ->

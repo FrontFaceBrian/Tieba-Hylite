@@ -31,13 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
@@ -170,10 +163,6 @@ fun ThreadStorePage(
     // the list, which records the backdrops it samples.
     val pageBackground = ExtendedTheme.colors.background
     val wallpaperSource = rememberWallpaperBackdropSource()
-    val storeBackdrop = rememberLayerBackdrop {
-        drawBackdropBase(pageBackground, wallpaperSource)
-        drawContent()
-    }
     val storeMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(pageBackground, wallpaperSource)
         drawContent()
@@ -220,7 +209,6 @@ fun ThreadStorePage(
                 onRefresh = { viewModel.send(ThreadStoreUiIntent.Refresh) },
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(storeBackdrop)
                     .miuixLayerBackdrop(storeMiuixBackdrop),
                 topPadding = storeTopClearance,
             ) {

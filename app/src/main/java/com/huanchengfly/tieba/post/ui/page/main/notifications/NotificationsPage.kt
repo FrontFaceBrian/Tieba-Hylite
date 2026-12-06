@@ -72,14 +72,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.effects.lens
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.border
@@ -187,10 +181,6 @@ fun NotificationsPage(
     // glass pill over the pager, same as explore.
     val notificationsBackground = MiuixTheme.colorScheme.background
     val wallpaperSource = rememberWallpaperBackdropSource()
-    val notificationsBackdrop = rememberLayerBackdrop {
-        drawBackdropBase(notificationsBackground, wallpaperSource)
-        drawContent()
-    }
     // Phase 80: Miuix twin recording for the migrated
     // progressive blur edge.
     val notificationsMiuixBackdrop = rememberMiuixLayerBackdrop {
@@ -210,7 +200,6 @@ fun NotificationsPage(
                 key = { pages[it].first },
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(notificationsBackdrop)
                     .miuixLayerBackdrop(notificationsMiuixBackdrop),
                 verticalAlignment = Alignment.Top,
                 userScrollEnabled = true,

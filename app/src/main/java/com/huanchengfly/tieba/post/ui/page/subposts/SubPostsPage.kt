@@ -19,12 +19,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
@@ -296,10 +290,6 @@ internal fun SubPostsContent(
     // floors, and pull-to-refresh is the shared Miuix box.
     val pageBackground = ExtendedTheme.colors.background
     val wallpaperSource = rememberWallpaperBackdropSource()
-    val pageBackdrop = rememberLayerBackdrop {
-        drawBackdropBase(pageBackground, wallpaperSource)
-        drawContent()
-    }
     val pageMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(pageBackground, wallpaperSource)
         drawContent()
@@ -359,7 +349,6 @@ internal fun SubPostsContent(
                 },
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(pageBackdrop)
                     .miuixLayerBackdrop(pageMiuixBackdrop),
                 topPadding = topClearance,
             ) {

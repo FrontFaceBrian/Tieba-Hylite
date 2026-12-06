@@ -68,10 +68,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.drawBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.glassContentColor

@@ -72,14 +72,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.effects.lens
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -87,7 +81,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import com.huanchengfly.tieba.post.ui.common.advancedGlassTint
-import com.huanchengfly.tieba.post.ui.common.liquidLens
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.border
@@ -347,10 +340,6 @@ fun ExplorePage() {
     // floating button beside the main bottom bar).
     val exploreBackground = MiuixTheme.colorScheme.background
     val wallpaperSource = rememberWallpaperBackdropSource()
-    val exploreBackdrop = rememberLayerBackdrop {
-        drawBackdropBase(exploreBackground, wallpaperSource)
-        drawContent()
-    }
     // Phase 80: Miuix twin recording for the migrated
     // progressive blur edge.
     val exploreMiuixBackdrop = rememberMiuixLayerBackdrop {
@@ -370,7 +359,6 @@ fun ExplorePage() {
                 key = { pages[it].id },
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(exploreBackdrop)
                     .miuixLayerBackdrop(exploreMiuixBackdrop),
                 verticalAlignment = Alignment.Top,
                 userScrollEnabled = true,

@@ -14,12 +14,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
@@ -614,10 +608,6 @@ private fun UserProfileContentNormal(
     // a floating glass top row, and the profile header is a card.
     val profileBackground = ExtendedTheme.colors.background
     val wallpaperSource = rememberWallpaperBackdropSource()
-    val profileBackdrop = rememberLayerBackdrop {
-        drawBackdropBase(profileBackground, wallpaperSource)
-        drawContent()
-    }
     // Phase 61: Miuix-pipeline twin recording for the morph menu,
     // published to the activity-root overlay.
     val profileMiuixBackdrop = rememberMiuixLayerBackdrop {
@@ -645,7 +635,6 @@ private fun UserProfileContentNormal(
             },
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(profileBackdrop)
                 .miuixLayerBackdrop(profileMiuixBackdrop),
             topPadding = profileTopClearance,
         ) {

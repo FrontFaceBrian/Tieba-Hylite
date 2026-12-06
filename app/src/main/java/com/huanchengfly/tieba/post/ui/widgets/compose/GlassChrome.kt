@@ -36,12 +36,6 @@ import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.effect
 import androidx.compose.ui.graphics.Color
@@ -57,7 +51,6 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
  * never live inside the layer they sample (phase 89 crash).
  */
 class DualGlassBackdrops(
-    val kyant: LayerBackdrop,
     val miuix: MiuixLayerBackdrop,
 )
 
@@ -65,20 +58,18 @@ class DualGlassBackdrops(
 fun rememberDualGlassBackdrops(): DualGlassBackdrops {
     val pageBackground = ExtendedTheme.colors.background
     val wallpaperSource = rememberWallpaperBackdropSource()
-    val kyant = rememberLayerBackdrop {
-        drawBackdropBase(pageBackground, wallpaperSource)
-        drawContent()
-    }
+    // Phase 127: the Kyant recording twin is gone -- nothing
+    // has sampled it since the phase-116 recipe migration,
+    // so pages now record only the Miuix layer.
     val miuix = rememberMiuixLayerBackdrop {
         drawBackdropBase(pageBackground, wallpaperSource)
         drawContent()
     }
-    return remember(kyant, miuix) { DualGlassBackdrops(kyant, miuix) }
+    return remember(miuix) { DualGlassBackdrops(miuix) }
 }
 
 fun Modifier.glassRecord(dual: DualGlassBackdrops): Modifier =
     this
-        .layerBackdrop(dual.kyant)
         .miuixLayerBackdrop(dual.miuix)
 
 @Composable

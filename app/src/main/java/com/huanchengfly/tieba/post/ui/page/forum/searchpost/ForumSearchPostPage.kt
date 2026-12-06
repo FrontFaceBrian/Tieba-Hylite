@@ -87,12 +87,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.RectangleShape
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
@@ -335,10 +329,6 @@ fun ForumSearchPostPage(
     // backdrop, same recipe as the other redone pages.
     val searchPageBackground = ExtendedTheme.colors.background
     val wallpaperSource = rememberWallpaperBackdropSource()
-    val searchBackdrop = rememberLayerBackdrop {
-        drawBackdropBase(searchPageBackground, wallpaperSource)
-        drawContent()
-    }
     val searchMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(searchPageBackground, wallpaperSource)
         drawContent()
@@ -361,7 +351,6 @@ fun ForumSearchPostPage(
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         modifier = Modifier
-            .layerBackdrop(searchBackdrop)
             .miuixLayerBackdrop(searchMiuixBackdrop),
         backgroundColor = Color.Transparent
     ) { paddingValues ->

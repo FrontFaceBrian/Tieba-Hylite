@@ -8,8 +8,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,10 +35,6 @@ import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.effects.lens
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
@@ -520,17 +514,6 @@ fun ForumPage(
     // Phase 37: record the pager for the bottom progressive blur edge.
     val forumPageBackground = MiuixTheme.colorScheme.background
     val wallpaperSource = rememberWallpaperBackdropSource()
-    val forumBackdrop = rememberLayerBackdrop {
-        drawBackdropBase(forumPageBackground, wallpaperSource)
-        drawContent()
-    }
-    // Phase 38: a second recording of the whole content column
-    // (header + tabs + pager) for the top progressive blur edge
-    // behind the floating forum toolbar.
-    val forumTopBackdrop = rememberLayerBackdrop {
-        drawBackdropBase(forumPageBackground, wallpaperSource)
-        drawContent()
-    }
     // Phase 60: a Miuix-pipeline recording of the same content for
     // the ported TeakMorphMenu's GlassTransformPopup (it samples
     // top.yukonga.miuix.kmp.blur.Backdrop, not Kyant's).
@@ -825,7 +808,6 @@ fun ForumPage(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(contentPadding)
-                        .layerBackdrop(forumTopBackdrop)
                         .miuixLayerBackdrop(forumTopMiuixBackdrop)
                 ) {
                 // Phase 115.1: the refresh box wraps ONLY the
@@ -858,7 +840,7 @@ fun ForumPage(
                                 Box(modifier = Modifier.fillMaxSize()) {
                                 LazyLoadHorizontalPager(
                                     state = pagerState,
-                                    modifier = Modifier.fillMaxSize().layerBackdrop(forumBackdrop)
+                                    modifier = Modifier.fillMaxSize()
                                     .miuixLayerBackdrop(forumMiuixBackdrop),
                                     key = { it },
                                     verticalAlignment = Alignment.Top,
