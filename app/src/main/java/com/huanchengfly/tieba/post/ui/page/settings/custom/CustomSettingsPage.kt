@@ -90,12 +90,12 @@ fun CustomSettingsPage(
         PrefsScreen(
             dataStore = context.dataStore,
             listState = prefsListState,
+            topContentPadding = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
             dividerThickness = 0.dp,
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize()
-                .glassRecord(dualBackdrops)
-                .padding(top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight),
+                .glassRecord(dualBackdrops),
         ) {
             prefsItem {
                 TextPref(

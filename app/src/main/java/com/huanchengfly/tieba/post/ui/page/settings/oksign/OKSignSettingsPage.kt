@@ -84,13 +84,13 @@ fun OKSignSettingsPage(
         val snackbarHostState = LocalSnackbarHostState.current
         PrefsScreen(
             listState = prefsListState,
+            topContentPadding = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
             dataStore = dataStore,
             dividerThickness = 0.dp,
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize()
-                .glassRecord(dualBackdrops)
-                .padding(top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight),
+                .glassRecord(dualBackdrops),
         ) {
             prefsItem {
                 SwitchPref(

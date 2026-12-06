@@ -41,6 +41,10 @@ fun PrefsScreen(
     // Phase 102: callers that drive a collapsing top bar
     // hoist the list state; everyone else gets the default.
     listState: LazyListState = rememberLazyListState(),
+    // Phase 102.1: top inset INSIDE the list (contentPadding),
+    // so items scroll up under the collapsing bar's blur zone
+    // instead of leaving an empty band above the viewport.
+    topContentPadding: Dp = 0.dp,
     content: PrefsScope.() -> Unit
 ) {
     LocalPrefsDataStore = staticCompositionLocalOf { dataStore }
@@ -56,7 +60,7 @@ fun PrefsScreen(
                 // loose items form a card of their own; the old flat
                 // divider list is gone.
                 val segments = buildPrefsSegments(prefsScope)
-                LazyColumn(state = listState, modifier = modifier.fillMaxSize()) {
+                LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(top = topContentPadding)) {
                     segments.forEach { (headerIndex, itemIndexes) ->
                         item {
                             if (headerIndex != null) {

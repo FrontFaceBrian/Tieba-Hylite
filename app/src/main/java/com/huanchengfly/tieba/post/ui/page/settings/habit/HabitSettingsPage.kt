@@ -77,13 +77,13 @@ fun HabitSettingsPage(
     ) { paddingValues ->
         PrefsScreen(
             listState = prefsListState,
+            topContentPadding = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
             dataStore = LocalContext.current.dataStore,
             dividerThickness = 0.dp,
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize()
-                .glassRecord(dualBackdrops)
-                .padding(top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight),
+                .glassRecord(dualBackdrops),
         ) {
             prefsItem {
                 ListPref(
