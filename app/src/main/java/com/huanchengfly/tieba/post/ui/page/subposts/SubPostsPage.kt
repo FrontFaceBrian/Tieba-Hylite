@@ -123,7 +123,6 @@ import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
-import com.ramcosta.composedestinations.spec.DestinationStyleBottomSheet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -147,33 +146,6 @@ fun SubPostsPage(
             postId = postId,
             subPostId = subPostId,
             loadFromSubPost = loadFromSubPost,
-            onNavigateUp = { navigator.navigateUp() }
-        )
-    }
-}
-
-@Destination(
-    style = DestinationStyleBottomSheet::class
-)
-@Composable
-fun SubPostsSheetPage(
-    navigator: DestinationsNavigator,
-    threadId: Long,
-    forumId: Long = 0L,
-    postId: Long = 0L,
-    subPostId: Long = 0L,
-    loadFromSubPost: Boolean = false,
-    viewModel: SubPostsViewModel = pageViewModel()
-) {
-    ProvideNavigator(navigator) {
-        SubPostsContent(
-            viewModel = viewModel,
-            forumId = forumId,
-            threadId = threadId,
-            postId = postId,
-            subPostId = subPostId,
-            loadFromSubPost = loadFromSubPost,
-            isSheet = true,
             onNavigateUp = { navigator.navigateUp() }
         )
     }

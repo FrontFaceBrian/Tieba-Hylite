@@ -49,7 +49,7 @@ fun <T> WheelPicker(
     val listState = rememberSaveable(saver = LazyListState.Saver) {
         if (items.isNotEmpty()) {
             val centerList = Int.MAX_VALUE / 2 - (Int.MAX_VALUE / 2) % items.size
-            val selectedIndex = selectedItem?.let { items.indexOf(selectedItem) } ?: 0
+            val selectedIndex = (selectedItem?.let { items.indexOf(it) } ?: 0).coerceAtLeast(0)
             LazyListState(
                 firstVisibleItemIndex = centerList + selectedIndex
             )

@@ -596,17 +596,20 @@ private fun SearchHistoryList(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            MiuixText(
                 text = stringResource(id = R.string.title_search_history),
                 modifier = Modifier
                     .weight(1f),
-                style = MaterialTheme.typography.subtitle1
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = MiuixTheme.colorScheme.onSurface
             )
             if (hasItem) {
-                Text(
+                MiuixText(
                     text = stringResource(id = R.string.button_clear_all),
                     modifier = Modifier.debounceClickable(onClick = onClear),
-                    style = MaterialTheme.typography.button
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             }
         }
@@ -625,23 +628,24 @@ private fun SearchHistoryList(
                             onClick = { onSearchHistoryClick(searchHistory) },
                             onLongClick = { onDelete(searchHistory) }
                         )
-                        .background(ExtendedTheme.colors.chip)
+                        .background(MiuixTheme.colorScheme.surfaceContainer)
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    Text(
-                        text = searchHistory.content
+                    MiuixText(
+                        text = searchHistory.content,
+                        fontSize = 13.sp,
+                        color = MiuixTheme.colorScheme.onSurface
                     )
                 }
             }
         }
         if (hasMore) {
-            Button(
-                onClick = onToggleExpand,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColors(
-                    backgroundColor = Color.Transparent,
-                    contentColor = ExtendedTheme.colors.text
-                )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .debounceClickable(onClick = onToggleExpand)
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -650,14 +654,16 @@ private fun SearchHistoryList(
                     Icon(
                         imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(16.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
-                    Text(
+                    MiuixText(
                         text = stringResource(
                             id = if (expanded) R.string.button_expand_less_history else R.string.button_expand_more_history
                         ),
-                        style = MaterialTheme.typography.button,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                 }
             }
@@ -669,10 +675,10 @@ private fun SearchHistoryList(
                     .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
+                MiuixText(
                     text = stringResource(id = R.string.tip_empty),
-                    color = ExtendedTheme.colors.textDisabled,
-                    fontSize = 16.sp
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    fontSize = 14.sp
                 )
             }
         }

@@ -131,7 +131,7 @@ fun AmPmPicker(
     val items = TimesOfDay.values()
 
     val listState =
-        rememberLazyListState(initialFirstVisibleItemIndex = items.indexOf(selectedItem))
+        rememberLazyListState(initialFirstVisibleItemIndex = items.indexOf(selectedItem).coerceAtLeast(0))
 
     if (listState.isScrollInProgress.not() && itemHeightInPixels > 0 && listHeightInPixels > itemHeightInPixels) {
         if (listState.firstVisibleItemScrollOffset != 0) {
@@ -165,7 +165,7 @@ fun AmPmPicker(
                             listHeightInPixels = it.size.height
 
                             scope.launch {
-                                listState.scrollToItem(items.indexOf(selectedItem))
+                                listState.scrollToItem(items.indexOf(selectedItem).coerceAtLeast(0))
                             }
                         }
                     }
