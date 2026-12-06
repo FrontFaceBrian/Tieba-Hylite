@@ -393,9 +393,9 @@ fun AppThemePage(
                                                 MiuixTheme.colorScheme.surfaceContainer
                                             }
                                         )
-                                        .debounceClickable {
-                                            ThemeUtil.setAppearance(appearance)
-                                        },
+                                        .debounceClickable(
+                                            onClick = { ThemeUtil.setAppearance(appearance) }
+                                        ),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     MiuixText(
