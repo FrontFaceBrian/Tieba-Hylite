@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.InputField as MiuixInputField
 import top.yukonga.miuix.kmp.basic.SearchBar as MiuixSearchBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -216,20 +217,32 @@ fun SearchPage(
             persistentListOf(
                 SearchPageItem(
                     id = "forum",
-                    text = {
-                        Text(
+                    text = { selected ->
+                        MiuixText(
                             text = stringResource(id = R.string.title_search_forum),
-                            fontWeight = if (it) FontWeight.Bold else FontWeight.Normal
+                            fontSize = 15.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) {
+                                MiuixTheme.colorScheme.onSurface
+                            } else {
+                                MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            }
                         )
                     },
                     content = { SearchForumPage(keyword = keyword) }
                 ),
                 SearchPageItem(
                     id = "thread",
-                    text = {
-                        Text(
+                    text = { selected ->
+                        MiuixText(
                             text = stringResource(id = R.string.title_search_thread),
-                            fontWeight = if (it) FontWeight.Bold else FontWeight.Normal
+                            fontSize = 15.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) {
+                                MiuixTheme.colorScheme.onSurface
+                            } else {
+                                MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            }
                         )
                     },
                     content = {
@@ -249,10 +262,16 @@ fun SearchPage(
                 ),
                 SearchPageItem(
                     id = "user",
-                    text = {
-                        Text(
+                    text = { selected ->
+                        MiuixText(
                             text = stringResource(id = R.string.title_search_user),
-                            fontWeight = if (it) FontWeight.Bold else FontWeight.Normal
+                            fontSize = 15.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) {
+                                MiuixTheme.colorScheme.onSurface
+                            } else {
+                                MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            }
                         )
                     },
                     content = { SearchUserPage(keyword = keyword) }
@@ -449,14 +468,14 @@ private fun SearchSuggestionList(
                     Icon(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = stringResource(id = R.string.desc_search_sug, it),
-                        tint = ExtendedTheme.colors.text
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
 
-                    Text(
+                    MiuixText(
                         text = it,
-                        style = MaterialTheme.typography.subtitle2,
+                        fontSize = 15.sp,
                         modifier = Modifier.weight(1f),
-                        color = ExtendedTheme.colors.text
+                        color = MiuixTheme.colorScheme.onSurface
                     )
                 }
             }
@@ -496,7 +515,7 @@ private fun ColumnScope.SearchTabRow(
         },
         divider = {},
         backgroundColor = Color.Transparent,
-        contentColor = ExtendedTheme.colors.onTopBar,
+        contentColor = MiuixTheme.colorScheme.onSurface,
         modifier = Modifier
             .align(Alignment.CenterHorizontally)
             .width(76.dp * pages.size),

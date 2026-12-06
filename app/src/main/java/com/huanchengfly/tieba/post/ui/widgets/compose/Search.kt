@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -56,6 +57,9 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.SearchThreadBean
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity
 import com.huanchengfly.tieba.post.ui.common.PbContentText
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import top.yukonga.miuix.kmp.basic.PressFeedbackType
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
@@ -169,9 +173,17 @@ fun SearchThreadList(
     ) {
         header()
         itemsIndexed(data) { index, item ->
-            if (index > 0) {
-                VerticalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-            }
+            // Phase 111: search results ride the standard
+            // HyperOS list card (same metrics as the thread
+            // lists); the flat divider rows are gone.
+            MiuixCard(
+                pressFeedbackType = PressFeedbackType.Tilt,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                insideMargin = PaddingValues(0.dp),
+                colors = hyperCardColors(),
+            ) {
             SearchThreadItem(
                 item = item,
                 onClick = onItemClick,
@@ -182,6 +194,7 @@ fun SearchThreadList(
                 hideForum = hideForum,
                 searchKeyword = searchKeyword
             )
+            }
         }
     }
 }

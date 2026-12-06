@@ -4,22 +4,20 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
-import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MarkUnreadChatAlt
-import androidx.compose.material.icons.filled.PersonOutline
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -46,8 +44,11 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalShouldLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.PressFeedbackType
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import kotlinx.collections.immutable.persistentListOf
 
 @OptIn(ExperimentalMaterialApi::class, ExperimentalFoundationApi::class)
@@ -134,11 +135,13 @@ fun SearchForumPage(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .padding(horizontal = 20.dp, vertical = 10.dp)
                         ) {
-                            Chip(
+                            MiuixText(
                                 text = stringResource(id = R.string.title_exact_match),
-                                invertColor = true
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MiuixTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -157,11 +160,13 @@ fun SearchForumPage(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .padding(horizontal = 20.dp, vertical = 10.dp)
                         ) {
-                            Chip(
+                            MiuixText(
                                 text = stringResource(id = R.string.title_fuzzy_match),
-                                invertColor = false
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MiuixTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -184,77 +189,58 @@ fun SearchForumPage(
 @Composable
 private fun SearchForumItem(
     item: SearchForumBean.ForumInfoBean,
-    iconColor: Color = ExtendedTheme.colors.primary,
     onClick: () -> Unit,
 ) {
-    val postNumSting = stringResource(id = R.string.forum_concern_num, item.postNum)
-    val concernNumString = stringResource(id = R.string.forum_concern_num, item.concernNum)
-    Row(
+    // Phase 111: Miuix card row -- avatar, name, one meta
+    // line (followers / posts) and the slogan, in Miuix
+    // type and tones. The app Chips are gone.
+    MiuixCard(
+        pressFeedbackType = PressFeedbackType.Tilt,
         modifier = Modifier
             .fillMaxWidth()
-            .debounceClickable(onClick = onClick)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+        insideMargin = PaddingValues(0.dp),
+        colors = hyperCardColors(),
+        onClick = onClick,
     ) {
-        Avatar(
-            data = item.avatar,
-            size = Sizes.Medium,
-            contentDescription = item.forumNameShow
-        )
-        Column(
-            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            verticalArrangement = Arrangement.SpaceBetween
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                text = stringResource(id = R.string.title_forum, item.forumNameShow.orEmpty()),
-                style = MaterialTheme.typography.subtitle1,
-                maxLines = 1,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+            Avatar(
+                data = item.avatar,
+                size = Sizes.Medium,
+                contentDescription = item.forumNameShow
             )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                horizontalArrangement = Arrangement.Start,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Chip(
-                    text = item.concernNum,
-                    //invertColor = true,
-                    modifier = Modifier
-                        .padding(end = 4.dp),
-                    prefixIcon = {
-                        Icon(
-                            imageVector = Icons.Default.PersonOutline,
-                            contentDescription = concernNumString
-                        )
-                    },
-                    shape = MaterialTheme.shapes.small
+                MiuixText(
+                    text = stringResource(id = R.string.title_forum, item.forumNameShow.orEmpty()),
+                    fontSize = 16.sp,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
                 )
-                Chip(
-                    text = item.postNum,
-                    //invertColor = true,
-                    modifier = Modifier
-                        .padding(start = 4.dp),
-                    prefixIcon = {
-                        Icon(
-                            imageVector = Icons.Default.MarkUnreadChatAlt,
-                            postNumSting
-                        )
-                    },
-                    shape = MaterialTheme.shapes.small
+                MiuixText(
+                    text = stringResource(id = R.string.forum_concern_num, item.concernNum) +
+                        " \u00b7 " +
+                        stringResource(id = R.string.forum_post_num, item.postNum),
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
                 )
-            }
-            if (!item.intro.isNullOrEmpty()) {
-                Text(
-                    text = item.slogan.orEmpty(),
-                    style = MaterialTheme.typography.body2,
-                    maxLines = 1
-                )
+                if (!item.intro.isNullOrEmpty()) {
+                    MiuixText(
+                        text = item.slogan.orEmpty(),
+                        fontSize = 13.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }

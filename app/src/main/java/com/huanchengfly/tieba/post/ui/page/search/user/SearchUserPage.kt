@@ -2,9 +2,11 @@ package com.huanchengfly.tieba.post.ui.page.search.user
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,9 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -35,13 +37,16 @@ import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.page.search.SearchUiEvent
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalShouldLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.PressFeedbackType
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import com.huanchengfly.tieba.post.utils.StringUtil
 import kotlinx.collections.immutable.persistentListOf
 
@@ -129,11 +134,13 @@ fun SearchUserPage(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .padding(horizontal = 20.dp, vertical = 10.dp)
                         ) {
-                            Chip(
+                            MiuixText(
                                 text = stringResource(id = R.string.title_exact_match),
-                                invertColor = true
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MiuixTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -157,11 +164,13 @@ fun SearchUserPage(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .padding(horizontal = 20.dp, vertical = 10.dp)
                         ) {
-                            Chip(
+                            MiuixText(
                                 text = stringResource(id = R.string.title_fuzzy_match_user),
-                                invertColor = false
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MiuixTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -188,38 +197,50 @@ private fun SearchUserItem(
     item: SearchUserBean.UserBean,
     onClick: () -> Unit,
 ) {
-    Row(
+    // Phase 111: Miuix card row, same metrics as the
+    // other search result lists.
+    MiuixCard(
+        pressFeedbackType = PressFeedbackType.Tilt,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+        insideMargin = PaddingValues(0.dp),
+        colors = hyperCardColors(),
+        onClick = onClick,
     ) {
-        Avatar(
-            data = StringUtil.getAvatarUrl(item.portrait),
-            size = Sizes.Medium,
-            contentDescription = item.name
-        )
-        Column(
+        Row(
             modifier = Modifier
-                .weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                text = StringUtil.getUsernameAnnotatedString(
-                    LocalContext.current,
-                    item.name.orEmpty(),
-                    item.showNickname
-                ),
-                style = MaterialTheme.typography.subtitle1
+            Avatar(
+                data = StringUtil.getAvatarUrl(item.portrait),
+                size = Sizes.Medium,
+                contentDescription = item.name
             )
-            if (!item.intro.isNullOrEmpty()) {
-                Text(
-                    text = item.intro,
-                    style = MaterialTheme.typography.body2,
-                    maxLines = 1
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                MiuixText(
+                    text = StringUtil.getUsernameAnnotatedString(
+                        LocalContext.current,
+                        item.name.orEmpty(),
+                        item.showNickname
+                    ),
+                    fontSize = 16.sp,
+                    color = MiuixTheme.colorScheme.onSurface,
                 )
+                if (!item.intro.isNullOrEmpty()) {
+                    MiuixText(
+                        text = item.intro,
+                        fontSize = 13.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
