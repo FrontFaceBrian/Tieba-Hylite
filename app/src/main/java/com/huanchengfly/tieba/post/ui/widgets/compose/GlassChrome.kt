@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -22,8 +23,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -33,7 +34,6 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
-import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.kyant.backdrop.Backdrop
@@ -44,11 +44,7 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.effect
-import top.yukonga.miuix.kmp.blur.drawBackdrop as drawBackdropMiuix
-import top.yukonga.miuix.kmp.blur.colorControls
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.BlurEffect
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 
@@ -92,40 +88,39 @@ fun glassTopClearance(): Dp =
         .calculateTopPadding() + 56.dp
 
 /**
- * Phase 99: the shared glass chrome samples through the
- * Miuix pipeline, at the user's direction. The optical
- * stack mirrors the phase-56 tuning (a brightness lift
- * and strong saturation against the dusty-gray cast, the
- * platform BlurEffect instead of Miuix's downscaling
- * blur()); no AGSL lens -- refraction was retired in
- * phase 58.
+ * Phase 112: the shared glass chrome now runs the phase-101
+ * recipe (GlassRecipe.kt) -- the phase-99 house stack
+ * (saturation 1.5, fixed 20dp blur, theme tint) is retired,
+ * so the back buttons, title capsules and icon discs on the
+ * phase-97 pages share one material with the collapsing-bar
+ * button group: neutral tint, the three-factor blur driven
+ * by the user's blur-strength setting, the AGSL refraction
+ * lens with its rim, the boundary ring and the
+ * BalancedDiffuse shadow. The shader's corner radius is
+ * height / 2, which fits both the round buttons and the
+ * G2 capsules.
  */
 @Composable
-internal fun Modifier.hyperGlassSurface(
+internal fun Modifier.recipeGlassSurface(
     backdrop: MiuixLayerBackdrop,
-    tint: Color,
 ): Modifier {
-    val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
-    return drawBackdropMiuix(
-        backdrop = backdrop,
-        shape = { G2Capsule },
-        effects = {
-            padding = 0f
-            colorControls(
-                brightness = 0.04f,
-                contrast = 0f,
-                saturation = 1.5f,
-            )
-            effect(
-                BlurEffect(
-                    radiusX = blurPx,
-                    radiusY = blurPx,
-                    edgeTreatment = TileMode.Clamp,
-                ),
-            )
-        },
-        onDrawSurface = { drawRect(tint) },
-    )
+    val isDark = ExtendedTheme.colors.text.luminance() > 0.5f
+    val userBlurMultiplier = rememberGlassUserBlurMultiplier()
+    val optical = glassOpticalSupported()
+    return this
+        .topGlassShadow(isDark, G2Capsule)
+        .clip(G2Capsule)
+        .topGlassBackdrop(
+            backdrop = backdrop,
+            isDark = isDark,
+            userBlurMultiplier = userBlurMultiplier,
+            shape = G2Capsule,
+        )
+        .border(
+            width = GlassDefaults.edgeStrokeWidth(isDark),
+            brush = GlassDefaults.edgeBrush(isDark, optical),
+            shape = G2Capsule,
+        )
 }
 
 @Composable
@@ -134,13 +129,10 @@ fun HyperGlassBackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tint = glassTintColor(0.65f)
     Box(
         modifier = modifier
-            .size(40.dp)
-            .shadow(6.dp, G2Capsule, clip = false)
-            .clip(G2Capsule)
-            .hyperGlassSurface(backdrop = backdrop, tint = tint)
+            .size(42.dp)
+            .recipeGlassSurface(backdrop = backdrop)
             .debounceClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -159,13 +151,10 @@ fun HyperGlassTitleCapsule(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
 ) {
-    val tint = glassTintColor(0.65f)
     Box(
         modifier = modifier
-            .height(if (subtitle == null) 40.dp else 48.dp)
-            .shadow(6.dp, G2Capsule, clip = false)
-            .clip(G2Capsule)
-            .hyperGlassSurface(backdrop = backdrop, tint = tint)
+            .height(if (subtitle == null) 42.dp else 48.dp)
+            .recipeGlassSurface(backdrop = backdrop)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -204,13 +193,10 @@ fun HyperGlassIconVisual(
     contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
-    val tint = glassTintColor(0.65f)
     Box(
         modifier = modifier
-            .size(40.dp)
-            .shadow(6.dp, G2Capsule, clip = false)
-            .clip(G2Capsule)
-            .hyperGlassSurface(backdrop = backdrop, tint = tint),
+            .size(42.dp)
+            .recipeGlassSurface(backdrop = backdrop),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

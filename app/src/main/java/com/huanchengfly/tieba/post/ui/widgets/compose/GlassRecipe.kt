@@ -299,7 +299,10 @@ fun glassOpticalSupported(): Boolean =
  * placed before any clip in the chain, so the shadow is
  * never clipped by the glass circle.
  */
-fun Modifier.topGlassShadow(isDark: Boolean): Modifier {
+fun Modifier.topGlassShadow(
+    isDark: Boolean,
+    shape: androidx.compose.ui.graphics.Shape = CircleShape,
+): Modifier {
     val ambientRadius: Dp
     val ambientAlpha: Float
     val outerRadius: Dp
@@ -322,7 +325,7 @@ fun Modifier.topGlassShadow(isDark: Boolean): Modifier {
         contactAlpha = GlassDefaults.ShadowLightContactAlpha
     }
     return dropShadow(
-        shape = CircleShape,
+        shape = shape,
         shadow = Shadow(
             radius = ambientRadius,
             spread = GlassDefaults.ShadowAmbientSpread,
@@ -331,7 +334,7 @@ fun Modifier.topGlassShadow(isDark: Boolean): Modifier {
             alpha = ambientAlpha,
         ),
     ).dropShadow(
-        shape = CircleShape,
+        shape = shape,
         shadow = Shadow(
             radius = outerRadius,
             spread = GlassDefaults.ShadowOuterSpread,
@@ -340,7 +343,7 @@ fun Modifier.topGlassShadow(isDark: Boolean): Modifier {
             alpha = outerAlpha,
         ),
     ).dropShadow(
-        shape = CircleShape,
+        shape = shape,
         shadow = Shadow(
             radius = contactRadius,
             spread = GlassDefaults.ShadowContactSpread,
@@ -365,13 +368,14 @@ fun Modifier.topGlassBackdrop(
     backdrop: MiuixLayerBackdrop,
     isDark: Boolean,
     userBlurMultiplier: Float,
+    shape: androidx.compose.ui.graphics.Shape = CircleShape,
 ): Modifier {
     val tint = GlassDefaults.topBarTint(isDark)
     val blurRadius = GlassDefaults.effectiveBlurRadius(userBlurMultiplier)
     val optical = glassOpticalSupported()
     return drawBackdrop(
         backdrop = backdrop,
-        shape = { CircleShape },
+        shape = { shape },
         effects = {
             padding = 0f
             colorControls(
