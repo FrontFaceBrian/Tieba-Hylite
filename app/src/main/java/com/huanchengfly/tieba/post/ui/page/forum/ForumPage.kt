@@ -823,6 +823,20 @@ fun ForumPage(
                 // rest of the app (was PullToRefreshLayout with
                 // a custom text indicator; Miuix brings its own
                 // spinner and state texts).
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(contentPadding)
+                        .layerBackdrop(forumTopBackdrop)
+                        .miuixLayerBackdrop(forumTopMiuixBackdrop)
+                ) {
+                // Phase 115.1: the refresh box wraps ONLY the
+                // pager. Miuix's refresh header sits in-flow and
+                // pushes its content down while pulling; with
+                // the phase-115 nesting that shoved the header
+                // card, the top row and the tab plate down with
+                // the list. The chrome stays out here, pinned,
+                // sampling the recordings as before.
                 HyperPullRefreshBox(
                     isRefreshing = isFakeLoading,
                     enabled = enablePullToRefresh,
@@ -840,13 +854,6 @@ fun ForumPage(
                         isFakeLoading = true
                     }
                 ) {
-
-                    Box(
-                        modifier = Modifier
-                            .padding(contentPadding)
-                            .layerBackdrop(forumTopBackdrop)
-                            .miuixLayerBackdrop(forumTopMiuixBackdrop)
-                    ) {
 
 
                             if (forumInfo != null) {
@@ -892,6 +899,7 @@ fun ForumPage(
                                 // edge is removed at the user's request.
                                 }
                             }
+                }
                             // Phase 41.5: the morph is gone, per the user's
                             // call — no more size/position interpolation. The
                             // header stays a plain glass card that rides the
@@ -1418,7 +1426,6 @@ fun ForumPage(
                     // Phase 61: the morph menu host lives at the
                     // activity root now (BaseComposeActivity); this
                     // page only publishes its backdrop and anchors.
-                }
                 }
             }
         }
