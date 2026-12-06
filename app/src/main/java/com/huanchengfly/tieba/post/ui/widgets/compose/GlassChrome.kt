@@ -101,7 +101,7 @@ fun glassTopClearance(): Dp =
  * phase 58.
  */
 @Composable
-private fun Modifier.hyperGlassSurface(
+internal fun Modifier.hyperGlassSurface(
     backdrop: MiuixLayerBackdrop,
     tint: Color,
 ): Modifier {

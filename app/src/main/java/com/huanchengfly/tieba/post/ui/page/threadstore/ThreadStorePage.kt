@@ -85,6 +85,9 @@ import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFrom
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFromStoreExtra
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadSortType
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
@@ -189,6 +192,8 @@ fun ThreadStorePage(
             .fillMaxSize()
             .padding(contentPaddings)
       ) {
+        val lazyListState = rememberLazyListState()
+        val collapseState = rememberCollapseScrollState(lazyListState)
         StateScreen(
             isEmpty = data.isEmpty(),
             isError = isError,
@@ -205,7 +210,6 @@ fun ThreadStorePage(
             }
         ) {
 
-            val lazyListState = rememberLazyListState()
 
             HyperPullRefreshBox(
                 isRefreshing = isRefreshing,
@@ -225,7 +229,7 @@ fun ThreadStorePage(
                     MyLazyColumn(
                         state = lazyListState,
                         contentPadding = PaddingValues(
-                            top = storeTopClearance,
+                            top = storeTopClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
                             bottom = 24.dp
                         )
                     ) {
@@ -269,59 +273,15 @@ fun ThreadStorePage(
 
             }
         }
-        // Phase 79: progressive blur edge under the glass
-        // top row.
-        ProgressiveBlurEdge(
+        // Phase 100: scroll-linked collapsing bar
+        // replaces the always-on glass row and edge.
+        CollapsingTopBar(
             backdrop = storeMiuixBackdrop,
-            isTop = true,
-            height = storeTopClearance,
+            title = stringResource(id = R.string.title_my_collect),
+            scrollState = collapseState,
+            onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            StoreGlassButton(backdrop = storeBackdrop, onClick = { navigator.navigateUp() }) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(id = R.string.button_back),
-                    tint = glassContentColor(),
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .height(40.dp)
-                    .shadow(6.dp, G2Capsule, clip = false)
-                    .clip(G2Capsule)
-                    .drawBackdrop(
-                        backdrop = storeBackdrop,
-                        shape = { G2Capsule },
-                        effects = {
-                            blur(glassBlurPx)
-                            vibrancy()
-                            if (LIQUID_GLASS_ENABLED) {
-                                lens(glassLensHeightPx, glassLensAmountPx, depthEffect = true)
-                            }
-                        },
-                        onDrawSurface = { drawRect(glassTint) },
-                    )
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(id = R.string.title_my_collect),
-                    color = glassContentColor(),
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                )
-            }
-        }
       }
     }
 }

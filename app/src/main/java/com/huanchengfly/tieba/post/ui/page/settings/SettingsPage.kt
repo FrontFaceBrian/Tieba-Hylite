@@ -41,8 +41,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.LargeTitleSpacer
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
@@ -128,6 +130,8 @@ fun SettingsPage(
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
+    val settingsScrollState = rememberScrollState()
+    val collapseState = rememberCollapseScrollState(settingsScrollState)
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.glassRecord(dualBackdrops),
@@ -147,10 +151,14 @@ fun SettingsPage(
                     .padding(it)
                     .padding(top = topClearance)
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(settingsScrollState)
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // Phase 100: the large title's reserved
+                // block; the title itself is foreground
+                // chrome in CollapsingTopBar below.
+                LargeTitleSpacer()
                 Card(pressFeedbackType = PressFeedbackType.Tilt) {
                     NowAccountItem(account = LocalAccount.current)
                 }
@@ -240,16 +248,15 @@ fun SettingsPage(
                 }
             }
         }
-        ProgressiveBlurEdge(
-            backdrop = dualBackdrops.miuix,
-            isTop = true,
-            height = topClearance,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-        HyperGlassTitleBar(
+        // Phase 100: scroll-linked collapsing bar
+        // (large title + progressive blur + small
+        // title + glass-base back button).
+        CollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_settings),
+            scrollState = collapseState,
             onBack = { navigator.navigateUp() },
+            modifier = Modifier.align(Alignment.TopCenter),
         )
     }
     }
