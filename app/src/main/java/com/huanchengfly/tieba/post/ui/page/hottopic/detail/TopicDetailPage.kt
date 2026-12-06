@@ -80,7 +80,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
-import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshLayout
+import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
@@ -207,8 +207,11 @@ fun TopicDetailPage(
                     }
                 }
 
-                PullToRefreshLayout(
-                    refreshing = isFakeLoading,
+                // Phase 115: Miuix pull-to-refresh, like the
+                // rest of the app (was PullToRefreshLayout).
+                HyperPullRefreshBox(
+                    isRefreshing = isFakeLoading,
+                    topPadding = topClearance,
                     onRefresh = {
                         viewModel.send(
                             TopicDetailUiIntent.Refresh(

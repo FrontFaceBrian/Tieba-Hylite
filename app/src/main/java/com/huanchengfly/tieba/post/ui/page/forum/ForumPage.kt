@@ -166,7 +166,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
 import com.huanchengfly.tieba.post.ui.widgets.compose.MenuScope
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
-import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshLayout
+import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.ScrollableTabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TabClickMenu
@@ -819,24 +819,14 @@ fun ForumPage(
                 }
 
                 Box(modifier = Modifier.fillMaxSize()) {
-                PullToRefreshLayout(
-                    refreshing = isFakeLoading,
+                // Phase 115: Miuix pull-to-refresh, like the
+                // rest of the app (was PullToRefreshLayout with
+                // a custom text indicator; Miuix brings its own
+                // spinner and state texts).
+                HyperPullRefreshBox(
+                    isRefreshing = isFakeLoading,
                     enabled = enablePullToRefresh,
-                    indicator = { isRefreshing, willLoad ->
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(top = forumTopClearance)
-                        ) {
-                            Text(
-                                text = if (isRefreshing || willLoad)
-                                    stringResource(id = R.string.release_to_refresh)
-                                else stringResource(id = R.string.pull_down_to_refresh),
-                                modifier = Modifier.align(Alignment.Center),
-                                style = MaterialTheme.typography.caption,
-                            )
-                        }
-                    },
+                    topPadding = forumTopClearance,
                     onRefresh = {
                         coroutineScope.emitGlobalEvent(
                             ForumThreadListUiEvent.Refresh(
