@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidableCompositionLocal
@@ -36,6 +38,9 @@ fun PrefsScreen(
     modifier: Modifier = Modifier,
     dividerThickness: Dp = 1.dp, // 0 for no divider
     dividerIndent: Dp = 0.dp, // indents on both sides
+    // Phase 102: callers that drive a collapsing top bar
+    // hoist the list state; everyone else gets the default.
+    listState: LazyListState = rememberLazyListState(),
     content: PrefsScope.() -> Unit
 ) {
     LocalPrefsDataStore = staticCompositionLocalOf { dataStore }
@@ -51,7 +56,7 @@ fun PrefsScreen(
                 // loose items form a card of their own; the old flat
                 // divider list is gone.
                 val segments = buildPrefsSegments(prefsScope)
-                LazyColumn(modifier = modifier.fillMaxSize()) {
+                LazyColumn(state = listState, modifier = modifier.fillMaxSize()) {
                     segments.forEach { (headerIndex, itemIndexes) ->
                         item {
                             if (headerIndex != null) {

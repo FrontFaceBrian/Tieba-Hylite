@@ -44,11 +44,14 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.utils.isIgnoringBatteryOptimizations
@@ -70,6 +73,8 @@ fun OKSignSettingsPage(
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
+    val prefsListState = rememberLazyListState()
+    val collapseState = rememberCollapseScrollState(prefsListState)
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -78,13 +83,14 @@ fun OKSignSettingsPage(
         val dataStore = context.dataStore
         val snackbarHostState = LocalSnackbarHostState.current
         PrefsScreen(
+            listState = prefsListState,
             dataStore = dataStore,
             dividerThickness = 0.dp,
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize()
                 .glassRecord(dualBackdrops)
-                .padding(top = topClearance),
+                .padding(top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight),
         ) {
             prefsItem {
                 SwitchPref(
@@ -230,15 +236,12 @@ fun OKSignSettingsPage(
             }
         }
     }
-        ProgressiveBlurEdge(
-            backdrop = dualBackdrops.miuix,
-            isTop = true,
-            height = topClearance,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-        HyperGlassTitleBar(
+        // Phase 102: scroll-linked collapsing bar,
+        // same as the thread store page.
+        CollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_oksign),
+            scrollState = collapseState,
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )
