@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -55,6 +56,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -77,7 +80,6 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
@@ -132,6 +134,14 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTopOverlayRevealed
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopGlassButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberManualProgressState
+import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
+import top.yukonga.miuix.kmp.blur.BlurDefaults
+import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
@@ -455,73 +465,6 @@ private fun ForumItem(
     }
 }
 
-/**
- * HyperOS 4 shell (phase 14): a round glass top-bar control — Kyant
- * platform blur + vibrancy + tint over the page backdrop, press-scale
- * spring and haptic, matching the bottom bar and floating search
- * button. The top bar itself is a solid surface, so over it the glass
- * reads as a soft tinted circle.
- */
-@Composable
-private fun GlassTopBarButton(
-    backdrop: Backdrop?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.85f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = 600f),
-        label = "topBarButtonScale"
-    )
-    val haptic = LocalHapticFeedback.current
-    val tint = MiuixTheme.colorScheme.surfaceContainer
-    val glassTint = glassTintColor(0.65f)
-    val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
-    Box(
-        modifier = modifier
-            .padding(horizontal = 4.dp)
-            .size(40.dp)
-            .scale(scale)
-            .shadow(6.dp, G2Capsule)
-            .clip(G2Capsule)
-            .then(
-                if (backdrop != null) {
-                    Modifier.drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { G2Capsule },
-                        effects = {
-                            vibrancy()
-                            blur(blurRadiusPx)
-                            if (LIQUID_GLASS_ENABLED) {
-                                lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                            }
-                        },
-                        onDrawSurface = { drawRect(glassTint) },
-                    )
-                } else {
-                    Modifier.background(glassTintColor(0.78f))
-                }
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onClick()
-                }
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        CompositionLocalProvider(LocalContentColor provides glassContentColor()) {
-            content()
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -608,12 +551,9 @@ fun HomePage(
     // Phase 14: backdrop recorded from the page content, sampled by the
     // round glass top-bar buttons (same glass recipe as the bottom bar).
     val homeBackground = MiuixTheme.colorScheme.background
-    val homeBackdrop = rememberLayerBackdrop {
-        drawBackdropBase(homeBackground)
-        drawContent()
-    }
-    // Phase 80: Miuix twin recording for the migrated
-    // progressive blur edge.
+    // Phase 106: only the Miuix recording remains -- the
+    // top buttons and the top blur band both sample it now
+    // (the settings-page scheme).
     val homeMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(homeBackground)
         drawContent()
@@ -630,6 +570,43 @@ fun HomePage(
         // bar inset plus the floating controls row (~64dp) and a gap.
         val topClearance = WindowInsets.statusBars.asPaddingValues()
             .calculateTopPadding() + 70.dp
+        // Phase 106: the settings-page top scheme -- the grid
+        // drives a CollapseScrollState; the top blur band fades
+        // in past the small-title threshold and the buttons'
+        // glass material reveals with the first scroll, both
+        // on the same manual-progress timing as CollapsingTopBar.
+        val homeGridState = rememberLazyGridState()
+        val collapseRangePx = with(LocalDensity.current) { 56.dp.toPx() }
+        val homeCollapseState = remember(homeGridState, collapseRangePx) {
+            CollapseScrollState(
+                offsetPxProvider = {
+                    if (homeGridState.firstVisibleItemIndex > 0) {
+                        100_000f
+                    } else {
+                        homeGridState.firstVisibleItemScrollOffset.toFloat()
+                    }
+                },
+                pastFirstItemProvider = { homeGridState.firstVisibleItemIndex > 0 },
+                collapseRangePx = collapseRangePx,
+            )
+        }
+        val homeCollapse = remember(homeCollapseState) {
+            derivedStateOf { homeCollapseState.collapse }
+        }
+        val homeBarShownState = rememberManualProgressState(
+            target = if (homeCollapse.value > CollapseChromeDefaults.SmallTitleThreshold) 1f else 0f,
+            durationMs = CollapseChromeDefaults.SmallTitleRevealDurationMs,
+        )
+        val homeRevealedState = remember(homeCollapseState) {
+            derivedStateOf { homeCollapseState.revealed }
+        }
+        val homeBarBlurColors = BlurDefaults.blurColors(
+            blendColors = listOf(
+                BlendColorEntry(
+                    color = homeBackground.copy(alpha = CollapseChromeDefaults.BarTintAlpha)
+                ),
+            ),
+        )
         Box {
             HyperPullRefreshBox(
                 isRefreshing = isLoading,
@@ -640,7 +617,6 @@ fun HomePage(
                 Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(homeBackdrop)
                     .miuixLayerBackdrop(homeMiuixBackdrop)
             ) {
                 // Phase 10: the in-page search entry is gone — search now
@@ -677,6 +653,7 @@ fun HomePage(
                 ) {
                     MyLazyVerticalGrid(
                         columns = gridCells,
+                        state = homeGridState,
                         contentPadding = PaddingValues(
                             start = 6.dp,
                             end = 6.dp,
@@ -838,51 +815,68 @@ fun HomePage(
             }
 
 
-            // Phase 37: progressive blur edge under the floating buttons.
-            ProgressiveBlurEdge(
-                backdrop = homeMiuixBackdrop,
-                isTop = true,
-                height = topClearance + 28.dp,
-                modifier = Modifier.align(Alignment.TopCenter),
+            // Phase 106: settings-style top blur band --
+            // progressiveTextureBlur over the bar zone, alpha
+            // timed with the scroll (same recipe as
+            // CollapsingTopBar's bar layer).
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(topClearance)
+                    .graphicsLayer { alpha = homeBarShownState.value }
+                    .progressiveTextureBlur(
+                        backdrop = homeMiuixBackdrop,
+                        shape = RectangleShape,
+                        blurRadius = CollapseChromeDefaults.BarBlurRadius,
+                        gradient = CollapseChromeDefaults.BarProgressiveBlur,
+                        noiseCoefficient = 0f,
+                        colors = homeBarBlurColors,
+                    ),
             )
 
             // Phase 17: the three round controls float as an overlay —
             // no scaffold topBar slot, so no solid band behind them;
             // the content scrolls beneath them to the very top.
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            CompositionLocalProvider(
+                LocalTopOverlayRevealed provides homeRevealedState.value
             ) {
-                accountNavIconIfCompact()?.invoke()
-                Spacer(modifier = Modifier.weight(1f))
-                GlassTopBarButton(
-                    backdrop = homeBackdrop,
-                    onClick = { TiebaUtil.startSign(context) }
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = ImageVector.vectorResource(id = R.drawable.ic_oksign),
-                        contentDescription = stringResource(id = R.string.title_oksign),
-                        modifier = Modifier.size(20.dp),
-                        tint = MiuixTheme.colorScheme.onSurface
-                    )
-                }
-                GlassTopBarButton(
-                    backdrop = homeBackdrop,
-                    onClick = {
-                        context.appPreferences.listSingle = !listSingle
-                        listSingle = !listSingle
+                    accountNavIconIfCompact()?.invoke()
+                    Spacer(modifier = Modifier.weight(1f))
+                    TopGlassButton(
+                        backdrop = homeMiuixBackdrop,
+                        onClick = { TiebaUtil.startSign(context) }
+                    ) {
+                        Icon(
+                            imageVector = ImageVector.vectorResource(id = R.drawable.ic_oksign),
+                            contentDescription = stringResource(id = R.string.title_oksign),
+                            modifier = Modifier.size(20.dp),
+                            tint = glassContentColor()
+                        )
                     }
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.ViewAgenda,
-                        contentDescription = stringResource(id = R.string.title_switch_list_single),
-                        modifier = Modifier.size(20.dp),
-                        tint = MiuixTheme.colorScheme.onSurface
-                    )
+                    Spacer(modifier = Modifier.width(CollapseChromeDefaults.ButtonSpacing))
+                    TopGlassButton(
+                        backdrop = homeMiuixBackdrop,
+                        onClick = {
+                            context.appPreferences.listSingle = !listSingle
+                            listSingle = !listSingle
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ViewAgenda,
+                            contentDescription = stringResource(id = R.string.title_switch_list_single),
+                            modifier = Modifier.size(20.dp),
+                            tint = glassContentColor()
+                        )
+                    }
                 }
             }
         }
