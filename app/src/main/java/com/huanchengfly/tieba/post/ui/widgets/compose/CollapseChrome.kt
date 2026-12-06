@@ -425,6 +425,10 @@ fun CollapsingTopBar(
     subtitle: String? = null,
     titleAlwaysVisible: Boolean = false,
     showSmallTitle: Boolean = true,
+    // Phase 103: extra pinned chrome band under the bar
+    // (e.g. the history page's tab capsule). The bar blur
+    // extends over it and the large title starts below it.
+    extraChromeHeight: Dp = 0.dp,
     leading: @Composable RowScope.() -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
     center: @Composable BoxScope.() -> Unit = {},
@@ -462,7 +466,7 @@ fun CollapsingTopBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(barZoneHeight + CollapseChromeDefaults.LargeTitleBlockHeight),
+            .height(barZoneHeight + extraChromeHeight + CollapseChromeDefaults.LargeTitleBlockHeight),
     ) {
         // Bar blur: only the bar zone, alpha timed with the
         // small title. The large title below is foreground
@@ -472,7 +476,7 @@ fun CollapsingTopBar(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(barZoneHeight)
+                    .height(barZoneHeight + extraChromeHeight)
                     .graphicsLayer {
                         alpha = if (titleAlwaysVisible) 1f else shownState.value
                     }
@@ -491,7 +495,7 @@ fun CollapsingTopBar(
         Box(
             modifier = Modifier
                 .padding(
-                    top = barZoneHeight + CollapseChromeDefaults.LargeTitleTopGap,
+                    top = barZoneHeight + extraChromeHeight + CollapseChromeDefaults.LargeTitleTopGap,
                     start = CollapseChromeDefaults.LargeTitleStartPadding,
                     end = 16.dp,
                 )

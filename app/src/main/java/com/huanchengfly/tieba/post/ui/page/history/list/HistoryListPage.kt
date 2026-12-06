@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
@@ -53,6 +55,11 @@ import com.huanchengfly.tieba.post.utils.HistoryUtil
 @Composable
 fun HistoryListPage(
     type: Int,
+    // Phase 103: the shell hoists both tabs' list states
+    // to drive its collapsing bar; the top inset lets items
+    // scroll under the bar like the other collapse pages.
+    listState: LazyListState = rememberLazyListState(),
+    topPadding: Dp = 0.dp,
     viewModel: HistoryListViewModel = if (type == HistoryUtil.TYPE_THREAD) pageViewModel<ThreadHistoryListViewModel>() else pageViewModel<ForumHistoryListViewModel>()
 ) {
     LazyLoad(loaded = viewModel.initialized) {
@@ -78,11 +85,6 @@ fun HistoryListPage(
         prop1 = HistoryListUiState::todayHistoryData,
         initial = emptyList()
     )
-    val beforeHistoryData by viewModel.uiState.collectPartialAsState(
-        prop1 = HistoryListUiState::beforeHistoryData,
-        initial = emptyList()
-    )
-
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val snackbarHostState = LocalSnackbarHostState.current
@@ -97,7 +99,6 @@ fun HistoryListPage(
     viewModel.onEvent<HistoryListUiEvent.Delete.Success> {
         snackbarHostState.showSnackbar(context.getString(R.string.delete_history_success))
     }
-    val lazyListState = rememberLazyListState()
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -106,60 +107,18 @@ fun HistoryListPage(
             isLoading = isLoadingMore,
             onLoadMore = { viewModel.send(HistoryListUiIntent.LoadMore(currentPage + 1)) },
             loadEnd = !hasMore,
-            lazyListState = lazyListState,
-            isEmpty = todayHistoryData.isEmpty() && beforeHistoryData.isEmpty()
+            lazyListState = listState,
+            isEmpty = todayHistoryData.isEmpty()
         ) {
             MyLazyColumn(
                 modifier = Modifier
                     .fillMaxSize(),
-                state = lazyListState
+                state = listState,
+                contentPadding = PaddingValues(top = topPadding)
             ) {
                 if (todayHistoryData.isNotEmpty()) {
                     items(
                         items = todayHistoryData,
-                        key = { it.id }
-                    ) { info ->
-                        HistoryItem(
-                            info,
-                            onDelete = {
-                                viewModel.send(HistoryListUiIntent.Delete(it.id))
-                            },
-                            onClick = {
-                                when (it.type) {
-                                    HistoryUtil.TYPE_FORUM -> {
-                                        navigator.navigate(ForumPageDestination(it.data))
-                                    }
-
-                                    HistoryUtil.TYPE_THREAD -> {
-                                        val extra =
-                                            if (it.extras != null) it.extras.fromJson<ThreadHistoryInfoBean>() else null
-                                        navigator.navigate(
-                                            ThreadPageDestination(
-                                                it.data.toLong(),
-                                                postId = extra?.pid?.toLongOrNull() ?: 0L,
-                                                seeLz = extra?.isSeeLz ?: false,
-                                                from = ThreadPageFrom.FROM_HISTORY
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-                        )
-                    }
-                }
-                if (beforeHistoryData.isNotEmpty()) {
-                    stickyHeader(key = "BeforeHistoryHeader") {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(ExtendedTheme.colors.background)
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            Chip(text = stringResource(id = R.string.title_history_before))
-                        }
-                    }
-                    items(
-                        items = beforeHistoryData,
                         key = { it.id }
                     ) { info ->
                         HistoryItem(

@@ -65,6 +65,12 @@ import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.history.list.HistoryListPage
 import com.huanchengfly.tieba.post.ui.page.history.list.HistoryListUiEvent
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopGlassButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
@@ -105,13 +111,46 @@ fun HistoryPage(
         drawContent()
     }
     ProvideTeakMorphBackdrop(historyMiuixBackdrop)
-    val historyTopClearance = WindowInsets.statusBars
+    // Phase 103: collapsing bar like the store page. Both
+    // tabs' list states are hoisted; the collapse follows
+    // whichever tab is in front. The tab capsule stays
+    // pinned in an extra chrome band under the bar.
+    val threadListState = rememberLazyListState()
+    val forumListState = rememberLazyListState()
+    val statusBarTop = WindowInsets.statusBars
         .asPaddingValues()
-        .calculateTopPadding() + 104.dp
-    val glassTint = glassTintColor(0.65f)
-    val glassBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val glassLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val glassLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
+        .calculateTopPadding()
+    val collapseRangePx = with(LocalDensity.current) {
+        CollapseChromeDefaults.LargeTitleBlockHeight.toPx()
+    }
+    val collapseState = remember(
+        pagerState, threadListState, forumListState, collapseRangePx
+    ) {
+        CollapseScrollState(
+            offsetPxProvider = {
+                val state = if (pagerState.currentPage == 0) threadListState else forumListState
+                state.firstVisibleItemScrollOffset.toFloat()
+            },
+            pastFirstItemProvider = {
+                val state = if (pagerState.currentPage == 0) threadListState else forumListState
+                state.firstVisibleItemIndex > 0
+            },
+            collapseRangePx = collapseRangePx,
+        )
+    }
+    val historyContentTop = statusBarTop + CollapseChromeDefaults.TopBarHeight +
+        HistoryTabsBandHeight + CollapseChromeDefaults.LargeTitleBlockHeight
+    val onDeleteAll: () -> Unit = {
+        coroutineScope.launch {
+            HistoryUtil.deleteAll()
+            emitGlobalEvent(HistoryListUiEvent.DeleteAll)
+            launch {
+                scaffoldState.snackbarHostState.showSnackbar(
+                    context.getString(R.string.toast_clear_success)
+                )
+            }
+        }
+    }
 
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -132,102 +171,59 @@ fun HistoryPage(
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = historyTopClearance),
+                            .fillMaxSize(),
                         key = { it },
                         verticalAlignment = Alignment.Top,
                         userScrollEnabled = true,
                     ) {
                         if (it == 0) {
-                            HistoryListPage(type = HistoryUtil.TYPE_THREAD)
+                            HistoryListPage(
+                                type = HistoryUtil.TYPE_THREAD,
+                                listState = threadListState,
+                                topPadding = historyContentTop,
+                            )
                         } else {
-                            HistoryListPage(type = HistoryUtil.TYPE_FORUM)
+                            HistoryListPage(
+                                type = HistoryUtil.TYPE_FORUM,
+                                listState = forumListState,
+                                topPadding = historyContentTop,
+                            )
                         }
                     }
                 }
             }
-            // Phase 79: progressive blur edge under the
-            // glass top rows. Phase 83: Kyant variant --
-            // the Miuix pipeline rendered it as a solid
-            // strip here, same as on the profile page.
-            ProgressiveBlurEdgeKyant(
-                backdrop = historyBackdrop,
-                isTop = true,
-                height = historyTopClearance,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(start = 12.dp, end = 12.dp, top = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    HistoryGlassButton(backdrop = historyBackdrop, onClick = { navigator.navigateUp() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(id = R.string.button_back),
-                            tint = glassContentColor(),
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .height(40.dp)
-                            .shadow(6.dp, G2Capsule, clip = false)
-                            .clip(G2Capsule)
-                            .drawBackdrop(
-                                backdrop = historyBackdrop,
-                                shape = { G2Capsule },
-                                effects = {
-                                    blur(glassBlurPx)
-                                    vibrancy()
-                                    if (LIQUID_GLASS_ENABLED) {
-                                        lens(glassLensHeightPx, glassLensAmountPx, depthEffect = true)
-                                    }
-                                },
-                                onDrawSurface = { drawRect(glassTint) },
-                            )
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(id = R.string.title_history),
-                            color = glassContentColor(),
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp,
-                            maxLines = 1,
-                        )
-                    }
-                    Spacer(modifier = Modifier.weight(1f))
-                    HistoryGlassButton(
-                        backdrop = historyBackdrop,
-                        onClick = {
-                            coroutineScope.launch {
-                                HistoryUtil.deleteAll()
-                                emitGlobalEvent(HistoryListUiEvent.DeleteAll)
-                                launch {
-                                    scaffoldState.snackbarHostState.showSnackbar(
-                                        context.getString(
-                                            R.string.toast_clear_success
-                                        )
-                                    )
-                                }
-                            }
-                        }
+            // Phase 103: collapsing bar (glass delete
+            // action in the trailing slot) with the tab
+            // capsule pinned in the extra chrome band.
+            CollapsingTopBar(
+                backdrop = historyMiuixBackdrop,
+                title = stringResource(id = R.string.title_history),
+                scrollState = collapseState,
+                onBack = { navigator.navigateUp() },
+                extraChromeHeight = HistoryTabsBandHeight,
+                trailing = {
+                    TopGlassButton(
+                        backdrop = historyMiuixBackdrop,
+                        onClick = onDeleteAll,
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Delete,
                             contentDescription = stringResource(id = R.string.title_history_delete),
                             tint = glassContentColor(),
+                            modifier = Modifier.size(22.dp),
                         )
                     }
-                }
+                },
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(
+                        start = 12.dp,
+                        top = statusBarTop + CollapseChromeDefaults.TopBarHeight + 4.dp,
+                    ),
+            ) {
                 HistoryTabsCapsule(
                     pagerState = pagerState,
                     backdrop = historyBackdrop,
@@ -242,6 +238,9 @@ fun HistoryPage(
     }
 
 }
+/** Height of the pinned tab-capsule band under the bar (phase 103). */
+private val HistoryTabsBandHeight = 48.dp
+
 /**
  * Phase 78: the history tabs as a floating glass capsule --
  * same recipe as the explore page's segmented capsule (glass
@@ -320,41 +319,3 @@ private fun HistoryTabsCapsule(
     }
 }
 
-/**
- * Phase 78: floating glass circle button (same recipe as the
- * other pages).
- */
-@Composable
-private fun HistoryGlassButton(
-    backdrop: Backdrop,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val tint = glassTintColor(0.65f)
-    val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
-    Box(
-        modifier = modifier
-            .size(40.dp)
-            .shadow(6.dp, G2Capsule, clip = false)
-            .clip(G2Capsule)
-            .drawBackdrop(
-                backdrop = backdrop,
-                shape = { G2Capsule },
-                effects = {
-                    blur(blurPx)
-                    vibrancy()
-                    if (LIQUID_GLASS_ENABLED) {
-                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                    }
-                },
-                onDrawSurface = { drawRect(tint) },
-            )
-            .debounceClickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        content()
-    }
-}
