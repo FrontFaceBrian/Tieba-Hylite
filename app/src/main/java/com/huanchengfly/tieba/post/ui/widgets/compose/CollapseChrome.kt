@@ -404,13 +404,13 @@ fun CollapsingTopBar(
         .calculateTopPadding()
     val barZoneHeight = statusBarTop + CollapseChromeDefaults.TopBarHeight
     val barTint = MiuixTheme.colorScheme.background
-    val blurColors = remember(barTint) {
-        BlurDefaults.blurColors(
-            blendColors = listOf(
-                BlendColorEntry(color = barTint.copy(alpha = CollapseChromeDefaults.BarTintAlpha)),
-            ),
-        )
-    }
+    // BlurDefaults.blurColors is itself @Composable in
+    // Miuix rc02, so it cannot sit inside remember {}.
+    val blurColors = BlurDefaults.blurColors(
+        blendColors = listOf(
+            BlendColorEntry(color = barTint.copy(alpha = CollapseChromeDefaults.BarTintAlpha)),
+        ),
+    )
     val collapseBlurRadiusPx = with(LocalDensity.current) {
         CollapseChromeDefaults.CollapseBlurRadius.toPx()
     }
