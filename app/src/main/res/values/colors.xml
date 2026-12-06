@@ -109,11 +109,8 @@
     <color name="theme_color_window_background_grey_dark">#FF202020</color>
     <color name="theme_color_window_background_amoled_dark">#FF1E1E1E</color>
         @color/theme_color_window_background_grey_dark
-    </color>
         @color/theme_color_window_background_grey_dark
-    </color>
         @color/theme_color_window_background_light
-    </color>
 
     <color name="theme_color_toolbar_white">@color/white</color>
     <color name="theme_color_toolbar_dark">#17212B</color>
@@ -150,11 +147,8 @@
     <color name="theme_color_on_toolbar_surface_grey_dark">#5C5C5C</color>
     <color name="theme_color_on_toolbar_surface_amoled_dark">#5C5C5C</color>
         @color/theme_color_on_toolbar_surface_light
-    </color>
         @color/theme_color_on_toolbar_surface_light
-    </color>
         @color/theme_color_on_toolbar_surface_grey_dark
-    </color>
 
     <color name="theme_color_nav_bar_surface_light">#FFF8F8F8</color>
     <color name="theme_color_nav_bar_surface_dark">#141F2A</color>
