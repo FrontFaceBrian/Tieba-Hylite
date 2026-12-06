@@ -385,7 +385,7 @@ fun HabitSettingsPage(
             modifier = Modifier.align(Alignment.TopCenter),
         )
         HyperGlassTitleBar(
-            backdrop = dualBackdrops.kyant,
+            backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_settings_read_habit),
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),

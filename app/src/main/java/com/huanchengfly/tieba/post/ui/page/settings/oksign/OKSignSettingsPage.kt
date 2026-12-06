@@ -237,7 +237,7 @@ fun OKSignSettingsPage(
             modifier = Modifier.align(Alignment.TopCenter),
         )
         HyperGlassTitleBar(
-            backdrop = dualBackdrops.kyant,
+            backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_oksign),
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),

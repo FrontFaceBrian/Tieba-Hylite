@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
-import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
@@ -41,11 +40,15 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.effect
+import top.yukonga.miuix.kmp.blur.drawBackdrop as drawBackdropMiuix
+import top.yukonga.miuix.kmp.blur.colorControls
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.BlurEffect
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 
@@ -88,33 +91,56 @@ fun glassTopClearance(): Dp =
         .asPaddingValues()
         .calculateTopPadding() + 56.dp
 
+/**
+ * Phase 99: the shared glass chrome samples through the
+ * Miuix pipeline, at the user's direction. The optical
+ * stack mirrors the phase-56 tuning (a brightness lift
+ * and strong saturation against the dusty-gray cast, the
+ * platform BlurEffect instead of Miuix's downscaling
+ * blur()); no AGSL lens -- refraction was retired in
+ * phase 58.
+ */
+@Composable
+private fun Modifier.hyperGlassSurface(
+    backdrop: MiuixLayerBackdrop,
+    tint: Color,
+): Modifier {
+    val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
+    return drawBackdropMiuix(
+        backdrop = backdrop,
+        shape = { G2Capsule },
+        effects = {
+            padding = 0f
+            colorControls(
+                brightness = 0.04f,
+                contrast = 0f,
+                saturation = 1.5f,
+            )
+            effect(
+                BlurEffect(
+                    radiusX = blurPx,
+                    radiusY = blurPx,
+                    edgeTreatment = TileMode.Clamp,
+                ),
+            )
+        },
+        onDrawSurface = { drawRect(tint) },
+    )
+}
+
 @Composable
 fun HyperGlassBackButton(
-    backdrop: Backdrop,
+    backdrop: MiuixLayerBackdrop,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tint = glassTintColor(0.65f)
-    val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
     Box(
         modifier = modifier
             .size(40.dp)
             .shadow(6.dp, G2Capsule, clip = false)
             .clip(G2Capsule)
-            .drawBackdrop(
-                backdrop = backdrop,
-                shape = { G2Capsule },
-                effects = {
-                    blur(blurPx)
-                    vibrancy()
-                    if (LIQUID_GLASS_ENABLED) {
-                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                    }
-                },
-                onDrawSurface = { drawRect(tint) },
-            )
+            .hyperGlassSurface(backdrop = backdrop, tint = tint)
             .debounceClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -128,32 +154,18 @@ fun HyperGlassBackButton(
 
 @Composable
 fun HyperGlassTitleCapsule(
-    backdrop: Backdrop,
+    backdrop: MiuixLayerBackdrop,
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
 ) {
     val tint = glassTintColor(0.65f)
-    val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
     Box(
         modifier = modifier
             .height(if (subtitle == null) 40.dp else 48.dp)
             .shadow(6.dp, G2Capsule, clip = false)
             .clip(G2Capsule)
-            .drawBackdrop(
-                backdrop = backdrop,
-                shape = { G2Capsule },
-                effects = {
-                    blur(blurPx)
-                    vibrancy()
-                    if (LIQUID_GLASS_ENABLED) {
-                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                    }
-                },
-                onDrawSurface = { drawRect(tint) },
-            )
+            .hyperGlassSurface(backdrop = backdrop, tint = tint)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -187,32 +199,18 @@ fun HyperGlassTitleCapsule(
 
 @Composable
 fun HyperGlassIconVisual(
-    backdrop: Backdrop,
+    backdrop: MiuixLayerBackdrop,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
     val tint = glassTintColor(0.65f)
-    val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
     Box(
         modifier = modifier
             .size(40.dp)
             .shadow(6.dp, G2Capsule, clip = false)
             .clip(G2Capsule)
-            .drawBackdrop(
-                backdrop = backdrop,
-                shape = { G2Capsule },
-                effects = {
-                    blur(blurPx)
-                    vibrancy()
-                    if (LIQUID_GLASS_ENABLED) {
-                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                    }
-                },
-                onDrawSurface = { drawRect(tint) },
-            ),
+            .hyperGlassSurface(backdrop = backdrop, tint = tint),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -225,7 +223,7 @@ fun HyperGlassIconVisual(
 
 @Composable
 fun HyperGlassTitleBar(
-    backdrop: Backdrop,
+    backdrop: MiuixLayerBackdrop,
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,

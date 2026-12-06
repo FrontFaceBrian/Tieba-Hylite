@@ -138,7 +138,7 @@ fun BlockSettingsPage(
             modifier = Modifier.align(Alignment.TopCenter),
         )
         HyperGlassTitleBar(
-            backdrop = dualBackdrops.kyant,
+            backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_block_settings),
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),

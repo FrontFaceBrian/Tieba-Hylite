@@ -252,7 +252,7 @@ fun HotTopicListPage(
             modifier = Modifier.align(Alignment.TopCenter),
         )
         HyperGlassTitleBar(
-            backdrop = dualBackdrops.kyant,
+            backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_hot_message_list),
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),

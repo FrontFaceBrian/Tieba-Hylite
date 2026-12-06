@@ -147,7 +147,7 @@ fun AboutPage(
             modifier = Modifier.align(Alignment.TopCenter),
         )
         HyperGlassTitleBar(
-            backdrop = dualBackdrops.kyant,
+            backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_about),
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
