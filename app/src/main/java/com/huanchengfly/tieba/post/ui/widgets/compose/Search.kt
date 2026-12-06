@@ -59,7 +59,7 @@ import com.huanchengfly.tieba.post.arch.BaseComposeActivity
 import com.huanchengfly.tieba.post.ui.common.PbContentText
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
-import top.yukonga.miuix.kmp.basic.PressFeedbackType
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
