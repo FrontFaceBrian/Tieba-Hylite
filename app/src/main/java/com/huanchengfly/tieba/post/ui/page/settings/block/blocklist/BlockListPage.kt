@@ -207,7 +207,7 @@ fun BlockListPage(
                 .fillMaxSize()
                 .glassRecord(dualBackdrops),
             key = { it },
-            contentPadding = PaddingValues(top = topClearance + 52.dp + CollapseChromeDefaults.LargeTitleBlockHeight, bottom = 96.dp),
+            contentPadding = PaddingValues(top = topClearance + 52.dp + CollapseChromeDefaults.LargeTitleBlockHeight, bottom = 272.dp),
             verticalAlignment = Alignment.Top
         ) { position ->
             val items by remember {

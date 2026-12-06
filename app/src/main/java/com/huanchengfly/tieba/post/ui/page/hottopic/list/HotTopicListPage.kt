@@ -205,7 +205,7 @@ fun HotTopicListPage(
             MyLazyColumn(
                 state = topicListState,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + 16.dp)
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 240.dp, top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + 16.dp)
             ) {
                 itemsIndexed(
                     items = topicList,

@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -178,7 +180,7 @@ fun FollowListPage(
                 .fillMaxSize()
                 .padding(contentPaddings)
                 .glassRecord(dualBackdrops)
-                .padding(top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + followHeaderHeight)
+                .padding(top = topClearance)
         ) {
           Box(modifier = Modifier.onSizeChanged { followHeaderHeightPx = it.height.toFloat() }) {
             FollowListHeader(
@@ -189,6 +191,11 @@ fun FollowListPage(
                 showFilter = showActions,
             )
           }
+            // Phase 120: the large title's block sits between
+            // the pinned filter header (the bar's extra chrome
+            // band) and the list -- the 119 padding math
+            // double-counted the band and shoved the page down.
+            Spacer(modifier = Modifier.height(CollapseChromeDefaults.LargeTitleBlockHeight))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -371,7 +378,7 @@ private fun FollowList(
     onClick: (FollowListBean.FollowUserBean) -> Unit,
     lazyListState: LazyListState = rememberLazyListState(),
 ) {
-    MyLazyColumn(state = lazyListState) {
+    MyLazyColumn(state = lazyListState, contentPadding = PaddingValues(bottom = 240.dp)) {
         items(
             items = data,
             key = { it.id }

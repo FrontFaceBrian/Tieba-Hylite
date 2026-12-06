@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -115,9 +117,14 @@ fun ForumRuleDetailPage(
                 backgroundColor = Color.Transparent,
                 modifier = Modifier.glassRecord(dualBackdrops),
             ) {
+                // Phase 120: min-height = viewport + the
+                // collapse range, so even a short rule page
+                // always scrolls (fling + progressive blur).
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = maxHeight + CollapseChromeDefaults.LargeTitleBlockHeight)
                         .padding(horizontal = 16.dp)
                         .padding(top = topClearance)
                         .verticalScroll(ruleScrollState),
@@ -171,6 +178,7 @@ fun ForumRuleDetailPage(
                             }
                         }
                     }
+                }
                 }
             }
             CollapsingTopBar(

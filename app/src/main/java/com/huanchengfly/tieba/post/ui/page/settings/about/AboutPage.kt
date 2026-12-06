@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,10 +75,24 @@ fun AboutPage(
     MyScaffold(
         backgroundColor = Color.Transparent,
     ) {
-        Column(
+        // Phase 120: the static page gets a real scroll
+        // container whose content is one viewport + the
+        // collapse range tall, so it flings and collapses
+        // like every other page.
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .glassRecord(dualBackdrops)
+        ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(aboutScrollState)
+        ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(maxHeight + topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + 64.dp)
                 .padding(top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -146,6 +162,8 @@ fun AboutPage(
                 )
             }
             Spacer(modifier = Modifier.height(48.dp))
+        }
+        }
         }
     }
         CollapsingTopBar(

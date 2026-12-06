@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -44,6 +47,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LargeTitleSpacer
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.ui.Alignment
@@ -146,11 +150,14 @@ fun SettingsPage(
             // rely on the app's custom LeadingIcon + Avatar/AvatarIcon leading
             // content and the PrefsListItem text styling, which Miuix rows do
             // not reproduce; only the grouping containers are Miuix here.
+            // Phase 120: min-height = viewport + the
+            // collapse range, so the page always scrolls.
+            BoxWithConstraints(modifier = Modifier.padding(it).fillMaxSize()) {
             Column(
                 modifier = Modifier
-                    .padding(it)
+                    .fillMaxWidth()
+                    .heightIn(min = maxHeight + CollapseChromeDefaults.LargeTitleBlockHeight)
                     .padding(top = topClearance)
-                    .fillMaxSize()
                     .verticalScroll(settingsScrollState)
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -246,6 +253,7 @@ fun SettingsPage(
                         )
                     }
                 }
+            }
             }
         }
         // Phase 100: scroll-linked collapsing bar

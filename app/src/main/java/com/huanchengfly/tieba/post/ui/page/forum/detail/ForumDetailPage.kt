@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -154,8 +156,13 @@ private fun ForumDetailContent(
     // HyperOS 4 shell (phase 2): Miuix Card grouping, same layout pattern
     // as the settings page — header + stats in one card, intro under a
     // SmallTitle in its own card.
+    // Phase 120: min-height = viewport + the collapse
+    // range, so even a short detail page always scrolls.
+    BoxWithConstraints(modifier = modifier) {
     Column(
-        modifier = modifier
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = maxHeight + CollapseChromeDefaults.LargeTitleBlockHeight)
             .padding(horizontal = 12.dp, vertical = 12.dp)
             .verticalScroll(scrollState),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -236,6 +243,7 @@ private fun RowScope.StatCardItem(
             fontSize = 12.sp,
             color = ExtendedTheme.colors.textSecondary
         )
+    }
     }
 }
 
