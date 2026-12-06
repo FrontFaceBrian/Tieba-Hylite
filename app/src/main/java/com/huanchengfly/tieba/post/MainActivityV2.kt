@@ -551,12 +551,21 @@ class MainActivityV2 : BaseComposeActivity() {
                     key = stringPreferencesKey("translucent_theme_background_path"),
                     defaultValue = ""
                 )
+                // Phase 104: user-selectable crop mode.
+                val backgroundScale by rememberPreferenceAsMutableState(
+                    key = stringPreferencesKey("translucent_theme_background_scale"),
+                    defaultValue = "crop"
+                )
                 val backgroundUri by remember { derivedStateOf { newFileUri(backgroundPath) } }
                 AsyncImage(
                     imageUri = backgroundUri,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
+                    contentScale = when (backgroundScale) {
+                        "fit" -> ContentScale.Fit
+                        "fill" -> ContentScale.FillBounds
+                        else -> ContentScale.Crop
+                    }
                 )
             }
             content()

@@ -22,6 +22,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -234,6 +235,10 @@ fun g2Rounded(radius: Dp): RoundedRectangle = RoundedRectangle(radius)
 class WallpaperBackdropSource {
     var bitmap: ImageBitmap? by mutableStateOf(null)
         internal set
+
+    /** Phase 104: user-chosen crop mode: crop / fit / fill. */
+    var scaleMode: String by mutableStateOf("crop")
+        internal set
 }
 
 private object WallpaperBitmapCache {
@@ -250,6 +255,13 @@ fun rememberWallpaperBackdropSource(): WallpaperBackdropSource {
         key = stringPreferencesKey("translucent_theme_background_path"),
         defaultValue = ""
     )
+    val scaleMode by rememberPreferenceAsMutableState(
+        key = stringPreferencesKey("translucent_theme_background_scale"),
+        defaultValue = "crop"
+    )
+    LaunchedEffect(translucent, scaleMode) {
+        source.scaleMode = scaleMode
+    }
     LaunchedEffect(translucent, path) {
         source.bitmap = if (translucent && path.isNotEmpty()) {
             if (WallpaperBitmapCache.path == path) {
@@ -287,7 +299,21 @@ fun DrawScope.drawBackdropBase(baseColor: Color, wallpaper: WallpaperBackdropSou
     drawRect(baseColor)
     val bmp = wallpaper.bitmap ?: return
     if (bmp.width <= 0 || bmp.height <= 0) return
-    val scale = max(size.width / bmp.width, size.height / bmp.height)
+    // Phase 104: the stamp honours the user's crop mode,
+    // matching the root painter's ContentScale. "crop" is
+    // the phase-85 math every other theme also gets.
+    if (wallpaper.scaleMode == "fill") {
+        drawImage(
+            image = bmp,
+            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
+        )
+        return
+    }
+    val scale = if (wallpaper.scaleMode == "fit") {
+        min(size.width / bmp.width, size.height / bmp.height)
+    } else {
+        max(size.width / bmp.width, size.height / bmp.height)
+    }
     val dstW = (bmp.width * scale).roundToInt()
     val dstH = (bmp.height * scale).roundToInt()
     drawImage(

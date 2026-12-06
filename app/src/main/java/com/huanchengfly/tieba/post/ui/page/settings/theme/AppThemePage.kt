@@ -8,6 +8,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import android.app.Activity
+import android.content.Intent
+import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.runtime.rememberCoroutineScope
+import com.huanchengfly.tieba.post.arch.GlobalEvent
+import com.huanchengfly.tieba.post.arch.emitGlobalEvent
+import com.huanchengfly.tieba.post.arch.onGlobalEvent
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -152,6 +162,57 @@ fun AppThemePage(
         ),
         defaultValue = false
     )
+
+    // Phase 104: translucent theme revival (user's design:
+    // nothing else moves -- the theme only swaps the base
+    // layer for a user-picked image, which the root painter
+    // and every backdrop recording already know how to use).
+    var translucentBackgroundPath by rememberPreferenceAsMutableState(
+        key = stringPreferencesKey(ThemeUtil.KEY_TRANSLUCENT_THEME_BACKGROUND_PATH),
+        defaultValue = ""
+    )
+    var translucentBackgroundScale by rememberPreferenceAsMutableState(
+        key = stringPreferencesKey("translucent_theme_background_scale"),
+        defaultValue = "crop"
+    )
+    val translucentSelected = ThemeUtil.isTranslucentTheme(currentTheme)
+    val pickerScope = rememberCoroutineScope()
+    val launchBackgroundPicker: () -> Unit = {
+        pickerScope.launch {
+            emitGlobalEvent(
+                GlobalEvent.StartActivityForResult(
+                    requesterId = "translucent_background_picker",
+                    intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                        type = "image/*"
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                    },
+                )
+            )
+        }
+    }
+    onGlobalEvent<GlobalEvent.ActivityResult> { event ->
+        if (event.requesterId == "translucent_background_picker" &&
+            event.resultCode == Activity.RESULT_OK
+        ) {
+            val pickedUri = event.intent?.data
+            if (pickedUri != null) {
+                pickerScope.launch(Dispatchers.IO) {
+                    runCatching {
+                        val file = File(
+                            context.filesDir,
+                            "translucent_bg_${System.currentTimeMillis()}.jpg"
+                        )
+                        context.contentResolver.openInputStream(pickedUri)?.use { input ->
+                            file.outputStream().use { output -> input.copyTo(output) }
+                        }
+                        file
+                    }.onSuccess { file ->
+                        translucentBackgroundPath = file.absolutePath
+                    }
+                }
+            }
+        }
+    }
 
     Dialog(
         dialogState = customPrimaryColorDialogState,
@@ -447,8 +508,131 @@ fun AppThemePage(
                                     )
                                 }
                             }
-                            // Phase 88: the translucent theme entry is gone --
-                            // the translucent themes are deleted.
+                            // Phase 104: the translucent entry is
+                            // back, beside the custom color entry.
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(g2Rounded(20.dp))
+                                    .background(color = ExtendedTheme.colors.chip)
+                                    .clickable {
+                                        ThemeUtil.switchTheme(ThemeUtil.THEME_TRANSLUCENT)
+                                        ThemeUtil.setUseDynamicTheme(false)
+                                    }
+                            ) {
+                                if (translucentBackgroundPath.isNotEmpty()) {
+                                    AsyncImage(
+                                        imageUri = newFileUri(translucentBackgroundPath),
+                                        contentDescription = null,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .padding(all = 16.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (!isDynamicTheme && translucentSelected) {
+                                            Icons.Rounded.Check
+                                        } else {
+                                            Icons.Rounded.Wallpaper
+                                        },
+                                        contentDescription = null
+                                    )
+                                    Text(
+                                        text = stringResource(id = R.string.title_theme_translucent),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (translucentSelected) {
+                    item {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { launchBackgroundPicker() }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            if (translucentBackgroundPath.isNotEmpty()) {
+                                AsyncImage(
+                                    imageUri = newFileUri(translucentBackgroundPath),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(g2Rounded(10.dp)),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Wallpaper,
+                                    contentDescription = null,
+                                    tint = ExtendedTheme.colors.text
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = stringResource(id = R.string.title_translucent_background),
+                                    color = ExtendedTheme.colors.text,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = stringResource(
+                                        id = if (translucentBackgroundPath.isNotEmpty()) {
+                                            R.string.translucent_background_set
+                                        } else {
+                                            R.string.translucent_background_unset
+                                        }
+                                    ),
+                                    color = ExtendedTheme.colors.textSecondary,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    }
+                    item {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Text(
+                                text = stringResource(id = R.string.title_translucent_background_scale),
+                                color = ExtendedTheme.colors.text,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                            listOf(
+                                "crop" to R.string.translucent_scale_crop,
+                                "fit" to R.string.translucent_scale_fit,
+                                "fill" to R.string.translucent_scale_fill,
+                            ).forEach { (mode, labelRes) ->
+                                val selectedMode = translucentBackgroundScale == mode
+                                Text(
+                                    text = stringResource(id = labelRes),
+                                    color = if (selectedMode) {
+                                        ExtendedTheme.colors.primary
+                                    } else {
+                                        ExtendedTheme.colors.textSecondary
+                                    },
+                                    fontWeight = if (selectedMode) FontWeight.Bold else FontWeight.Normal,
+                                    modifier = Modifier
+                                        .clip(g2Rounded(12.dp))
+                                        .clickable { translucentBackgroundScale = mode }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
                         }
                     }
                 }

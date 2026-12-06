@@ -90,17 +90,21 @@ object ThemeUtil {
 
     private fun sanitizeLightTheme(name: String?): String? {
         val n = name?.lowercase(Locale.getDefault()) ?: return null
-        if (isTranslucentTheme(n) || isNightMode(n)) return null
+        // Phase 104: the translucent theme is back (user's
+        // call) -- its light variant is a valid light slot.
+        if (n == THEME_TRANSLUCENT_DARK || isNightMode(n)) return null
         return when (n) {
             THEME_DEFAULT, THEME_BLUE, THEME_BLACK, THEME_PINK,
-            THEME_RED, THEME_PURPLE, THEME_CUSTOM -> n
+            THEME_RED, THEME_PURPLE, THEME_CUSTOM,
+            THEME_TRANSLUCENT_LIGHT -> n
             else -> null
         }
     }
 
     private fun sanitizeDarkTheme(name: String?): String? {
         return when (name?.lowercase(Locale.getDefault())) {
-            THEME_BLUE_DARK, THEME_GREY_DARK, THEME_AMOLED_DARK ->
+            THEME_BLUE_DARK, THEME_GREY_DARK, THEME_AMOLED_DARK,
+            THEME_TRANSLUCENT_DARK ->
                 name.lowercase(Locale.getDefault())
             else -> null
         }
@@ -254,10 +258,21 @@ object ThemeUtil {
         // compatibility -- the KEY_OLD_THEME restore slot is
         // retired. The picked theme becomes the light or dark
         // selection of the engine; a fixed appearance flips to
-        // match, APPEARANCE_SYSTEM is left alone. A translucent
-        // target still degrades to the default theme (phase 88).
-        val target = if (isTranslucentTheme(newTheme)) THEME_DEFAULT else newTheme
+        // match, APPEARANCE_SYSTEM is left alone.
+        // Phase 104: the translucent theme is back -- picking
+        // it fills BOTH slots with its light/dark variants, so
+        // the appearance mode alone decides which one is live.
         val selection = themeSelectionState.value
+        if (isTranslucentTheme(newTheme)) {
+            persistSelection(
+                selection.copy(
+                    lightTheme = THEME_TRANSLUCENT_LIGHT,
+                    darkTheme = THEME_TRANSLUCENT_DARK,
+                )
+            )
+            return
+        }
+        val target = newTheme
         val next = if (isNightMode(target)) {
             selection.copy(
                 darkTheme = sanitizeDarkTheme(target) ?: selection.darkTheme,
@@ -451,7 +466,10 @@ object ThemeUtil {
         checkDynamic: Boolean = false,
     ): String {
         var nowTheme = theme
-        if (isTranslucentTheme(nowTheme)) {
+        // Phase 104: only the bare "translucent" name goes
+        // through the legacy variant pref; the engine's
+        // explicit light/dark variants pass through as-is.
+        if (nowTheme.equals(THEME_TRANSLUCENT, ignoreCase = true)) {
             val colorTheme =
                 dataStore.getInt("translucent_background_theme", TRANSLUCENT_THEME_LIGHT)
             nowTheme = if (colorTheme == TRANSLUCENT_THEME_DARK) {

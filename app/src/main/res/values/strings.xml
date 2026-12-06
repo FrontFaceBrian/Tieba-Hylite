@@ -291,6 +291,13 @@
     <string name="title_translucent_theme_wallpapers">推荐壁纸</string>
     <string name="title_translucent_theme_experimental_feature">透明主题当前仍为实验性特性</string>
     <string name="title_theme_translucent">透明主题</string>
+    <string name="title_translucent_background">背景图片</string>
+    <string name="translucent_background_set">已设置</string>
+    <string name="translucent_background_unset">未设置</string>
+    <string name="title_translucent_background_scale">裁切模式</string>
+    <string name="translucent_scale_crop">裁满</string>
+    <string name="translucent_scale_fit">完整</string>
+    <string name="translucent_scale_fill">拉伸</string>
     <string name="bubble_want_change_font_size">怎么调节应用内的字体大小呢？</string>
     <string name="bubble_change_font_size">尝试着调节下方的控制条吧，可以在这里即时预览字体大小。</string>
     <string name="text_size_small">小</string>
