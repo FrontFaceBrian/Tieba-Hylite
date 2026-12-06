@@ -12,7 +12,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
-import com.kyant.backdrop.Backdrop
+import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
@@ -491,7 +492,7 @@ private fun ProfileBlockMenuItems(
  */
 @Composable
 private fun ProfileGlassButton(
-    backdrop: Backdrop,
+    backdrop: MiuixLayerBackdrop,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -505,17 +506,9 @@ private fun ProfileGlassButton(
             .size(40.dp)
             .shadow(6.dp, G2Capsule, clip = false)
             .clip(G2Capsule)
-            .drawBackdrop(
+            .miuixRecipeGlass(
                 backdrop = backdrop,
-                shape = { G2Capsule },
-                effects = {
-                    blur(blurPx)
-                    vibrancy()
-                    if (LIQUID_GLASS_ENABLED) {
-                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                    }
-                },
-                onDrawSurface = { drawRect(tint) },
+                shape = G2Capsule,
             )
             .then(
                 if (onClick != null) Modifier.debounceClickable(onClick = onClick)
@@ -846,7 +839,7 @@ private fun UserProfileContentNormal(
         // Phase 83: Kyant variant -- the Miuix pipeline
         // rendered this edge as a solid strip here.
         ProgressiveBlurEdgeKyant(
-            backdrop = profileBackdrop,
+            backdrop = profileMiuixBackdrop,
             isTop = true,
             height = profileTopClearance,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -868,7 +861,7 @@ private fun UserProfileContentNormal(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ProfileGlassButton(
-                backdrop = profileBackdrop,
+                backdrop = profileMiuixBackdrop,
                 onClick = onBack,
             ) {
                 Icon(
@@ -895,17 +888,9 @@ private fun UserProfileContentNormal(
                     .graphicsLayer { alpha = titleAlpha }
                     .shadow(6.dp, G2Capsule, clip = false)
                     .clip(G2Capsule)
-                    .drawBackdrop(
-                        backdrop = profileBackdrop,
-                        shape = { G2Capsule },
-                        effects = {
-                            blur(capsuleBlurPx)
-                            vibrancy()
-                            if (LIQUID_GLASS_ENABLED) {
-                                lens(capsuleLensHeightPx, capsuleLensAmountPx, depthEffect = true)
-                            }
-                        },
-                        onDrawSurface = { drawRect(capsuleTint) },
+                    .miuixRecipeGlass(
+                        backdrop = profileMiuixBackdrop,
+                        shape = G2Capsule,
                     )
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -937,7 +922,7 @@ private fun UserProfileContentNormal(
                     triggerShape = CircleShape
                 ) {
                     ProfileGlassButton(
-                        backdrop = profileBackdrop,
+                        backdrop = profileMiuixBackdrop,
                         onClick = null,
                     ) {
                         Icon(

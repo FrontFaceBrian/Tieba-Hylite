@@ -97,7 +97,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import com.kyant.backdrop.Backdrop
+import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
@@ -1815,7 +1816,7 @@ fun ThreadPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ThreadGlassButton(
-                        backdrop = threadBackdrop,
+                        backdrop = threadMiuixBackdrop,
                         onClick = { navigator.navigateUp() },
                     ) {
                         Icon(
@@ -1837,19 +1838,9 @@ fun ThreadPage(
                                     .height(40.dp)
                                     .widthIn(max = 200.dp)
                                     .clip(G2Capsule)
-                                    .drawBackdrop(
-                                        backdrop = threadBackdrop,
-                                        shape = { G2Capsule },
-                                        effects = {
-                                            blur(threadBlurPx)
-                                            vibrancy()
-                                            if (LIQUID_GLASS_ENABLED) {
-                                                lens(threadLensHeightPx, threadLensAmountPx, depthEffect = true)
-                                            }
-                                        },
-                                        onDrawSurface = {
-                                            drawRect(threadGlassTint)
-                                        },
+                                    .miuixRecipeGlass(
+                                        backdrop = threadMiuixBackdrop,
+                                        shape = G2Capsule,
                                     )
                                     .debounceClickable(
                                         onClick = {
@@ -1906,19 +1897,9 @@ fun ThreadPage(
                         .padding(start = 12.dp, end = 12.dp, top = 60.dp)
                         .height(40.dp)
                         .clip(G2Capsule)
-                        .drawBackdrop(
-                            backdrop = threadBackdrop,
-                            shape = { G2Capsule },
-                            effects = {
-                                blur(threadBlurPx)
-                                vibrancy()
-                                if (LIQUID_GLASS_ENABLED) {
-                                    lens(threadLensHeightPx, threadLensAmountPx, depthEffect = true)
-                                }
-                            },
-                            onDrawSurface = {
-                                drawRect(threadGlassTint)
-                            },
+                        .miuixRecipeGlass(
+                            backdrop = threadMiuixBackdrop,
+                            shape = G2Capsule,
                         )
                         .padding(horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -2107,7 +2088,7 @@ fun ThreadPage(
                     },
                     hasAgreed = hasThreadAgreed,
                     agreeNum = threadAgreeNum,
-                    backdrop = threadBackdrop,
+                    backdrop = threadMiuixBackdrop,
                     modifier = Modifier
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -2204,7 +2185,7 @@ private fun TopBar(
 
 @Composable
 private fun ThreadGlassButton(
-    backdrop: Backdrop,
+    backdrop: MiuixLayerBackdrop,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -2218,17 +2199,9 @@ private fun ThreadGlassButton(
             .size(40.dp)
             .shadow(6.dp, G2Capsule, clip = false)
             .clip(G2Capsule)
-            .drawBackdrop(
+            .miuixRecipeGlass(
                 backdrop = backdrop,
-                shape = { G2Capsule },
-                effects = {
-                    blur(blurPx)
-                    vibrancy()
-                    if (LIQUID_GLASS_ENABLED) {
-                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                    }
-                },
-                onDrawSurface = { drawRect(tint) },
+                shape = G2Capsule,
             )
             .debounceClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -2246,7 +2219,7 @@ private fun BottomBar(
     modifier: Modifier = Modifier,
     hasAgreed: Boolean = false,
     agreeNum: Long = 0,
-    backdrop: Backdrop? = null,
+    backdrop: MiuixLayerBackdrop? = null,
 ) {
     // HyperOS 4 shell (phase 2): floating capsule bottom bar — inset from
     // the screen edges, fully rounded, near-opaque surface. The
@@ -2269,17 +2242,11 @@ private fun BottomBar(
                 .clip(g2Rounded(24.dp))
                 .then(
                     if (backdrop != null) {
-                        Modifier.drawBackdrop(
+                        // Phase 116: the recipe (was Kyant).
+                        Modifier.miuixRecipeGlass(
                             backdrop = backdrop,
-                            shape = { g2Rounded(24.dp) },
-                            effects = {
-                                vibrancy()
-                                blur(blurRadiusPx)
-                                if (LIQUID_GLASS_ENABLED) {
-                                    lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                                }
-                            },
-                            onDrawSurface = { drawRect(capsuleTint) },
+                            shape = g2Rounded(24.dp),
+                            cornerRadius = 24.dp,
                         )
                     } else {
                         Modifier.background(if (isTranslucentTheme()) glassTintColor(0.92f) else capsuleColor.copy(alpha = 0.96f))

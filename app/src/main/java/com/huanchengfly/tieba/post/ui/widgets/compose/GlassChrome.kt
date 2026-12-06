@@ -105,22 +105,10 @@ internal fun Modifier.recipeGlassSurface(
     backdrop: MiuixLayerBackdrop,
 ): Modifier {
     val isDark = ExtendedTheme.colors.text.luminance() > 0.5f
-    val userBlurMultiplier = rememberGlassUserBlurMultiplier()
-    val optical = glassOpticalSupported()
     return this
         .topGlassShadow(isDark, G2Capsule)
         .clip(G2Capsule)
-        .topGlassBackdrop(
-            backdrop = backdrop,
-            isDark = isDark,
-            userBlurMultiplier = userBlurMultiplier,
-            shape = G2Capsule,
-        )
-        .border(
-            width = GlassDefaults.edgeStrokeWidth(isDark),
-            brush = GlassDefaults.edgeBrush(isDark, optical),
-            shape = G2Capsule,
-        )
+        .miuixRecipeGlass(backdrop = backdrop, shape = G2Capsule)
 }
 
 @Composable

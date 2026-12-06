@@ -17,7 +17,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.Backdrop
+import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
@@ -517,7 +518,7 @@ internal fun SubPostsContent(
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SubPostsGlassButton(backdrop = pageBackdrop, onClick = onNavigateUp) {
+                SubPostsGlassButton(backdrop = pageMiuixBackdrop, onClick = onNavigateUp) {
                     Icon(
                         imageVector = if (isSheet) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = stringResource(id = R.string.btn_close),
@@ -530,17 +531,9 @@ internal fun SubPostsContent(
                         .height(40.dp)
                         .shadow(6.dp, G2Capsule, clip = false)
                         .clip(G2Capsule)
-                        .drawBackdrop(
-                            backdrop = pageBackdrop,
-                            shape = { G2Capsule },
-                            effects = {
-                                blur(glassBlurPx)
-                                vibrancy()
-                                if (LIQUID_GLASS_ENABLED) {
-                                    lens(glassLensHeightPx, glassLensAmountPx, depthEffect = true)
-                                }
-                            },
-                            onDrawSurface = { drawRect(glassTint) },
+                        .miuixRecipeGlass(
+                            backdrop = pageMiuixBackdrop,
+                            shape = G2Capsule,
                         )
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center,
@@ -562,17 +555,9 @@ internal fun SubPostsContent(
                         .height(40.dp)
                         .shadow(6.dp, G2Capsule, clip = false)
                         .clip(G2Capsule)
-                        .drawBackdrop(
-                            backdrop = pageBackdrop,
-                            shape = { G2Capsule },
-                            effects = {
-                                blur(glassBlurPx)
-                                vibrancy()
-                                if (LIQUID_GLASS_ENABLED) {
-                                    lens(glassLensHeightPx, glassLensAmountPx, depthEffect = true)
-                                }
-                            },
-                            onDrawSurface = { drawRect(glassTint) },
+                        .miuixRecipeGlass(
+                            backdrop = pageMiuixBackdrop,
+                            shape = G2Capsule,
                         )
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,
@@ -590,7 +575,7 @@ internal fun SubPostsContent(
                 Spacer(modifier = Modifier.weight(1f))
                 if (!isSheet) {
                     SubPostsGlassButton(
-                        backdrop = pageBackdrop,
+                        backdrop = pageMiuixBackdrop,
                         onClick = {
                             navigator.navigate(
                                 ThreadPageDestination(
@@ -619,17 +604,10 @@ internal fun SubPostsContent(
                         .padding(bottom = if (context.appPreferences.liftUpBottomBar) 16.dp else 0.dp)
                         .shadow(8.dp, g2Rounded(24.dp), clip = false)
                         .clip(g2Rounded(24.dp))
-                        .drawBackdrop(
-                            backdrop = pageBackdrop,
-                            shape = { g2Rounded(24.dp) },
-                            effects = {
-                                vibrancy()
-                                blur(glassBlurPx)
-                                if (LIQUID_GLASS_ENABLED) {
-                                    lens(glassLensHeightPx, glassLensAmountPx, depthEffect = true)
-                                }
-                            },
-                            onDrawSurface = { drawRect(glassTintStrong) },
+                        .miuixRecipeGlass(
+                            backdrop = pageMiuixBackdrop,
+                            shape = g2Rounded(24.dp),
+                            cornerRadius = 24.dp,
                         )
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -830,7 +808,7 @@ private fun SubPostItem(
  */
 @Composable
 private fun SubPostsGlassButton(
-    backdrop: Backdrop,
+    backdrop: MiuixLayerBackdrop,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -844,17 +822,9 @@ private fun SubPostsGlassButton(
             .size(40.dp)
             .shadow(6.dp, G2Capsule, clip = false)
             .clip(G2Capsule)
-            .drawBackdrop(
+            .miuixRecipeGlass(
                 backdrop = backdrop,
-                shape = { G2Capsule },
-                effects = {
-                    blur(blurPx)
-                    vibrancy()
-                    if (LIQUID_GLASS_ENABLED) {
-                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                    }
-                },
-                onDrawSurface = { drawRect(tint) },
+                shape = G2Capsule,
             )
             .debounceClickable(onClick = onClick),
         contentAlignment = Alignment.Center,

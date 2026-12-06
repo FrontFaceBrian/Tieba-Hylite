@@ -70,7 +70,8 @@ import androidx.compose.material.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
-import com.kyant.backdrop.Backdrop
+import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
@@ -177,7 +178,7 @@ private fun TabText(
 private fun FloatingExploreTabs(
     pagerState: PagerState,
     pages: ImmutableList<ExplorePageItem>,
-    backdrop: Backdrop?,
+    backdrop: MiuixLayerBackdrop?,
     modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -210,14 +211,10 @@ private fun FloatingExploreTabs(
             .clip(G2Capsule)
             .then(
                 if (backdrop != null) {
-                    Modifier.drawBackdrop(
+                    // Phase 116: the recipe (was Kyant).
+                    Modifier.miuixRecipeGlass(
                         backdrop = backdrop,
-                        shape = { G2Capsule },
-                        effects = {
-                            vibrancy()
-                            blur(blurRadiusPx)
-                        },
-                        onDrawSurface = { drawRect(glassTint) },
+                        shape = G2Capsule,
                     )
                 } else {
                     Modifier.background(glassTintColor(0.78f))
@@ -391,7 +388,7 @@ fun ExplorePage() {
         FloatingExploreTabs(
             pagerState = pagerState,
             pages = pages,
-            backdrop = exploreBackdrop,
+            backdrop = exploreMiuixBackdrop,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.statusBars)

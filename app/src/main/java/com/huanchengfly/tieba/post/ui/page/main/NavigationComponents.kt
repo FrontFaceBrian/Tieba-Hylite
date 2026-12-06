@@ -103,7 +103,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalDensity
-import com.kyant.backdrop.Backdrop
+import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
@@ -436,7 +437,7 @@ fun BottomNavigation(
     onReselected: (position: Int) -> Unit,
     navigationItems: ImmutableList<NavigationItem>,
     themeColors: ExtendedColors = ExtendedTheme.colors,
-    backdrop: Backdrop? = null
+    backdrop: MiuixLayerBackdrop? = null
 ) {
     // Phase 54: rebuilt after QxTeak/bdFun's TeakFloatingTabBar (TeakUI,
     // GPL-3.0; the motion system lives in FloatingTabMotion.kt). Two
@@ -523,14 +524,11 @@ fun BottomNavigation(
                     .shadow(elevation = 8.dp, shape = barShape)
                     .then(
                         if (!classic) {
-                            Modifier.drawBackdrop(
+                            // Phase 116: the recipe (was the
+                            // Kyant frosted base).
+                            Modifier.miuixRecipeGlass(
                                 backdrop = backdrop!!,
-                                shape = { barShape },
-                                effects = {
-                                    vibrancy()
-                                    blur(blurRadiusPx)
-                                },
-                                onDrawSurface = { drawRect(glassTint) },
+                                shape = barShape,
                             )
                         } else {
                             Modifier.background(MiuixTheme.colorScheme.surfaceContainer, barShape)
@@ -753,7 +751,7 @@ data class NavigationItem @OptIn(ExperimentalAnimationGraphicsApi::class) constr
 @Composable
 fun FloatingSearchButton(
     onClick: () -> Unit,
-    backdrop: Backdrop? = null,
+    backdrop: MiuixLayerBackdrop? = null,
     modifier: Modifier = Modifier,
 ) {
     // HyperOS 4 shell (phase 10): a standalone frosted-glass search
@@ -783,17 +781,10 @@ fun FloatingSearchButton(
             .shadow(elevation = 8.dp, shape = G2Capsule)
             .then(
                 if (backdrop != null) {
-                    Modifier.drawBackdrop(
+                    // Phase 116: the recipe (was Kyant).
+                    Modifier.miuixRecipeGlass(
                         backdrop = backdrop,
-                        shape = { G2Capsule },
-                        effects = {
-                            vibrancy()
-                            blur(blurRadiusPx)
-                            if (LIQUID_GLASS_ENABLED) {
-                                lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                            }
-                        },
-                        onDrawSurface = { drawRect(glassTint) },
+                        shape = G2Capsule,
                     )
                 } else {
                     Modifier.background(glassTintColor(0.92f), G2Capsule)

@@ -35,7 +35,8 @@ import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
-import com.kyant.backdrop.Backdrop
+import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
@@ -736,7 +737,7 @@ fun ForumPage(
                 floatingActionButton = {
                     if (context.appPreferences.forumFabFunction != "hide" || (context.appPreferences.hideReply == true && context.appPreferences.forumFabFunction == "post")) {
                         ForumGlassButton(
-                            backdrop = forumBackdrop,
+                            backdrop = forumMiuixBackdrop,
                             size = 56.dp,
                             onClick = {
                                 when (context.appPreferences.forumFabFunction) {
@@ -954,19 +955,10 @@ fun ForumPage(
                                         clip = true
                                         shape = g2Rounded(24.dp)
                                     }
-                                    .drawBackdrop(
-                                        backdrop = forumBackdrop,
-                                        shape = { g2Rounded(24.dp) },
-                                        effects = {
-                                            vibrancy()
-                                            blur(fadeBlurPx)
-                                            if (LIQUID_GLASS_ENABLED) {
-                                                lens(fadeLensHeightPx, fadeLensAmountPx, depthEffect = true)
-                                            }
-                                        },
-                                        onDrawSurface = {
-                                            drawRect(fadeTint)
-                                        },
+                                    .miuixRecipeGlass(
+                                        backdrop = forumMiuixBackdrop,
+                                        shape = g2Rounded(24.dp),
+                                        cornerRadius = 24.dp,
                                     )
                                     .clip(g2Rounded(24.dp))
                             ) {
@@ -1058,7 +1050,7 @@ fun ForumPage(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ForumGlassButton(
-                            backdrop = forumTopBackdrop,
+                            backdrop = forumTopMiuixBackdrop,
                             onClick = { forumNavigator.navigateUp() },
                         ) {
                             Icon(
@@ -1079,19 +1071,9 @@ fun ForumPage(
                                 .widthIn(max = 180.dp)
                                 .graphicsLayer { alpha = capsuleAlpha }
                                 .clip(G2Capsule)
-                                .drawBackdrop(
-                                    backdrop = forumTopBackdrop,
-                                    shape = { G2Capsule },
-                                    effects = {
-                                        blur(forumBlurPx)
-                                        vibrancy()
-                                        if (LIQUID_GLASS_ENABLED) {
-                                            lens(forumLensHeightPx, forumLensAmountPx, depthEffect = true)
-                                        }
-                                    },
-                                    onDrawSurface = {
-                                        drawRect(forumGlassTint)
-                                    },
+                                .miuixRecipeGlass(
+                                    backdrop = forumTopMiuixBackdrop,
+                                    shape = G2Capsule,
                                 )
                                 .clickable(enabled = capsuleAlpha > 0.5f) {
                                     forumInfo?.let { holder ->
@@ -1127,7 +1109,7 @@ fun ForumPage(
                                 mutableLongStateOf(0L)
                             }
                             ForumGlassButton(
-                                backdrop = forumTopBackdrop,
+                                backdrop = forumTopMiuixBackdrop,
                                 onClick = {
                                     val currentTime = System.currentTimeMillis()
                                     if (currentTime - lastSearchClickTime >= 500L) {
@@ -1207,7 +1189,7 @@ fun ForumPage(
                                 },
                             ) { openMenu ->
                                 ForumGlassButton(
-                                    backdrop = forumTopBackdrop,
+                                    backdrop = forumTopMiuixBackdrop,
                                     onClick = openMenu,
                                 ) {
                                     Icon(
@@ -1249,17 +1231,11 @@ fun ForumPage(
                                 modifier = Modifier
                                     .shadow(8.dp, g2Rounded(24.dp), clip = false)
                                     .clip(g2Rounded(24.dp))
-                                    .drawBackdrop(
-                                        backdrop = forumTopBackdrop,
-                                        shape = { g2Rounded(24.dp) },
-                                        effects = {
-                                            blur(20.dp.toPx())
-                                            vibrancy()
-                                            if (LIQUID_GLASS_ENABLED) {
-                                                lens(16.dp.toPx(), 28.dp.toPx(), depthEffect = true)
-                                            }
-                                        },
-                                        onDrawSurface = { drawRect(plateTint) },
+                                    .miuixRecipeGlass(
+                                        backdrop = forumTopMiuixBackdrop,
+                                        shape = g2Rounded(24.dp),
+                                        cornerRadius = 24.dp,
+                                    
                                     )
                                     .padding(6.dp)
                             ) {
@@ -1574,7 +1550,7 @@ private fun BackNavigationIconPlaceholder() {
 // glass top-bar buttons but recording the forum backdrop.
 @Composable
 private fun ForumGlassCircle(
-    backdrop: Backdrop?,
+    backdrop: MiuixLayerBackdrop?,
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
     content: @Composable BoxScope.() -> Unit,
@@ -1590,17 +1566,10 @@ private fun ForumGlassCircle(
             .clip(G2Capsule)
             .then(
                 if (backdrop != null) {
-                    Modifier.drawBackdrop(
+                    // Phase 116: the recipe (was Kyant).
+                    Modifier.miuixRecipeGlass(
                         backdrop = backdrop,
-                        shape = { G2Capsule },
-                        effects = {
-                            vibrancy()
-                            blur(blurRadiusPx)
-                            if (LIQUID_GLASS_ENABLED) {
-                                lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                            }
-                        },
-                        onDrawSurface = { drawRect(glassTint) },
+                        shape = G2Capsule,
                     )
                 } else {
                     Modifier.background(glassTintColor(0.78f))
@@ -1613,7 +1582,7 @@ private fun ForumGlassCircle(
 
 @Composable
 private fun ForumGlassButton(
-    backdrop: Backdrop?,
+    backdrop: MiuixLayerBackdrop?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,

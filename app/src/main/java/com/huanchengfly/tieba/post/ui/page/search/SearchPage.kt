@@ -87,6 +87,7 @@ import com.huanchengfly.tieba.post.ui.page.search.thread.SearchThreadSortType
 import com.huanchengfly.tieba.post.ui.page.search.thread.SearchThreadUiEvent
 import com.huanchengfly.tieba.post.ui.page.search.user.SearchUserPage
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
+import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyBackHandler
@@ -385,17 +386,9 @@ fun SearchPage(
                     .height(44.dp)
                     .shadow(6.dp, G2Capsule, clip = false)
                     .clip(G2Capsule)
-                    .drawBackdrop(
-                        backdrop = dualBackdrops.kyant,
-                        shape = { G2Capsule },
-                        effects = {
-                            vibrancy()
-                            blur(searchBlurPx)
-                            if (LIQUID_GLASS_ENABLED) {
-                                lens(searchLensHeightPx, searchLensAmountPx, depthEffect = true)
-                            }
-                        },
-                        onDrawSurface = { drawRect(searchGlassTint) },
+                    .miuixRecipeGlass(
+                        backdrop = dualBackdrops.miuix,
+                        shape = G2Capsule,
                     )
             ) {
                 SearchBox(

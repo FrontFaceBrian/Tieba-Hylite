@@ -371,11 +371,11 @@ fun MainPage(
                                 onReselected = onReselected,
                                 navigationItems = navigationItems,
                                 themeColors = themeColors,
-                                backdrop = backdrop,
+                                backdrop = miuixBackdrop,
                             )
                         }
                         FloatingSearchButton(
-                            backdrop = backdrop,
+                            backdrop = miuixBackdrop,
                             onClick = { navigator.navigate(SearchPageDestination) },
                         )
                     }

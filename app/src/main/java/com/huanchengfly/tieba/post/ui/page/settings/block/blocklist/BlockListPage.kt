@@ -64,6 +64,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
+import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
+import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.effects.lens
@@ -259,13 +261,13 @@ fun BlockListPage(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             BlockListGlassTab(
-                backdrop = dualBackdrops.kyant,
+                backdrop = dualBackdrops.miuix,
                 text = stringResource(id = R.string.title_black_list),
                 selected = pagerState.currentPage == 0,
                 onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
             )
             BlockListGlassTab(
-                backdrop = dualBackdrops.kyant,
+                backdrop = dualBackdrops.miuix,
                 text = stringResource(id = R.string.title_white_list),
                 selected = pagerState.currentPage == 1,
                 onClick = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
@@ -280,7 +282,7 @@ fun BlockListPage(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             BlockListGlassAction(
-                backdrop = dualBackdrops.kyant,
+                backdrop = dualBackdrops.miuix,
                 icon = Icons.Outlined.Block,
                 text = stringResource(id = R.string.title_add_black),
                 modifier = Modifier.weight(1f),
@@ -290,7 +292,7 @@ fun BlockListPage(
                 },
             )
             BlockListGlassAction(
-                backdrop = dualBackdrops.kyant,
+                backdrop = dualBackdrops.miuix,
                 icon = Icons.Outlined.CheckCircle,
                 text = stringResource(id = R.string.title_add_white),
                 modifier = Modifier.weight(1f),
@@ -406,7 +408,7 @@ private fun BlockItem(
 // following the shared glass recipe (Kyant backdrop sampling).
 @Composable
 private fun BlockListGlassTab(
-    backdrop: com.kyant.backdrop.Backdrop,
+    backdrop: MiuixLayerBackdrop,
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -420,17 +422,9 @@ private fun BlockListGlassTab(
             .height(36.dp)
             .shadow(6.dp, G2Capsule, clip = false)
             .clip(G2Capsule)
-            .drawBackdrop(
+            .miuixRecipeGlass(
                 backdrop = backdrop,
-                shape = { G2Capsule },
-                effects = {
-                    blur(blurPx)
-                    vibrancy()
-                    if (LIQUID_GLASS_ENABLED) {
-                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                    }
-                },
-                onDrawSurface = { drawRect(tint) },
+                shape = G2Capsule,
             )
             .debounceClickable(onClick = onClick)
             .padding(horizontal = 18.dp),
@@ -448,7 +442,7 @@ private fun BlockListGlassTab(
 
 @Composable
 private fun BlockListGlassAction(
-    backdrop: com.kyant.backdrop.Backdrop,
+    backdrop: MiuixLayerBackdrop,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     text: String,
     modifier: Modifier = Modifier,
@@ -463,17 +457,9 @@ private fun BlockListGlassAction(
             .height(48.dp)
             .shadow(6.dp, G2Capsule, clip = false)
             .clip(G2Capsule)
-            .drawBackdrop(
+            .miuixRecipeGlass(
                 backdrop = backdrop,
-                shape = { G2Capsule },
-                effects = {
-                    blur(blurPx)
-                    vibrancy()
-                    if (LIQUID_GLASS_ENABLED) {
-                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                    }
-                },
-                onDrawSurface = { drawRect(tint) },
+                shape = G2Capsule,
             )
             .debounceClickable(onClick = onClick)
             .padding(horizontal = 16.dp),

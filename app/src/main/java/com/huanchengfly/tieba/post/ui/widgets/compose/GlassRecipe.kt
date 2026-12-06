@@ -46,6 +46,9 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.foundation.shape.CircleShape
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.luminance
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 
 object GlassDefaults {
     /** DataStore key (string) for the user blur multiplier. */
@@ -369,6 +372,7 @@ fun Modifier.topGlassBackdrop(
     isDark: Boolean,
     userBlurMultiplier: Float,
     shape: androidx.compose.ui.graphics.Shape = CircleShape,
+    cornerRadius: Dp? = null,
 ): Modifier {
     val tint = GlassDefaults.topBarTint(isDark)
     val blurRadius = GlassDefaults.effectiveBlurRadius(userBlurMultiplier)
@@ -402,7 +406,7 @@ fun Modifier.topGlassBackdrop(
                     setFloatUniform("content_size", size.width, size.height)
                     setFloatUniform(
                         "corner_radius",
-                        size.height / 2f,
+                        cornerRadius?.toPx() ?: size.height / 2f,
                     )
                     setFloatUniform(
                         "refraction_height",
@@ -451,4 +455,39 @@ fun Modifier.topGlassBackdrop(
         },
         onDrawSurface = { drawRect(tint) },
     )
+}
+
+/**
+ * Phase 116: the recipe as a drop-in surface for the app's
+ * bespoke glass pieces (the bottom bar, the floating tab
+ * capsules, the forum header card and tab plate, the thread
+ * page's sort and reply capsules, and every other Kyant-era
+ * drawBackdrop call site): the recipe's backdrop chain plus
+ * its boundary rim. Each call site keeps its own shadow,
+ * clip and layout; only the material changes. The Kyant
+ * pipeline's remaining job after this phase is the
+ * progressive blur edges and the backdrop recordings.
+ */
+@Composable
+fun Modifier.miuixRecipeGlass(
+    backdrop: MiuixLayerBackdrop,
+    shape: androidx.compose.ui.graphics.Shape,
+    cornerRadius: Dp? = null,
+): Modifier {
+    val isDark = ExtendedTheme.colors.text.luminance() > 0.5f
+    val userBlurMultiplier = rememberGlassUserBlurMultiplier()
+    val optical = glassOpticalSupported()
+    return this
+        .topGlassBackdrop(
+            backdrop = backdrop,
+            isDark = isDark,
+            userBlurMultiplier = userBlurMultiplier,
+            shape = shape,
+            cornerRadius = cornerRadius,
+        )
+        .border(
+            width = GlassDefaults.edgeStrokeWidth(isDark),
+            brush = GlassDefaults.edgeBrush(isDark, optical),
+            shape = shape,
+        )
 }

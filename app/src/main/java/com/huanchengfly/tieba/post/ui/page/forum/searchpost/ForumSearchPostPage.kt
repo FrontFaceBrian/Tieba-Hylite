@@ -85,7 +85,8 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.RectangleShape
-import com.kyant.backdrop.Backdrop
+import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
@@ -650,7 +651,7 @@ fun ForumSearchPostPage(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ForumSearchGlassButton(
-                    backdrop = searchBackdrop,
+                    backdrop = searchMiuixBackdrop,
                     onClick = { navigator.navigateUp() }
                 ) {
                     Icon(
@@ -665,17 +666,9 @@ fun ForumSearchPostPage(
                         .height(44.dp)
                         .shadow(6.dp, G2Capsule, clip = false)
                         .clip(G2Capsule)
-                        .drawBackdrop(
-                            backdrop = searchBackdrop,
-                            shape = { G2Capsule },
-                            effects = {
-                                vibrancy()
-                                blur(searchBlurPx)
-                                if (LIQUID_GLASS_ENABLED) {
-                                    lens(searchLensHeightPx, searchLensAmountPx, depthEffect = true)
-                                }
-                            },
-                            onDrawSurface = { drawRect(searchGlassTint) },
+                        .miuixRecipeGlass(
+                            backdrop = searchMiuixBackdrop,
+                            shape = G2Capsule,
                         )
                 ) {
                     SearchBox(
@@ -723,7 +716,7 @@ fun ForumSearchPostPage(
 
 @Composable
 private fun ForumSearchGlassButton(
-    backdrop: Backdrop,
+    backdrop: MiuixLayerBackdrop,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -737,17 +730,9 @@ private fun ForumSearchGlassButton(
             .size(40.dp)
             .shadow(6.dp, G2Capsule, clip = false)
             .clip(G2Capsule)
-            .drawBackdrop(
+            .miuixRecipeGlass(
                 backdrop = backdrop,
-                shape = { G2Capsule },
-                effects = {
-                    blur(blurPx)
-                    vibrancy()
-                    if (LIQUID_GLASS_ENABLED) {
-                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                    }
-                },
-                onDrawSurface = { drawRect(tint) },
+                shape = G2Capsule,
             )
             .debounceClickable(onClick = onClick),
         contentAlignment = Alignment.Center,

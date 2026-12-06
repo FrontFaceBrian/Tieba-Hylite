@@ -43,7 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.Backdrop
+import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
@@ -226,7 +227,7 @@ fun HistoryPage(
             ) {
                 HistoryTabsCapsule(
                     pagerState = pagerState,
-                    backdrop = historyBackdrop,
+                    backdrop = historyMiuixBackdrop,
                     onSelect = { page ->
                         coroutineScope.launch {
                             pagerState.animateScrollToPage(page)
@@ -250,7 +251,7 @@ private val HistoryTabsBandHeight = 48.dp
 @Composable
 private fun HistoryTabsCapsule(
     pagerState: PagerState,
-    backdrop: Backdrop,
+    backdrop: MiuixLayerBackdrop,
     onSelect: (Int) -> Unit,
 ) {
     val tint = glassTintColor(0.65f)
@@ -269,17 +270,9 @@ private fun HistoryTabsCapsule(
             .height(40.dp)
             .shadow(6.dp, G2Capsule, clip = false)
             .clip(G2Capsule)
-            .drawBackdrop(
+            .miuixRecipeGlass(
                 backdrop = backdrop,
-                shape = { G2Capsule },
-                effects = {
-                    blur(blurPx)
-                    vibrancy()
-                    if (LIQUID_GLASS_ENABLED) {
-                        lens(lensHeightPx, lensAmountPx, depthEffect = true)
-                    }
-                },
-                onDrawSurface = { drawRect(tint) },
+                shape = G2Capsule,
             )
             .padding(4.dp),
     ) {
