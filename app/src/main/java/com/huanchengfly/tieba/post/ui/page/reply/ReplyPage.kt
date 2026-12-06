@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -104,8 +106,11 @@ import com.huanchengfly.tieba.post.ui.page.reply.ReplyPanelType.NONE
 import com.huanchengfly.tieba.post.ui.utils.imeNestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.BaseDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
+import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
-import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import androidx.compose.ui.draw.clip
 import com.huanchengfly.tieba.post.ui.widgets.compose.BaseTextField
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
@@ -113,7 +118,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyBackHandler
-import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.edittext.widget.UndoableEditText
 import com.huanchengfly.tieba.post.utils.AccountUtil
@@ -161,12 +165,10 @@ fun ReplyDialog(
         dialogState = state,
         imePadding = false,
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
-            color = ExtendedTheme.colors.windowBackground,
-            elevation = 0.dp,
-        ) {
+        // Phase 108: ReplyPageContent paints its own
+        // Miuix sheet surface now; the dialog host is a
+        // plain container.
+        Box(modifier = Modifier.fillMaxWidth()) {
             ReplyPageContent(
                 viewModel = pageViewModel(),
                 onBack = { dismiss() },
@@ -183,6 +185,20 @@ fun ReplyDialog(
             )
         }
     }
+}
+
+/**
+ * Phase 108: the editor's divider in Miuix tones.
+ */
+@Composable
+private fun ReplySheetDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .height(0.5.dp)
+            .background(MiuixTheme.colorScheme.dividerLine)
+    )
 }
 
 @OptIn(
@@ -450,17 +466,16 @@ internal fun ReplyPageContent(
 
     val textFieldScrollState = rememberScrollState()
 
-    val parentModifier = if (curKeyboardType == NONE && !closingPanel) {
-        Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .consumeWindowInsets(WindowInsets.ime)
-    } else {
-        Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .consumeWindowInsets(WindowInsets.ime)
-    }
+    // Phase 108: Miuix sheet surface (surfaceContainer,
+    // 28dp top corners), painted by the content itself so
+    // the dialog host and the bottom-sheet destination
+    // look the same.
+    val parentModifier = Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+        .background(MiuixTheme.colorScheme.surfaceContainer)
+        .navigationBarsPadding()
+        .consumeWindowInsets(WindowInsets.ime)
 
     Column(
         modifier = parentModifier
@@ -483,28 +498,38 @@ internal fun ReplyPageContent(
         verticalArrangement = Arrangement.Bottom
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "$topTitle",
+            MiuixText(
+                text = topTitle,
                 modifier = Modifier.weight(1f),
-                fontWeight = FontWeight.Bold
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = MiuixTheme.colorScheme.onSurface
             )
-            Text(
+            MiuixText(
                 text = "$textLength",
-                style = MaterialTheme.typography.caption,
-                color = ExtendedTheme.colors.textSecondary
+                fontSize = 13.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
+            MiuixIconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(id = R.string.button_back),
+                    modifier = Modifier.size(20.dp),
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
+            }
         }
-        VerticalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+        ReplySheetDivider()
         if (isTopicThread) {
             BaseTextField(
                 value = threadTitle,
                 onValueChange = { if (it.length <= 31) threadTitle = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
                 singleLine = true,
                 textStyle = MaterialTheme.typography.subtitle1.copy(
                     fontWeight = FontWeight.Bold,
@@ -521,7 +546,7 @@ internal fun ReplyPageContent(
                     )
                 },
             )
-            VerticalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+            ReplySheetDivider()
         }
         Box(
             modifier = Modifier
@@ -532,7 +557,7 @@ internal fun ReplyPageContent(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
                     .requiredHeightIn(min = minResult, max = maxResult)
                     .verticalScroll(textFieldScrollState)
             ) {
@@ -593,43 +618,40 @@ internal fun ReplyPageContent(
 //            )
         }
         Row(
-            modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            IconButton(
-                onClick = { switchToPanel(EMOJI) },
-                modifier = Modifier.size(24.dp)
-            ) {
+            MiuixIconButton(onClick = { switchToPanel(EMOJI) }) {
                 Icon(
                     imageVector = Icons.Outlined.EmojiEmotions,
                     contentDescription = stringResource(id = R.string.insert_emotions),
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(22.dp),
+                    tint = MiuixTheme.colorScheme.onSurface
                 )
             }
             if (postId == null || postId == 0L) {
-                IconButton(
-                    onClick = { switchToPanel(IMAGE) },
-                    modifier = Modifier.size(24.dp)
-                ) {
-                    BadgedBox(
-                        badge = {
-                            if (selectedImageList.isNotEmpty()) {
-                                Badge(
-                                    backgroundColor = ExtendedTheme.colors.accent,
-                                    contentColor = ExtendedTheme.colors.background,
-                                ) {
-                                    Text(
-                                        text = "${selectedImageList.size}",
-                                        style = MaterialTheme.typography.caption
-                                    )
-                                }
+                BadgedBox(
+                    badge = {
+                        if (selectedImageList.isNotEmpty()) {
+                            Badge(
+                                backgroundColor = MiuixTheme.colorScheme.primary,
+                                contentColor = MiuixTheme.colorScheme.onPrimary,
+                            ) {
+                                Text(
+                                    text = "${selectedImageList.size}",
+                                    style = MaterialTheme.typography.caption
+                                )
                             }
                         }
-                    ) {
+                    }
+                ) {
+                    MiuixIconButton(onClick = { switchToPanel(IMAGE) }) {
                         Icon(
                             imageVector = Icons.Outlined.InsertPhoto,
                             contentDescription = stringResource(id = R.string.insert_photo),
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp),
+                            tint = MiuixTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -649,21 +671,14 @@ internal fun ReplyPageContent(
                 CircularProgressIndicator(
                     modifier = Modifier.size(24.dp),
                     strokeWidth = 2.dp,
-                    color = ExtendedTheme.colors.primary
+                    color = MiuixTheme.colorScheme.primary
                 )
             } else {
-                // Phase 97: the send action becomes a HyperOS
-                // primary capsule (Miuix colors) instead of a
-                // bare icon button; the send logic is unchanged.
-                Box(
-                    modifier = Modifier
-                        .height(36.dp)
-                        .clip(G2Capsule)
-                        .background(
-                            if (canSend) MiuixTheme.colorScheme.primary
-                            else MiuixTheme.colorScheme.primary.copy(alpha = 0.4f)
-                        )
-                        .debounceClickable(enabled = canSend, onClick = {
+                // Phase 108: a real Miuix primary Button
+                // (phase 97's hand-rolled capsule retired);
+                // the send logic is unchanged.
+                MiuixButton(
+                    onClick = {
                         val replyContent = if (subPostId == null || subPostId == 0L) {
                             getText()
                         } else {
@@ -693,27 +708,25 @@ internal fun ReplyPageContent(
                                 )
                             )
                         }
-                        })
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center
+                    },
+                    enabled = canSend,
+                    cornerRadius = 100.dp,
+                    colors = MiuixButtonDefaults.buttonColorsPrimary(),
+                    insideMargin = PaddingValues(horizontal = 18.dp, vertical = 9.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = stringResource(id = R.string.send_reply),
-                            modifier = Modifier.size(16.dp),
-                            tint = MiuixTheme.colorScheme.onPrimary
-                        )
-                        Text(
-                            text = stringResource(id = R.string.send_reply),
-                            color = MiuixTheme.colorScheme.onPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.Send,
+                        contentDescription = stringResource(id = R.string.send_reply),
+                        modifier = Modifier.size(16.dp),
+                        tint = MiuixTheme.colorScheme.onPrimary
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    MiuixText(
+                        text = stringResource(id = R.string.send_reply),
+                        color = MiuixTheme.colorScheme.onPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }
