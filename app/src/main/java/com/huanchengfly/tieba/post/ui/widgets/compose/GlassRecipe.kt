@@ -73,7 +73,7 @@ object GlassDefaults {
 
     // -- Fine tuning (TeakMaterialFineTuning defaults) --
     const val NoiseCoefficient = 0.095f
-    const val Saturation = 1.05f
+    const val Saturation = 1.40f
     const val Brightness = 0f
     const val Contrast = 1f
 
@@ -135,13 +135,22 @@ object GlassDefaults {
             .coerceAtMost(RecipeMaxBlurRadius)
 
     /** Neutral tint: pure gray, alpha 0.90 x 0.90 = 0.81. */
+    // Phase 117 (user feedback on 116): the 0.765-alpha
+    // neutral veil read as a white wash in light mode and a
+    // gray film in dark mode. The veil is now much thinner
+    // and asymmetric (dark mode gets less of it), and the
+    // saturation lift in the backdrop chain went 1.05 -> 1.40
+    // so the colors behind the glass stay vivid.
+    const val LightTintAlpha = 0.42f
+    const val DarkTintAlpha = 0.32f
+
     fun topBarTint(isDark: Boolean): Color {
         val gray = if (isDark) TintDarkGray else TintLightGray
         return Color(
             red = gray,
             green = gray,
             blue = gray,
-            alpha = NavigationTintAlpha * TintAlphaMultiplier,
+            alpha = if (isDark) DarkTintAlpha else LightTintAlpha,
         )
     }
 
