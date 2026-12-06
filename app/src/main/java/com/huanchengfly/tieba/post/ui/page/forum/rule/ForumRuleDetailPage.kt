@@ -104,8 +104,11 @@ fun ForumRuleDetailPage(
         ProvideTeakMorphBackdrop(dualBackdrops.miuix)
         val topClearance = glassTopClearance()
         val ruleScrollState = rememberScrollState()
-        val elastic = rememberElasticCollapseState(ruleScrollState)
-        Box(modifier = Modifier.fillMaxSize()) {
+        val collapseState = rememberCollapseScrollState(ruleScrollState)
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // Phase 125: phase-120 About scheme -- content at
+        // least viewport + 96dp tall; blank at the bottom.
+        val ruleViewportH = maxHeight
         StateScreen(
             modifier = Modifier.fillMaxSize(),
             isEmpty = data.isEmpty(),
@@ -124,7 +127,7 @@ fun ForumRuleDetailPage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .elasticCollapse(elastic)
+                        .heightIn(min = ruleViewportH + 96.dp)
                         .verticalScroll(ruleScrollState),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -184,7 +187,7 @@ fun ForumRuleDetailPage(
             CollapsingTopBar(
                 backdrop = dualBackdrops.miuix,
                 title = stringResource(id = R.string.title_forum_rule),
-                scrollState = elastic.collapseState,
+                scrollState = collapseState,
                 onBack = { navigator.navigateUp() },
                 modifier = Modifier.align(Alignment.TopCenter),
             )

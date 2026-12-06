@@ -94,6 +94,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.dynamicTonalPalette
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
@@ -345,17 +346,17 @@ fun AppThemePage(
     }
     val themeTopClearance = glassTopClearance()
     val themeListState = rememberLazyListState()
-    val themeElastic = rememberElasticCollapseState(themeListState)
+    val themeCollapseState = rememberCollapseScrollState(themeListState)
+    val themeBottomPadding = rememberLazyBottomPadding(themeListState, min = 24.dp)
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = themeListState,
             modifier = Modifier
                 .fillMaxSize()
-                .elasticCollapse(themeElastic)
                 .miuixLayerBackdrop(themeMiuixBackdrop),
             contentPadding = PaddingValues(
                 top = themeTopClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
-                bottom = 24.dp
+                bottom = themeBottomPadding
             )
         ) {
                 item {
@@ -564,7 +565,7 @@ fun AppThemePage(
         CollapsingTopBar(
             backdrop = themeMiuixBackdrop,
             title = stringResource(id = R.string.title_theme),
-            scrollState = themeElastic.collapseState,
+            scrollState = themeCollapseState,
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )

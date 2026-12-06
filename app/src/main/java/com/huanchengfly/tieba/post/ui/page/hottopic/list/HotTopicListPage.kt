@@ -46,6 +46,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.White
 import com.huanchengfly.tieba.post.ui.common.theme.compose.Yellow
 import com.huanchengfly.tieba.post.ui.page.destinations.TopicDetailPageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.NetworkImage
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
@@ -191,7 +192,8 @@ fun HotTopicListPage(
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
     val topicListState = rememberLazyListState()
-    val elastic = rememberElasticCollapseState(topicListState)
+    val topicCollapseState = rememberCollapseScrollState(topicListState)
+    val topicBottomPadding = rememberLazyBottomPadding(topicListState, min = 16.dp)
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         backgroundColor = Color.Transparent,
@@ -206,10 +208,9 @@ fun HotTopicListPage(
             topPadding = topClearance
         ) {
             MyLazyColumn(
-                modifier = Modifier.elasticCollapse(elastic),
                 state = topicListState,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + 16.dp)
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = topicBottomPadding, top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + 16.dp)
             ) {
                 itemsIndexed(
                     items = topicList,
@@ -258,7 +259,7 @@ fun HotTopicListPage(
         CollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_hot_message_list),
-            scrollState = elastic.collapseState,
+            scrollState = topicCollapseState,
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )

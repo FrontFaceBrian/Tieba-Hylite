@@ -71,8 +71,7 @@ fun HabitSettingsPage(
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
     val prefsListState = rememberLazyListState()
-    val elastic = rememberElasticCollapseState(prefsListState)
-    val collapseState = elastic.collapseState
+    val collapseState = rememberCollapseScrollState(prefsListState)
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -80,7 +79,6 @@ fun HabitSettingsPage(
         PrefsScreen(
             listState = prefsListState,
             topContentPadding = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
-            elastic = elastic,
             dataStore = LocalContext.current.dataStore,
             dividerThickness = 0.dp,
             modifier = Modifier

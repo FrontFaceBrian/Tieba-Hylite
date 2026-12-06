@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListState
 import com.huanchengfly.tieba.post.ui.widgets.compose.ElasticCollapseState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
@@ -62,7 +63,6 @@ fun HistoryListPage(
     // scroll under the bar like the other collapse pages.
     listState: LazyListState = rememberLazyListState(),
     topPadding: Dp = 0.dp,
-    elastic: ElasticCollapseState? = null,
     viewModel: HistoryListViewModel = if (type == HistoryUtil.TYPE_THREAD) pageViewModel<ThreadHistoryListViewModel>() else pageViewModel<ForumHistoryListViewModel>()
 ) {
     LazyLoad(loaded = viewModel.initialized) {
@@ -113,12 +113,11 @@ fun HistoryListPage(
             lazyListState = listState,
             isEmpty = todayHistoryData.isEmpty()
         ) {
+            val historyBottomPadding = rememberLazyBottomPadding(listState)
             MyLazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (elastic != null) Modifier.elasticCollapse(elastic) else Modifier),
+                modifier = Modifier.fillMaxSize(),
                 state = listState,
-                contentPadding = PaddingValues(top = topPadding)
+                contentPadding = PaddingValues(top = topPadding, bottom = historyBottomPadding)
             ) {
                 if (todayHistoryData.isNotEmpty()) {
                     items(

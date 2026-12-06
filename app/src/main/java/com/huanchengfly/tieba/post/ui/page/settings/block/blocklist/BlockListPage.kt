@@ -61,6 +61,7 @@ import com.huanchengfly.tieba.post.models.database.Block
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.main.BottomNavigationDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
@@ -177,21 +178,19 @@ fun BlockListPage(
     val collapseRangePx = with(LocalDensity.current) {
         CollapseChromeDefaults.LargeTitleBlockHeight.toPx()
     }
-    val elastic = rememberElasticCollapseState(
-        offsetPxProvider = {
-            val state = if (pagerState.currentPage == 0) blackListState else whiteListState
-            state.firstVisibleItemScrollOffset.toFloat()
-        },
-        pastFirstItemProvider = {
-            val state = if (pagerState.currentPage == 0) blackListState else whiteListState
-            state.firstVisibleItemIndex > 0
-        },
-        scrollingProvider = {
-            val state = if (pagerState.currentPage == 0) blackListState else whiteListState
-            state.isScrollInProgress
-        },
-    )
-    val collapseState = elastic.collapseState
+    val collapseState = remember {
+        CollapseScrollState(
+            offsetPxProvider = {
+                val state = if (pagerState.currentPage == 0) blackListState else whiteListState
+                if (state.firstVisibleItemIndex > 0) 100_000f else state.firstVisibleItemScrollOffset.toFloat()
+            },
+            pastFirstItemProvider = {
+                val state = if (pagerState.currentPage == 0) blackListState else whiteListState
+                state.firstVisibleItemIndex > 0
+            },
+            collapseRangePx = collapseRangePx,
+        )
+    }
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -234,9 +233,12 @@ fun BlockListPage(
             ) {
                 val clipboardManager = LocalClipboardManager.current
                 val context = LocalContext.current
+                val pageListState = if (position == 0) blackListState else whiteListState
+                val pageBottomPadding = rememberLazyBottomPadding(pageListState, min = 96.dp)
                 MyLazyColumn(
-                    modifier = Modifier.fillMaxSize().elasticCollapse(elastic),
-                    state = if (position == 0) blackListState else whiteListState,
+                    modifier = Modifier.fillMaxSize(),
+                    state = pageListState,
+                    contentPadding = PaddingValues(bottom = pageBottomPadding),
                 ) {
                     items(items, key = { it.id }) { item ->
                         LongClickMenu(menuContent = {

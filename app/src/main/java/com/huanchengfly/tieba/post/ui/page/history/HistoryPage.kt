@@ -125,23 +125,22 @@ fun HistoryPage(
     val collapseRangePx = with(LocalDensity.current) {
         CollapseChromeDefaults.LargeTitleBlockHeight.toPx()
     }
-    // Phase 121: elastic overscroll joins the pager-driven
-    // providers, so an empty/short history still drags.
-    val elastic = rememberElasticCollapseState(
-        offsetPxProvider = {
-            val state = if (pagerState.currentPage == 0) threadListState else forumListState
-            state.firstVisibleItemScrollOffset.toFloat()
-        },
-        pastFirstItemProvider = {
-            val state = if (pagerState.currentPage == 0) threadListState else forumListState
-            state.firstVisibleItemIndex > 0
-        },
-        scrollingProvider = {
-            val state = if (pagerState.currentPage == 0) threadListState else forumListState
-            state.isScrollInProgress
-        },
-    )
-    val collapseState = elastic.collapseState
+    // Phase 125: back to a plain provider-driven collapse
+    // state; short/empty lists get their travel from the
+    // measured bottom padding inside HistoryListPage.
+    val collapseState = remember {
+        CollapseScrollState(
+            offsetPxProvider = {
+                val state = if (pagerState.currentPage == 0) threadListState else forumListState
+                if (state.firstVisibleItemIndex > 0) 100_000f else state.firstVisibleItemScrollOffset.toFloat()
+            },
+            pastFirstItemProvider = {
+                val state = if (pagerState.currentPage == 0) threadListState else forumListState
+                state.firstVisibleItemIndex > 0
+            },
+            collapseRangePx = collapseRangePx,
+        )
+    }
     val historyContentTop = statusBarTop + CollapseChromeDefaults.TopBarHeight +
         HistoryTabsBandHeight + CollapseChromeDefaults.LargeTitleBlockHeight
     val onDeleteAll: () -> Unit = {
@@ -185,14 +184,12 @@ fun HistoryPage(
                                 type = HistoryUtil.TYPE_THREAD,
                                 listState = threadListState,
                                 topPadding = historyContentTop,
-                                elastic = elastic,
                             )
                         } else {
                             HistoryListPage(
                                 type = HistoryUtil.TYPE_FORUM,
                                 listState = forumListState,
                                 topPadding = historyContentTop,
-                                elastic = elastic,
                             )
                         }
                     }

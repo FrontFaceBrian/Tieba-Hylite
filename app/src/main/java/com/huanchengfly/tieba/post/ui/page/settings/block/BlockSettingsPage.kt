@@ -56,8 +56,7 @@ fun BlockSettingsPage(
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
     val prefsListState = rememberLazyListState()
-    val elastic = rememberElasticCollapseState(prefsListState)
-    val collapseState = elastic.collapseState
+    val collapseState = rememberCollapseScrollState(prefsListState)
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -66,7 +65,6 @@ fun BlockSettingsPage(
             dataStore = context.dataStore,
             listState = prefsListState,
             topContentPadding = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
-            elastic = elastic,
             dividerThickness = 0.dp,
             modifier = Modifier
                 .padding(paddingValues)

@@ -110,7 +110,7 @@ fun ForumDetailPage(
         ProvideTeakMorphBackdrop(dualBackdrops.miuix)
         val topClearance = glassTopClearance()
         val detailScrollState = rememberScrollState()
-        val elastic = rememberElasticCollapseState(detailScrollState)
+        val collapseState = rememberCollapseScrollState(detailScrollState)
         Box(modifier = Modifier.fillMaxSize()) {
     StateScreen(
         isEmpty = isEmpty,
@@ -133,7 +133,6 @@ fun ForumDetailPage(
                     ForumDetailContent(
                         forumInfo = it,
                         scrollState = detailScrollState,
-                        elastic = elastic,
                         topInset = topClearance,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -143,7 +142,7 @@ fun ForumDetailPage(
             CollapsingTopBar(
                 backdrop = dualBackdrops.miuix,
                 title = stringResource(id = R.string.title_forum_info),
-                scrollState = elastic.collapseState,
+                scrollState = collapseState,
                 onBack = { navigator.navigateUp() },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
@@ -156,7 +155,6 @@ private fun ForumDetailContent(
     forumInfo: ImmutableHolder<RecommendForumInfo>,
     scrollState: ScrollState,
     modifier: Modifier = Modifier,
-    elastic: ElasticCollapseState? = null,
     topInset: Dp = 0.dp,
 ) {
     val intro = remember(forumInfo) {
@@ -165,9 +163,13 @@ private fun ForumDetailContent(
     // HyperOS 4 shell (phase 2): Miuix Card grouping, same layout pattern
     // as the settings page — header + stats in one card, intro under a
     // SmallTitle in its own card.
+    BoxWithConstraints {
+        // Phase 125: phase-120 About scheme -- content at
+        // least viewport + 96dp tall; blank at the bottom.
+        val detailViewportH = maxHeight
     Column(
         modifier = modifier
-            .then(if (elastic != null) Modifier.elasticCollapse(elastic) else Modifier)
+            .heightIn(min = detailViewportH + 96.dp)
             .padding(horizontal = 12.dp, vertical = 12.dp)
             .verticalScroll(scrollState),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -222,6 +224,7 @@ private fun ForumDetailContent(
                 }
             }
         }
+    }
     }
 }
 

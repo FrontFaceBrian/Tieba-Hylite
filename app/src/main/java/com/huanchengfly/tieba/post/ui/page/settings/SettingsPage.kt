@@ -138,9 +138,13 @@ fun SettingsPage(
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
     val settingsScrollState = rememberScrollState()
-    val elastic = rememberElasticCollapseState(settingsScrollState)
-    val collapseState = elastic.collapseState
-    Box(modifier = Modifier.fillMaxSize()) {
+    val collapseState = rememberCollapseScrollState(settingsScrollState)
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // Phase 125: phase-120 About scheme -- the column is
+        // at least viewport + 96dp tall, so it always has
+        // real scroll travel; the extra is blank at the
+        // bottom (content is top-aligned).
+        val settingsViewportH = maxHeight
         Scaffold(
             modifier = Modifier.glassRecord(dualBackdrops),
             backgroundColor = Color.Transparent,
@@ -158,7 +162,7 @@ fun SettingsPage(
                 modifier = Modifier
                     .padding(it)
                     .fillMaxSize()
-                    .elasticCollapse(elastic)
+                    .heightIn(min = settingsViewportH + 96.dp)
                     .verticalScroll(settingsScrollState)
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),

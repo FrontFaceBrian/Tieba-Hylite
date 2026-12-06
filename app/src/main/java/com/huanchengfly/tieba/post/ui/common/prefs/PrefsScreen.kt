@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.ElasticCollapseState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListState
@@ -47,9 +48,6 @@ fun PrefsScreen(
     // so items scroll up under the collapsing bar's blur zone
     // instead of leaving an empty band above the viewport.
     topContentPadding: Dp = 0.dp,
-    // Phase 121: optional elastic overscroll (collapsing-bar
-    // pages whose content may be too short to scroll).
-    elastic: ElasticCollapseState? = null,
     content: PrefsScope.() -> Unit
 ) {
     LocalPrefsDataStore = staticCompositionLocalOf { dataStore }
@@ -65,7 +63,8 @@ fun PrefsScreen(
                 // loose items form a card of their own; the old flat
                 // divider list is gone.
                 val segments = buildPrefsSegments(prefsScope)
-                LazyColumn(state = listState, modifier = modifier.fillMaxSize().then(if (elastic != null) Modifier.elasticCollapse(elastic) else Modifier), contentPadding = PaddingValues(top = topContentPadding)) {
+                val bottomPadding = rememberLazyBottomPadding(listState)
+                LazyColumn(state = listState, modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(top = topContentPadding, bottom = bottomPadding)) {
                     segments.forEach { (headerIndex, itemIndexes) ->
                         item {
                             if (headerIndex != null) {

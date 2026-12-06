@@ -50,6 +50,7 @@ import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
@@ -173,8 +174,7 @@ fun FollowListPage(
     val followListState = rememberLazyListState()
     var followHeaderHeightPx by remember { mutableFloatStateOf(0f) }
     val followHeaderHeight = with(LocalDensity.current) { followHeaderHeightPx.toDp() }
-    val elastic = rememberElasticCollapseState(followListState)
-    val collapseState = elastic.collapseState
+    val collapseState = rememberCollapseScrollState(followListState)
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -267,7 +267,6 @@ fun FollowListPage(
                                     navigator.navigate(UserProfilePageDestination(item.id))
                                 },
                                 lazyListState = followListState,
-                                elastic = elastic
                             )
                         }
 
@@ -382,9 +381,9 @@ private fun FollowList(
     onFollow: (FollowListBean.FollowUserBean) -> Unit,
     onClick: (FollowListBean.FollowUserBean) -> Unit,
     lazyListState: LazyListState = rememberLazyListState(),
-    elastic: ElasticCollapseState? = null,
 ) {
-    MyLazyColumn(modifier = if (elastic != null) Modifier.elasticCollapse(elastic) else Modifier, state = lazyListState) {
+    val followBottomPadding = rememberLazyBottomPadding(lazyListState)
+    MyLazyColumn(state = lazyListState, contentPadding = PaddingValues(bottom = followBottomPadding)) {
         items(
             items = data,
             key = { it.id }

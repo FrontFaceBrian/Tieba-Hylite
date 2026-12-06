@@ -77,8 +77,7 @@ fun AccountManagePage(
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
     val prefsListState = rememberLazyListState()
-    val elastic = rememberElasticCollapseState(prefsListState)
-    val collapseState = elastic.collapseState
+    val collapseState = rememberCollapseScrollState(prefsListState)
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         backgroundColor = Color.Transparent,
@@ -90,7 +89,6 @@ fun AccountManagePage(
             dividerThickness = 0.dp,
             listState = prefsListState,
             topContentPadding = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
-            elastic = elastic,
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize()

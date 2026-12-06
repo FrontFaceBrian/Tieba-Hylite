@@ -73,7 +73,7 @@ fun AboutPage(
     // still gets a (dormant) scroll state so it presents
     // the same large-title header as the other pages.
     val aboutScrollState = rememberScrollState()
-    val aboutElastic = rememberElasticCollapseState(aboutScrollState)
+    val aboutCollapseState = rememberCollapseScrollState(aboutScrollState)
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -91,7 +91,6 @@ fun AboutPage(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .elasticCollapse(aboutElastic)
                 .verticalScroll(aboutScrollState)
         ) {
         Column(
@@ -168,13 +167,16 @@ fun AboutPage(
             }
             Spacer(modifier = Modifier.height(48.dp))
         }
+        // Phase 125: the original phase-120 scheme --
+        // blank travel appended at the very bottom.
+        Spacer(modifier = Modifier.height(96.dp))
         }
         }
     }
         CollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_about),
-            scrollState = aboutElastic.collapseState,
+            scrollState = aboutCollapseState,
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )
