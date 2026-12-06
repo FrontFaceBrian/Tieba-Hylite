@@ -256,6 +256,7 @@ fun PreviewForumDetailPage() {
                 member_count = 2520287,
                 thread_count = 31531580
             ).wrapImmutable(),
+            scrollState = rememberScrollState(),
             modifier = Modifier.fillMaxWidth()
         )
     }
