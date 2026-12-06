@@ -257,7 +257,7 @@ fun FollowListPage(
             modifier = Modifier.align(Alignment.TopCenter),
         )
         HyperGlassTitleBar(
-            backdrop = dualBackdrops.miuix,
+            backdrop = dualBackdrops.kyant,
             title = stringResource(id = R.string.title_follow_list),
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),

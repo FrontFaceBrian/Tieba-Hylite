@@ -244,7 +244,7 @@ fun BlockListPage(
             modifier = Modifier.align(Alignment.TopCenter),
         )
         HyperGlassTitleBar(
-            backdrop = dualBackdrops.miuix,
+            backdrop = dualBackdrops.kyant,
             title = stringResource(id = R.string.title_block_list),
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
@@ -259,13 +259,13 @@ fun BlockListPage(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             BlockListGlassTab(
-                backdrop = dualBackdrops.miuix,
+                backdrop = dualBackdrops.kyant,
                 text = stringResource(id = R.string.title_black_list),
                 selected = pagerState.currentPage == 0,
                 onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
             )
             BlockListGlassTab(
-                backdrop = dualBackdrops.miuix,
+                backdrop = dualBackdrops.kyant,
                 text = stringResource(id = R.string.title_white_list),
                 selected = pagerState.currentPage == 1,
                 onClick = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
@@ -280,7 +280,7 @@ fun BlockListPage(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             BlockListGlassAction(
-                backdrop = dualBackdrops.miuix,
+                backdrop = dualBackdrops.kyant,
                 icon = Icons.Outlined.Block,
                 text = stringResource(id = R.string.title_add_black),
                 modifier = Modifier.weight(1f),
@@ -290,7 +290,7 @@ fun BlockListPage(
                 },
             )
             BlockListGlassAction(
-                backdrop = dualBackdrops.miuix,
+                backdrop = dualBackdrops.kyant,
                 icon = Icons.Outlined.CheckCircle,
                 text = stringResource(id = R.string.title_add_white),
                 modifier = Modifier.weight(1f),

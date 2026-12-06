@@ -351,7 +351,7 @@ fun SearchPage(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             HyperGlassBackButton(
-                backdrop = dualBackdrops.miuix,
+                backdrop = dualBackdrops.kyant,
                 onClick = {
                     if (isKeywordEmpty) {
                         navigator.navigateUp()
@@ -367,7 +367,7 @@ fun SearchPage(
                     .shadow(6.dp, G2Capsule, clip = false)
                     .clip(G2Capsule)
                     .drawBackdrop(
-                        backdrop = dualBackdrops.miuix,
+                        backdrop = dualBackdrops.kyant,
                         shape = { G2Capsule },
                         effects = {
                             vibrancy()

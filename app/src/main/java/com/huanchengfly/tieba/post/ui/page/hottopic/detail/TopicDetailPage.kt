@@ -398,7 +398,7 @@ fun TopicDetailPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     HyperGlassBackButton(
-                        backdrop = dualBackdrops.miuix,
+                        backdrop = dualBackdrops.kyant,
                         onClick = { navigator.navigateUp() }
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -408,7 +408,7 @@ fun TopicDetailPage(
                     )
                     Box(modifier = Modifier.graphicsLayer { alpha = topicTitleAlpha }) {
                         HyperGlassTitleCapsule(
-                            backdrop = dualBackdrops.miuix,
+                            backdrop = dualBackdrops.kyant,
                             title = stringResource(id = R.string.title_topic, topicName),
                         )
                     }

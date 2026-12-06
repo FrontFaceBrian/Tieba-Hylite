@@ -230,12 +230,12 @@ fun LoginPage(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             HyperGlassBackButton(
-                backdrop = dualBackdrops.miuix,
+                backdrop = dualBackdrops.kyant,
                 onClick = { navigator.navigateUp() }
             )
             Spacer(modifier = Modifier.width(8.dp))
             HyperGlassTitleCapsule(
-                backdrop = dualBackdrops.miuix,
+                backdrop = dualBackdrops.kyant,
                 title = displayPageTitle,
                 subtitle = if (isExternalHost) currentHost else null,
             )
@@ -256,7 +256,7 @@ fun LoginPage(
                 triggerShape = CircleShape
             ) {
                 HyperGlassIconVisual(
-                    backdrop = dualBackdrops.miuix,
+                    backdrop = dualBackdrops.kyant,
                     icon = Icons.Rounded.MoreVert,
                     contentDescription = stringResource(id = R.string.btn_more),
                 )

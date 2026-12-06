@@ -251,7 +251,7 @@ fun AccountManagePage(
             modifier = Modifier.align(Alignment.TopCenter),
         )
         HyperGlassTitleBar(
-            backdrop = dualBackdrops.miuix,
+            backdrop = dualBackdrops.kyant,
             title = stringResource(id = R.string.title_account_manage),
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
