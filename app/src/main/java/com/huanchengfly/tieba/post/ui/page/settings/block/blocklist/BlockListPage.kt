@@ -87,6 +87,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
+import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.platform.LocalDensity
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseScrollState
@@ -175,19 +177,21 @@ fun BlockListPage(
     val collapseRangePx = with(LocalDensity.current) {
         CollapseChromeDefaults.LargeTitleBlockHeight.toPx()
     }
-    val collapseState = remember(pagerState, blackListState, whiteListState, collapseRangePx) {
-        CollapseScrollState(
-            offsetPxProvider = {
-                val state = if (pagerState.currentPage == 0) blackListState else whiteListState
-                state.firstVisibleItemScrollOffset.toFloat()
-            },
-            pastFirstItemProvider = {
-                val state = if (pagerState.currentPage == 0) blackListState else whiteListState
-                state.firstVisibleItemIndex > 0
-            },
-            collapseRangePx = collapseRangePx,
-        )
-    }
+    val elastic = rememberElasticCollapseState(
+        offsetPxProvider = {
+            val state = if (pagerState.currentPage == 0) blackListState else whiteListState
+            state.firstVisibleItemScrollOffset.toFloat()
+        },
+        pastFirstItemProvider = {
+            val state = if (pagerState.currentPage == 0) blackListState else whiteListState
+            state.firstVisibleItemIndex > 0
+        },
+        scrollingProvider = {
+            val state = if (pagerState.currentPage == 0) blackListState else whiteListState
+            state.isScrollInProgress
+        },
+    )
+    val collapseState = elastic.collapseState
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -207,7 +211,7 @@ fun BlockListPage(
                 .fillMaxSize()
                 .glassRecord(dualBackdrops),
             key = { it },
-            contentPadding = PaddingValues(top = topClearance + 52.dp + CollapseChromeDefaults.LargeTitleBlockHeight, bottom = 272.dp),
+            contentPadding = PaddingValues(top = topClearance + 52.dp + CollapseChromeDefaults.LargeTitleBlockHeight, bottom = 96.dp),
             verticalAlignment = Alignment.Top
         ) { position ->
             val items by remember {
@@ -231,7 +235,7 @@ fun BlockListPage(
                 val clipboardManager = LocalClipboardManager.current
                 val context = LocalContext.current
                 MyLazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().elasticCollapse(elastic),
                     state = if (position == 0) blackListState else whiteListState,
                 ) {
                     items(items, key = { it.id }) { item ->

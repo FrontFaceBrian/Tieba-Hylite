@@ -41,6 +41,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
+import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
@@ -102,6 +104,7 @@ fun ForumRuleDetailPage(
         ProvideTeakMorphBackdrop(dualBackdrops.miuix)
         val topClearance = glassTopClearance()
         val ruleScrollState = rememberScrollState()
+        val elastic = rememberElasticCollapseState(ruleScrollState)
         Box(modifier = Modifier.fillMaxSize()) {
         StateScreen(
             modifier = Modifier.fillMaxSize(),
@@ -117,16 +120,12 @@ fun ForumRuleDetailPage(
                 backgroundColor = Color.Transparent,
                 modifier = Modifier.glassRecord(dualBackdrops),
             ) {
-                // Phase 120: min-height = viewport + the
-                // collapse range, so even a short rule page
-                // always scrolls (fling + progressive blur).
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = maxHeight + CollapseChromeDefaults.LargeTitleBlockHeight)
                         .padding(horizontal = 16.dp)
                         .padding(top = topClearance)
+                        .elasticCollapse(elastic)
                         .verticalScroll(ruleScrollState),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -179,12 +178,11 @@ fun ForumRuleDetailPage(
                         }
                     }
                 }
-                }
             }
             CollapsingTopBar(
                 backdrop = dualBackdrops.miuix,
                 title = stringResource(id = R.string.title_forum_rule),
-                scrollState = rememberCollapseScrollState(ruleScrollState),
+                scrollState = elastic.collapseState,
                 onBack = { navigator.navigateUp() },
                 modifier = Modifier.align(Alignment.TopCenter),
             )

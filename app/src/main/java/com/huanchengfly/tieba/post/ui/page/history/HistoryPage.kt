@@ -69,6 +69,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TopGlassButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -124,21 +125,23 @@ fun HistoryPage(
     val collapseRangePx = with(LocalDensity.current) {
         CollapseChromeDefaults.LargeTitleBlockHeight.toPx()
     }
-    val collapseState = remember(
-        pagerState, threadListState, forumListState, collapseRangePx
-    ) {
-        CollapseScrollState(
-            offsetPxProvider = {
-                val state = if (pagerState.currentPage == 0) threadListState else forumListState
-                state.firstVisibleItemScrollOffset.toFloat()
-            },
-            pastFirstItemProvider = {
-                val state = if (pagerState.currentPage == 0) threadListState else forumListState
-                state.firstVisibleItemIndex > 0
-            },
-            collapseRangePx = collapseRangePx,
-        )
-    }
+    // Phase 121: elastic overscroll joins the pager-driven
+    // providers, so an empty/short history still drags.
+    val elastic = rememberElasticCollapseState(
+        offsetPxProvider = {
+            val state = if (pagerState.currentPage == 0) threadListState else forumListState
+            state.firstVisibleItemScrollOffset.toFloat()
+        },
+        pastFirstItemProvider = {
+            val state = if (pagerState.currentPage == 0) threadListState else forumListState
+            state.firstVisibleItemIndex > 0
+        },
+        scrollingProvider = {
+            val state = if (pagerState.currentPage == 0) threadListState else forumListState
+            state.isScrollInProgress
+        },
+    )
+    val collapseState = elastic.collapseState
     val historyContentTop = statusBarTop + CollapseChromeDefaults.TopBarHeight +
         HistoryTabsBandHeight + CollapseChromeDefaults.LargeTitleBlockHeight
     val onDeleteAll: () -> Unit = {
@@ -182,12 +185,14 @@ fun HistoryPage(
                                 type = HistoryUtil.TYPE_THREAD,
                                 listState = threadListState,
                                 topPadding = historyContentTop,
+                                elastic = elastic,
                             )
                         } else {
                             HistoryListPage(
                                 type = HistoryUtil.TYPE_FORUM,
                                 listState = forumListState,
                                 topPadding = historyContentTop,
+                                elastic = elastic,
                             )
                         }
                     }

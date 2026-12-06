@@ -58,6 +58,9 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
+import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
+import com.huanchengfly.tieba.post.ui.widgets.compose.ElasticCollapseState
 import androidx.compose.foundation.ScrollState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.foundation.layout.Box
@@ -106,6 +109,7 @@ fun ForumDetailPage(
         ProvideTeakMorphBackdrop(dualBackdrops.miuix)
         val topClearance = glassTopClearance()
         val detailScrollState = rememberScrollState()
+        val elastic = rememberElasticCollapseState(detailScrollState)
         Box(modifier = Modifier.fillMaxSize()) {
     StateScreen(
         isEmpty = isEmpty,
@@ -128,6 +132,7 @@ fun ForumDetailPage(
                     ForumDetailContent(
                         forumInfo = it,
                         scrollState = detailScrollState,
+                        elastic = elastic,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -136,7 +141,7 @@ fun ForumDetailPage(
             CollapsingTopBar(
                 backdrop = dualBackdrops.miuix,
                 title = stringResource(id = R.string.title_forum_info),
-                scrollState = rememberCollapseScrollState(detailScrollState),
+                scrollState = elastic.collapseState,
                 onBack = { navigator.navigateUp() },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
@@ -149,6 +154,7 @@ private fun ForumDetailContent(
     forumInfo: ImmutableHolder<RecommendForumInfo>,
     scrollState: ScrollState,
     modifier: Modifier = Modifier,
+    elastic: ElasticCollapseState? = null,
 ) {
     val intro = remember(forumInfo) {
         forumInfo.get { content.plainText }
@@ -156,13 +162,9 @@ private fun ForumDetailContent(
     // HyperOS 4 shell (phase 2): Miuix Card grouping, same layout pattern
     // as the settings page — header + stats in one card, intro under a
     // SmallTitle in its own card.
-    // Phase 120: min-height = viewport + the collapse
-    // range, so even a short detail page always scrolls.
-    BoxWithConstraints(modifier = modifier) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = maxHeight + CollapseChromeDefaults.LargeTitleBlockHeight)
+        modifier = modifier
+            .then(if (elastic != null) Modifier.elasticCollapse(elastic) else Modifier)
             .padding(horizontal = 12.dp, vertical = 12.dp)
             .verticalScroll(scrollState),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -215,7 +217,6 @@ private fun ForumDetailContent(
                 }
             }
         }
-    }
     }
 }
 

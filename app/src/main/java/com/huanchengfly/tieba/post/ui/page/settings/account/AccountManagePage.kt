@@ -51,6 +51,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.ui.Alignment
@@ -76,7 +77,8 @@ fun AccountManagePage(
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
     val prefsListState = rememberLazyListState()
-    val collapseState = rememberCollapseScrollState(prefsListState)
+    val elastic = rememberElasticCollapseState(prefsListState)
+    val collapseState = elastic.collapseState
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         backgroundColor = Color.Transparent,
@@ -88,6 +90,7 @@ fun AccountManagePage(
             dividerThickness = 0.dp,
             listState = prefsListState,
             topContentPadding = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
+            elastic = elastic,
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize()

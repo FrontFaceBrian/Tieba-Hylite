@@ -86,6 +86,8 @@ import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFromStoreExtra
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadSortType
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
+import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
@@ -193,7 +195,8 @@ fun ThreadStorePage(
             .padding(contentPaddings)
       ) {
         val lazyListState = rememberLazyListState()
-        val collapseState = rememberCollapseScrollState(lazyListState)
+        val elastic = rememberElasticCollapseState(lazyListState)
+        val collapseState = elastic.collapseState
         StateScreen(
             isEmpty = data.isEmpty(),
             isError = isError,
@@ -227,6 +230,7 @@ fun ThreadStorePage(
                     lazyListState = lazyListState
                 ) {
                     MyLazyColumn(
+                        modifier = Modifier.elasticCollapse(elastic),
                         state = lazyListState,
                         contentPadding = PaddingValues(
                             top = storeTopClearance + CollapseChromeDefaults.LargeTitleBlockHeight,

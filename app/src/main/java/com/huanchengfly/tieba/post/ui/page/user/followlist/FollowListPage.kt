@@ -67,6 +67,9 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
+import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
+import com.huanchengfly.tieba.post.ui.widgets.compose.ElasticCollapseState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -170,7 +173,8 @@ fun FollowListPage(
     val followListState = rememberLazyListState()
     var followHeaderHeightPx by remember { mutableFloatStateOf(0f) }
     val followHeaderHeight = with(LocalDensity.current) { followHeaderHeightPx.toDp() }
-    val collapseState = rememberCollapseScrollState(followListState)
+    val elastic = rememberElasticCollapseState(followListState)
+    val collapseState = elastic.collapseState
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -262,7 +266,8 @@ fun FollowListPage(
                                 onClick = { item ->
                                     navigator.navigate(UserProfilePageDestination(item.id))
                                 },
-                                lazyListState = followListState
+                                lazyListState = followListState,
+                                elastic = elastic
                             )
                         }
 
@@ -377,8 +382,9 @@ private fun FollowList(
     onFollow: (FollowListBean.FollowUserBean) -> Unit,
     onClick: (FollowListBean.FollowUserBean) -> Unit,
     lazyListState: LazyListState = rememberLazyListState(),
+    elastic: ElasticCollapseState? = null,
 ) {
-    MyLazyColumn(state = lazyListState, contentPadding = PaddingValues(bottom = 240.dp)) {
+    MyLazyColumn(modifier = if (elastic != null) Modifier.elasticCollapse(elastic) else Modifier, state = lazyListState) {
         items(
             items = data,
             key = { it.id }

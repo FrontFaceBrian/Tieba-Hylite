@@ -46,6 +46,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
+import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import androidx.compose.foundation.rememberScrollState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
@@ -71,6 +73,7 @@ fun AboutPage(
     // still gets a (dormant) scroll state so it presents
     // the same large-title header as the other pages.
     val aboutScrollState = rememberScrollState()
+    val aboutElastic = rememberElasticCollapseState(aboutScrollState)
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -88,12 +91,13 @@ fun AboutPage(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .elasticCollapse(aboutElastic)
                 .verticalScroll(aboutScrollState)
         ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(aboutViewportH + topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + 64.dp)
+                .height(aboutViewportH)
                 .padding(top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -170,7 +174,7 @@ fun AboutPage(
         CollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_about),
-            scrollState = rememberCollapseScrollState(aboutScrollState),
+            scrollState = aboutElastic.collapseState,
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )

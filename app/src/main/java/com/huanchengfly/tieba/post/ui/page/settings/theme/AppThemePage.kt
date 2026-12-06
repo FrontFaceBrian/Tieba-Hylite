@@ -111,6 +111,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
+import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.utils.ThemeUtil
@@ -343,11 +345,13 @@ fun AppThemePage(
     }
     val themeTopClearance = glassTopClearance()
     val themeListState = rememberLazyListState()
+    val themeElastic = rememberElasticCollapseState(themeListState)
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = themeListState,
             modifier = Modifier
                 .fillMaxSize()
+                .elasticCollapse(themeElastic)
                 .miuixLayerBackdrop(themeMiuixBackdrop),
             contentPadding = PaddingValues(
                 top = themeTopClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
@@ -560,7 +564,7 @@ fun AppThemePage(
         CollapsingTopBar(
             backdrop = themeMiuixBackdrop,
             title = stringResource(id = R.string.title_theme),
-            scrollState = rememberCollapseScrollState(themeListState),
+            scrollState = themeElastic.collapseState,
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )

@@ -27,6 +27,9 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -43,11 +46,21 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.Icon
 import androidx.compose.material.Text
@@ -57,6 +70,8 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
@@ -244,6 +259,123 @@ fun rememberCollapseScrollState(
         )
     }
 }
+
+
+/**
+ * Phase 121: elastic overscroll for the collapsing bar.
+ * The user's model: a page whose content is too short to
+ * scroll must still follow the finger -- the drag feeds a
+ * virtual scroll offset (capped at the collapse range) that
+ * drives the bar exactly like real scrolling, and on release
+ * everything springs back to rest. No dummy blank content is
+ * added anywhere; the motion is pure overscroll. The
+ * connection only ever consumes deltas the child could not
+ * (plus unwinding its own offset on the way back), so real
+ * scrolling and pull-to-refresh keep their behaviour.
+ */
+class ElasticCollapseState internal constructor(
+    val connection: NestedScrollConnection,
+    val collapseState: CollapseScrollState,
+    internal val elasticAnim: Animatable<Float, AnimationVector1D>,
+) {
+    val elasticPx: Float get() = elasticAnim.value
+}
+
+private class ElasticJobRef {
+    var job: Job? = null
+}
+
+/** The connection + the content translation, for a scroll container. */
+fun Modifier.elasticCollapse(state: ElasticCollapseState): Modifier =
+    this
+        .nestedScroll(state.connection)
+        .offset { IntOffset(0, -state.elasticAnim.value.roundToInt()) }
+
+@Composable
+fun rememberElasticCollapseState(
+    offsetPxProvider: () -> Float,
+    pastFirstItemProvider: () -> Boolean,
+    scrollingProvider: () -> Boolean,
+    collapseRange: Dp = CollapseChromeDefaults.LargeTitleBlockHeight,
+): ElasticCollapseState {
+    val rangePx = with(LocalDensity.current) { collapseRange.toPx() }
+    val anim = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val jobRef = remember { ElasticJobRef() }
+    fun setElastic(target: Float) {
+        jobRef.job?.cancel()
+        jobRef.job = scope.launch { anim.snapTo(target.coerceIn(0f, rangePx)) }
+    }
+    val connection = remember(rangePx) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val current = anim.value
+                if (available.y > 0f && current > 0f) {
+                    val consumed = min(current, available.y)
+                    setElastic(current - consumed)
+                    return Offset(0f, consumed)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                val current = anim.value
+                if (available.y < 0f && current < rangePx) {
+                    val added = min(rangePx - current, -available.y)
+                    setElastic(current + added)
+                    return Offset(0f, -added)
+                }
+                return Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        snapshotFlow { scrollingProvider() }.collect { scrolling ->
+            if (!scrolling && anim.value > 0f) {
+                jobRef.job?.cancel()
+                jobRef.job = scope.launch {
+                    anim.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 300f))
+                }
+            }
+        }
+    }
+    val collapseState = remember(rangePx) {
+        CollapseScrollState(
+            offsetPxProvider = { offsetPxProvider() + anim.value },
+            pastFirstItemProvider = { pastFirstItemProvider() || anim.value >= rangePx },
+            collapseRangePx = rangePx,
+        )
+    }
+    return remember(connection, collapseState) {
+        ElasticCollapseState(connection, collapseState, anim)
+    }
+}
+
+@Composable
+fun rememberElasticCollapseState(
+    listState: LazyListState,
+    collapseRange: Dp = CollapseChromeDefaults.LargeTitleBlockHeight,
+): ElasticCollapseState = rememberElasticCollapseState(
+    offsetPxProvider = { listState.firstVisibleItemScrollOffset.toFloat() },
+    pastFirstItemProvider = { listState.firstVisibleItemIndex > 0 },
+    scrollingProvider = { listState.isScrollInProgress },
+    collapseRange = collapseRange,
+)
+
+@Composable
+fun rememberElasticCollapseState(
+    scrollState: ScrollState,
+    collapseRange: Dp = CollapseChromeDefaults.LargeTitleBlockHeight,
+): ElasticCollapseState = rememberElasticCollapseState(
+    offsetPxProvider = { scrollState.value.toFloat() },
+    pastFirstItemProvider = { false },
+    scrollingProvider = { scrollState.isScrollInProgress },
+    collapseRange = collapseRange,
+)
 
 /** Whether the top bar's action buttons show their glass bases. */
 val LocalTopOverlayRevealed = compositionLocalOf { true }

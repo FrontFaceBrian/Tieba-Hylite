@@ -45,6 +45,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
+import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import com.huanchengfly.tieba.post.ui.widgets.compose.LargeTitleSpacer
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
@@ -135,7 +137,8 @@ fun SettingsPage(
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
     val settingsScrollState = rememberScrollState()
-    val collapseState = rememberCollapseScrollState(settingsScrollState)
+    val elastic = rememberElasticCollapseState(settingsScrollState)
+    val collapseState = elastic.collapseState
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.glassRecord(dualBackdrops),
@@ -150,14 +153,12 @@ fun SettingsPage(
             // rely on the app's custom LeadingIcon + Avatar/AvatarIcon leading
             // content and the PrefsListItem text styling, which Miuix rows do
             // not reproduce; only the grouping containers are Miuix here.
-            // Phase 120: min-height = viewport + the
-            // collapse range, so the page always scrolls.
-            BoxWithConstraints(modifier = Modifier.padding(it).fillMaxSize()) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = maxHeight + CollapseChromeDefaults.LargeTitleBlockHeight)
+                    .padding(it)
                     .padding(top = topClearance)
+                    .fillMaxSize()
+                    .elasticCollapse(elastic)
                     .verticalScroll(settingsScrollState)
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -253,7 +254,6 @@ fun SettingsPage(
                         )
                     }
                 }
-            }
             }
         }
         // Phase 100: scroll-linked collapsing bar

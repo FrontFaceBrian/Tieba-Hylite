@@ -30,6 +30,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
@@ -55,7 +56,8 @@ fun BlockSettingsPage(
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
     val prefsListState = rememberLazyListState()
-    val collapseState = rememberCollapseScrollState(prefsListState)
+    val elastic = rememberElasticCollapseState(prefsListState)
+    val collapseState = elastic.collapseState
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -64,6 +66,7 @@ fun BlockSettingsPage(
             dataStore = context.dataStore,
             listState = prefsListState,
             topContentPadding = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
+            elastic = elastic,
             dividerThickness = 0.dp,
             modifier = Modifier
                 .padding(paddingValues)

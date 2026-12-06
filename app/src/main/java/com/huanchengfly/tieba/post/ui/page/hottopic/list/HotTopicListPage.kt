@@ -61,6 +61,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
+import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
@@ -189,6 +191,7 @@ fun HotTopicListPage(
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
     val topicListState = rememberLazyListState()
+    val elastic = rememberElasticCollapseState(topicListState)
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         backgroundColor = Color.Transparent,
@@ -203,9 +206,10 @@ fun HotTopicListPage(
             topPadding = topClearance
         ) {
             MyLazyColumn(
+                modifier = Modifier.elasticCollapse(elastic),
                 state = topicListState,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 240.dp, top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + 16.dp)
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + 16.dp)
             ) {
                 itemsIndexed(
                     items = topicList,
@@ -254,7 +258,7 @@ fun HotTopicListPage(
         CollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_hot_message_list),
-            scrollState = rememberCollapseScrollState(topicListState),
+            scrollState = elastic.collapseState,
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )
