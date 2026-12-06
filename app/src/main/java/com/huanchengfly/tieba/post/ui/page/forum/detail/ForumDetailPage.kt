@@ -216,6 +216,7 @@ private fun ForumDetailContent(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -243,7 +244,6 @@ private fun RowScope.StatCardItem(
             fontSize = 12.sp,
             color = ExtendedTheme.colors.textSecondary
         )
-    }
     }
 }
 

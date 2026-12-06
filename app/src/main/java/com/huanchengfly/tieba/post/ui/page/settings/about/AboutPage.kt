@@ -84,6 +84,7 @@ fun AboutPage(
                 .fillMaxSize()
                 .glassRecord(dualBackdrops)
         ) {
+        val aboutViewportH = maxHeight
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -92,7 +93,7 @@ fun AboutPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(maxHeight + topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + 64.dp)
+                .height(aboutViewportH + topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + 64.dp)
                 .padding(top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
