@@ -46,6 +46,7 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.foundation.shape.CircleShape
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.blur
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.luminance
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
@@ -385,7 +386,7 @@ fun Modifier.topGlassBackdrop(
 ): Modifier {
     val tint = GlassDefaults.topBarTint(isDark)
     val blurRadius = GlassDefaults.effectiveBlurRadius(userBlurMultiplier)
-    val optical = glassOpticalSupported()
+    val optical = false // Phase 118: shader off, see the blur() note above.
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
@@ -396,14 +397,20 @@ fun Modifier.topGlassBackdrop(
                 contrast = GlassDefaults.Contrast,
                 saturation = GlassDefaults.Saturation,
             )
+            // Phase 118: miuix-blur's own blur() (the
+            // shader-ladder Gaussian the progressive edges
+            // use), NOT a raw compose BlurEffect chained via
+            // effect(): on the user's GPU the raw effect
+            // rendered almost no blur at large radii, which
+            // made the strength setting look inverted/dead
+            // (10% read as the strongest glass). blur()
+            // raises the sampling padding itself; the AGSL
+            // refraction below is disabled for now because
+            // its pixel uniforms assume an un-downscaled
+            // layer (see the phase note in the file header
+            // of this function).
             if (blurRadius > 0f) {
-                effect(
-                    BlurEffect(
-                        radiusX = blurRadius,
-                        radiusY = blurRadius,
-                        edgeTreatment = TileMode.Clamp,
-                    ),
-                )
+                blur(blurRadius)
             }
             if (optical) {
                 runtimeShaderEffect(
@@ -450,16 +457,6 @@ fun Modifier.topGlassBackdrop(
                         GlassDefaults.HighlightGray.coerceIn(0f, 1f),
                     )
                 }
-            }
-            val postBlurPx = GlassDefaults.PostRefractionBlurRadius.toPx()
-            if (postBlurPx > 0f) {
-                effect(
-                    BlurEffect(
-                        radiusX = postBlurPx,
-                        radiusY = postBlurPx,
-                        edgeTreatment = TileMode.Clamp,
-                    ),
-                )
             }
         },
         onDrawSurface = { drawRect(tint) },
