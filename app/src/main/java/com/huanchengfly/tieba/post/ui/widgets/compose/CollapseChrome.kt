@@ -29,6 +29,8 @@ package com.huanchengfly.tieba.post.ui.widgets.compose
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,11 +68,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -80,7 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
-import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
@@ -91,8 +93,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 object CollapseChromeDefaults {
     /** Bar row height below the status bar (matches glassTopClearance). */
-    val TopBarHeight: Dp = 56.dp
-    val ButtonSize: Dp = 40.dp
+    val TopBarHeight: Dp = 58.dp
+    val ButtonSize: Dp = 42.dp
     val ButtonSpacing: Dp = 8.dp
 
     val LargeTitleFontSize = 30.sp
@@ -275,16 +277,55 @@ fun TopGlassButton(
     val revealVisible by remember {
         derivedStateOf { revealState.value > 0.01f }
     }
-    val tint = glassTintColor(0.65f)
+    // Phase 101: the bdFun recipe (GlassRecipe.kt). The
+    // reveal alpha wraps ONLY this material layer -- glass,
+    // shadow and rim -- and is read in the draw phase; the
+    // icon below is a sibling and stays fully opaque.
+    val isDark = ExtendedTheme.colors.text.luminance() > 0.5f
+    val userBlurMultiplier = rememberGlassUserBlurMultiplier()
+    val optical = glassOpticalSupported()
     Box(modifier = modifier.size(CollapseChromeDefaults.ButtonSize)) {
         if (revealVisible && backdrop != null) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer { alpha = revealState.value }
-                    .shadow(6.dp, CircleShape, clip = false)
+                    .topGlassShadow(isDark)
                     .clip(CircleShape)
-                    .hyperGlassSurface(backdrop = backdrop, tint = tint)
+                    .topGlassBackdrop(
+                        backdrop = backdrop,
+                        isDark = isDark,
+                        userBlurMultiplier = userBlurMultiplier,
+                    )
+                    .border(
+                        width = GlassDefaults.edgeStrokeWidth(isDark),
+                        brush = GlassDefaults.edgeBrush(isDark, optical),
+                        shape = CircleShape,
+                    )
+                    .then(
+                        if (onClick != null) {
+                            Modifier.clickable(onClick = onClick)
+                        } else {
+                            Modifier
+                        }
+                    ),
+            )
+        } else if (revealVisible && backdrop == null) {
+            // No backdrop to sample: flat neutral tint with
+            // the fallback rim (bdFun's no-material path).
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = revealState.value }
+                    .background(
+                        color = GlassDefaults.topBarTint(isDark),
+                        shape = CircleShape,
+                    )
+                    .border(
+                        width = GlassDefaults.edgeStrokeWidth(isDark),
+                        brush = GlassDefaults.edgeBrush(isDark, optical = false),
+                        shape = CircleShape,
+                    )
                     .then(
                         if (onClick != null) {
                             Modifier.clickable(onClick = onClick)

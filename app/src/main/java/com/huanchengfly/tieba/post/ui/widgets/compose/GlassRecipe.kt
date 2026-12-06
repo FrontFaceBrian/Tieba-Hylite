@@ -1,0 +1,446 @@
+/**
+ * Phase 101: the bdFun/HyperOS 4 glass recipe for the
+ * top-bar button group, ported from QxTeak/bdFun's TeakUI
+ * material layer (GPL-3.0): TeakGlassRecipes
+ * .floatingNavigation, TeakMaterialFineTuning,
+ * GlassMaterialSpec, TeakGlassShadow (BalancedDiffuse /
+ * TopBarControl) and the GlassRefractionShader AGSL
+ * (itself informed by Kyant0/AndroidLiquidGlass,
+ * Apache-2.0).
+ *
+ * Every magic number for the button glass lives in
+ * [GlassDefaults]; components reference it, nothing is
+ * hard-coded at the call site. The blur radius is a
+ * three-factor product -- global base x recipe multiplier
+ * x user multiplier -- so changing the user's blur
+ * strength setting moves every button at once.
+ *
+ * There is deliberately NO official-Miuix-glass path for
+ * these buttons: bdFun's useOfficialMiuixGlass branch
+ * (role = FloatingBar, tint alpha 0.22) would void the
+ * refraction / highlight parameters below, so the button
+ * group has exactly one material path -- this recipe.
+ */
+package com.huanchengfly.tieba.post.ui.widgets.compose
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.huanchengfly.tieba.post.collectPreferenceAsState
+import com.huanchengfly.tieba.post.dataStore
+import top.yukonga.miuix.kmp.blur.drawBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.foundation.shape.CircleShape
+import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
+
+object GlassDefaults {
+    /** DataStore key (string) for the user blur multiplier. */
+    const val UserBlurMultiplierKey = "glass_blur_multiplier"
+
+    // -- Blur: three factors, never written as one number --
+    /** Global base radius (TeakMaterialTuning.DefaultBlurRadius). */
+    const val BaseBlurRadius = 92f
+
+    /** Absolute cap (Miuix BlurDefaults.MaxBlurRadius). */
+    const val GlobalMaxBlurRadius = 256f
+
+    /** FloatingNavigation recipe multiplier. */
+    const val RecipeRadiusMultiplier = 1.36f
+
+    /** Cap on the shader-backed path (GlassBlurSpec.maxRadius). */
+    const val RecipeMaxBlurRadius = 150f
+
+    const val DefaultUserBlurMultiplier = 0.25f
+    const val MinUserBlurMultiplier = 0.10f
+    const val MaxUserBlurMultiplier = 1f
+
+    // -- Fine tuning (TeakMaterialFineTuning defaults) --
+    const val NoiseCoefficient = 0.095f
+    const val Saturation = 1.05f
+    const val Brightness = 0f
+    const val Contrast = 1f
+
+    /** Tint alpha chain: navigation alpha x multiplier. */
+    const val NavigationTintAlpha = 0.90f
+    const val TintAlphaMultiplier = 0.90f
+
+    /** The bar surface's own tint alpha (CollapsingTopBar blur). */
+    const val TopBarTintAlpha = 0.85f
+
+    /** Neutral tint grays: light / dark. */
+    const val TintLightGray = 1f
+    const val TintDarkGray = 0.12f
+
+    // -- Refraction (GlassRefractionSpec defaults) --
+    const val RefractionEnabled = true
+    val RefractionHeight: Dp = 18.dp
+    val RefractionAmount: Dp = 18.dp
+    const val RefractionDepthEffect = 0.60f
+    val ChromaticAberration: Dp = 1.dp
+
+    // -- Edge optics (GlassEdgeOpticsSpec defaults) --
+    val RimWidth: Dp = 0.6.dp
+    const val HighlightAlpha = 0.95f
+    const val HighlightGray = 1f
+    const val DarkHighlightMultiplier = 0.20f
+    val FallbackEdgeWidth: Dp = 0.5.dp
+    const val FallbackLightAlpha = 0.46f
+    const val FallbackDarkAlpha = 0.08f
+
+    // -- Layering --
+    val PostRefractionBlurRadius: Dp = 0.5.dp
+
+    // -- Shadow: BalancedDiffuse preset, TopBarControl profile --
+    // Light: ambient 34dp / 0.043 (top-bar widening of the
+    // standard 26dp / 0.035), outer 10dp / 0.065,
+    // contact 2dp / 0.009. Dark: ambient 22dp / 0.020,
+    // outer 11dp / 0.038, contact 4dp / 0.008.
+    val ShadowLightAmbientRadius: Dp = 34.dp
+    const val ShadowLightAmbientAlpha = 0.043f
+    val ShadowLightOuterRadius: Dp = 10.dp
+    const val ShadowLightOuterAlpha = 0.065f
+    val ShadowLightContactRadius: Dp = 2.dp
+    const val ShadowLightContactAlpha = 0.009f
+    val ShadowDarkAmbientRadius: Dp = 22.dp
+    const val ShadowDarkAmbientAlpha = 0.020f
+    val ShadowDarkOuterRadius: Dp = 11.dp
+    const val ShadowDarkOuterAlpha = 0.038f
+    val ShadowDarkContactRadius: Dp = 4.dp
+    const val ShadowDarkContactAlpha = 0.008f
+    val ShadowAmbientSpread: Dp = (-2).dp
+    val ShadowOuterSpread: Dp = (-1).dp
+    val ShadowContactSpread: Dp = (-0.5).dp
+
+    /** 92 x 1.36 x user, capped at the shader path's 150. */
+    fun effectiveBlurRadius(userMultiplier: Float): Float =
+        (BaseBlurRadius * RecipeRadiusMultiplier *
+            userMultiplier.coerceIn(MinUserBlurMultiplier, MaxUserBlurMultiplier))
+            .coerceAtMost(RecipeMaxBlurRadius)
+
+    /** Neutral tint: pure gray, alpha 0.90 x 0.90 = 0.81. */
+    fun topBarTint(isDark: Boolean): Color {
+        val gray = if (isDark) TintDarkGray else TintLightGray
+        return Color(
+            red = gray,
+            green = gray,
+            blue = gray,
+            alpha = NavigationTintAlpha * TintAlphaMultiplier,
+        )
+    }
+
+    /** Shader rim alpha: full in light, x0.20 in dark. */
+    fun highlightAlpha(isDark: Boolean): Float =
+        (HighlightAlpha * if (isDark) DarkHighlightMultiplier else 1f)
+            .coerceIn(0f, 1f)
+
+    /** Boundary-ring alpha when the shader drew the rim. */
+    fun boundaryAlpha(isDark: Boolean, optical: Boolean): Float =
+        if (optical) {
+            highlightAlpha(isDark)
+        } else {
+            // bdFun's glassBoundary fallback adjustment.
+            (if (isDark) FallbackDarkAlpha * 0.45f else FallbackLightAlpha * 1.6f)
+                .coerceIn(0f, 1f)
+        }
+
+    fun edgeStrokeWidth(isDark: Boolean): Dp =
+        FallbackEdgeWidth * if (isDark) 0.75f else 1.5f
+
+    /** The boundary ring's vertical gradient (bdFun edgeBrush). */
+    fun edgeBrush(isDark: Boolean, optical: Boolean): Brush {
+        val alpha = boundaryAlpha(isDark, optical)
+        val gray = HighlightGray.coerceIn(0f, 1f)
+        val light = Color(gray, gray, gray)
+        return if (isDark) {
+            Brush.verticalGradient(
+                listOf(
+                    light.copy(alpha = alpha),
+                    light.copy(alpha = alpha * if (optical) 0.72f else 0.66f),
+                    light.copy(alpha = alpha * if (optical) 0.46f else 0.42f),
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                0f to light.copy(alpha = alpha),
+                0.38f to light.copy(alpha = alpha * 0.90f),
+                0.78f to light.copy(alpha = alpha * 0.72f),
+                1f to light.copy(alpha = alpha * 0.82f),
+            )
+        }
+    }
+}
+
+private const val GlassRefractionShaderKey = "deadliner_glass_capsule_lens_v4"
+
+// Ported verbatim from bdFun's GlassRefractionShader.kt
+// (the circular lens profile and rounded-rectangle SDF
+// approach are informed by Kyant0/AndroidLiquidGlass,
+// Apache-2.0).
+private const val GlassRefractionShader = """
+    uniform shader source;
+    uniform float2 content_origin;
+    uniform float2 content_size;
+    uniform float corner_radius;
+    uniform float refraction_height;
+    uniform float refraction_amount;
+    uniform float depth_effect;
+    uniform float chromatic_aberration;
+    uniform float noise_coefficient;
+    uniform float highlight_width;
+    uniform float highlight_alpha;
+    uniform float highlight_gray;
+
+    float roundedRectSdf(float2 coord, float2 halfSize, float radius) {
+        float2 corner = abs(coord) - (halfSize - float2(radius));
+        float outside = length(max(corner, float2(0.0))) - radius;
+        float inside = min(max(corner.x, corner.y), 0.0);
+        return outside + inside;
+    }
+
+    float2 roundedRectGradient(float2 coord, float2 halfSize, float radius) {
+        float2 corner = abs(coord) - (halfSize - float2(radius));
+        if (corner.x >= 0.0 || corner.y >= 0.0) {
+            return sign(coord) * normalize(max(corner, float2(0.0)) + float2(0.0001));
+        }
+        float horizontal = step(corner.y, corner.x);
+        return sign(coord) * float2(horizontal, 1.0 - horizontal);
+    }
+
+    float circularLens(float x) {
+        x = clamp(x, 0.0, 1.0);
+        return 1.0 - sqrt(max(1.0 - x * x, 0.0));
+    }
+
+    float random(float2 coord, float seed) {
+        return fract(sin(dot(coord, float2(6.9898 + seed, 78.233))) * (43734.5453 + seed));
+    }
+
+    half4 main(float2 position) {
+        float2 halfSize = content_size * 0.5;
+        float2 center = content_origin + halfSize;
+        float2 centered = position - center;
+        float radius = clamp(corner_radius, 0.0, min(halfSize.x, halfSize.y));
+        float signedDistance = roundedRectSdf(centered, halfSize, radius);
+        float innerDepth = max(-signedDistance, 0.0);
+        float lensProgress = 1.0 - innerDepth / max(refraction_height, 0.001);
+        float lens = circularLens(lensProgress);
+
+        float gradientRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
+        float2 normal = roundedRectGradient(centered, halfSize, gradientRadius);
+        float2 radial = centered / max(length(centered), 0.001);
+        normal = normalize(normal + radial * depth_effect + float2(0.0001));
+
+        float2 sampleMin = content_origin + float2(0.5);
+        float2 sampleMax = content_origin + content_size - float2(0.5);
+        float2 refractedPosition = clamp(
+            position - normal * refraction_amount * lens,
+            sampleMin,
+            sampleMax
+        );
+        float2 dispersion = normal * chromatic_aberration * lens;
+        half4 color = source.eval(refractedPosition);
+        if (chromatic_aberration > 0.001) {
+            half4 redSample = source.eval(clamp(refractedPosition - dispersion, sampleMin, sampleMax));
+            half4 blueSample = source.eval(clamp(refractedPosition + dispersion, sampleMin, sampleMax));
+            color.r = redSample.r;
+            color.b = blueSample.b;
+        }
+
+        float edgeWidth = max(0.5, highlight_width);
+        float rim = 1.0 - smoothstep(0.0, edgeWidth, innerDepth);
+        float2 lightDirection = normalize(float2(-0.58, -0.82));
+        float directional = pow(abs(dot(normal, lightDirection)), 4.0);
+        float edgeLight = highlight_alpha * rim * (0.30 + directional * 0.70);
+        color.rgb = mix(color.rgb, half3(highlight_gray), half(edgeLight));
+
+        if (noise_coefficient > 0.0) {
+            color.r += half((random(position, 0.0) - 0.5) * noise_coefficient);
+            color.g += half((random(position, 1.0) - 0.5) * noise_coefficient);
+            color.b += half((random(position, 2.0) - 0.5) * noise_coefficient);
+        }
+        return color;
+    }
+"""
+
+/** The user's blur-strength multiplier, read live from DataStore. */
+@Composable
+fun rememberGlassUserBlurMultiplier(): Float {
+    val context = LocalContext.current
+    val raw by context.dataStore.collectPreferenceAsState(
+        key = stringPreferencesKey(GlassDefaults.UserBlurMultiplierKey),
+        defaultValue = GlassDefaults.DefaultUserBlurMultiplier.toString(),
+    )
+    return raw.toFloatOrNull()
+        ?.coerceIn(GlassDefaults.MinUserBlurMultiplier, GlassDefaults.MaxUserBlurMultiplier)
+        ?: GlassDefaults.DefaultUserBlurMultiplier
+}
+
+/** Whether the AGSL refraction stack can run on this device. */
+fun glassOpticalSupported(): Boolean =
+    GlassDefaults.RefractionEnabled && isRuntimeShaderSupported()
+
+/**
+ * BalancedDiffuse three-layer shadow (TopBar profile).
+ * dropShadow draws outside the element's bounds and is
+ * placed before any clip in the chain, so the shadow is
+ * never clipped by the glass circle.
+ */
+fun Modifier.topGlassShadow(isDark: Boolean): Modifier {
+    val ambientRadius: Dp
+    val ambientAlpha: Float
+    val outerRadius: Dp
+    val outerAlpha: Float
+    val contactRadius: Dp
+    val contactAlpha: Float
+    if (isDark) {
+        ambientRadius = GlassDefaults.ShadowDarkAmbientRadius
+        ambientAlpha = GlassDefaults.ShadowDarkAmbientAlpha
+        outerRadius = GlassDefaults.ShadowDarkOuterRadius
+        outerAlpha = GlassDefaults.ShadowDarkOuterAlpha
+        contactRadius = GlassDefaults.ShadowDarkContactRadius
+        contactAlpha = GlassDefaults.ShadowDarkContactAlpha
+    } else {
+        ambientRadius = GlassDefaults.ShadowLightAmbientRadius
+        ambientAlpha = GlassDefaults.ShadowLightAmbientAlpha
+        outerRadius = GlassDefaults.ShadowLightOuterRadius
+        outerAlpha = GlassDefaults.ShadowLightOuterAlpha
+        contactRadius = GlassDefaults.ShadowLightContactRadius
+        contactAlpha = GlassDefaults.ShadowLightContactAlpha
+    }
+    return dropShadow(
+        shape = CircleShape,
+        shadow = Shadow(
+            radius = ambientRadius,
+            spread = GlassDefaults.ShadowAmbientSpread,
+            offset = DpOffset.Zero,
+            color = Color.Black,
+            alpha = ambientAlpha,
+        ),
+    ).dropShadow(
+        shape = CircleShape,
+        shadow = Shadow(
+            radius = outerRadius,
+            spread = GlassDefaults.ShadowOuterSpread,
+            offset = DpOffset.Zero,
+            color = Color.Black,
+            alpha = outerAlpha,
+        ),
+    ).dropShadow(
+        shape = CircleShape,
+        shadow = Shadow(
+            radius = contactRadius,
+            spread = GlassDefaults.ShadowContactSpread,
+            offset = DpOffset.Zero,
+            color = Color.Black,
+            alpha = contactAlpha,
+        ),
+    )
+}
+
+/**
+ * The recipe's single effect chain on Miuix drawBackdrop
+ * (bdFun's glassOpticalBackdrop): color treatment -> full
+ * material blur -> AGSL refraction lens (rim highlight +
+ * noise inside) -> gentle post softening; the neutral
+ * tint is drawn on the surface. Without shader support
+ * the same chain runs minus the lens, and the caller
+ * draws the fallback rim instead.
+ */
+fun Modifier.topGlassBackdrop(
+    backdrop: MiuixLayerBackdrop,
+    isDark: Boolean,
+    userBlurMultiplier: Float,
+): Modifier {
+    val tint = GlassDefaults.topBarTint(isDark)
+    val blurRadius = GlassDefaults.effectiveBlurRadius(userBlurMultiplier)
+    val optical = glassOpticalSupported()
+    return drawBackdrop(
+        backdrop = backdrop,
+        shape = { CircleShape },
+        effects = {
+            padding = 0f
+            colorControls(
+                brightness = GlassDefaults.Brightness,
+                contrast = GlassDefaults.Contrast,
+                saturation = GlassDefaults.Saturation,
+            )
+            if (blurRadius > 0f) {
+                effect(
+                    BlurEffect(
+                        radiusX = blurRadius,
+                        radiusY = blurRadius,
+                        edgeTreatment = TileMode.Clamp,
+                    ),
+                )
+            }
+            if (optical) {
+                runtimeShaderEffect(
+                    key = GlassRefractionShaderKey,
+                    shaderString = GlassRefractionShader,
+                    uniformShaderName = "source",
+                ) {
+                    setFloatUniform("content_origin", 0f, 0f)
+                    setFloatUniform("content_size", size.width, size.height)
+                    setFloatUniform(
+                        "corner_radius",
+                        size.height / 2f,
+                    )
+                    setFloatUniform(
+                        "refraction_height",
+                        GlassDefaults.RefractionHeight.toPx(),
+                    )
+                    setFloatUniform(
+                        "highlight_width",
+                        GlassDefaults.RimWidth.toPx(),
+                    )
+                    setFloatUniform(
+                        "refraction_amount",
+                        GlassDefaults.RefractionAmount.toPx(),
+                    )
+                    setFloatUniform(
+                        "depth_effect",
+                        GlassDefaults.RefractionDepthEffect.coerceIn(0f, 1f),
+                    )
+                    setFloatUniform(
+                        "chromatic_aberration",
+                        GlassDefaults.ChromaticAberration.toPx(),
+                    )
+                    setFloatUniform(
+                        "noise_coefficient",
+                        GlassDefaults.NoiseCoefficient.coerceAtLeast(0f),
+                    )
+                    setFloatUniform(
+                        "highlight_alpha",
+                        GlassDefaults.highlightAlpha(isDark),
+                    )
+                    setFloatUniform(
+                        "highlight_gray",
+                        GlassDefaults.HighlightGray.coerceIn(0f, 1f),
+                    )
+                }
+            }
+            val postBlurPx = GlassDefaults.PostRefractionBlurRadius.toPx()
+            if (postBlurPx > 0f) {
+                effect(
+                    BlurEffect(
+                        radiusX = postBlurPx,
+                        radiusY = postBlurPx,
+                        edgeTreatment = TileMode.Clamp,
+                    ),
+                )
+            }
+        },
+        onDrawSurface = { drawRect(tint) },
+    )
+}
