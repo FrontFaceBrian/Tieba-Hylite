@@ -617,19 +617,16 @@ fun ForumPage(
         label = "forumCollapse",
     )
 
-    val isListAtTop by remember {
-        derivedStateOf {
-            currentListState.firstVisibleItemIndex == 0 && currentListState.firstVisibleItemScrollOffset == 0
-        }
-    }
-
-    val isHeaderExpanded by remember {
-        derivedStateOf { heightOffset == 0f }
-    }
-
-    val enablePullToRefresh by remember {
-        derivedStateOf { currentPage < 2 && isListAtTop && isHeaderExpanded }
-    }
+    // Phase 115.2: the old layout's refresh gate (page < 2 &&
+    // list at top && header expanded) is NOT reused for the
+    // Miuix box: HyperPullRefreshBox implements `enabled` by
+    // swapping the whole content subtree between the refresh
+    // container and a plain Box, so a gate that flips the
+    // moment scrolling starts tore the pager down mid-gesture
+    // (scroll stuck, posts flickered, every time the list
+    // left or returned to the top). The at-top condition is
+    // the refresh connection's own business; only the page
+    // condition stays, and it changes on tab switches only.
 
     val isShowTopBarArea by remember {
         derivedStateOf {
@@ -839,7 +836,7 @@ fun ForumPage(
                 // sampling the recordings as before.
                 HyperPullRefreshBox(
                     isRefreshing = isFakeLoading,
-                    enabled = enablePullToRefresh,
+                    enabled = currentPage < 2,
                     topPadding = forumTopClearance,
                     onRefresh = {
                         coroutineScope.emitGlobalEvent(
