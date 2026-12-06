@@ -53,6 +53,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import androidx.compose.foundation.ScrollState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.foundation.layout.Box
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
@@ -99,6 +103,7 @@ fun ForumDetailPage(
         val dualBackdrops = rememberDualGlassBackdrops()
         ProvideTeakMorphBackdrop(dualBackdrops.miuix)
         val topClearance = glassTopClearance()
+        val detailScrollState = rememberScrollState()
         Box(modifier = Modifier.fillMaxSize()) {
     StateScreen(
         isEmpty = isEmpty,
@@ -120,20 +125,16 @@ fun ForumDetailPage(
                 forumInfo?.let {
                     ForumDetailContent(
                         forumInfo = it,
+                        scrollState = detailScrollState,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
         }
-            ProgressiveBlurEdge(
-                backdrop = dualBackdrops.miuix,
-                isTop = true,
-                height = topClearance,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-            HyperGlassTitleBar(
+            CollapsingTopBar(
                 backdrop = dualBackdrops.miuix,
                 title = stringResource(id = R.string.title_forum_info),
+                scrollState = rememberCollapseScrollState(detailScrollState),
                 onBack = { navigator.navigateUp() },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
@@ -144,6 +145,7 @@ fun ForumDetailPage(
 @Composable
 private fun ForumDetailContent(
     forumInfo: ImmutableHolder<RecommendForumInfo>,
+    scrollState: ScrollState,
     modifier: Modifier = Modifier,
 ) {
     val intro = remember(forumInfo) {
@@ -155,9 +157,10 @@ private fun ForumDetailContent(
     Column(
         modifier = modifier
             .padding(horizontal = 12.dp, vertical = 12.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scrollState),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        Spacer(modifier = Modifier.height(CollapseChromeDefaults.LargeTitleBlockHeight))
         Card(pressFeedbackType = PressFeedbackType.Tilt) {
             Column(
                 modifier = Modifier.padding(16.dp),

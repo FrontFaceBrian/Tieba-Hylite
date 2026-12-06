@@ -41,6 +41,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import androidx.compose.foundation.rememberScrollState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.utils.appPreferences
@@ -61,6 +65,10 @@ fun AboutPage(
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
+    // Phase 119: the about page does not scroll; the bar
+    // still gets a (dormant) scroll state so it presents
+    // the same large-title header as the other pages.
+    val aboutScrollState = rememberScrollState()
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -69,7 +77,7 @@ fun AboutPage(
             modifier = Modifier
                 .fillMaxSize()
                 .glassRecord(dualBackdrops)
-                .padding(top = topClearance),
+                .padding(top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
@@ -140,15 +148,10 @@ fun AboutPage(
             Spacer(modifier = Modifier.height(48.dp))
         }
     }
-        ProgressiveBlurEdge(
-            backdrop = dualBackdrops.miuix,
-            isTop = true,
-            height = topClearance,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-        HyperGlassTitleBar(
+        CollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_about),
+            scrollState = rememberCollapseScrollState(aboutScrollState),
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )

@@ -84,6 +84,12 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.LocalDensity
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseScrollState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.foundation.layout.Box
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
@@ -161,6 +167,27 @@ fun BlockListPage(
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
+    // Phase 119: per-tab list states drive the collapsing
+    // bar (history-page pattern); the glass tab band becomes
+    // the bar's extra chrome.
+    val blackListState = rememberLazyListState()
+    val whiteListState = rememberLazyListState()
+    val collapseRangePx = with(LocalDensity.current) {
+        CollapseChromeDefaults.LargeTitleBlockHeight.toPx()
+    }
+    val collapseState = remember(pagerState, blackListState, whiteListState, collapseRangePx) {
+        CollapseScrollState(
+            offsetPxProvider = {
+                val state = if (pagerState.currentPage == 0) blackListState else whiteListState
+                state.firstVisibleItemScrollOffset.toFloat()
+            },
+            pastFirstItemProvider = {
+                val state = if (pagerState.currentPage == 0) blackListState else whiteListState
+                state.firstVisibleItemIndex > 0
+            },
+            collapseRangePx = collapseRangePx,
+        )
+    }
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -180,7 +207,7 @@ fun BlockListPage(
                 .fillMaxSize()
                 .glassRecord(dualBackdrops),
             key = { it },
-            contentPadding = PaddingValues(top = topClearance + 52.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(top = topClearance + 52.dp + CollapseChromeDefaults.LargeTitleBlockHeight, bottom = 96.dp),
             verticalAlignment = Alignment.Top
         ) { position ->
             val items by remember {
@@ -203,7 +230,10 @@ fun BlockListPage(
             ) {
                 val clipboardManager = LocalClipboardManager.current
                 val context = LocalContext.current
-                MyLazyColumn(Modifier.fillMaxSize()) {
+                MyLazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    state = if (position == 0) blackListState else whiteListState,
+                ) {
                     items(items, key = { it.id }) { item ->
                         LongClickMenu(menuContent = {
 
@@ -239,15 +269,11 @@ fun BlockListPage(
             }
         }
     }
-        ProgressiveBlurEdge(
-            backdrop = dualBackdrops.miuix,
-            isTop = true,
-            height = topClearance,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-        HyperGlassTitleBar(
+        CollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_block_list),
+            scrollState = collapseState,
+            extraChromeHeight = 52.dp,
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )
@@ -257,7 +283,7 @@ fun BlockListPage(
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = topClearance + 4.dp),
+                .padding(top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             BlockListGlassTab(

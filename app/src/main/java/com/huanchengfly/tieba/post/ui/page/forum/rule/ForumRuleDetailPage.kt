@@ -2,6 +2,8 @@ package com.huanchengfly.tieba.post.ui.page.forum.rule
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,6 +36,9 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
@@ -94,6 +99,7 @@ fun ForumRuleDetailPage(
         val dualBackdrops = rememberDualGlassBackdrops()
         ProvideTeakMorphBackdrop(dualBackdrops.miuix)
         val topClearance = glassTopClearance()
+        val ruleScrollState = rememberScrollState()
         Box(modifier = Modifier.fillMaxSize()) {
         StateScreen(
             modifier = Modifier.fillMaxSize(),
@@ -114,9 +120,10 @@ fun ForumRuleDetailPage(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                         .padding(top = topClearance)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(ruleScrollState),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    Spacer(modifier = Modifier.height(CollapseChromeDefaults.LargeTitleBlockHeight))
                     Text(text = title, style = MaterialTheme.typography.h5)
                     author?.let {
                         UserHeader(
@@ -166,15 +173,10 @@ fun ForumRuleDetailPage(
                     }
                 }
             }
-            ProgressiveBlurEdge(
-                backdrop = dualBackdrops.miuix,
-                isTop = true,
-                height = topClearance,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-            HyperGlassTitleBar(
+            CollapsingTopBar(
                 backdrop = dualBackdrops.miuix,
                 title = stringResource(id = R.string.title_forum_rule),
+                scrollState = rememberCollapseScrollState(ruleScrollState),
                 onBack = { navigator.navigateUp() },
                 modifier = Modifier.align(Alignment.TopCenter),
             )

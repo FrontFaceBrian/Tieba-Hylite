@@ -58,6 +58,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
@@ -184,6 +188,7 @@ fun HotTopicListPage(
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
+    val topicListState = rememberLazyListState()
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         backgroundColor = Color.Transparent,
@@ -198,8 +203,9 @@ fun HotTopicListPage(
             topPadding = topClearance
         ) {
             MyLazyColumn(
+                state = topicListState,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = topClearance + 16.dp)
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp, top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + 16.dp)
             ) {
                 itemsIndexed(
                     items = topicList,
@@ -245,15 +251,10 @@ fun HotTopicListPage(
 
         }
     }
-        ProgressiveBlurEdge(
-            backdrop = dualBackdrops.miuix,
-            isTop = true,
-            height = topClearance,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-        HyperGlassTitleBar(
+        CollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_hot_message_list),
+            scrollState = rememberCollapseScrollState(topicListState),
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )

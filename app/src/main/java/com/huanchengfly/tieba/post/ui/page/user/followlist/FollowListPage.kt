@@ -62,6 +62,12 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.foundation.layout.PaddingValues
@@ -156,6 +162,13 @@ fun FollowListPage(
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
+    // Phase 119: the list state is hoisted so the collapsing
+    // bar can follow it; the filter header's measured height
+    // becomes the bar's extra chrome band.
+    val followListState = rememberLazyListState()
+    var followHeaderHeightPx by remember { mutableFloatStateOf(0f) }
+    val followHeaderHeight = with(LocalDensity.current) { followHeaderHeightPx.toDp() }
+    val collapseState = rememberCollapseScrollState(followListState)
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
@@ -165,8 +178,9 @@ fun FollowListPage(
                 .fillMaxSize()
                 .padding(contentPaddings)
                 .glassRecord(dualBackdrops)
-                .padding(top = topClearance)
+                .padding(top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + followHeaderHeight)
         ) {
+          Box(modifier = Modifier.onSizeChanged { followHeaderHeightPx = it.height.toFloat() }) {
             FollowListHeader(
                 filter = filter,
                 onFilterChange = { filter = it },
@@ -174,6 +188,7 @@ fun FollowListPage(
                 tipsText = tipsText,
                 showFilter = showActions,
             )
+          }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -187,7 +202,6 @@ fun FollowListPage(
                     onReload = ::refresh,
                     errorScreen = { ErrorScreen(error = error.getOrNull()) },
                 ) {
-                    val lazyListState = rememberLazyListState()
                     HyperPullRefreshBox(
                         isRefreshing = isRefreshing,
                         onRefresh = ::refresh,
@@ -206,7 +220,7 @@ fun FollowListPage(
                                 }
                             },
                             loadEnd = !hasMore,
-                            lazyListState = lazyListState
+                            lazyListState = followListState
                         ) {
                             FollowList(
                                 data = displayUsers,
@@ -241,7 +255,7 @@ fun FollowListPage(
                                 onClick = { item ->
                                     navigator.navigate(UserProfilePageDestination(item.id))
                                 },
-                                lazyListState = lazyListState
+                                lazyListState = followListState
                             )
                         }
 
@@ -250,15 +264,11 @@ fun FollowListPage(
             }
         }
     }
-        ProgressiveBlurEdge(
-            backdrop = dualBackdrops.miuix,
-            isTop = true,
-            height = topClearance,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-        HyperGlassTitleBar(
+        CollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_follow_list),
+            scrollState = collapseState,
+            extraChromeHeight = followHeaderHeight,
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )

@@ -108,6 +108,10 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaSeed
 import com.huanchengfly.tieba.post.ui.common.theme.compose.themePaletteStyle
 import com.huanchengfly.tieba.post.ui.common.theme.compose.themeSeedColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
@@ -338,13 +342,15 @@ fun AppThemePage(
         drawContent()
     }
     val themeTopClearance = glassTopClearance()
+    val themeListState = rememberLazyListState()
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
+            state = themeListState,
             modifier = Modifier
                 .fillMaxSize()
                 .miuixLayerBackdrop(themeMiuixBackdrop),
             contentPadding = PaddingValues(
-                top = themeTopClearance,
+                top = themeTopClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
                 bottom = 24.dp
             )
         ) {
@@ -551,15 +557,10 @@ fun AppThemePage(
         }
         // Phase 79: progressive blur edge under the glass
         // top row.
-        ProgressiveBlurEdge(
-            backdrop = themeMiuixBackdrop,
-            isTop = true,
-            height = themeTopClearance,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-        HyperGlassTitleBar(
+        CollapsingTopBar(
             backdrop = themeMiuixBackdrop,
             title = stringResource(id = R.string.title_theme),
+            scrollState = rememberCollapseScrollState(themeListState),
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )
