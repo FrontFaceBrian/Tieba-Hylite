@@ -30,6 +30,7 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.ScrollState
@@ -58,7 +59,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.IntOffset
+import kotlin.math.ln
 import kotlin.math.min
+import kotlin.math.tanh
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -290,6 +293,33 @@ private class ElasticJobRef {
     var job: Job? = null
 }
 
+/** Phase 124: smoothed displayed-stretch velocity (px/s)
+ *  per edge, so the spring-back can start with the fling's
+ *  own momentum. Goes stale (reads 0) 120ms after the last
+ *  sample, e.g. when the user was just holding still. */
+private class ElasticVelocityTracker {
+    private var lastTimeMs = 0L
+    private var lastValue = 0f
+    private var velocity = 0f
+
+    fun onValue(value: Float) {
+        val now = System.nanoTime() / 1_000_000L
+        val dt = now - lastTimeMs
+        if (lastTimeMs != 0L && dt in 1..200) {
+            val instant = (value - lastValue) * 1000f / dt.toFloat()
+            velocity = velocity * 0.6f + instant * 0.4f
+        }
+        lastTimeMs = now
+        lastValue = value
+    }
+
+    fun currentVelocity(): Float {
+        val now = System.nanoTime() / 1_000_000L
+        if (now - lastTimeMs > 120L) return 0f
+        return velocity.coerceIn(-4000f, 4000f)
+    }
+}
+
 /** The connection + the content translation, for a scroll container. */
 fun Modifier.elasticCollapse(state: ElasticCollapseState): Modifier =
     this
@@ -323,52 +353,89 @@ fun rememberElasticCollapseState(
     // pull-down while already at the very top stretches the
     // content down by this amount and springs back.
     val topElasticState = remember { mutableFloatStateOf(0f) }
-    val springAnim = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val jobRef = remember { ElasticJobRef() }
-    fun setElastic(target: Float) {
-        jobRef.job?.cancel()
-        jobRef.job = null
-        elasticState.floatValue = target.coerceIn(0f, rangePx)
+    // Phase 124 (feel): the states hold the DISPLAYED
+    // stretch. Finger travel maps through a tanh rubber
+    // curve -- 1:1 right at the edge, progressively more
+    // resistant, asymptote 1.15x the range so a long pull
+    // can still reach full collapse -- instead of 121's
+    // linear run into a hard clamp; and the spring-back
+    // starts from the stretch's own tracked velocity
+    // instead of from a dead stop, so a fling into the
+    // edge is absorbed and rebounds instead of slamming.
+    val bottomVelocity = remember { ElasticVelocityTracker() }
+    val topVelocity = remember { ElasticVelocityTracker() }
+    fun rubber(raw: Float): Float {
+        val a = rangePx * 1.15f
+        return a * tanh(raw / a)
     }
-    fun setTopElastic(target: Float) {
+    fun rawOf(displayed: Float): Float {
+        val a = rangePx * 1.15f
+        val x = (displayed / a).coerceIn(-0.999f, 0.999f)
+        return a * 0.5f * ln((1f + x) / (1f - x))
+    }
+    // amount > 0 pushes further into the edge, < 0
+    // releases; returns the consumed amount (a release is
+    // limited by the travel actually banked).
+    fun pushBottom(amount: Float): Float {
         jobRef.job?.cancel()
         jobRef.job = null
-        topElasticState.floatValue = target.coerceIn(0f, rangePx)
+        val raw = rawOf(elasticState.floatValue)
+        val consumed = if (amount >= 0f) amount else -min(raw, -amount)
+        val displayed = rubber((raw + consumed).coerceAtLeast(0f))
+        elasticState.floatValue = displayed
+        bottomVelocity.onValue(displayed)
+        return consumed
+    }
+    fun pushTop(amount: Float): Float {
+        jobRef.job?.cancel()
+        jobRef.job = null
+        val raw = rawOf(topElasticState.floatValue)
+        val consumed = if (amount >= 0f) amount else -min(raw, -amount)
+        val displayed = rubber((raw + consumed).coerceAtLeast(0f))
+        topElasticState.floatValue = displayed
+        topVelocity.onValue(displayed)
+        return consumed
     }
     fun springBack() {
         val startBottom = elasticState.floatValue
         val startTop = topElasticState.floatValue
         if (startBottom <= 0f && startTop <= 0f) return
         jobRef.job?.cancel()
+        val spec = spring<Float>(dampingRatio = 0.70f, stiffness = 210f)
+        val velBottom = bottomVelocity.currentVelocity()
+        val velTop = topVelocity.currentVelocity()
         jobRef.job = scope.launch {
-            springAnim.snapTo(0f)
-            springAnim.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 300f)) {
-                val remaining = (1f - value).coerceAtLeast(0f)
-                elasticState.floatValue = startBottom * remaining
-                topElasticState.floatValue = startTop * remaining
+            if (startBottom > 0f) {
+                launch {
+                    animate(startBottom, 0f, velBottom, spec) { v, _ ->
+                        elasticState.floatValue = v
+                    }
+                }
+            }
+            if (startTop > 0f) {
+                launch {
+                    animate(startTop, 0f, velTop, spec) { v, _ ->
+                        topElasticState.floatValue = v
+                    }
+                }
             }
         }
     }
     val connection = remember(rangePx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y > 0f) {
-                    val current = elasticState.floatValue
-                    if (current > 0f) {
-                        val consumed = min(current, available.y)
-                        setElastic(current - consumed)
-                        return Offset(0f, consumed)
-                    }
-                } else if (available.y < 0f) {
-                    // An up-drag first unwinds a top
+                if (available.y > 0f && elasticState.floatValue > 0f) {
+                    // A down-drag first releases the bottom
+                    // stretch before the child scrolls.
+                    val consumed = -pushBottom(-available.y)
+                    if (consumed > 0f) return Offset(0f, consumed)
+                } else if (available.y < 0f && topElasticState.floatValue > 0f) {
+                    // An up-drag first releases the top
                     // pull-down before the child scrolls.
-                    val top = topElasticState.floatValue
-                    if (top > 0f) {
-                        val consumed = min(top, -available.y)
-                        setTopElastic(top - consumed)
-                        return Offset(0f, -consumed)
-                    }
+                    val consumed = pushTop(available.y)
+                    if (consumed < 0f) return Offset(0f, consumed)
                 }
                 return Offset.Zero
             }
@@ -379,22 +446,16 @@ fun rememberElasticCollapseState(
                 source: NestedScrollSource,
             ): Offset {
                 if (available.y < 0f) {
-                    val current = elasticState.floatValue
-                    if (current < rangePx) {
-                        val added = min(rangePx - current, -available.y)
-                        setElastic(current + added)
-                        return Offset(0f, -added)
-                    }
+                    // Upward leftovers: the child is pinned
+                    // at its end -- bank them as stretch.
+                    pushBottom(-available.y)
+                    return Offset(0f, available.y)
                 }
                 if (available.y > 0f) {
-                    // Downward leftovers mean the child is
-                    // pinned at its very top: stretch.
-                    val top = topElasticState.floatValue
-                    if (top < rangePx) {
-                        val added = min(rangePx - top, available.y)
-                        setTopElastic(top + added)
-                        return Offset(0f, added)
-                    }
+                    // Downward leftovers: the child is
+                    // pinned at its very top -- stretch.
+                    pushTop(available.y)
+                    return Offset(0f, available.y)
                 }
                 return Offset.Zero
             }
