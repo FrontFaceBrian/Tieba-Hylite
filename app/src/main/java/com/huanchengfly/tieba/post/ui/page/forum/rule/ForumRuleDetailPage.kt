@@ -127,8 +127,9 @@ fun ForumRuleDetailPage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .heightIn(min = ruleViewportH + 96.dp)
-                        .verticalScroll(ruleScrollState),
+                        .verticalScroll(ruleScrollState)
+                        // Phase 126: inside the scrollable, see SettingsPage.
+                        .heightIn(min = ruleViewportH + 96.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     // Phase 122: full-height viewport -- the bar-zone

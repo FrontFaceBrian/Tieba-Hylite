@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -299,9 +301,17 @@ fun UserPage(
                 ,
             topPadding = topClearance
         ) {
+            // Phase 126: the "Me" tab joins the bottom-blank
+            // scheme -- content at least viewport + 96dp
+            // tall (heightIn inside the scrollable), blank
+            // at the bottom, so the page always scrolls a
+            // little like every other page.
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val userViewportH = maxHeight
             Column(
                 modifier = Modifier
                     .verticalScroll(state = rememberScrollState())
+                    .heightIn(min = userViewportH + 96.dp)
                     .fillMaxSize()
                     .padding(top = topClearance, bottom = FloatingBarClearance)
             ) {
@@ -430,6 +440,7 @@ fun UserPage(
                     onClick = { navigator.navigate(AboutPageDestination) },
                 )
                 }
+            }
             }
 
         }

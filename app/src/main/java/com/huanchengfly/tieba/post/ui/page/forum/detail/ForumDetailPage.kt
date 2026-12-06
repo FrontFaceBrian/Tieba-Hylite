@@ -169,9 +169,10 @@ private fun ForumDetailContent(
         val detailViewportH = maxHeight
     Column(
         modifier = modifier
-            .heightIn(min = detailViewportH + 96.dp)
             .padding(horizontal = 12.dp, vertical = 12.dp)
-            .verticalScroll(scrollState),
+            .verticalScroll(scrollState)
+            // Phase 126: inside the scrollable, see SettingsPage.
+            .heightIn(min = detailViewportH + 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Phase 122: full-height viewport -- the bar-zone

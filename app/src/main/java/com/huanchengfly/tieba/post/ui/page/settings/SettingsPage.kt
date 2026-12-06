@@ -162,8 +162,12 @@ fun SettingsPage(
                 modifier = Modifier
                     .padding(it)
                     .fillMaxSize()
-                    .heightIn(min = settingsViewportH + 96.dp)
                     .verticalScroll(settingsScrollState)
+                    // Phase 126: heightIn must sit INSIDE the
+                    // scrollable (125 had it outside, where the
+                    // parent's finite max height clamped it
+                    // back to the viewport -- no travel).
+                    .heightIn(min = settingsViewportH + 96.dp)
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
