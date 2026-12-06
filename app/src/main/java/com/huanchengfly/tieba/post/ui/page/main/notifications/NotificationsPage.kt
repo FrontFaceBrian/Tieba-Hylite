@@ -89,6 +89,7 @@ import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
+import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 
 @OptIn(ExperimentalFoundationApi::class)
 @Destination(
@@ -184,14 +185,15 @@ fun NotificationsPage(
     // Phase 19: no top bar, no search button — the tabs float as a
     // glass pill over the pager, same as explore.
     val notificationsBackground = MiuixTheme.colorScheme.background
+    val wallpaperSource = rememberWallpaperBackdropSource()
     val notificationsBackdrop = rememberLayerBackdrop {
-        drawBackdropBase(notificationsBackground)
+        drawBackdropBase(notificationsBackground, wallpaperSource)
         drawContent()
     }
     // Phase 80: Miuix twin recording for the migrated
     // progressive blur edge.
     val notificationsMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawBackdropBase(notificationsBackground)
+        drawBackdropBase(notificationsBackground, wallpaperSource)
         drawContent()
     }
     Box(modifier = Modifier.fillMaxSize()) {

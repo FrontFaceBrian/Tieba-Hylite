@@ -77,6 +77,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -101,6 +102,7 @@ import com.huanchengfly.tieba.post.rememberPreferenceAsState
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.dynamicTonalPalette
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
+import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
@@ -150,7 +152,6 @@ fun AppThemePage(
         ),
         defaultValue = false
     )
-
 
     Dialog(
         dialogState = customPrimaryColorDialogState,
@@ -327,14 +328,15 @@ fun AppThemePage(
     // Phase 78: HyperOS pass -- floating glass top row over
     // the theme list; entries become Miuix cards / G2 shapes.
     val pageBackground = ExtendedTheme.colors.background
+    val wallpaperSource = rememberWallpaperBackdropSource()
     val themeBackdrop = rememberLayerBackdrop {
-        drawBackdropBase(pageBackground)
+        drawBackdropBase(pageBackground, wallpaperSource)
         drawContent()
     }
     // Phase 80: Miuix twin recording for the migrated
     // progressive blur edge.
     val themeMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawBackdropBase(pageBackground)
+        drawBackdropBase(pageBackground, wallpaperSource)
         drawContent()
     }
     val themeTopClearance = WindowInsets.statusBars
@@ -445,6 +447,8 @@ fun AppThemePage(
                                     )
                                 }
                             }
+                            // Phase 88: the translucent theme entry is gone --
+                            // the translucent themes are deleted.
                         }
                     }
                 }

@@ -87,6 +87,7 @@ import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.threadBottomBar
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
+import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.CopyTextDialogPageDestination
@@ -321,12 +322,13 @@ internal fun SubPostsContent(
     // sub-posts ride the same real Miuix cards as the thread
     // floors, and pull-to-refresh is the shared Miuix box.
     val pageBackground = ExtendedTheme.colors.background
+    val wallpaperSource = rememberWallpaperBackdropSource()
     val pageBackdrop = rememberLayerBackdrop {
-        drawBackdropBase(pageBackground)
+        drawBackdropBase(pageBackground, wallpaperSource)
         drawContent()
     }
     val pageMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawBackdropBase(pageBackground)
+        drawBackdropBase(pageBackground, wallpaperSource)
         drawContent()
     }
     ProvideTeakMorphBackdrop(pageMiuixBackdrop)

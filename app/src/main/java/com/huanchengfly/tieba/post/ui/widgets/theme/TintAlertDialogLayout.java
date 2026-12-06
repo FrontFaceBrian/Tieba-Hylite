@@ -48,5 +48,6 @@ public class TintAlertDialogLayout extends AlertDialogLayout implements Tintable
         } else {
             setBackground(ThemeUtils.tintDrawable(getBackground(), ThemeUtils.getColorById(getContext(), mBackgroundTintResId)));
         }
+        ThemeUtil.setTranslucentDialogBackground(this);
     }
 }

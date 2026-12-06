@@ -128,6 +128,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
+import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
 import com.huanchengfly.tieba.post.ui.page.user.edit.EditProfileActivity
@@ -619,14 +620,15 @@ private fun UserProfileContentNormal(
     // Phase 49: no scaffold top bar — the content runs full-bleed under
     // a floating glass top row, and the profile header is a card.
     val profileBackground = ExtendedTheme.colors.background
+    val wallpaperSource = rememberWallpaperBackdropSource()
     val profileBackdrop = rememberLayerBackdrop {
-        drawBackdropBase(profileBackground)
+        drawBackdropBase(profileBackground, wallpaperSource)
         drawContent()
     }
     // Phase 61: Miuix-pipeline twin recording for the morph menu,
     // published to the activity-root overlay.
     val profileMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawBackdropBase(profileBackground)
+        drawBackdropBase(profileBackground, wallpaperSource)
         drawContent()
     }
     ProvideTeakMorphBackdrop(profileMiuixBackdrop)

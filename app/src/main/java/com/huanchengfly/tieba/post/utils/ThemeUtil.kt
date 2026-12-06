@@ -29,6 +29,7 @@ import com.github.panpf.sketch.resize.Scale
 import com.google.android.material.appbar.AppBarLayout
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.App.Companion.INSTANCE
+import com.huanchengfly.tieba.post.App.Companion.translucentBackground
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.activities.BaseActivity
 import com.huanchengfly.tieba.post.dataStore
@@ -89,7 +90,7 @@ object ThemeUtil {
 
     private fun sanitizeLightTheme(name: String?): String? {
         val n = name?.lowercase(Locale.getDefault()) ?: return null
-        if (isNightMode(n)) return null
+        if (isTranslucentTheme(n) || isNightMode(n)) return null
         return when (n) {
             THEME_DEFAULT, THEME_BLUE, THEME_BLACK, THEME_PINK,
             THEME_RED, THEME_PURPLE, THEME_CUSTOM -> n
@@ -119,9 +120,9 @@ object ThemeUtil {
                 return ThemeSelection(appearance, light, dark)
             }
         }
-        // First run of the engine: migrate the legacy keys;
-        // unknown names sanitize to null and fall back to the
-        // defaults.
+        // First run of the engine: migrate the legacy keys. The
+        // translucent names sanitize to null and fall back to the
+        // defaults, which also covers the phase 88 migration.
         val legacy = dataStore.getString(KEY_THEME, THEME_DEFAULT)
         val light = sanitizeLightTheme(dataStore.getString(KEY_OLD_THEME, THEME_DEFAULT))
             ?: sanitizeLightTheme(legacy)
@@ -198,10 +199,15 @@ object ThemeUtil {
     const val KEY_OLD_THEME = "old_theme"
     const val KEY_USE_DYNAMIC_THEME = "useDynamicColorTheme"
     const val KEY_SWITCH_REASON = "switch_reason"
+    const val KEY_TRANSLUCENT_PRIMARY_COLOR = "translucent_primary_color"
     const val KEY_CUSTOM_STATUS_BAR_FONT_DARK = "custom_status_bar_font_dark"
     const val KEY_CUSTOM_TOOLBAR_PRIMARY_COLOR = "custom_toolbar_primary_color"
+    const val KEY_TRANSLUCENT_THEME_BACKGROUND_PATH = "translucent_theme_background_path"
     const val KEY_USE_DYNAMIC_COLOR_THEME = "useDynamicColorTheme"
 
+    const val THEME_TRANSLUCENT = "translucent"
+    const val THEME_TRANSLUCENT_LIGHT = "translucent_light"
+    const val THEME_TRANSLUCENT_DARK = "translucent_dark"
     const val THEME_CUSTOM = "custom"
     const val THEME_DEFAULT = "tieba"
     const val THEME_BLACK = "black"
@@ -213,6 +219,8 @@ object ThemeUtil {
     const val THEME_GREY_DARK = "grey_dark"
     const val THEME_AMOLED_DARK = "amoled_dark"
 
+    const val TRANSLUCENT_THEME_LIGHT = 0
+    const val TRANSLUCENT_THEME_DARK = 1
 
     private val context: Context
         get() = INSTANCE
@@ -246,9 +254,10 @@ object ThemeUtil {
         // compatibility -- the KEY_OLD_THEME restore slot is
         // retired. The picked theme becomes the light or dark
         // selection of the engine; a fixed appearance flips to
-        // match, APPEARANCE_SYSTEM is left alone.
+        // match, APPEARANCE_SYSTEM is left alone. A translucent
+        // target still degrades to the default theme (phase 88).
+        val target = if (isTranslucentTheme(newTheme)) THEME_DEFAULT else newTheme
         val selection = themeSelectionState.value
-        val target = newTheme
         val next = if (isNightMode(target)) {
             selection.copy(
                 darkTheme = sanitizeDarkTheme(target) ?: selection.darkTheme,
@@ -388,10 +397,26 @@ object ThemeUtil {
 
     @JvmStatic
     fun isNightMode(theme: String): Boolean {
-        return theme.lowercase(Locale.getDefault()).contains("dark")
+        return theme.lowercase(Locale.getDefault()).contains("dark") && !theme.contains(
+            THEME_TRANSLUCENT,
+            ignoreCase = true
+        )
     }
 
+    fun isTranslucentTheme(): Boolean {
+        return isTranslucentTheme(getRawTheme())
+    }
 
+    @JvmStatic
+    fun isTranslucentTheme(theme: String): Boolean {
+        return theme.equals(
+            THEME_TRANSLUCENT,
+            ignoreCase = true
+        ) || theme.contains(
+            THEME_TRANSLUCENT,
+            ignoreCase = true
+        )
+    }
 
     fun isDynamicTheme(theme: String): Boolean {
         return theme.endsWith("_dynamic")
@@ -402,6 +427,8 @@ object ThemeUtil {
         val isToolbarPrimaryColor: Boolean = INSTANCE.appPreferences.toolbarPrimaryColor
         return if (theme == THEME_CUSTOM) {
             INSTANCE.appPreferences.customStatusBarFontDark
+        } else if (isTranslucentTheme(theme)) {
+            theme.contains("dark", ignoreCase = true)
         } else if (!isToolbarPrimaryColor) {
             !isNightMode(theme)
         } else {
@@ -424,17 +451,136 @@ object ThemeUtil {
         checkDynamic: Boolean = false,
     ): String {
         var nowTheme = theme
-        if (checkDynamic && isUsingDynamicTheme() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (isTranslucentTheme(nowTheme)) {
+            val colorTheme =
+                dataStore.getInt("translucent_background_theme", TRANSLUCENT_THEME_LIGHT)
+            nowTheme = if (colorTheme == TRANSLUCENT_THEME_DARK) {
+                THEME_TRANSLUCENT_DARK
+            } else {
+                THEME_TRANSLUCENT_LIGHT
+            }
+        } else if (checkDynamic && isUsingDynamicTheme() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             nowTheme = "${nowTheme}_dynamic"
         }
         return nowTheme
     }
 
     @JvmStatic
+    fun setTranslucentThemeWebViewBackground(webView: WebView?) {
+        if (webView == null) {
+            return
+        }
+        if (!isTranslucentTheme()) {
+            return
+        }
+        webView.setBackgroundColor(Color.WHITE)
+    }
+
+    private fun setAppBarFitsSystemWindow(view: View?, appBarFitsSystemWindow: Boolean) {
+        if (view == null) return
+        if (view is AppBarLayout) {
+            view.setFitsSystemWindows(appBarFitsSystemWindow)
+            view.clipToPadding = !appBarFitsSystemWindow
+            return
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                setAppBarFitsSystemWindow(view.getChildAt(i), appBarFitsSystemWindow)
+            }
+        }
+    }
+
+    fun setTranslucentBackground(view: View?) {
+        if (view == null) {
+            return
+        }
+        if (!isTranslucentTheme()) {
+            return
+        }
+        view.backgroundTintList = null
+        view.setBackgroundColor(Color.TRANSPARENT)
+    }
+
+    @JvmStatic
+    fun setTranslucentDialogBackground(view: View?) {
+        if (view == null) {
+            return
+        }
+        if (!isTranslucentTheme()) {
+            return
+        }
+        view.backgroundTintList = null
+        view.setBackgroundColor(
+            ThemeUtils.getColorById(
+                view.context,
+                R.color.theme_color_card_grey_dark
+            )
+        )
+    }
+
+    fun setTranslucentThemeBackground(
+        activity: BaseActivity<*>,
+        view: View?,
+        setFitsSystemWindow: Boolean = true,
+        useCache: Boolean = false,
+    ) {
+        if (view == null) {
+            return
+        }
+        if (!isTranslucentTheme()) {
+            if (setFitsSystemWindow) {
+                setAppBarFitsSystemWindow(view, false)
+                view.fitsSystemWindows = false
+                (view as ViewGroup).clipToPadding = true
+            }
+            return
+        }
+        if (setFitsSystemWindow) {
+            if (view is CoordinatorLayout) {
+                setAppBarFitsSystemWindow(view, true)
+                view.setFitsSystemWindows(false)
+                (view as ViewGroup).clipToPadding = true
+            } else {
+                setAppBarFitsSystemWindow(view, false)
+                view.fitsSystemWindows = true
+                (view as ViewGroup).clipToPadding = false
+            }
+        }
+        view.backgroundTintList = null
+        if (view is BackgroundTintable) {
+            (view as BackgroundTintable).setBackgroundTintResId(0)
+        }
+        val backgroundFilePath = dataStore.getString(KEY_TRANSLUCENT_THEME_BACKGROUND_PATH)
+        if (backgroundFilePath == null) {
+            view.setBackgroundColor(Color.BLACK)
+            return
+        }
+        if (useCache && translucentBackground != null &&
+            (translucentBackground !is BitmapDrawable || !(translucentBackground as BitmapDrawable).bitmap.isRecycled)
+        ) {
+            view.background = translucentBackground
+            return
+        }
+        activity.launch {
+            val result = DisplayRequest(activity, newFileUri(backgroundFilePath)) {
+                resizeScale(Scale.CENTER_CROP)
+            }.execute()
+            if (result is DisplayResult.Success) {
+                if (useCache) {
+                    translucentBackground = result.drawable
+                }
+                view.background = result.drawable
+            } else {
+                view.setBackgroundColor(Color.BLACK)
+            }
+        }
+    }
 
     @StyleRes
     private fun getThemeByName(themeName: String): Int {
         return when (themeName.lowercase(Locale.getDefault())) {
+            THEME_TRANSLUCENT, THEME_TRANSLUCENT_LIGHT -> R.style.TiebaLite_Translucent_Light
+            THEME_TRANSLUCENT_DARK -> R.style.TiebaLite_Translucent_Dark
             THEME_DEFAULT -> R.style.TiebaLite_Tieba
             THEME_BLACK -> R.style.TiebaLite_Black
             THEME_PURPLE -> R.style.TiebaLite_Purple
@@ -452,6 +598,9 @@ object ThemeUtil {
     fun getRawTheme(): String {
         val theme = themeState.value
         return when (theme.lowercase(Locale.getDefault())) {
+            THEME_TRANSLUCENT,
+            THEME_TRANSLUCENT_LIGHT,
+            THEME_TRANSLUCENT_DARK,
             THEME_CUSTOM,
             THEME_DEFAULT,
             THEME_BLACK,

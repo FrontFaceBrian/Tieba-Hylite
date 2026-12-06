@@ -237,7 +237,9 @@ import androidx.compose.ui.draw.shadow
 import com.huanchengfly.tieba.post.api.models.protos.updateAgreeStatus
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
+import com.huanchengfly.tieba.post.ui.common.isTranslucentTheme
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
+import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 
 private fun getDescText(
     time: Long?,
@@ -1495,14 +1497,15 @@ fun ThreadPage(
             // Backdrop). Seeded with the theme background so unpainted
             // regions never sample transparent pixels.
             val threadBackground = ExtendedTheme.colors.background
+            val wallpaperSource = rememberWallpaperBackdropSource()
             val threadBackdrop = rememberLayerBackdrop {
-                drawBackdropBase(threadBackground)
+                drawBackdropBase(threadBackground, wallpaperSource)
                 drawContent()
             }
             // Phase 61: Miuix-pipeline twin recording for the morph
             // menu, published to the activity-root overlay.
             val threadMiuixBackdrop = rememberMiuixLayerBackdrop {
-                drawBackdropBase(threadBackground)
+                drawBackdropBase(threadBackground, wallpaperSource)
                 drawContent()
             }
             ProvideTeakMorphBackdrop(threadMiuixBackdrop)
@@ -2253,7 +2256,7 @@ private fun BottomBar(
     // lens/refraction); the tint keeps it readable and, where the
     // effects no-op (Android < 12), keeps it from going fully clear.
     val capsuleColor = ExtendedTheme.colors.threadBottomBar
-    val capsuleTint = capsuleColor.copy(alpha = 0.7f)
+    val capsuleTint = if (isTranslucentTheme()) glassTintColor(0.7f) else capsuleColor.copy(alpha = 0.7f)
     val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
     val lensHeightPx = with(LocalDensity.current) { 20.dp.toPx() }
     val lensAmountPx = with(LocalDensity.current) { 32.dp.toPx() }
@@ -2279,7 +2282,7 @@ private fun BottomBar(
                             onDrawSurface = { drawRect(capsuleTint) },
                         )
                     } else {
-                        Modifier.background(capsuleColor.copy(alpha = 0.96f))
+                        Modifier.background(if (isTranslucentTheme()) glassTintColor(0.92f) else capsuleColor.copy(alpha = 0.96f))
                     }
                 )
                 .height(IntrinsicSize.Min)

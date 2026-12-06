@@ -41,12 +41,14 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -60,6 +62,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.plusAssign
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
+import com.github.panpf.sketch.compose.AsyncImage
+import com.github.panpf.sketch.fetch.newFileUri
 import androidx.compose.material.navigation.BottomSheetNavigator
 import androidx.compose.material.navigation.ModalBottomSheetLayout
 import androidx.compose.material.navigation.bottomSheet
@@ -499,6 +503,7 @@ class MainActivityV2 : BaseComposeActivity() {
         // routed subtree, as before.
         MiuixTheme(colors = MiuixTheme.colorScheme) {
         TiebaLiteLocalProvider {
+            TranslucentThemeBackground {
                 val navController = rememberNavController()
                 val engine = TiebaNavHostDefaults.rememberNavHostEngine()
                 val navigator = TiebaNavHostDefaults.rememberBottomSheetNavigator()
@@ -527,10 +532,36 @@ class MainActivityV2 : BaseComposeActivity() {
                 SideEffect {
                     myNavController = navController
                 }
+            }
         }
         }
     }
 
+    @Composable
+    private fun TranslucentThemeBackground(
+        modifier: Modifier = Modifier,
+        content: @Composable () -> Unit,
+    ) {
+        Surface(
+            color = ExtendedTheme.colors.background,
+            modifier = modifier
+        ) {
+            if (ThemeUtil.isTranslucentTheme(ExtendedTheme.colors.theme)) {
+                val backgroundPath by rememberPreferenceAsMutableState(
+                    key = stringPreferencesKey("translucent_theme_background_path"),
+                    defaultValue = ""
+                )
+                val backgroundUri by remember { derivedStateOf { newFileUri(backgroundPath) } }
+                AsyncImage(
+                    imageUri = backgroundUri,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            }
+            content()
+        }
+    }
 
     @Composable
     fun TiebaLiteLocalProvider(content: @Composable () -> Unit) {

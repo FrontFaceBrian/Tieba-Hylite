@@ -4,16 +4,32 @@ import androidx.compose.ui.graphics.Color
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 
 val ExtendedColors.pullRefreshIndicator: Color
-    get() = indicator
+    get() = if (ThemeUtil.isTranslucentTheme(theme)) {
+        windowBackground
+    } else {
+        indicator
+    }
 
 val ExtendedColors.loadMoreIndicator: Color
-    get() = indicator
+    get() = if (ThemeUtil.isTranslucentTheme(theme)) {
+        windowBackground
+    } else {
+        indicator
+    }
 
 val ExtendedColors.threadBottomBar: Color
-    get() = bottomBar
+    get() = if (ThemeUtil.isTranslucentTheme(theme)) {
+        windowBackground
+    } else {
+        bottomBar
+    }
 
 val ExtendedColors.menuBackground: Color
-    get() = card
+    get() = if (ThemeUtil.isTranslucentTheme(theme)) {
+        windowBackground
+    } else {
+        card
+    }
 
 val ExtendedColors.invertChipBackground: Color
     get() = if (ThemeUtil.isNightMode(theme)) primary.copy(alpha = 0.3f) else primary

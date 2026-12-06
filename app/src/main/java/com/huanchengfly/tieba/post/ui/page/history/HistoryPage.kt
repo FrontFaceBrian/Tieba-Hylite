@@ -60,6 +60,7 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
+import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.history.list.HistoryListPage
 import com.huanchengfly.tieba.post.ui.page.history.list.HistoryListUiEvent
@@ -100,12 +101,13 @@ fun HistoryPage(
     // glass segmented capsule for the two tabs; the pager
     // records the backdrops they sample.
     val pageBackground = ExtendedTheme.colors.background
+    val wallpaperSource = rememberWallpaperBackdropSource()
     val historyBackdrop = rememberLayerBackdrop {
-        drawBackdropBase(pageBackground)
+        drawBackdropBase(pageBackground, wallpaperSource)
         drawContent()
     }
     val historyMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawBackdropBase(pageBackground)
+        drawBackdropBase(pageBackground, wallpaperSource)
         drawContent()
     }
     ProvideTeakMorphBackdrop(historyMiuixBackdrop)

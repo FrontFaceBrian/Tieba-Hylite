@@ -284,7 +284,13 @@
         <item name="android:popupBackground">@drawable/bg_popup_amoled_dark</item>
     </style>
 
+    <style name="LightTranslucentPopupMenu" parent="Widget.AppCompat.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_popup</item>
+    </style>
 
+    <style name="DarkTranslucentPopupMenu" parent="Widget.AppCompat.Light.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_popup_dark</item>
+    </style>
 
     <style name="TiebaLite.Custom" parent="TiebaLite.White">
         <item name="colorPrimary">@color/theme_color_toolbar_grey_dark</item>
@@ -302,7 +308,52 @@
         <item name="colorToolbarItemSecondary">@color/color_text_secondary</item>
     </style>
 
+    <style name="TiebaLite.Translucent.Light" parent="AppTheme">
+        <item name="popupMenuStyle">@style/LightTranslucentPopupMenu</item>
+        <item name="android:popupMenuStyle">@style/LightTranslucentPopupMenu</item>
+        <item name="colorPrimary">@color/theme_color_primary_tieba</item>
+        <item name="colorAccent">@color/theme_color_primary_tieba</item>
+        <item name="colorOnAccent">@color/theme_color_on_accent_translucent_light</item>
+        <item name="colorToolbar">@color/transparent</item>
+        <item name="colorBackground">@color/transparent</item>
+        <item name="colorChip">@color/transparent</item>
+        <item name="colorNavBar">@color/transparent</item>
+        <item name="colorToolbarItem">@color/theme_color_toolbar_item_translucent_light</item>
+        <item name="colorToolbarItemActive">
+            @color/theme_color_toolbar_item_active_translucent_light
+        </item>
+        <item name="colorToolbarItemSecondary">
+            @color/theme_color_toolbar_item_secondary_translucent_light
+        </item>
+        <item name="colorText">@color/color_text_translucent_light</item>
+        <item name="colorTextSecondary">@color/color_text_secondary_translucent_light</item>
+        <item name="colorUnselected">@color/theme_color_unselected_translucent_light</item>
+        <item name="colorFloorCard">@color/theme_color_floor_card_translucent_light</item>
+        <item name="colorCard">@color/theme_color_card_translucent_light</item>
+    </style>
 
+    <style name="TiebaLite.Translucent.Dark" parent="AppTheme.Dark">
+        <item name="popupMenuStyle">@style/DarkTranslucentPopupMenu</item>
+        <item name="android:popupMenuStyle">@style/DarkTranslucentPopupMenu</item>
+        <item name="colorPrimary">@color/theme_color_primary_tieba</item>
+        <item name="colorAccent">@color/theme_color_primary_tieba</item>
+        <item name="colorOnAccent">@color/theme_color_on_accent_translucent_dark</item>
+        <item name="colorToolbar">@color/transparent</item>
+        <item name="colorBackground">@color/transparent</item>
+        <item name="colorNavBar">@color/transparent</item>
+        <item name="colorToolbarItem">@color/theme_color_toolbar_item_translucent_dark</item>
+        <item name="colorToolbarItemActive">
+            @color/theme_color_toolbar_item_active_translucent_dark
+        </item>
+        <item name="colorToolbarItemSecondary">
+            @color/theme_color_toolbar_item_secondary_translucent_dark
+        </item>
+        <item name="colorText">@color/color_text_translucent_dark</item>
+        <item name="colorTextSecondary">@color/color_text_secondary_translucent_dark</item>
+        <item name="colorUnselected">@color/theme_color_unselected_translucent_dark</item>
+        <item name="colorFloorCard">@color/theme_color_floor_card_translucent_dark</item>
+        <item name="colorCard">@color/theme_color_card_translucent_dark</item>
+    </style>
 
     <style name="TiebaLite.Tieba" parent="AppTheme">
         <item name="colorPrimary">@color/tieba</item>

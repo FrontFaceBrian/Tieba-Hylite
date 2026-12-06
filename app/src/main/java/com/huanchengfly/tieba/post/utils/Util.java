@@ -47,8 +47,13 @@ public class Util {
         Button mButton = mView.findViewById(R.id.snackbar_action);
         TextView mTextView = mView.findViewById(R.id.snackbar_text);
         mButton.setTextAppearance(view.getContext(), R.style.TextAppearance_Bold);
-        mView.setBackgroundTintList(ColorStateList.valueOf(ThemeUtils.getColorByAttr(view.getContext(), R.attr.colorCard)));
-        mTextView.setTextColor(ThemeUtils.getColorByAttr(view.getContext(), R.attr.colorText));
+        if (ThemeUtil.THEME_TRANSLUCENT.equals(ThemeUtil.getRawTheme())) {
+            mView.setBackgroundTintList(ColorStateList.valueOf(view.getResources().getColor(R.color.white)));
+            mTextView.setTextColor(view.getResources().getColor(R.color.color_text));
+        } else {
+            mView.setBackgroundTintList(ColorStateList.valueOf(ThemeUtils.getColorByAttr(view.getContext(), R.attr.colorCard)));
+            mTextView.setTextColor(ThemeUtils.getColorByAttr(view.getContext(), R.attr.colorText));
+        }
         mTextView.setTextAppearance(view.getContext(), R.style.TextAppearance_Bold);
         return snackbar;
     }

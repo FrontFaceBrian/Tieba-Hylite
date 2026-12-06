@@ -113,6 +113,7 @@ import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.advancedGlassTint
 import com.huanchengfly.tieba.post.ui.common.liquidLens
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
+import com.huanchengfly.tieba.post.ui.common.isTranslucentTheme
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 
@@ -458,7 +459,7 @@ fun BottomNavigation(
     val isDark = themeColors.text.luminance() > 0.5f
     val glassTint = advancedGlassTint(0.4f)
     val selectedColor = MiuixTheme.colorScheme.primary
-    val unselectedColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val unselectedColor = if (isTranslucentTheme()) glassContentColor().copy(alpha = 0.78f) else MiuixTheme.colorScheme.onSurfaceVariantSummary
     val density = LocalDensity.current
     val blurRadiusPx = with(density) { 20.dp.toPx() }
     val lensHeightPx = with(density) { 16.dp.toPx() }

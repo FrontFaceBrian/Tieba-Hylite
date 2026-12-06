@@ -157,6 +157,7 @@ import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
+import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import androidx.compose.material.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 
@@ -551,11 +552,12 @@ fun HomePage(
     // Phase 14: backdrop recorded from the page content, sampled by the
     // round glass top-bar buttons (same glass recipe as the bottom bar).
     val homeBackground = MiuixTheme.colorScheme.background
-    // Phase 106: only the Miuix recording remains -- the
-    // top buttons and the top blur band both sample it now
-    // (the settings-page scheme).
+    val wallpaperSource = rememberWallpaperBackdropSource()
+    // Phase 107 (103 base + the home top change): the
+    // Kyant recording went with the old Kyant top buttons;
+    // the Miuix recording below is the only top sampler.
     val homeMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawBackdropBase(homeBackground)
+        drawBackdropBase(homeBackground, wallpaperSource)
         drawContent()
     }
 
@@ -570,7 +572,7 @@ fun HomePage(
         // bar inset plus the floating controls row (~64dp) and a gap.
         val topClearance = WindowInsets.statusBars.asPaddingValues()
             .calculateTopPadding() + 70.dp
-        // Phase 106: the settings-page top scheme -- the grid
+        // Phase 107: the settings-page top scheme -- the grid
         // drives a CollapseScrollState; the top blur band fades
         // in past the small-title threshold and the buttons'
         // glass material reveals with the first scroll, both
@@ -815,7 +817,7 @@ fun HomePage(
             }
 
 
-            // Phase 106: settings-style top blur band --
+            // Phase 107: settings-style top blur band --
             // progressiveTextureBlur over the bar zone, alpha
             // timed with the scroll (same recipe as
             // CollapsingTopBar's bar layer).
@@ -841,43 +843,43 @@ fun HomePage(
             CompositionLocalProvider(
                 LocalTopOverlayRevealed provides homeRevealedState.value
             ) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.statusBars)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                accountNavIconIfCompact()?.invoke()
+                Spacer(modifier = Modifier.weight(1f))
+                TopGlassButton(
+                    backdrop = homeMiuixBackdrop,
+                    onClick = { TiebaUtil.startSign(context) }
                 ) {
-                    accountNavIconIfCompact()?.invoke()
-                    Spacer(modifier = Modifier.weight(1f))
-                    TopGlassButton(
-                        backdrop = homeMiuixBackdrop,
-                        onClick = { TiebaUtil.startSign(context) }
-                    ) {
-                        Icon(
-                            imageVector = ImageVector.vectorResource(id = R.drawable.ic_oksign),
-                            contentDescription = stringResource(id = R.string.title_oksign),
-                            modifier = Modifier.size(20.dp),
-                            tint = glassContentColor()
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(CollapseChromeDefaults.ButtonSpacing))
-                    TopGlassButton(
-                        backdrop = homeMiuixBackdrop,
-                        onClick = {
-                            context.appPreferences.listSingle = !listSingle
-                            listSingle = !listSingle
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ViewAgenda,
-                            contentDescription = stringResource(id = R.string.title_switch_list_single),
-                            modifier = Modifier.size(20.dp),
-                            tint = glassContentColor()
-                        )
-                    }
+                    Icon(
+                        imageVector = ImageVector.vectorResource(id = R.drawable.ic_oksign),
+                        contentDescription = stringResource(id = R.string.title_oksign),
+                        modifier = Modifier.size(20.dp),
+                        tint = glassContentColor()
+                    )
                 }
+                Spacer(modifier = Modifier.width(CollapseChromeDefaults.ButtonSpacing))
+                TopGlassButton(
+                    backdrop = homeMiuixBackdrop,
+                    onClick = {
+                        context.appPreferences.listSingle = !listSingle
+                        listSingle = !listSingle
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ViewAgenda,
+                        contentDescription = stringResource(id = R.string.title_switch_list_single),
+                        modifier = Modifier.size(20.dp),
+                        tint = glassContentColor()
+                    )
+                }
+            }
             }
         }
     }
