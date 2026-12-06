@@ -124,12 +124,14 @@ fun ForumRuleDetailPage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .padding(top = topClearance)
                         .elasticCollapse(elastic)
                         .verticalScroll(ruleScrollState),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Spacer(modifier = Modifier.height(CollapseChromeDefaults.LargeTitleBlockHeight))
+                    // Phase 122: full-height viewport -- the bar-zone
+                    // inset is in-flow, so text slides under the
+                    // progressive blur instead of hard-clipping.
+                    Spacer(modifier = Modifier.height(topClearance + CollapseChromeDefaults.LargeTitleBlockHeight))
                     Text(text = title, style = MaterialTheme.typography.h5)
                     author?.let {
                         UserHeader(

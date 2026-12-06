@@ -28,6 +28,7 @@ package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -68,6 +69,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -276,9 +279,9 @@ fun rememberCollapseScrollState(
 class ElasticCollapseState internal constructor(
     val connection: NestedScrollConnection,
     val collapseState: CollapseScrollState,
-    internal val elasticAnim: Animatable<Float, AnimationVector1D>,
+    internal val elasticState: MutableFloatState,
 ) {
-    val elasticPx: Float get() = elasticAnim.value
+    val elasticPx: Float get() = elasticState.floatValue
 }
 
 private class ElasticJobRef {
@@ -289,7 +292,7 @@ private class ElasticJobRef {
 fun Modifier.elasticCollapse(state: ElasticCollapseState): Modifier =
     this
         .nestedScroll(state.connection)
-        .offset { IntOffset(0, -state.elasticAnim.value.roundToInt()) }
+        .offset { IntOffset(0, -state.elasticState.floatValue.roundToInt()) }
 
 @Composable
 fun rememberElasticCollapseState(
@@ -299,17 +302,27 @@ fun rememberElasticCollapseState(
     collapseRange: Dp = CollapseChromeDefaults.LargeTitleBlockHeight,
 ): ElasticCollapseState {
     val rangePx = with(LocalDensity.current) { collapseRange.toPx() }
-    val anim = remember { Animatable(0f) }
+    // Phase 122: the value lives in a plain snapshot state
+    // written SYNCHRONOUSLY from the connection callbacks.
+    // The 121 version funnelled every delta through
+    // Animatable.snapTo in launched coroutines: each new
+    // delta cancelled the previous job before it ran, so the
+    // value went stale mid-drag -- unwinding ate downward
+    // drags forever (the page "could not scroll down") and
+    // the offset lagged. Only the spring-back animates, via
+    // an AnimationState writing the same state per frame.
+    val elasticState = remember { mutableFloatStateOf(0f) }
     val scope = rememberCoroutineScope()
     val jobRef = remember { ElasticJobRef() }
     fun setElastic(target: Float) {
         jobRef.job?.cancel()
-        jobRef.job = scope.launch { anim.snapTo(target.coerceIn(0f, rangePx)) }
+        jobRef.job = null
+        elasticState.floatValue = target.coerceIn(0f, rangePx)
     }
     val connection = remember(rangePx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val current = anim.value
+                val current = elasticState.floatValue
                 if (available.y > 0f && current > 0f) {
                     val consumed = min(current, available.y)
                     setElastic(current - consumed)
@@ -323,7 +336,7 @@ fun rememberElasticCollapseState(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
-                val current = anim.value
+                val current = elasticState.floatValue
                 if (available.y < 0f && current < rangePx) {
                     val added = min(rangePx - current, -available.y)
                     setElastic(current + added)
@@ -335,23 +348,28 @@ fun rememberElasticCollapseState(
     }
     LaunchedEffect(Unit) {
         snapshotFlow { scrollingProvider() }.collect { scrolling ->
-            if (!scrolling && anim.value > 0f) {
+            if (!scrolling && elasticState.floatValue > 0f) {
                 jobRef.job?.cancel()
                 jobRef.job = scope.launch {
-                    anim.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 300f))
+                    AnimationState(elasticState.floatValue).animateTo(
+                        0f,
+                        spring(dampingRatio = 0.7f, stiffness = 300f),
+                    ) {
+                        elasticState.floatValue = value
+                    }
                 }
             }
         }
     }
     val collapseState = remember(rangePx) {
         CollapseScrollState(
-            offsetPxProvider = { offsetPxProvider() + anim.value },
-            pastFirstItemProvider = { pastFirstItemProvider() || anim.value >= rangePx },
+            offsetPxProvider = { offsetPxProvider() + elasticState.floatValue },
+            pastFirstItemProvider = { pastFirstItemProvider() || elasticState.floatValue >= rangePx },
             collapseRangePx = rangePx,
         )
     }
     return remember(connection, collapseState) {
-        ElasticCollapseState(connection, collapseState, anim)
+        ElasticCollapseState(connection, collapseState, elasticState)
     }
 }
 

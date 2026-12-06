@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
@@ -127,12 +128,13 @@ fun ForumDetailPage(
             backgroundColor = Color.Transparent,
             modifier = Modifier.glassRecord(dualBackdrops),
         ) { paddingValues ->
-            Container(modifier = Modifier.padding(paddingValues).padding(top = topClearance)) {
+            Container(modifier = Modifier.padding(paddingValues)) {
                 forumInfo?.let {
                     ForumDetailContent(
                         forumInfo = it,
                         scrollState = detailScrollState,
                         elastic = elastic,
+                        topInset = topClearance,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -155,6 +157,7 @@ private fun ForumDetailContent(
     scrollState: ScrollState,
     modifier: Modifier = Modifier,
     elastic: ElasticCollapseState? = null,
+    topInset: Dp = 0.dp,
 ) {
     val intro = remember(forumInfo) {
         forumInfo.get { content.plainText }
@@ -169,7 +172,9 @@ private fun ForumDetailContent(
             .verticalScroll(scrollState),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Spacer(modifier = Modifier.height(CollapseChromeDefaults.LargeTitleBlockHeight))
+        // Phase 122: full-height viewport -- the bar-zone
+        // inset is in-flow (see the rules page).
+        Spacer(modifier = Modifier.height(topInset + CollapseChromeDefaults.LargeTitleBlockHeight))
         Card(pressFeedbackType = PressFeedbackType.Tilt) {
             Column(
                 modifier = Modifier.padding(16.dp),

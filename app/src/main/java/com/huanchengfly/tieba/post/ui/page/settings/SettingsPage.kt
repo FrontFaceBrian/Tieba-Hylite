@@ -156,7 +156,6 @@ fun SettingsPage(
             Column(
                 modifier = Modifier
                     .padding(it)
-                    .padding(top = topClearance)
                     .fillMaxSize()
                     .elasticCollapse(elastic)
                     .verticalScroll(settingsScrollState)
@@ -166,6 +165,12 @@ fun SettingsPage(
                 // Phase 100: the large title's reserved
                 // block; the title itself is foreground
                 // chrome in CollapsingTopBar below.
+                // Phase 122: full-height scroll viewport --
+                // the bar-zone inset lives INSIDE the scroll
+                // content, so cards slide under the bar's
+                // progressive blur instead of hard-clipping
+                // at a viewport edge below it.
+                Spacer(modifier = Modifier.height(topClearance))
                 LargeTitleSpacer()
                 Card(pressFeedbackType = PressFeedbackType.Tilt) {
                     NowAccountItem(account = LocalAccount.current)
