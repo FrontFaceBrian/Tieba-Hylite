@@ -839,7 +839,7 @@ private fun UserProfileContentNormal(
         // Phase 83: Kyant variant -- the Miuix pipeline
         // rendered this edge as a solid strip here.
         ProgressiveBlurEdgeKyant(
-            backdrop = profileMiuixBackdrop,
+            backdrop = profileBackdrop,
             isTop = true,
             height = profileTopClearance,
             modifier = Modifier.align(Alignment.TopCenter),
