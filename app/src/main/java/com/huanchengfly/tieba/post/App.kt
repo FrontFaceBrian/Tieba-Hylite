@@ -202,8 +202,6 @@ class App : Application(), SketchFactory {
     companion object {
         const val TAG = "App"
 
-        @JvmStatic
-
         private val packageName: String
             get() = INSTANCE.packageName
 
