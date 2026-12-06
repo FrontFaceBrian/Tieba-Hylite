@@ -280,8 +280,10 @@ class ElasticCollapseState internal constructor(
     val connection: NestedScrollConnection,
     val collapseState: CollapseScrollState,
     internal val elasticState: MutableFloatState,
+    internal val topElasticState: MutableFloatState,
 ) {
     val elasticPx: Float get() = elasticState.floatValue
+    val topElasticPx: Float get() = topElasticState.floatValue
 }
 
 private class ElasticJobRef {
@@ -292,7 +294,12 @@ private class ElasticJobRef {
 fun Modifier.elasticCollapse(state: ElasticCollapseState): Modifier =
     this
         .nestedScroll(state.connection)
-        .offset { IntOffset(0, -state.elasticState.floatValue.roundToInt()) }
+        .offset {
+            IntOffset(
+                0,
+                (state.topElasticState.floatValue - state.elasticState.floatValue).roundToInt(),
+            )
+        }
 
 @Composable
 fun rememberElasticCollapseState(
@@ -312,6 +319,10 @@ fun rememberElasticCollapseState(
     // the offset lagged. Only the spring-back animates, via
     // an AnimationState writing the same state per frame.
     val elasticState = remember { mutableFloatStateOf(0f) }
+    // Phase 123: the mirror image at the top edge -- a
+    // pull-down while already at the very top stretches the
+    // content down by this amount and springs back.
+    val topElasticState = remember { mutableFloatStateOf(0f) }
     val springAnim = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val jobRef = remember { ElasticJobRef() }
@@ -320,14 +331,44 @@ fun rememberElasticCollapseState(
         jobRef.job = null
         elasticState.floatValue = target.coerceIn(0f, rangePx)
     }
+    fun setTopElastic(target: Float) {
+        jobRef.job?.cancel()
+        jobRef.job = null
+        topElasticState.floatValue = target.coerceIn(0f, rangePx)
+    }
+    fun springBack() {
+        val startBottom = elasticState.floatValue
+        val startTop = topElasticState.floatValue
+        if (startBottom <= 0f && startTop <= 0f) return
+        jobRef.job?.cancel()
+        jobRef.job = scope.launch {
+            springAnim.snapTo(0f)
+            springAnim.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 300f)) {
+                val remaining = (1f - value).coerceAtLeast(0f)
+                elasticState.floatValue = startBottom * remaining
+                topElasticState.floatValue = startTop * remaining
+            }
+        }
+    }
     val connection = remember(rangePx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val current = elasticState.floatValue
-                if (available.y > 0f && current > 0f) {
-                    val consumed = min(current, available.y)
-                    setElastic(current - consumed)
-                    return Offset(0f, consumed)
+                if (available.y > 0f) {
+                    val current = elasticState.floatValue
+                    if (current > 0f) {
+                        val consumed = min(current, available.y)
+                        setElastic(current - consumed)
+                        return Offset(0f, consumed)
+                    }
+                } else if (available.y < 0f) {
+                    // An up-drag first unwinds a top
+                    // pull-down before the child scrolls.
+                    val top = topElasticState.floatValue
+                    if (top > 0f) {
+                        val consumed = min(top, -available.y)
+                        setTopElastic(top - consumed)
+                        return Offset(0f, -consumed)
+                    }
                 }
                 return Offset.Zero
             }
@@ -337,11 +378,23 @@ fun rememberElasticCollapseState(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
-                val current = elasticState.floatValue
-                if (available.y < 0f && current < rangePx) {
-                    val added = min(rangePx - current, -available.y)
-                    setElastic(current + added)
-                    return Offset(0f, -added)
+                if (available.y < 0f) {
+                    val current = elasticState.floatValue
+                    if (current < rangePx) {
+                        val added = min(rangePx - current, -available.y)
+                        setElastic(current + added)
+                        return Offset(0f, -added)
+                    }
+                }
+                if (available.y > 0f) {
+                    // Downward leftovers mean the child is
+                    // pinned at its very top: stretch.
+                    val top = topElasticState.floatValue
+                    if (top < rangePx) {
+                        val added = min(rangePx - top, available.y)
+                        setTopElastic(top + added)
+                        return Offset(0f, added)
+                    }
                 }
                 return Offset.Zero
             }
@@ -349,18 +402,7 @@ fun rememberElasticCollapseState(
     }
     LaunchedEffect(Unit) {
         snapshotFlow { scrollingProvider() }.collect { scrolling ->
-            if (!scrolling && elasticState.floatValue > 0f) {
-                jobRef.job?.cancel()
-                jobRef.job = scope.launch {
-                    springAnim.snapTo(elasticState.floatValue)
-                    springAnim.animateTo(
-                        0f,
-                        spring(dampingRatio = 0.7f, stiffness = 300f),
-                    ) {
-                        elasticState.floatValue = value
-                    }
-                }
-            }
+            if (!scrolling) springBack()
         }
     }
     val collapseState = remember(rangePx) {
@@ -371,7 +413,7 @@ fun rememberElasticCollapseState(
         )
     }
     return remember(connection, collapseState) {
-        ElasticCollapseState(connection, collapseState, elasticState)
+        ElasticCollapseState(connection, collapseState, elasticState, topElasticState)
     }
 }
 
