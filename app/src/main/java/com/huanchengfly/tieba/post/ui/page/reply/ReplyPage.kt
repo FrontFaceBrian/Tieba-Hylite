@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imeAnimationTarget
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeightIn
@@ -60,7 +59,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -140,7 +138,6 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -224,12 +221,13 @@ internal fun ReplyPageContent(
     replyUserPortrait: String? = null,
     tbs: String? = null,
     isDialog: Boolean = false,
-    // Phase 142: sheet mode -- the ReplyEditorSheet shell
-    // owns the surface, the IME motion and the bottom
-    // inset; the content drops its own sheet surface /
-    // IME padding and reports a draft flush hook.
+    // Phase 142/143: composer mode -- the ReplyComposerHost
+    // owns the surface, the motion and the bottom inset;
+    // the content drops its own sheet surface / IME
+    // padding and talks to the host through
+    // [composerState] (focus-driven editing, hooks).
     isSheet: Boolean = false,
-    draftFlushRef: MutableState<(() -> Unit)?>? = null,
+    composerState: ReplyComposerState? = null,
 ) {
     val hash = remember(forumId, threadId, postId, subPostId) {
         "${threadId}_${postId}_${subPostId}".toMD5()
@@ -400,14 +398,28 @@ internal fun ReplyPageContent(
             }
             viewModel.send(ReplyUiIntent.SwitchPanel(NONE))
         } else {
-            hideKeyboard()
+            if (isSheet) {
+                // Phase 143: hide only the IME, keep the
+                // field's focus -- losing focus here would
+                // drop `editing` and collapse the composer
+                // while its auxiliary panel is opening
+                // (bdFun keeps focus for the same reason).
+                editTextView?.let { hideKeyboard(context, it) }
+                keyboardController?.hide()
+            } else {
+                hideKeyboard()
+            }
             viewModel.send(ReplyUiIntent.SwitchPanel(type))
         }
     }
 
 
     MyBackHandler(
-        enabled = curKeyboardType != NONE,
+        // Phase 143: in composer mode the host's back
+        // handler owns back presses (one unified exit);
+        // the destination / dialog hosts keep the
+        // panel-first behaviour.
+        enabled = curKeyboardType != NONE && !isSheet,
         currentScreen = if (isSheet || isDialog) null else ReplyPageDestination
     ) {
         switchToPanel(NONE)
@@ -481,7 +493,7 @@ internal fun ReplyPageContent(
     // 28dp top corners), painted by the content itself so
     // the dialog host and the bottom-sheet destination
     // look the same. Phase 142: in sheet mode the
-    // ReplyEditorSheet shell paints the glass surface
+    // ReplyComposerHost shell paints the glass surface
     // and owns the IME motion + bottom inset, so the
     // content keeps only its column.
     val parentModifier = if (isSheet) {
@@ -594,6 +606,13 @@ internal fun ReplyPageContent(
                                 else -> ctx.getString(R.string.tip_reply)
                             }
                             setOnFocusChangeListener { _, hasFocus ->
+                                // Phase 143: in composer mode
+                                // this callback is the ONE
+                                // source of `editing` -- the
+                                // host never sets it directly.
+                                if (isSheet) {
+                                    composerState?.editing = hasFocus
+                                }
                                 if (hasFocus) {
                                     switchToPanel(NONE)
                                 }
@@ -859,73 +878,69 @@ internal fun ReplyPageContent(
     }
 
     LaunchedEffect(Unit) {
-        if (context.appPreferences.postOrReplyWarning) {
+        // Phase 143: in composer mode the warning follows
+        // `editing` instead (see below); the destination
+        // and dialog hosts keep the on-entry behaviour.
+        if (!isSheet && context.appPreferences.postOrReplyWarning) {
             warningDialogState.show()
         }
     }
 
-    // Phase 142 (sheet mode): the shell owns the open /
-    // close choreography, so the content only has to
-    // raise the keyboard once the field exists, hide it
-    // when the session is torn down (page switch), and
-    // let the shell flush the draft before unmounting.
-    //
-    // Phase 142.3: the keyboard waits until the
-    // post/reply warning dialog has been seen and
-    // dismissed. Raising it first let the dialog window
-    // steal focus, the keyboard dropped, and the shell's
-    // IME-dismiss closed the whole sheet a frame after
-    // it opened (the user's flicker report). The pending
-    // flag reads the preference directly so the gate is
-    // up from the first composition, before the dialog's
-    // own show() lands.
+    // Phase 143 (composer mode): the content owns the
+    // field, so it registers the host's hooks (focus the
+    // field, clear its focus, flush the draft), reports
+    // focus changes as the one source of `editing`, and
+    // keeps the warning dialog from fighting the
+    // keyboard: the dialog follows editing, the host
+    // treats it as an auxiliary surface (an IME drop
+    // while it is up must not close the composer), and
+    // the keyboard is re-raised when it closes.
     val replySuccessState = rememberUpdatedState(replySuccess)
-    if (isSheet) {
-        val warningEnabled = remember {
-            context.appPreferences.postOrReplyWarning
-        }
-        var warningSeen by remember { mutableStateOf(false) }
-        LaunchedEffect(warningDialogState.show) {
-            if (warningDialogState.show) {
-                warningSeen = true
+    if (isSheet && composerState != null) {
+        fun flushDraftNow() {
+            if (!replySuccessState.value) {
+                val text = getText()
+                coroutineScope.launch {
+                    DatabaseUtil.saveDraft(hash, text)
+                }
             }
         }
-        val warningPending = warningEnabled && !warningSeen
-        val navBarInset = WindowInsets.navigationBars
-        LaunchedEffect(editTextView, warningDialogState.show, warningPending) {
-            if (editTextView != null && !warningDialogState.show &&
-                !warningPending
+        LaunchedEffect(composerState.editing) {
+            if (composerState.editing &&
+                context.appPreferences.postOrReplyWarning
             ) {
-                // Phase 142.5: a single showSoftInput right
-                // at view creation often loses the race
-                // (the view is not attached / the window is
-                // not focused yet while the sheet springs
-                // in) and the keyboard silently never
-                // appears -- the user had to tap the field
-                // to raise it. Retry until the IME is
-                // really docked above the navigation bar.
-                repeat(8) {
-                    showKeyboard()
-                    delay(120)
-                    if (imeInset.getBottom(density) >
-                        navBarInset.getBottom(density)
-                    ) {
-                        return@LaunchedEffect
-                    }
-                }
+                warningDialogState.show()
+            }
+        }
+        LaunchedEffect(warningDialogState.show) {
+            composerState.blockingDialog = warningDialogState.show
+            if (!warningDialogState.show && composerState.editing) {
+                showKeyboard()
             }
         }
         DisposableEffect(Unit) {
-            onDispose { hideKeyboard() }
-        }
-        LaunchedEffect(Unit) {
-            draftFlushRef?.value = {
-                if (!replySuccessState.value) {
-                    val text = getText()
-                    coroutineScope.launch {
-                        DatabaseUtil.saveDraft(hash, text)
+            composerState.focusFieldHook = {
+                editTextView?.let { view ->
+                    view.post {
+                        view.requestFocus()
+                        showKeyboard(context, view)
+                        keyboardController?.show()
                     }
                 }
+            }
+            composerState.clearFocusHook = {
+                editTextView?.clearFocus()
+            }
+            composerState.flushDraftHook = { flushDraftNow() }
+            onDispose {
+                // Target switch or page switch: the
+                // half-written draft for THIS target goes
+                // back to the store before the field dies.
+                flushDraftNow()
+                hideKeyboard()
+                composerState.focusFieldHook = null
+                composerState.clearFocusHook = null
+                composerState.flushDraftHook = null
             }
         }
     }

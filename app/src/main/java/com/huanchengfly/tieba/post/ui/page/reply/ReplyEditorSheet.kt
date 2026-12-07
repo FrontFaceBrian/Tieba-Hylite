@@ -1,36 +1,64 @@
 /*
- * Phase 142: the comment editor as a HyperOS-style
- * pull-down-to-dismiss glass bottom sheet.
+ * Phase 143: the comment editor redone as a persistent,
+ * focus-driven glass composer at the bottom of the
+ * thread page (the 142 modal-sheet session model is
+ * retired). Structure follows the user's spec, modelled
+ * on QxTeak/bdFun's composer (GPL-3.0; this project is
+ * GPL-3.0 too):
  *
- * The shell mirrors the sub-posts sheet (Miuix's
- * GlassBottomSheet, phases 75+): glass panel, 45x4dp
- * grabber with press feedback, drag-follow with a
- * synced dim, fling-off at velocity > 800dp/s or
- * offset > 150dp, and onDismissFinished only after the
- * close animation so the host unmounts a fully-gone
- * sheet.
+ *  - Collapsed, the composer is invisible: the page's
+ *    own glass reply capsule (46dp) is the trigger.
+ *    Tapping it -- or any reply button -- only sets the
+ *    reply target and bumps a focus signal. Nothing
+ *    flips an "editing" flag directly.
+ *  - The host consumes the signal idempotently
+ *    (consumed-tick dedupe), waits 60 ms (so a closing
+ *    popup cannot steal the focus back), then asks the
+ *    field to take focus and raise the keyboard.
+ *    `editing` becomes true only from the field's own
+ *    focus callback -- if the keyboard never comes up,
+ *    the panel never hangs in the air.
+ *  - The panel rides the keyboard: keyboardHeight is
+ *    remembered from the IME animation target (only
+ *    when target > nav + 40dp), progress is
+ *    (ime - nav) / (keyboardHeight - nav) clamped to
+ *    0..1, and the whole panel shifts with
+ *    translationY = editorHeight * (1 - progress).
+ *    editorHeight is measured live with onSizeChanged
+ *    (field + toolbar + status + auxiliary panel); no
+ *    fixed screen ratios anywhere. With an auxiliary
+ *    panel open, progress is pinned to 1 and the bottom
+ *    inset drops to the navigation bar.
+ *  - The grabber (45x4dp, press alpha 0.2 -> 0.35,
+ *    scaleY 1.15, width 45 -> 55dp) drags the panel with
+ *    the Miuix damping rules; release past velocity
+ *    800dp/s or offset 150dp flings it off, otherwise it
+ *    springs back. Drag-dismiss is gated by
+ *    allowDismiss = !docked && panel != EMOJI, with
+ *    docked re-checked from the real IME bottom --
+ *    while the keyboard is truly up, the grabber is
+ *    visual feedback only.
+ *  - Every close path (drag fling, blank tap, back key,
+ *    IME dismissed, close button, send success) only
+ *    bumps the dismiss signal; one consumer runs exit():
+ *    spring out with folmeSpring(0.9, 0.38), then flush
+ *    the draft, clear the field focus, hide the
+ *    keyboard and reset the target -- one cleanup
+ *    sequence, no timing forks, no keyboard popping
+ *    back after the panel is gone.
+ *  - Drafts stay keyed by the reply target
+ *    (thread : post : sub-post, the existing draft
+ *    store): switching targets flushes the old draft on
+ *    dispose and loads the new one, so coming back to a
+ *    target restores its half-written text.
  *
- * Phase 142.4 (user direction): the enter/exit motion
- * is the sub-posts sheet's own -- a folmeSpring
- * (damping = 0.9, response = 0.38) slide driven purely
- * by show/hide, with the panel's bottom inset following
- * the IME (the imePadding equivalent), instead of the
- * earlier IME-progress-followed translation. Keyboard
- * dismissal still closes the sheet through
- * ComposerImeDismissEffect, drag-dismiss stays gated
- * by allowDismiss = !docked && panel != EMOJI (docked
- * re-checked from the real IME bottom), and every
- * close path funnels into one close(): exit animation,
- * then onDismissFinished, focus cleared and the draft
- * flushed -- so the keyboard never pops back after the
- * sheet is gone.
- *
- * The host must live OUTSIDE the page's backdrop
- * recording (same overlay layer as the sub-posts
- * sheet) so the panel's glass can sample the page.
+ * The host lives OUTSIDE the page's backdrop recording
+ * (same overlay layer as the sub-posts sheet) so the
+ * panel's glass can sample the page.
  */
 package com.huanchengfly.tieba.post.ui.page.reply
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -47,20 +75,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,225 +102,314 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyBackHandler
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassUserBlurMultiplier
 import com.huanchengfly.tieba.post.ui.widgets.compose.topGlassBackdrop
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.anim.folmeSpring
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+/**
+ * Shared state between the thread page (which owns the
+ * reply triggers), this host (which owns the motion and
+ * the close sequence) and the editor content (which
+ * owns the field). Signals are monotonic ticks consumed
+ * idempotently by the host, mirroring bdFun's
+ * requestReplyFocus / dismissReply page state.
+ */
+@Stable
+class ReplyComposerState {
+    /** Current reply target; null = the thread itself. */
+    var target by mutableStateOf<ReplyArgs?>(null)
+
+    /** True only while the field really holds focus. */
+    var editing by mutableStateOf(false)
+
+    /** Set by the content while its warning dialog is up. */
+    var blockingDialog by mutableStateOf(false)
+
+    var focusSignal by mutableIntStateOf(0)
+    var consumedFocus by mutableIntStateOf(0)
+    var dismissSignal by mutableIntStateOf(0)
+    var consumedDismiss by mutableIntStateOf(0)
+
+    // Hooks registered by the editor content (it owns
+    // the AndroidView field); null while it is not
+    // composed.
+    var focusFieldHook: (() -> Unit)? = null
+    var clearFocusHook: (() -> Unit)? = null
+    var flushDraftHook: (() -> Unit)? = null
+
+    fun requestReply(args: ReplyArgs) {
+        target = args
+        focusSignal++
+    }
+
+    fun requestDismiss() {
+        dismissSignal++
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ReplyEditorSheet(
-    target: ReplyArgs,
-    show: Boolean,
+fun ReplyComposerHost(
+    state: ReplyComposerState,
+    defaultTarget: ReplyArgs,
     backdrop: MiuixLayerBackdrop?,
-    onDismissFinished: () -> Unit,
 ) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    val viewModel = pageViewModel<ReplyViewModel>(
-        key = "reply-sheet-${target.threadId}-${target.postId}-${target.subPostId}"
-    )
-    val panelType by viewModel.uiState.collectPartialAsState(
-        prop1 = ReplyUiState::replyPanelType,
-        initial = ReplyPanelType.NONE
-    )
 
-    // Docked = the IME really occupies height above the
-    // navigation bar (never trust isImeVisible alone).
-    val navBottomPx = WindowInsets.navigationBars.getBottom(density)
-    val imeBottomPx = WindowInsets.ime.getBottom(density)
-    val docked = imeBottomPx > navBottomPx
+    val effectiveTarget = state.target ?: defaultTarget
+    val onBack = remember(state) { { state.requestDismiss() } }
 
-    val panelProgress = remember { Animatable(0f) }
-    val dragOffsetY = remember { Animatable(0f) }
-    var panelHeightPx by remember { mutableIntStateOf(0) }
-    var closing by remember { mutableStateOf(false) }
-    val currentOnDismissFinished by rememberUpdatedState(onDismissFinished)
-    val draftFlushRef = remember {
-        mutableStateOf<(() -> Unit)?>(null)
-    }
-
-    fun finish() {
-        draftFlushRef.value?.invoke()
-        focusManager.clearFocus()
-        keyboardController?.hide()
-        currentOnDismissFinished()
-    }
-
-    fun close() {
-        if (closing) return
-        closing = true
-        keyboardController?.hide()
-        scope.launch {
-            panelProgress.animateTo(
-                targetValue = 0f,
-                animationSpec = folmeSpring(damping = 0.9f, response = 0.38f)
-            )
-            finish()
+    // Focus signal consumer: dedupe, wait 60 ms so a
+    // closing popup cannot steal the focus back, then
+    // ask the field to focus. Editing flips only from
+    // the field's own focus callback.
+    LaunchedEffect(state.focusSignal) {
+        val tick = state.focusSignal
+        if (tick == 0 || tick == state.consumedFocus) {
+            return@LaunchedEffect
         }
+        state.consumedFocus = tick
+        delay(60)
+        state.focusFieldHook?.invoke()
     }
 
-    // Enter motion: the sub-posts sheet's spring slide.
-    LaunchedEffect(show) {
-        if (show) {
-            closing = false
-            panelProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = folmeSpring(damping = 0.9f, response = 0.38f)
-            )
-        }
+    BackHandler(enabled = state.editing) {
+        state.requestDismiss()
     }
 
-    ComposerImeDismissEffect(
-        editing = show && !closing,
-        auxiliary = panelType != ReplyPanelType.NONE,
-        dismiss = { close() }
-    )
-
-    MyBackHandler(
-        enabled = show && !closing &&
-            panelType == ReplyPanelType.NONE && !docked
-    ) { close() }
-
-    val allowDismiss = !docked && panelType != ReplyPanelType.EMOJI && !closing
-
-    // The dim layer may only eat touches while the sheet
-    // is actually up; a session stranded at progress 0
-    // must never freeze the page (phase 142.4).
-    var touchBlocking by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        snapshotFlow { panelProgress.value > 0.05f }
-            .distinctUntilChanged()
-            .collect { touchBlocking = it }
+    DisposableEffect(state) {
+        onDispose { state.editing = false }
     }
 
-    val dimColor = MiuixTheme.colorScheme.windowDimming
-    val panelShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    val isDark = ExtendedTheme.colors.text.luminance() > 0.5f
-    val userBlurMultiplier = rememberGlassUserBlurMultiplier()
-    val bottomInset = if (panelType != ReplyPanelType.NONE) {
-        with(density) { navBottomPx.toDp() }
-    } else {
-        with(density) { maxOf(imeBottomPx, navBottomPx).toDp() }
-    }
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        // Dim layer; its alpha follows the panel progress
-        // and the drag offset, like the Miuix sheet.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    val dragFactor = if (allowDismiss && panelHeightPx > 0) {
-                        1f - (dragOffsetY.value / panelHeightPx).coerceIn(0f, 1f)
-                    } else {
-                        1f
-                    }
-                    drawRect(
-                        dimColor.copy(
-                            alpha = dimColor.alpha * dragFactor * panelProgress.value
-                        )
-                    )
-                }
-                .then(
-                    if (touchBlocking) {
-                        Modifier.pointerInput(allowDismiss) {
-                            detectTapGestures {
-                                if (allowDismiss &&
-                                    panelProgress.value > 0.9f
-                                ) {
-                                    close()
-                                }
-                            }
-                        }
-                    } else {
-                        Modifier
-                    }
-                )
+    key(effectiveTarget) {
+        val viewModel = pageViewModel<ReplyViewModel>(
+            key = "reply-composer-${effectiveTarget.threadId}-" +
+                "${effectiveTarget.postId}-${effectiveTarget.subPostId}"
         )
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onSizeChanged { panelHeightPx = it.height }
-                    .graphicsLayer {
-                        translationY = panelHeightPx * (1f - panelProgress.value) +
-                            dragOffsetY.value
-                    }
-                    .clip(panelShape)
-                    .then(
-                        if (backdrop != null) {
-                            Modifier
-                                .topGlassBackdrop(
-                                    backdrop = backdrop,
-                                    isDark = isDark,
-                                    userBlurMultiplier = userBlurMultiplier,
-                                    shape = panelShape
+        val panelType by viewModel.uiState.collectPartialAsState(
+            prop1 = ReplyUiState::replyPanelType,
+            initial = ReplyPanelType.NONE
+        )
+
+        val navPx = WindowInsets.navigationBars.getBottom(density)
+        val imePx = WindowInsets.ime.getBottom(density)
+        val targetPx = WindowInsets.imeAnimationTarget.getBottom(density)
+        val docked = imePx > navPx
+
+        // Remember the keyboard height from the animation
+        // TARGET (stable), never from the instantaneous
+        // inset, and never while an auxiliary panel is
+        // open.
+        var keyboardHeightPx by remember { mutableIntStateOf(0) }
+        val fortyDpPx = with(density) { 40.dp.toPx() }
+        SideEffect {
+            if (panelType == ReplyPanelType.NONE &&
+                targetPx > navPx + fortyDpPx
+            ) {
+                keyboardHeightPx = targetPx
+            }
+        }
+        val imeProgress = if (keyboardHeightPx > navPx) {
+            ((imePx - navPx).toFloat() / (keyboardHeightPx - navPx))
+                .coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+
+        val exitProgress = remember { Animatable(1f) }
+        var exiting by remember { mutableStateOf(false) }
+        val progress = when {
+            exiting -> exitProgress.value
+            panelType != ReplyPanelType.NONE -> 1f
+            else -> imeProgress
+        }
+
+        fun exit() {
+            if (exiting) return
+            exiting = true
+            keyboardController?.hide()
+            scope.launch {
+                exitProgress.snapTo(progress)
+                exitProgress.animateTo(
+                    targetValue = 0f,
+                    animationSpec = folmeSpring(
+                        damping = 0.9f,
+                        response = 0.38f
+                    )
+                )
+                // One cleanup sequence for every close
+                // path: flush the draft, clear the field
+                // focus (editing falls with it), hide the
+                // keyboard, reset the target.
+                state.flushDraftHook?.invoke()
+                state.clearFocusHook?.invoke()
+                keyboardController?.hide()
+                state.editing = false
+                state.target = null
+                exiting = false
+            }
+        }
+
+        // Dismiss signal consumer: every close path lands
+        // here and nowhere else.
+        LaunchedEffect(state.dismissSignal) {
+            val tick = state.dismissSignal
+            if (tick == 0 || tick == state.consumedDismiss) {
+                return@LaunchedEffect
+            }
+            state.consumedDismiss = tick
+            exit()
+        }
+
+        ComposerImeDismissEffect(
+            editing = state.editing && !exiting,
+            auxiliary = panelType != ReplyPanelType.NONE ||
+                state.blockingDialog,
+            dismiss = { state.requestDismiss() }
+        )
+
+        val allowDismiss = !docked &&
+            panelType != ReplyPanelType.EMOJI && !exiting
+        var editorHeightPx by remember { mutableIntStateOf(0) }
+        val dragOffsetY = remember { Animatable(0f) }
+        val panelTouchActive = progress > 0.05f || state.editing
+
+        val dimColor = MiuixTheme.colorScheme.windowDimming
+        val panelShape = RoundedCornerShape(
+            topStart = 22.dp,
+            topEnd = 22.dp
+        )
+        val isDark = ExtendedTheme.colors.text.luminance() > 0.5f
+        val userBlurMultiplier = rememberGlassUserBlurMultiplier()
+        val bottomInset = if (panelType != ReplyPanelType.NONE) {
+            with(density) { navPx.toDp() }
+        } else {
+            with(density) { maxOf(imePx, navPx).toDp() }
+        }
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Scrim: visible and tappable only while
+            // editing; a blank tap is one of the unified
+            // close paths.
+            if (state.editing) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawBehind {
+                            val dragFactor =
+                                if (editorHeightPx > 0) {
+                                    1f - (dragOffsetY.value / editorHeightPx)
+                                        .coerceIn(0f, 1f)
+                                } else {
+                                    1f
+                                }
+                            drawRect(
+                                dimColor.copy(
+                                    alpha = dimColor.alpha * dragFactor *
+                                        progress
                                 )
-                                // Phase 142.3: the bare top-bar
-                                // glass read too transparent for
-                                // a big editor panel (user
-                                // report); a surface wash over
-                                // the blur keeps the glass feel
-                                // but restores readability.
-                                .background(
-                                    MiuixTheme.colorScheme.surfaceContainer
-                                        .copy(alpha = 0.6f)
-                                )
-                        } else {
-                            Modifier.background(
-                                MiuixTheme.colorScheme.surfaceContainer
                             )
                         }
-                    )
-                    .clickable(
-                        interactionSource = null,
-                        indication = null
-                    ) {}
-                    .padding(bottom = bottomInset)
+                        .pointerInput(Unit) {
+                            detectTapGestures {
+                                state.requestDismiss()
+                            }
+                        }
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
             ) {
-                ReplySheetGrabber(
-                    allowDismiss = allowDismiss,
-                    dragOffsetY = dragOffsetY,
-                    panelHeightPx = { panelHeightPx },
-                    onFlingDismiss = {
-                        // The drag itself was the exit
-                        // animation; finish through the
-                        // same close() as every other path.
-                        close()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            translationY =
+                                editorHeightPx * (1f - progress) +
+                                    dragOffsetY.value
+                        }
+                        .clip(panelShape)
+                        .then(
+                            if (backdrop != null) {
+                                Modifier
+                                    .topGlassBackdrop(
+                                        backdrop = backdrop,
+                                        isDark = isDark,
+                                        userBlurMultiplier = userBlurMultiplier,
+                                        shape = panelShape
+                                    )
+                                    // Phase 142.3: a surface
+                                    // wash over the blur keeps
+                                    // the glass readable.
+                                    .background(
+                                        MiuixTheme.colorScheme
+                                            .surfaceContainer
+                                            .copy(alpha = 0.6f)
+                                    )
+                            } else {
+                                Modifier.background(
+                                    MiuixTheme.colorScheme.surfaceContainer
+                                )
+                            }
+                        )
+                        .then(
+                            if (panelTouchActive) {
+                                Modifier.clickable(
+                                    interactionSource = null,
+                                    indication = null
+                                ) {}
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .padding(bottom = bottomInset)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onSizeChanged {
+                                editorHeightPx = it.height
+                            }
+                    ) {
+                        ReplyComposerGrabber(
+                            active = panelTouchActive,
+                            allowDismiss = allowDismiss,
+                            dragOffsetY = dragOffsetY,
+                            editorHeightPx = { editorHeightPx },
+                            onFlingDismiss = {
+                                state.requestDismiss()
+                            }
+                        )
+                        ReplyPageContent(
+                            viewModel = viewModel,
+                            onBack = onBack,
+                            forumId = effectiveTarget.forumId,
+                            forumName = effectiveTarget.forumName,
+                            threadId = effectiveTarget.threadId,
+                            postId = effectiveTarget.postId,
+                            subPostId = effectiveTarget.subPostId,
+                            replyUserId = effectiveTarget.replyUserId,
+                            replyUserName = effectiveTarget.replyUserName,
+                            replyUserPortrait = effectiveTarget.replyUserPortrait,
+                            tbs = effectiveTarget.tbs,
+                            isSheet = true,
+                            composerState = state
+                        )
                     }
-                )
-                ReplyPageContent(
-                    viewModel = viewModel,
-                    onBack = { close() },
-                    forumId = target.forumId,
-                    forumName = target.forumName,
-                    threadId = target.threadId,
-                    postId = target.postId,
-                    subPostId = target.subPostId,
-                    replyUserId = target.replyUserId,
-                    replyUserName = target.replyUserName,
-                    replyUserPortrait = target.replyUserPortrait,
-                    tbs = target.tbs,
-                    isSheet = true,
-                    draftFlushRef = draftFlushRef
-                )
+                }
             }
         }
     }
@@ -296,20 +417,22 @@ fun ReplyEditorSheet(
 
 /**
  * The 45x4dp grabber strip. Press feedback: alpha
- * 0.2 -> 0.35, scaleY 1.15, width 45 -> 55dp (the Miuix
- * sheet's numbers). Dragging follows the finger with
- * the Miuix damping rules (upward always damped; down-
- * ward damped while dismiss is not allowed, so a docked
- * keyboard turns the handle into pure visual feedback).
- * On release: velocity > 800dp/s or offset > 150dp
- * flings the panel off with inertia, otherwise it
+ * 0.2 -> 0.35, scaleY 1.15, width 45 -> 55dp. The
+ * draggable supplies the fling velocity (its internal
+ * velocity tracker); damping follows the Miuix sheet
+ * (upward always damped, downward damped while dismiss
+ * is not allowed, so a docked keyboard turns the
+ * handle into pure visual feedback). On release:
+ * velocity > 800dp/s or offset > 150dp flings the panel
+ * off through the unified dismiss signal, otherwise it
  * springs back.
  */
 @Composable
-private fun ReplySheetGrabber(
+private fun ReplyComposerGrabber(
+    active: Boolean,
     allowDismiss: Boolean,
     dragOffsetY: Animatable<Float, *>,
-    panelHeightPx: () -> Int,
+    editorHeightPx: () -> Int,
     onFlingDismiss: () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -343,10 +466,11 @@ private fun ReplySheetGrabber(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(24.dp)
+    var grabberModifier = Modifier
+        .fillMaxWidth()
+        .height(24.dp)
+    if (active) {
+        grabberModifier = grabberModifier
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
@@ -365,7 +489,8 @@ private fun ReplySheetGrabber(
                         next < 0f ->
                             (current + delta * 0.1f).coerceAtMost(0f)
                         !allowDismissState.value -> {
-                            val damped = if (delta > 0) delta * 0.1f else delta
+                            val damped =
+                                if (delta > 0) delta * 0.1f else delta
                             (current + damped).coerceAtLeast(0f)
                         }
                         else -> next
@@ -376,9 +501,11 @@ private fun ReplySheetGrabber(
                 onDragStopped = { velocity ->
                     pressUp()
                     scope.launch {
-                        val dismissThresholdPx = with(density) { 150.dp.toPx() }
-                        val velocityThresholdPx = with(density) { 800.dp.toPx() }
-                        val height = panelHeightPx().toFloat()
+                        val dismissThresholdPx =
+                            with(density) { 150.dp.toPx() }
+                        val velocityThresholdPx =
+                            with(density) { 800.dp.toPx() }
+                        val height = editorHeightPx().toFloat()
                         val shouldDismiss = allowDismissState.value && (
                             velocity > velocityThresholdPx ||
                                 (dragOffsetY.value > dismissThresholdPx &&
@@ -396,7 +523,9 @@ private fun ReplySheetGrabber(
                             onFlingDismiss()
                         } else {
                             val effectiveVelocity =
-                                if (!allowDismissState.value && velocity > 0) {
+                                if (!allowDismissState.value &&
+                                    velocity > 0
+                                ) {
                                     0f
                                 } else {
                                     velocity
@@ -412,7 +541,11 @@ private fun ReplySheetGrabber(
                         }
                     }
                 }
-            ),
+            )
+    }
+
+    Box(
+        modifier = grabberModifier,
         contentAlignment = Alignment.Center
     ) {
         Box(
