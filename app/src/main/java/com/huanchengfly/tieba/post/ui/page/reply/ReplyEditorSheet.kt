@@ -238,6 +238,7 @@ fun ReplyComposerHost(
         fun exit() {
             if (exiting) return
             exiting = true
+            val capturedTarget = effectiveTarget
             keyboardController?.hide()
             scope.launch {
                 exitProgress.snapTo(progress)
@@ -248,15 +249,41 @@ fun ReplyComposerHost(
                         response = 0.38f
                     )
                 )
-                // One cleanup sequence for every close
-                // path: flush the draft, clear the field
-                // focus (editing falls with it), hide the
-                // keyboard, reset the target.
-                state.flushDraftHook?.invoke()
-                state.clearFocusHook?.invoke()
-                keyboardController?.hide()
-                state.editing = false
-                state.target = null
+                // Phase 146: clean up only if this session
+                // is still the current one -- a stale exit
+                // (the user already reopened the editor
+                // for another target) must not clear the
+                // new session's focus or target.
+                val stillCurrent =
+                    (state.target ?: defaultTarget) == capturedTarget
+                if (stillCurrent) {
+                    // One cleanup sequence for every close
+                    // path: flush the draft, reset the
+                    // auxiliary panel, clear the field
+                    // focus (editing falls with it), hide
+                    // the keyboard, reset the target.
+                    //
+                    // The panel reset is load-bearing:
+                    // for a thread-level session the
+                    // target is null before and after, so
+                    // this block (and its ViewModel) never
+                    // restarts -- without an explicit
+                    // SwitchPanel(NONE) the panel type
+                    // stayed EMOJI/IMAGE, progress stayed
+                    // pinned at 1, and the sheet sprang
+                    // back up after sliding down, with
+                    // editing already false so the next
+                    // back press left the page (the user's
+                    // dip-and-rise report).
+                    state.flushDraftHook?.invoke()
+                    viewModel.send(
+                        ReplyUiIntent.SwitchPanel(ReplyPanelType.NONE)
+                    )
+                    state.clearFocusHook?.invoke()
+                    keyboardController?.hide()
+                    state.editing = false
+                    state.target = null
+                }
                 exiting = false
             }
         }
