@@ -175,11 +175,13 @@ fun PrivateChatPage(
                 }
                 var pulledTotal = 0
                 var pulledPeer = 0
+                var pulledSpeakers: List<Long> = emptyList()
                 if (privGid != 0L) {
                     val pulled = im.fetchMessages(mapOf(privGid to 0L))
                     val all = pulled.firstOrNull { it.groupId == privGid }
                         ?.messages.orEmpty()
                     pulledTotal = all.size
+                    pulledSpeakers = all.map { it.user.userId }.distinct()
                     noteIds(all)
                     val peerMsgs = all.filter { it.user.userId == userId }
                     pulledPeer = peerMsgs.size
@@ -188,7 +190,8 @@ fun PrivateChatPage(
                         ?.let { im.markRead(privGid, userId, it.msgId) }
                 }
                 debugText = "总组 $privGid · 拉回 $pulledTotal 条 · " +
-                    "对方 $pulledPeer 条 · 本地己方 ${store.ownMessages(userId).size} 条"
+                    "对方 $pulledPeer 条 · 本地己方 ${store.ownMessages(userId).size} 条 · " +
+                    "说话人 $pulledSpeakers 对 $userId 自 ${im.self?.userId}"
                 var ticks = 0
                 while (true) {
                     delay(4_000)

@@ -100,6 +100,7 @@ class ImClient(
         const val CMD_GET_GROUP_MSG = 202003
         const val CMD_SEND_MSG = 205001
         const val CMD_MARK_READ = 205006
+        const val CMD_PUSH_NOTIFY = 202006
         const val MSG_TYPE_TEXT = 1
         const val MSG_TYPE_READED = 22
         const val GROUP_TYPE_PRIVATE = 6
@@ -128,7 +129,13 @@ class ImClient(
     @Volatile
     private var closedFlag = true
     private val pending = ConcurrentHashMap<Int, CompletableDeferred<ByteArray>>()
-    private val reqCounter = AtomicInteger(1)
+
+    // Both reference implementations seed request ids from the
+    // epoch second so they can never collide with the small
+    // req ids the server itself puts on push frames.
+    private val reqCounter = AtomicInteger(
+        (System.currentTimeMillis() / 1000).toInt() and 0x7fffffff
+    )
 
     var self: ImUser? = null
         private set
@@ -393,7 +400,8 @@ class ImClient(
         res.error?.let {
             if (it.error_code != 0) throw ImException(it.error_code, it.error_msg)
         }
-        val data = res.data_ ?: throw ImException(-1, "发送回包为空")
+        val data = res.data_
+            ?: throw ImException(-1, "发送回包为空（error=${res.error?.error_code}）")
         data.blockInfo?.let {
             if (it.blockErrno != 0) throw ImException(it.blockErrno, it.blockErrmsg)
         }
@@ -433,7 +441,9 @@ class ImClient(
     private fun handleFrame(bytes: ByteArray) {
         if (bytes.size < 9) return
         val flag = bytes[0].toInt()
-        val reqId = ByteBuffer.wrap(bytes).getInt(5)
+        val buffer = ByteBuffer.wrap(bytes)
+        val cmd = buffer.getInt(1)
+        val reqId = buffer.getInt(5)
         var payload = bytes.copyOfRange(9, bytes.size)
         try {
             if (flag and 0x80 != 0) payload = aes(Cipher.DECRYPT_MODE, payload)
@@ -441,8 +451,12 @@ class ImClient(
         } catch (e: Exception) {
             return
         }
-        // Frames nobody waits for are server pushes; phase 128
-        // polls instead of consuming them.
+        // Server pushes (CMD 202006) carry server-chosen req ids
+        // that can collide with a pending request's id; aiotieba
+        // and TiebaFrosted both dispatch by cmd first and never
+        // let a push complete a request. Phase 128 polls instead
+        // of consuming pushes, so they are dropped here.
+        if (cmd == CMD_PUSH_NOTIFY) return
         pending.remove(reqId)?.complete(payload)
     }
 
