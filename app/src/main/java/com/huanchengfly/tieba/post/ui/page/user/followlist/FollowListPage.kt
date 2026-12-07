@@ -1,9 +1,16 @@
 package com.huanchengfly.tieba.post.ui.page.user.followlist
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -17,14 +24,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.DropdownMenu
-import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDropDown
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -36,13 +38,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.ui.common.G2Capsule
+import com.huanchengfly.tieba.post.ui.common.glassContentColor
+import kotlin.math.roundToInt
 import com.huanchengfly.tieba.post.api.models.FollowListBean
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.getOrNull
@@ -50,6 +57,9 @@ import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
+import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
+import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
+import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
@@ -71,8 +81,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollStat
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
 import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import com.huanchengfly.tieba.post.ui.widgets.compose.ElasticCollapseState
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
@@ -134,10 +142,6 @@ fun FollowListPage(
         prop1 = FollowListUiState::totalFollowNum,
         initial = 0
     )
-    val tipsText by viewModel.uiState.collectPartialAsState(
-        prop1 = FollowListUiState::tipsText,
-        initial = null
-    )
     val users by viewModel.uiState.collectPartialAsState(
         prop1 = FollowListUiState::users,
         initial = persistentListOf()
@@ -169,11 +173,13 @@ fun FollowListPage(
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
     // Phase 119: the list state is hoisted so the collapsing
-    // bar can follow it; the filter header's measured height
-    // becomes the bar's extra chrome band.
+    // bar can follow it. Phase 134: the bar's extra chrome
+    // band is now a fixed 48dp holding the history-style
+    // glass filter capsule.
     val followListState = rememberLazyListState()
-    var followHeaderHeightPx by remember { mutableFloatStateOf(0f) }
-    val followHeaderHeight = with(LocalDensity.current) { followHeaderHeightPx.toDp() }
+    val statusBarTop = WindowInsets.statusBars
+        .asPaddingValues()
+        .calculateTopPadding()
     val collapseState = rememberCollapseScrollState(followListState)
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
@@ -186,15 +192,14 @@ fun FollowListPage(
                 .glassRecord(dualBackdrops)
                 .padding(top = topClearance)
         ) {
-          Box(modifier = Modifier.onSizeChanged { followHeaderHeightPx = it.height.toFloat() }) {
-            FollowListHeader(
-                filter = filter,
-                onFilterChange = { filter = it },
-                totalFollowNum = totalFollowNum,
-                tipsText = tipsText,
-                showFilter = showActions,
-            )
-          }
+            // Phase 134: the old header (count line, dropdown
+            // filter chip, server tip) is gone -- the count
+            // moved into the bar title and the filter into
+            // the pinned glass capsule. Only the band's
+            // empty space remains in the flow.
+            if (showActions) {
+                Spacer(modifier = Modifier.height(FollowTabsBandHeight))
+            }
             // Phase 120: the large title's block sits between
             // the pinned filter header (the bar's extra chrome
             // band) and the list -- the 119 padding math
@@ -277,97 +282,101 @@ fun FollowListPage(
     }
         CollapsingTopBar(
             backdrop = dualBackdrops.miuix,
-            title = stringResource(id = R.string.title_follow_list),
+            title = stringResource(id = R.string.title_follow_list) +
+                "（$totalFollowNum）",
             scrollState = collapseState,
-            extraChromeHeight = followHeaderHeight,
+            extraChromeHeight = if (showActions) FollowTabsBandHeight else 0.dp,
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )
+        if (showActions) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(
+                        start = 12.dp,
+                        top = statusBarTop +
+                            CollapseChromeDefaults.TopBarHeight + 4.dp,
+                    ),
+            ) {
+                FollowFilterCapsule(
+                    selected = filter,
+                    backdrop = dualBackdrops.miuix,
+                    onSelect = { filter = it },
+                )
+            }
+        }
     }
 }
 
+/** Height of the pinned filter-capsule band under the bar (phase 134). */
+private val FollowTabsBandHeight = 48.dp
+
+/**
+ * Phase 134: the follow filter as a floating glass segmented
+ * capsule -- same recipe as the history page's tab capsule
+ * (glass base, sliding primary selector), state-driven
+ * instead of pager-driven.
+ */
 @Composable
-private fun FollowListHeader(
-    filter: FollowListFilter,
-    onFilterChange: (FollowListFilter) -> Unit,
-    totalFollowNum: Int,
-    tipsText: String?,
-    showFilter: Boolean = true,
+private fun FollowFilterCapsule(
+    selected: FollowListFilter,
+    backdrop: MiuixLayerBackdrop,
+    onSelect: (FollowListFilter) -> Unit,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = stringResource(id = R.string.text_follow_list_count, totalFollowNum),
-                style = MaterialTheme.typography.body2,
-                color = ExtendedTheme.colors.textSecondary
+    val segmentWidth = 76.dp
+    val segmentWidthPx = with(LocalDensity.current) { segmentWidth.toPx() }
+    val fraction by animateFloatAsState(
+        targetValue = if (selected == FollowListFilter.All) 0f else 1f,
+        label = "followFilterCapsule",
+    )
+    val entries = listOf(
+        FollowListFilter.All to stringResource(id = R.string.filter_follow_all),
+        FollowListFilter.Mutual to stringResource(id = R.string.filter_follow_mutual),
+    )
+    Box(
+        modifier = Modifier
+            .height(40.dp)
+            .shadow(6.dp, G2Capsule, clip = false)
+            .clip(G2Capsule)
+            .miuixRecipeGlass(
+                backdrop = backdrop,
+                shape = G2Capsule,
             )
-            if (showFilter) {
-                Box {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(color = ExtendedTheme.colors.chip)
-                            .clickable { expanded = true }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = stringResource(
-                                id = if (filter == FollowListFilter.All) {
-                                    R.string.filter_follow_all
-                                } else {
-                                    R.string.filter_follow_mutual
-                                }
-                            ),
-                            fontSize = 13.sp,
-                            color = ExtendedTheme.colors.text
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowDropDown,
-                            contentDescription = null,
-                            tint = ExtendedTheme.colors.textSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            onClick = {
-                                onFilterChange(FollowListFilter.All)
-                                expanded = false
-                            }
-                        ) {
-                            Text(text = stringResource(id = R.string.filter_follow_all))
-                        }
-                        DropdownMenuItem(
-                            onClick = {
-                                onFilterChange(FollowListFilter.Mutual)
-                                expanded = false
-                            }
-                        ) {
-                            Text(text = stringResource(id = R.string.filter_follow_mutual))
-                        }
-                    }
+            .padding(4.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .offset {
+                    IntOffset((fraction * segmentWidthPx).roundToInt(), 0)
+                }
+                .width(segmentWidth)
+                .fillMaxHeight()
+                .clip(G2Capsule)
+                .background(ExtendedTheme.colors.primary),
+        )
+        Row {
+            entries.forEach { (entryFilter, label) ->
+                val isSelected = entryFilter == selected
+                Box(
+                    modifier = Modifier
+                        .width(segmentWidth)
+                        .fillMaxHeight()
+                        .debounceClickable(onClick = { onSelect(entryFilter) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 13.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isSelected) {
+                            MaterialTheme.colors.onPrimary
+                        } else {
+                            glassContentColor().copy(alpha = 0.6f)
+                        },
+                    )
                 }
             }
-        }
-        tipsText?.let {
-            Text(
-                text = it,
-                fontSize = 12.sp,
-                color = ExtendedTheme.colors.textSecondary,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
         }
     }
 }
