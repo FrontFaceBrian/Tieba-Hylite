@@ -1204,6 +1204,20 @@ fun ThreadPage(
                     )
                 )
             },
+            onReplyClick = {
+                navigator.navigate(
+                    ReplyPageDestination(
+                        forumId = curForumId ?: 0,
+                        forumName = forum?.get { name } ?: "",
+                        threadId = threadId,
+                        postId = it.id,
+                        replyUserId = it.author?.id ?: it.author_id,
+                        replyUserName = it.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
+                            ?: it.author?.name,
+                        replyUserPortrait = it.author?.portrait,
+                    )
+                )
+            },
             onSubPostAgreeClick = { post, subPost ->
                 viewModel.send(
                     ThreadUiIntent.AgreeSubPost(
