@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
@@ -82,12 +81,15 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -266,11 +268,20 @@ fun PrivateChatPage(
                         }
                 }
                 debugText = ""
-                var ticks = 0
+                // Phase 131: sleep until the server pushes a
+                // CMD 202006 (the client forwards it to this
+                // channel) or a 20s safety timeout fires; the
+                // timeout path doubles as the keepalive ping.
+                // New messages now land within about a second
+                // instead of up to four.
+                val pushSignal = Channel<Unit>(Channel.CONFLATED)
+                im.onPushNotify = { _, _ -> pushSignal.trySend(Unit) }
                 while (true) {
-                    delay(4_000)
+                    val pushed = withTimeoutOrNull(20_000) {
+                        pushSignal.receive()
+                    } != null
                     if (!im.isConnected) throw ImException(-1, "连接已断开")
-                    if (++ticks % 8 == 0) im.ping()
+                    if (!pushed) im.ping()
                     val gid = groupId
                     if (gid != 0L) {
                         val cursor = if (lastId > 0L) lastId else 1L
@@ -528,11 +539,7 @@ fun PrivateChatPage(
                             .padding(vertical = 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = MiuixTheme.colorScheme.primary,
-                            strokeWidth = 2.dp,
-                        )
+                        CircularProgressIndicator(size = 22.dp)
                     }
                 }
                 is ImStatus.Failed -> {

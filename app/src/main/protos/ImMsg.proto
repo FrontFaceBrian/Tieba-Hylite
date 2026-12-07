@@ -137,3 +137,19 @@ message CommitReceivedPmsgResIdl {
   }
   DataRes data = 2;
 }
+
+// CMD 202006 server push (aiotieba push_notify): the frame
+// body parses directly as this message -- no error envelope.
+message PushNotifyResIdl {
+  message PusherMsg {
+    message PusherMsgInfo {
+      int64 groupId = 1;
+      int64 msgId = 2;
+      int32 type = 4;
+      string et = 6;
+      int32 groupType = 7;
+    }
+    PusherMsgInfo data = 2;
+  }
+  repeated PusherMsg multiMsg = 2;
+}

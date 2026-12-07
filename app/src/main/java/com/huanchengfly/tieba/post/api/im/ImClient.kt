@@ -4,6 +4,7 @@ import com.huanchengfly.tieba.post.api.models.protos.CommitPersonalMsgReqIdl
 import com.huanchengfly.tieba.post.api.models.protos.CommitPersonalMsgResIdl
 import com.huanchengfly.tieba.post.api.models.protos.CommitReceivedPmsgReqIdl
 import com.huanchengfly.tieba.post.api.models.protos.GetGroupMsgReqIdl
+import com.huanchengfly.tieba.post.api.models.protos.PushNotifyResIdl
 import com.huanchengfly.tieba.post.api.models.protos.GetGroupMsgResIdl
 import com.huanchengfly.tieba.post.api.models.protos.UpdateClientInfoReqIdl
 import com.huanchengfly.tieba.post.api.models.protos.UpdateClientInfoResIdl
@@ -140,6 +141,15 @@ class ImClient(
     )
 
     var self: ImUser? = null
+
+    /**
+     * Phase 131: invoked from the reader thread for every
+     * CMD 202006 push (groupId, msgId). Keep the handler
+     * trivial (signal a channel); the payload carries no
+     * message content, only that something new exists.
+     */
+    @Volatile
+    var onPushNotify: ((Long, Long) -> Unit)? = null
         private set
     var groups: List<ImGroupInfo> = emptyList()
         private set
@@ -464,9 +474,19 @@ class ImClient(
         // Server pushes (CMD 202006) carry server-chosen req ids
         // that can collide with a pending request's id; aiotieba
         // and TiebaFrosted both dispatch by cmd first and never
-        // let a push complete a request. Phase 128 polls instead
-        // of consuming pushes, so they are dropped here.
-        if (cmd == CMD_PUSH_NOTIFY) return
+        // let a push complete a request. Phase 131 consumes
+        // them: decode and hand (groupId, msgId) to the page,
+        // which pulls immediately instead of waiting to poll.
+        if (cmd == CMD_PUSH_NOTIFY) {
+            runCatching {
+                val res = PushNotifyResIdl.ADAPTER.decode(payload)
+                for (pusher in res.multiMsg) {
+                    val info = pusher.data_ ?: continue
+                    onPushNotify?.invoke(info.groupId, info.msgId)
+                }
+            }
+            return
+        }
         pending.remove(reqId)?.complete(payload)
     }
 

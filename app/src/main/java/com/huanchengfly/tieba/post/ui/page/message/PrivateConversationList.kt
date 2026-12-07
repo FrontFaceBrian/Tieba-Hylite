@@ -1,6 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.message
 
-import androidx.compose.foundation.background
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,21 +10,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -35,16 +32,21 @@ import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.ClientVersion
 import com.huanchengfly.tieba.post.api.im.ImClient
+import com.huanchengfly.tieba.post.api.im.ImException
 import com.huanchengfly.tieba.post.api.im.ImMessage
 import com.huanchengfly.tieba.post.api.im.ImStore
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.PrivateChatPageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.StringUtil
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -56,6 +58,18 @@ private data class ImConversation(
     val createTime: Int,
     val latestMsgId: Long,
 )
+
+/**
+ * Phase 131: process-lifetime cache for the conversation
+ * list. Re-entering the messages tab used to re-login and
+ * re-pull every time; now the first successful load is kept
+ * and pull-to-refresh is the explicit way to update it.
+ */
+private object ImConversationCache {
+    var accountUid: String? = null
+    var conversations: List<ImConversation> = emptyList()
+    var loaded: Boolean = false
+}
 
 /**
  * Phase 130: the private-message conversation list, shown as
@@ -72,112 +86,83 @@ fun PrivateConversationList(topPadding: Dp) {
     val navigator = LocalNavigator.current
     val account = LocalAccount.current
     val store = remember { ImStore(context) }
-    var conversations by remember { mutableStateOf<List<ImConversation>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    val cacheHit = ImConversationCache.loaded &&
+        ImConversationCache.accountUid == account?.uid
+    var conversations by remember {
+        mutableStateOf(
+            if (cacheHit) ImConversationCache.conversations else emptyList()
+        )
+    }
+    var loading by remember { mutableStateOf(!cacheHit) }
+    var refreshing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(account?.uid) {
-        loading = true
-        failed = null
-        val bduss = AccountUtil.getBduss()
-        if (account == null || bduss.isNullOrEmpty()) {
-            failed = context.getString(R.string.tip_im_not_login)
-            loading = false
-            return@LaunchedEffect
-        }
-        val im = ImClient(bduss, ClientVersion.TIEBA_V12.version)
+    suspend fun refresh() {
         try {
-            im.connect()
-            val selfId = im.self?.userId ?: 0L
-            val byPeer = mutableMapOf<Long, ImConversation>()
-            val privGid = im.privateGroup?.groupId?.takeIf { it != 0L }
-            if (privGid != null) {
-                val groups = im.fetchMessages(mapOf(privGid to 1L))
-                for (group in groups) {
-                    for (msg in group.messages) {
-                        if (msg.msgType != ImClient.MSG_TYPE_TEXT &&
-                            msg.msgType != ImClient.MSG_TYPE_IMAGE &&
-                            msg.msgType != ImClient.MSG_TYPE_FOLLOW_NOTICE
-                        ) {
-                            continue
-                        }
-                        val author = msg.user
-                        if (author.userId == 0L || author.userId == selfId) continue
-                        val prev = byPeer[author.userId]
-                        if (prev == null || msg.msgId > prev.latestMsgId) {
-                            byPeer[author.userId] = ImConversation(
-                                peerId = author.userId,
-                                name = author.userName,
-                                portrait = author.portrait,
-                                preview = previewOf(context, msg),
-                                createTime = msg.createTime,
-                                latestMsgId = msg.msgId,
-                            )
-                        }
-                    }
-                }
-            }
-            for (peerId in store.knownPeerIds()) {
-                if (peerId == selfId || byPeer.containsKey(peerId)) continue
-                val info = store.peerInfo(peerId)
-                val own = store.ownMessages(peerId).lastOrNull()
-                byPeer[peerId] = ImConversation(
-                    peerId = peerId,
-                    name = info?.first?.takeIf { it.isNotEmpty() }
-                        ?: peerId.toString(),
-                    portrait = info?.second ?: "",
-                    preview = own?.content ?: "",
-                    createTime = own?.createTime ?: 0,
-                    latestMsgId = own?.msgId ?: 0,
-                )
-            }
-            conversations = byPeer.values.sortedByDescending { it.latestMsgId }
+            val list = loadImConversations(context, store)
+            conversations = list
+            ImConversationCache.accountUid = account?.uid
+            ImConversationCache.conversations = list
+            ImConversationCache.loaded = true
+            failed = null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             failed = e.message
                 ?: context.getString(R.string.tip_im_connect_failed)
-        } finally {
-            im.close()
-            loading = false
         }
+    }
+
+    LaunchedEffect(account?.uid) {
+        if (cacheHit) {
+            loading = false
+            return@LaunchedEffect
+        }
+        loading = true
+        refresh()
+        loading = false
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
         when {
-            failed != null -> CenterHint(text = failed!!)
+            failed != null && conversations.isEmpty() ->
+                CenterHint(text = failed!!)
             loading -> Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = 120.dp),
                 contentAlignment = Alignment.TopCenter,
             ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(28.dp),
-                    color = MiuixTheme.colorScheme.primary,
-                    strokeWidth = 3.dp,
-                )
+                CircularProgressIndicator(size = 30.dp)
             }
             conversations.isEmpty() -> CenterHint(
                 text = stringResource(id = R.string.tip_im_empty),
             )
-            else -> LazyColumn(
+            else -> PullToRefresh(
+                isRefreshing = refreshing,
+                onRefresh = {
+                    scope.launch {
+                        refreshing = true
+                        refresh()
+                        refreshing = false
+                    }
+                },
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 12.dp,
-                    end = 12.dp,
-                    top = topPadding + 8.dp,
-                    bottom = 96.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(conversations, key = { it.peerId }) { conv ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(MiuixTheme.colorScheme.surfaceContainer)
-                            .debounceClickable(onClick = {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = topPadding + 8.dp,
+                        bottom = 96.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(conversations, key = { it.peerId }) { conv ->
+                        MiuixCard(
+                            onClick = {
                                 navigator.navigate(
                                     PrivateChatPageDestination(
                                         userId = conv.peerId,
@@ -185,49 +170,119 @@ fun PrivateConversationList(topPadding: Dp) {
                                         portrait = conv.portrait,
                                     )
                                 )
-                            })
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Avatar(
-                            data = StringUtil.getAvatarUrl(conv.portrait),
-                            size = 44.dp,
-                            contentDescription = null,
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+                            },
+                            cornerRadius = 20.dp,
+                            insideMargin = PaddingValues(12.dp),
+                            colors = hyperCardColors(),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = conv.name,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
+                                Avatar(
+                                    data = StringUtil.getAvatarUrl(conv.portrait),
+                                    size = 44.dp,
+                                    contentDescription = null,
                                 )
-                                if (conv.createTime > 0) {
-                                    Text(
-                                        text = formatMsgTime(conv.createTime),
-                                        fontSize = 11.sp,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment =
+                                            Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = conv.name,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MiuixTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        if (conv.createTime > 0) {
+                                            Text(
+                                                text = formatMsgTime(conv.createTime),
+                                                fontSize = 11.sp,
+                                                color = MiuixTheme.colorScheme
+                                                    .onSurfaceVariantSummary,
+                                            )
+                                        }
+                                    }
+                                    if (conv.preview.isNotEmpty()) {
+                                        Text(
+                                            text = conv.preview,
+                                            fontSize = 13.sp,
+                                            color = MiuixTheme.colorScheme
+                                                .onSurfaceVariantSummary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
-                            }
-                            if (conv.preview.isNotEmpty()) {
-                                Text(
-                                    text = conv.preview,
-                                    fontSize = 13.sp,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+private suspend fun loadImConversations(
+    context: Context,
+    store: ImStore,
+): List<ImConversation> {
+    val bduss = AccountUtil.getBduss()
+    if (bduss.isNullOrEmpty()) {
+        throw ImException(-1, context.getString(R.string.tip_im_not_login))
+    }
+    val im = ImClient(bduss, ClientVersion.TIEBA_V12.version)
+    try {
+        im.connect()
+        val selfId = im.self?.userId ?: 0L
+        val byPeer = mutableMapOf<Long, ImConversation>()
+        val privGid = im.privateGroup?.groupId?.takeIf { it != 0L }
+        if (privGid != null) {
+            val groups = im.fetchMessages(mapOf(privGid to 1L))
+            for (group in groups) {
+                for (msg in group.messages) {
+                    if (msg.msgType != ImClient.MSG_TYPE_TEXT &&
+                        msg.msgType != ImClient.MSG_TYPE_IMAGE &&
+                        msg.msgType != ImClient.MSG_TYPE_FOLLOW_NOTICE
+                    ) {
+                        continue
+                    }
+                    val author = msg.user
+                    if (author.userId == 0L || author.userId == selfId) continue
+                    val prev = byPeer[author.userId]
+                    if (prev == null || msg.msgId > prev.latestMsgId) {
+                        byPeer[author.userId] = ImConversation(
+                            peerId = author.userId,
+                            name = author.userName,
+                            portrait = author.portrait,
+                            preview = previewOf(context, msg),
+                            createTime = msg.createTime,
+                            latestMsgId = msg.msgId,
+                        )
+                    }
+                }
+            }
+        }
+        for (peerId in store.knownPeerIds()) {
+            if (peerId == selfId || byPeer.containsKey(peerId)) continue
+            val info = store.peerInfo(peerId)
+            val own = store.ownMessages(peerId).lastOrNull()
+            byPeer[peerId] = ImConversation(
+                peerId = peerId,
+                name = info?.first?.takeIf { it.isNotEmpty() }
+                    ?: peerId.toString(),
+                portrait = info?.second ?: "",
+                preview = own?.content ?: "",
+                createTime = own?.createTime ?: 0,
+                latestMsgId = own?.msgId ?: 0,
+            )
+        }
+        return byPeer.values.sortedByDescending { it.latestMsgId }
+    } finally {
+        im.close()
     }
 }
 
@@ -247,7 +302,7 @@ private fun CenterHint(text: String) {
     }
 }
 
-private fun previewOf(context: android.content.Context, msg: ImMessage): String =
+private fun previewOf(context: Context, msg: ImMessage): String =
     when (msg.msgType) {
         ImClient.MSG_TYPE_IMAGE -> context.getString(R.string.tip_im_image)
         else -> msg.content.replace('\n', ' ')
