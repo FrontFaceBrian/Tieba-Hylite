@@ -61,6 +61,7 @@ import com.huanchengfly.tieba.post.api.im.ImUser
 import com.github.panpf.sketch.compose.AsyncImage
 import com.huanchengfly.tieba.post.components.ImageUploader
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
@@ -302,6 +303,10 @@ fun PrivateChatPage(
     DisposableEffect(sessionKey) {
         onDispose { client?.close() }
     }
+    // Phase 130: snapshot this peer for the conversation list.
+    LaunchedEffect(userId) {
+        store.savePeerInfo(userId, userName, portrait)
+    }
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.lastIndex)
@@ -482,13 +487,15 @@ fun PrivateChatPage(
                         .padding(horizontal = 4.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { navigator.navigateUp() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(id = R.string.button_back),
-                            tint = MiuixTheme.colorScheme.onBackground,
-                        )
-                    }
+                    // Phase 130: the settings pages' glass
+                    // back button (HyperGlassBackButton, the
+                    // shared recipe surface) instead of a
+                    // plain material icon button.
+                    HyperGlassBackButton(
+                        backdrop = chatBackdrops.miuix,
+                        onClick = { navigator.navigateUp() },
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
                     Avatar(
                         data = StringUtil.getAvatarUrl(portrait),
                         size = 32.dp,
@@ -732,7 +739,7 @@ private fun buildImImageContent(
     return JSONArray().put(item).toString()
 }
 
-private fun formatMsgTime(createTime: Int): String {
+fun formatMsgTime(createTime: Int): String {
     val millis = createTime * 1000L
     val then = Calendar.getInstance().apply { timeInMillis = millis }
     val now = Calendar.getInstance()

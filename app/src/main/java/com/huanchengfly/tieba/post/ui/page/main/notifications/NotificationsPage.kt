@@ -29,6 +29,7 @@ import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsListPage
+import com.huanchengfly.tieba.post.ui.page.message.PrivateConversationList
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsType
 import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
@@ -171,6 +172,11 @@ fun NotificationsPage(
         },
         stringResource(id = R.string.title_at_me) to @Composable {
             NotificationsListPage(type = NotificationsType.AtMe, topPadding = topClearance)
+        },
+        // Phase 130: private-message conversations as the
+        // third tab of the messages page.
+        stringResource(id = R.string.title_private_messages) to @Composable {
+            PrivateConversationList(topPadding = topClearance)
         }
     )
     val pagerState = rememberPagerState(

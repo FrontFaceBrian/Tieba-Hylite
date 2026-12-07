@@ -580,4 +580,5 @@
     <string name="tip_im_empty">还没有消息记录</string>
     <string name="tip_im_send_failed">发送失败</string>
     <string name="tip_im_image">[图片]</string>
+    <string name="title_private_messages">私信</string>
 </resources>
