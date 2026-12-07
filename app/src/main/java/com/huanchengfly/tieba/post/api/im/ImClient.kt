@@ -102,6 +102,7 @@ class ImClient(
         const val CMD_MARK_READ = 205006
         const val MSG_TYPE_TEXT = 1
         const val MSG_TYPE_READED = 22
+        const val GROUP_TYPE_PRIVATE = 6
 
         // The official client's built-in RSA public key for the
         // websocket session secret (from aiotieba, MIT/Apache
@@ -132,6 +133,10 @@ class ImClient(
     var self: ImUser? = null
         private set
     var groups: List<ImGroupInfo> = emptyList()
+        private set
+
+    /** The one type-6 group every private message flows through. */
+    var privateGroup: ImGroupInfo? = null
         private set
 
     suspend fun connect() {
@@ -329,6 +334,7 @@ class ImClient(
         if (data.isUserAvailable != userInfo.userId) throw ImException(-1, "当前账号无法使用私信")
         self = ImUser(userInfo.userId, userInfo.userName, userInfo.portrait)
         groups = data.groupInfo.map { ImGroupInfo(it.groupId, it.groupType, it.lastMsgId) }
+        privateGroup = groups.firstOrNull { it.groupType == GROUP_TYPE_PRIVATE }
     }
 
     /** Pull messages for [cursors] (groupId -> lastMsgId), one batched request. */

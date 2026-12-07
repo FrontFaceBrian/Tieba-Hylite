@@ -113,14 +113,19 @@ fun PrivateChatPage(
             .sortedBy { it.msgId }
         if (fresh.isNotEmpty()) {
             messages.addAll(fresh)
-            // aiotieba cursor discipline: keep the last two msg ids
-            // and poll with the older one, so the newest message is
-            // always re-fetched once (dedupe happens via seenIds).
-            for (msg in fresh) {
-                if (msg.msgId > currId) {
-                    lastId = currId
-                    currId = msg.msgId
-                }
+            messages.sortBy { it.msgId }
+        }
+    }
+
+    // aiotieba cursor discipline over the whole private-group
+    // stream: keep the last two msg ids and poll with the older
+    // one, so the newest message is always re-fetched once
+    // (dedupe happens via seenIds).
+    fun noteIds(incoming: List<ImMessage>) {
+        for (msg in incoming.sortedBy { it.msgId }) {
+            if (msg.msgId > currId) {
+                lastId = currId
+                currId = msg.msgId
             }
         }
     }
@@ -143,37 +148,47 @@ fun PrivateChatPage(
                 im.connect()
                 selfUser = im.self
                 status = ImStatus.Ready
-                // Pull every group from the login response ONE BY
-                // ONE to learn peer -> group mappings (the login
-                // groups carry no peer info) and pick up this
-                // chat's history. A single batched pull is capped
-                // server-side (128.4 diagnostics: 9 groups in,
-                // only 5 groups / 200 messages back).
-                val diag = StringBuilder()
-                diag.append("自${im.self?.userId} 对$userId\n")
-                for (loginGroup in im.groups) {
-                    val pulled = im.fetchMessages(mapOf(loginGroup.groupId to 0L))
-                    val group = pulled.firstOrNull { it.groupId == loginGroup.groupId }
-                        ?: pulled.firstOrNull()
-                    if (group == null) {
-                        diag.append("#${loginGroup.groupId} t${loginGroup.groupType} 无回包\n")
-                        continue
+                // All private messages flow through ONE type-6
+                // group (the model TiebaFrosted uses): pull it,
+                // keep only this peer's messages, and merge the
+                // locally stored own messages -- the pull stream
+                // never returns self-authored messages.
+                val privGid = im.privateGroup?.groupId?.takeIf { it != 0L }
+                    ?: store.groupIdOf(userId)
+                if (privGid != 0L) groupId = privGid
+                val selfNow = im.self
+                if (selfNow != null) {
+                    for (own in store.ownMessages(userId)) {
+                        if (seenIds.add(own.msgId)) {
+                            messages.add(
+                                ImMessage(
+                                    msgId = own.msgId,
+                                    msgType = ImClient.MSG_TYPE_TEXT,
+                                    content = own.content,
+                                    createTime = own.createTime,
+                                    user = selfNow,
+                                )
+                            )
+                        }
                     }
-                    val speakers = group.messages.map { it.user.userId }.distinct()
-                    diag.append(
-                        "#${group.groupId} t${group.groupType} " +
-                            "${group.messages.size}条 说话人$speakers\n"
-                    )
-                    val peers = speakers.filter { it != im.self?.userId && it != 0L }
-                    if (peers.size == 1) store.saveGroup(peers[0], group.groupId)
-                    if (group.groupId == groupId || peers.contains(userId)) {
-                        groupId = group.groupId
-                        store.saveGroup(userId, group.groupId)
-                        appendMessages(group.messages)
-                    }
+                    messages.sortBy { it.msgId }
                 }
-                diag.append("本组 $groupId/${messages.size} 条")
-                debugText = diag.toString()
+                var pulledTotal = 0
+                var pulledPeer = 0
+                if (privGid != 0L) {
+                    val pulled = im.fetchMessages(mapOf(privGid to 0L))
+                    val all = pulled.firstOrNull { it.groupId == privGid }
+                        ?.messages.orEmpty()
+                    pulledTotal = all.size
+                    noteIds(all)
+                    val peerMsgs = all.filter { it.user.userId == userId }
+                    pulledPeer = peerMsgs.size
+                    appendMessages(peerMsgs)
+                    peerMsgs.maxByOrNull { it.msgId }
+                        ?.let { im.markRead(privGid, userId, it.msgId) }
+                }
+                debugText = "总组 $privGid · 拉回 $pulledTotal 条 · " +
+                    "对方 $pulledPeer 条 · 本地己方 ${store.ownMessages(userId).size} 条"
                 var ticks = 0
                 while (true) {
                     delay(4_000)
@@ -182,10 +197,12 @@ fun PrivateChatPage(
                     val gid = groupId
                     if (gid != 0L) {
                         val groups = im.fetchMessages(mapOf(gid to lastId))
-                        val fresh = groups.firstOrNull { it.groupId == gid }?.messages.orEmpty()
+                        val all = groups.firstOrNull { it.groupId == gid }
+                            ?.messages.orEmpty()
+                        noteIds(all)
+                        val fresh = all.filter { it.user.userId == userId }
                         appendMessages(fresh)
-                        fresh.filter { it.user.userId == userId }
-                            .maxByOrNull { it.msgId }
+                        fresh.maxByOrNull { it.msgId }
                             ?.let { im.markRead(gid, userId, it.msgId) }
                     }
                 }
@@ -231,6 +248,12 @@ fun PrivateChatPage(
                 val recordId = maxOf(store.lastLocalId(userId), currId * 100) + 1
                 val result = im.sendMessage(userId, text, recordId)
                 store.saveLocalId(userId, recordId)
+                store.saveOwnMessage(
+                    userId,
+                    result.msgId,
+                    text,
+                    (System.currentTimeMillis() / 1000).toInt(),
+                )
                 if (result.groupId != 0L) {
                     groupId = result.groupId
                     store.saveGroup(userId, result.groupId)
