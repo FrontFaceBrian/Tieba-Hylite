@@ -141,6 +141,7 @@ class ImClient(
     )
 
     var self: ImUser? = null
+        private set
 
     /**
      * Phase 131: invoked from the reader thread for every
@@ -150,7 +151,7 @@ class ImClient(
      */
     @Volatile
     var onPushNotify: ((Long, Long) -> Unit)? = null
-        private set
+
     var groups: List<ImGroupInfo> = emptyList()
         private set
 
