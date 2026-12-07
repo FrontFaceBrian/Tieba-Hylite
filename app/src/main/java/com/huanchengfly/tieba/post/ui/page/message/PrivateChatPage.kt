@@ -200,8 +200,17 @@ fun PrivateChatPage(
                 fun ingest(groups: List<ImGroupMessages>): Int {
                     val all = groups.flatMap { it.messages }
                     noteIds(all)
+                    // The full-history pull returns BOTH sides'
+                    // messages -- the user's own included, authored
+                    // by the self uid; the bubble side is chosen
+                    // by author at render time. Filtering to the
+                    // peer only (the pre-128.15 code) silently
+                    // dropped the user's own history.
                     appendMessages(
-                        all.filter { it.user.userId == userId }
+                        all.filter {
+                            it.user.userId == userId ||
+                                it.user.userId == im.self?.userId
+                        }
                     )
                     return groups
                         .firstOrNull { it.groupId == privGid }
@@ -242,9 +251,13 @@ fun PrivateChatPage(
                         val all = groups.firstOrNull { it.groupId == gid }
                             ?.messages.orEmpty()
                         noteIds(all)
-                        val fresh = all.filter { it.user.userId == userId }
+                        val fresh = all.filter {
+                            it.user.userId == userId ||
+                                it.user.userId == im.self?.userId
+                        }
                         appendMessages(fresh)
-                        fresh.maxByOrNull { it.msgId }
+                        all.filter { it.user.userId == userId }
+                            .maxByOrNull { it.msgId }
                             ?.let { im.markRead(gid, userId, it.msgId) }
                     }
                 }
