@@ -173,52 +173,46 @@ fun PrivateChatPage(
                     }
                     messages.sortBy { it.msgId }
                 }
-                // ---- 128.9 one-shot pull diagnostics: dump the
-                // login group table and compare batch vs single
-                // pulls so the next screenshot shows exactly what
-                // the server returns for each group. ----
+                // ---- 128.10: the login table's type-6 group
+                // never serves messages via GetGroupMsg (128.9
+                // proved it), while some type-30 streams do.
+                // TiebaFrosted filters pull responses by the
+                // RESPONSE entry's groupType, so dump every
+                // response entry (gid:type:count:speakers) and
+                // merge this peer's messages from ALL entries.
+                // ----
                 val groupTable = im.groups.joinToString(",") {
                     "${it.groupId}:${it.groupType}@${it.lastMsgId}"
                 }
+                var batchErr = ""
                 val batch = runCatching {
                     im.fetchMessages(
                         im.groups.associate { it.groupId to 0L }
                     )
-                }.getOrDefault(emptyList())
-                val batchCounts = batch.joinToString(",") {
-                    "${it.groupId}:${it.messages.size}"
+                }.onFailure { batchErr = it.message ?: "?" }
+                    .getOrDefault(emptyList())
+                val batchInfo = batch.joinToString(",") { g ->
+                    val sp = g.messages.map { it.user.userId }
+                        .distinct().take(4)
+                    "${g.groupId}:${g.groupType}:${g.messages.size}:$sp"
                 }
-                var pulledTotal = 0
-                var pulledPeer = 0
-                var pulledSpeakers: List<Long> = emptyList()
-                var pullEntries = 0
-                var pullTopCount = -1
-                if (privGid != 0L) {
-                    val pulled = im.fetchMessages(mapOf(privGid to 0L))
-                    pullEntries = pulled.size
-                    val all = pulled.firstOrNull { it.groupId == privGid }
-                        ?.messages.orEmpty()
-                    pulledTotal = all.size
-                    pulledSpeakers = all.map { it.user.userId }.distinct()
-                    noteIds(all)
-                    val peerMsgs = all.filter { it.user.userId == userId }
-                    pulledPeer = peerMsgs.size
-                    appendMessages(peerMsgs)
-                    peerMsgs.maxByOrNull { it.msgId }
-                        ?.let { im.markRead(privGid, userId, it.msgId) }
-                    val top = im.groups.firstOrNull { it.groupId == privGid }
-                        ?.lastMsgId ?: 0L
-                    if (top > 0L) {
-                        pullTopCount = runCatching {
-                            im.fetchMessages(mapOf(privGid to top))
-                                .firstOrNull { it.groupId == privGid }
-                                ?.messages?.size ?: -2
-                        }.getOrDefault(-3)
+                val allBatch = batch.flatMap { it.messages }
+                noteIds(allBatch)
+                val peerMsgs = allBatch.filter { it.user.userId == userId }
+                appendMessages(peerMsgs)
+                peerMsgs.maxByOrNull { it.msgId }?.let { latest ->
+                    val host = batch.firstOrNull { g ->
+                        g.messages.any { it.msgId == latest.msgId }
+                    }
+                    if (host != null) {
+                        groupId = host.groupId
+                        runCatching {
+                            im.markRead(host.groupId, userId, latest.msgId)
+                        }
                     }
                 }
-                debugText = "组表[$groupTable] 批拉{$batchCounts} " +
-                    "单拉0:条目$pullEntries/${pulledTotal}条 单拉顶:$pullTopCount " +
-                    "说话人$pulledSpeakers 对$userId 自${im.self?.userId}"
+                debugText = "组表[$groupTable] 批拉{$batchInfo} " +
+                    "批错[$batchErr] 对方${peerMsgs.size}条
                 var ticks = 0
                 while (true) {
                     delay(4_000)
