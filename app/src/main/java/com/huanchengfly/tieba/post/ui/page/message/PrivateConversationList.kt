@@ -30,11 +30,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.api.ClientVersion
 import com.huanchengfly.tieba.post.api.im.ImClient
 import com.huanchengfly.tieba.post.api.im.ImException
 import com.huanchengfly.tieba.post.api.im.ImMessage
+import com.huanchengfly.tieba.post.api.im.ImSession
 import com.huanchengfly.tieba.post.api.im.ImStore
+import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.PrivateChatPageDestination
@@ -46,9 +47,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 private data class ImConversation(
     val peerId: Long,
@@ -139,7 +140,7 @@ fun PrivateConversationList(topPadding: Dp) {
             conversations.isEmpty() -> CenterHint(
                 text = stringResource(id = R.string.tip_im_empty),
             )
-            else -> PullToRefresh(
+            else -> HyperPullRefreshBox(
                 isRefreshing = refreshing,
                 onRefresh = {
                     scope.launch {
@@ -148,6 +149,7 @@ fun PrivateConversationList(topPadding: Dp) {
                         refreshing = false
                     }
                 },
+                topPadding = topPadding,
                 modifier = Modifier.fillMaxSize(),
             ) {
                 LazyColumn(
@@ -174,6 +176,7 @@ fun PrivateConversationList(topPadding: Dp) {
                             cornerRadius = 20.dp,
                             insideMargin = PaddingValues(12.dp),
                             colors = hyperCardColors(),
+                            pressFeedbackType = PressFeedbackType.Tilt,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -234,9 +237,10 @@ private suspend fun loadImConversations(
     if (bduss.isNullOrEmpty()) {
         throw ImException(-1, context.getString(R.string.tip_im_not_login))
     }
-    val im = ImClient(bduss, ClientVersion.TIEBA_V12.version)
+    // Phase 132: the app-wide ImSession connection -- no
+    // per-load login, and never closed here.
+    val im = ImSession.acquire(bduss)
     try {
-        im.connect()
         val selfId = im.self?.userId ?: 0L
         val byPeer = mutableMapOf<Long, ImConversation>()
         val privGid = im.privateGroup?.groupId?.takeIf { it != 0L }
@@ -282,7 +286,7 @@ private suspend fun loadImConversations(
         }
         return byPeer.values.sortedByDescending { it.latestMsgId }
     } finally {
-        im.close()
+        // Shared ImSession connection: left open on purpose.
     }
 }
 

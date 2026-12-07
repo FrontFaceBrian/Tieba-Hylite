@@ -35,7 +35,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,11 +52,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.api.ClientVersion
 import com.huanchengfly.tieba.post.api.im.ImClient
 import com.huanchengfly.tieba.post.api.im.ImException
 import com.huanchengfly.tieba.post.api.im.ImGroupMessages
 import com.huanchengfly.tieba.post.api.im.ImMessage
+import com.huanchengfly.tieba.post.api.im.ImSession
 import com.huanchengfly.tieba.post.api.im.ImStore
 import com.huanchengfly.tieba.post.api.im.ImUser
 import com.github.panpf.sketch.compose.AsyncImage
@@ -81,7 +80,7 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.launch
@@ -176,16 +175,15 @@ fun PrivateChatPage(
             status = ImStatus.Failed(context.getString(R.string.tip_im_not_login))
             return@LaunchedEffect
         }
-        // Session loop: connect, discover this peer's group,
-        // poll -- and reconnect when the socket dies (the server
-        // drops quiet connections; the 128.5 test hit "not
-        // connected" on send after about a minute on the page).
+        // Session loop: take the shared ImSession connection
+        // (phase 132 -- it logs in once for the whole app),
+        // pull this peer's history, then live on pushes; when
+        // the shared socket dies, invalidate it and re-acquire.
         while (true) {
-            val im = ImClient(bduss, ClientVersion.TIEBA_V12.version)
-            client = im
             try {
                 status = ImStatus.Connecting
-                im.connect()
+                val im = ImSession.acquire(bduss)
+                client = im
                 selfUser = im.self
                 status = ImStatus.Ready
                 // All private messages flow through ONE type-6
@@ -268,17 +266,14 @@ fun PrivateChatPage(
                         }
                 }
                 debugText = ""
-                // Phase 131: sleep until the server pushes a
-                // CMD 202006 (the client forwards it to this
-                // channel) or a 20s safety timeout fires; the
-                // timeout path doubles as the keepalive ping.
-                // New messages now land within about a second
-                // instead of up to four.
-                val pushSignal = Channel<Unit>(Channel.CONFLATED)
-                im.onPushNotify = { _, _ -> pushSignal.trySend(Unit) }
+                // Phase 131/132: sleep until ImSession reports
+                // a CMD 202006 push or a 20s safety timeout
+                // fires; the timeout path doubles as the
+                // keepalive ping. New messages land within
+                // about a second instead of up to four.
                 while (true) {
                     val pushed = withTimeoutOrNull(20_000) {
-                        pushSignal.receive()
+                        ImSession.pushes.first()
                     } != null
                     if (!im.isConnected) throw ImException(-1, "连接已断开")
                     if (!pushed) im.ping()
@@ -300,7 +295,7 @@ fun PrivateChatPage(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                im.close()
+                ImSession.invalidate()
                 if (status == ImStatus.Ready) {
                     // Was connected: quietly reconnect instead of
                     // dropping into an error state.
@@ -315,9 +310,8 @@ fun PrivateChatPage(
             }
         }
     }
-    DisposableEffect(sessionKey) {
-        onDispose { client?.close() }
-    }
+    // Phase 132: no dispose-close -- the connection belongs
+    // to the app-wide ImSession and outlives this page.
     // Phase 130: snapshot this peer for the conversation list.
     LaunchedEffect(userId) {
         store.savePeerInfo(userId, userName, portrait)
