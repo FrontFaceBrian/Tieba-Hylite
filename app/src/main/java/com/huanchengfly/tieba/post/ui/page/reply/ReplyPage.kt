@@ -671,7 +671,15 @@ internal fun ReplyPageContent(
                     tint = MiuixTheme.colorScheme.onSurface
                 )
             }
-            if (postId == null || postId == 0L) {
+            // Phase 145: image attach is gated on the
+            // SUB-post, not the floor. A floor reply is a
+            // regular post (quote_id set, post_from "0")
+            // and the addPost request carries the same
+            // content field, pic markup included -- the
+            // old postId gate was stricter than the
+            // interface. Sub-post replies stay text-only,
+            // like the official client.
+            if (subPostId == null || subPostId == 0L) {
                 BadgedBox(
                     badge = {
                         if (selectedImageList.isNotEmpty()) {
