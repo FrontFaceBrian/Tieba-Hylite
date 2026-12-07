@@ -2,36 +2,28 @@
  * Phase 142: the comment editor as a HyperOS-style
  * pull-down-to-dismiss glass bottom sheet.
  *
- * The shell mirrors the sub-posts sheet (Miuix's bottom
- * sheet layout, phases 75+): glass panel, 45x4dp grabber
- * with press feedback, drag-follow with a synced dim,
- * fling-off at velocity > 800dp/s or offset > 150dp,
- * folmeSpring(damping = 0.9, response = 0.38) show/hide,
- * and onDismissFinished only after the close animation
- * so the host unmounts a fully-gone sheet.
+ * The shell mirrors the sub-posts sheet (Miuix's
+ * GlassBottomSheet, phases 75+): glass panel, 45x4dp
+ * grabber with press feedback, drag-follow with a
+ * synced dim, fling-off at velocity > 800dp/s or
+ * offset > 150dp, and onDismissFinished only after the
+ * close animation so the host unmounts a fully-gone
+ * sheet.
  *
- * Editor specialisations (after QxTeak/bdFun's
- * CommentEditorSheet / ComposerImeDismissEffect,
- * GPL-3.0):
- *  - the panel height is measured live (onSizeChanged)
- *    and every displacement / drag distance derives
- *    from it, never from a fixed screen ratio;
- *  - the panel rides the IME: progress is
- *    (ime - nav) / (keyboardHeight - nav), with
- *    keyboardHeight remembered from the IME animation
- *    target; with an auxiliary panel open progress is
- *    pinned to 1;
- *  - drag-dismiss is gated by
- *    allowDismiss = !docked && panel != EMOJI, where
- *    docked is re-checked from the real IME bottom
- *    (floating keyboards / some ROMs misreport
- *    isImeVisible);
- *  - both close paths (keyboard dismissed, drag
- *    fling, close button, send success) funnel into
- *    one close(): exit animation, then
- *    onDismissFinished, focus cleared and the draft
- *    flushed -- so the keyboard never pops back after
- *    the sheet is gone.
+ * Phase 142.4 (user direction): the enter/exit motion
+ * is the sub-posts sheet's own -- a folmeSpring
+ * (damping = 0.9, response = 0.38) slide driven purely
+ * by show/hide, with the panel's bottom inset following
+ * the IME (the imePadding equivalent), instead of the
+ * earlier IME-progress-followed translation. Keyboard
+ * dismissal still closes the sheet through
+ * ComposerImeDismissEffect, drag-dismiss stays gated
+ * by allowDismiss = !docked && panel != EMOJI (docked
+ * re-checked from the real IME bottom), and every
+ * close path funnels into one close(): exit animation,
+ * then onDismissFinished, focus cleared and the draft
+ * flushed -- so the keyboard never pops back after the
+ * sheet is gone.
  *
  * The host must live OUTSIDE the page's backdrop
  * recording (same overlay layer as the sub-posts
@@ -55,14 +47,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -89,13 +79,11 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyBackHandler
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassUserBlurMultiplier
 import com.huanchengfly.tieba.post.ui.widgets.compose.topGlassBackdrop
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.anim.folmeSpring
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-
-private enum class ReplySheetMode { FollowIme, Animated, Closing }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -116,43 +104,17 @@ fun ReplyEditorSheet(
         prop1 = ReplyUiState::replyPanelType,
         initial = ReplyPanelType.NONE
     )
-    val panelTypeState = rememberUpdatedState(panelType)
 
     // Docked = the IME really occupies height above the
     // navigation bar (never trust isImeVisible alone).
-    // The insets objects are captured here, in
-    // composition scope: the WindowInsets.ime /
-    // imeAnimationTarget / navigationBars properties are
-    // @Composable and cannot be read inside snapshotFlow.
-    val imeInsets = WindowInsets.ime
-    val imeTargetInsets = WindowInsets.imeAnimationTarget
-    val navInsets = WindowInsets.navigationBars
-    val navBottomPx = navInsets.getBottom(density)
-    val imeBottomPx = imeInsets.getBottom(density)
+    val navBottomPx = WindowInsets.navigationBars.getBottom(density)
+    val imeBottomPx = WindowInsets.ime.getBottom(density)
     val docked = imeBottomPx > navBottomPx
-
-    // Remembered keyboard height from the IME animation
-    // target (spec: only when target clears nav + 40dp,
-    // and never while an auxiliary panel is open).
-    var keyboardHeightPx by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        val fortyDpPx = with(density) { 40.dp.toPx() }
-        snapshotFlow { imeTargetInsets.getBottom(density) }
-            .collect { targetBottom ->
-                val nav = navInsets.getBottom(density)
-                if (panelTypeState.value == ReplyPanelType.NONE &&
-                    targetBottom > nav + fortyDpPx
-                ) {
-                    keyboardHeightPx = targetBottom
-                }
-            }
-    }
 
     val panelProgress = remember { Animatable(0f) }
     val dragOffsetY = remember { Animatable(0f) }
     var panelHeightPx by remember { mutableIntStateOf(0) }
     var closing by remember { mutableStateOf(false) }
-    var mode by remember { mutableStateOf(ReplySheetMode.FollowIme) }
     val currentOnDismissFinished by rememberUpdatedState(onDismissFinished)
     val draftFlushRef = remember {
         mutableStateOf<(() -> Unit)?>(null)
@@ -168,7 +130,6 @@ fun ReplyEditorSheet(
     fun close() {
         if (closing) return
         closing = true
-        mode = ReplySheetMode.Closing
         keyboardController?.hide()
         scope.launch {
             panelProgress.animateTo(
@@ -179,56 +140,14 @@ fun ReplyEditorSheet(
         }
     }
 
-    // Open choreography: follow the IME up; if no docked
-    // keyboard ever rises (floating / hardware), spring
-    // the panel in on its own so it is never stuck hidden.
+    // Enter motion: the sub-posts sheet's spring slide.
     LaunchedEffect(show) {
         if (show) {
             closing = false
-            mode = ReplySheetMode.FollowIme
-            delay(400)
-            if (!closing && panelProgress.value < 0.05f &&
-                panelTypeState.value == ReplyPanelType.NONE
-            ) {
-                mode = ReplySheetMode.Animated
-                panelProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = folmeSpring(damping = 0.9f, response = 0.38f)
-                )
-            }
-        }
-    }
-
-    // IME following: progress = (ime - nav) /
-    // (keyboardHeight - nav), snapped per IME frame.
-    LaunchedEffect(mode) {
-        if (mode != ReplySheetMode.FollowIme) return@LaunchedEffect
-        snapshotFlow { imeInsets.getBottom(density) }
-            .collect { imeBottom ->
-                val nav = navInsets.getBottom(density)
-                val kh = keyboardHeightPx
-                val p = if (kh > nav) {
-                    ((imeBottom - nav).toFloat() / (kh - nav)).coerceIn(0f, 1f)
-                } else {
-                    0f
-                }
-                if (!closing) panelProgress.snapTo(p)
-            }
-    }
-
-    // Auxiliary panel open: pin progress to 1 with the
-    // sheet spring. Back to NONE: resume IME following
-    // (the content re-shows the keyboard itself).
-    LaunchedEffect(panelType) {
-        if (closing) return@LaunchedEffect
-        if (panelType != ReplyPanelType.NONE) {
-            mode = ReplySheetMode.Animated
             panelProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = folmeSpring(damping = 0.9f, response = 0.38f)
             )
-        } else if (mode == ReplySheetMode.Animated) {
-            mode = ReplySheetMode.FollowIme
         }
     }
 
@@ -244,6 +163,16 @@ fun ReplyEditorSheet(
     ) { close() }
 
     val allowDismiss = !docked && panelType != ReplyPanelType.EMOJI && !closing
+
+    // The dim layer may only eat touches while the sheet
+    // is actually up; a session stranded at progress 0
+    // must never freeze the page (phase 142.4).
+    var touchBlocking by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { panelProgress.value > 0.05f }
+            .distinctUntilChanged()
+            .collect { touchBlocking = it }
+    }
 
     val dimColor = MiuixTheme.colorScheme.windowDimming
     val panelShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
@@ -273,17 +202,21 @@ fun ReplyEditorSheet(
                         )
                     )
                 }
-                .pointerInput(allowDismiss) {
-                    detectTapGestures {
-                        // Phase 142.2: only a fully-open
-                        // sheet can be tap-dismissed; a tap
-                        // landing while the panel is still
-                        // rising must not kill the session.
-                        if (allowDismiss && panelProgress.value > 0.9f) {
-                            close()
+                .then(
+                    if (touchBlocking) {
+                        Modifier.pointerInput(allowDismiss) {
+                            detectTapGestures {
+                                if (allowDismiss &&
+                                    panelProgress.value > 0.9f
+                                ) {
+                                    close()
+                                }
+                            }
                         }
+                    } else {
+                        Modifier
                     }
-                }
+                )
         )
         Box(
             modifier = Modifier
