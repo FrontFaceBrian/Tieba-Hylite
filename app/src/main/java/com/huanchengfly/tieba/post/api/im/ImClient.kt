@@ -178,7 +178,7 @@ class ImClient(
         rsa.init(Cipher.ENCRYPT_MODE, publicKey)
         val req = UpdateClientInfoReqIdl(
             cuid = "-|com.baidu.tieba$clientVersion",
-            data = UpdateClientInfoReqIdl.DataReq(
+            data_ = UpdateClientInfoReqIdl.DataReq(
                 bduss = bduss,
                 device = device,
                 secretKey = rsa.doFinal(wsSecKey).toByteString(),
@@ -190,7 +190,7 @@ class ImClient(
         res.error?.let {
             if (it.error_code != 0) throw ImException(it.error_code, it.error_msg)
         }
-        val data = res.data ?: throw ImException(-1, "私信登录回包为空")
+        val data = res.data_ ?: throw ImException(-1, "私信登录回包为空")
         val userInfo = data.userInfo ?: throw ImException(-1, "私信登录回包缺少用户信息")
         if (data.isUserAvailable != userInfo.userId) throw ImException(-1, "当前账号无法使用私信")
         self = ImUser(userInfo.userId, userInfo.userName, userInfo.portrait)
@@ -201,7 +201,7 @@ class ImClient(
     suspend fun fetchMessages(cursors: Map<Long, Long>): List<ImGroupMessages> {
         if (cursors.isEmpty()) return emptyList()
         val req = GetGroupMsgReqIdl(
-            data = GetGroupMsgReqIdl.DataReq(
+            data_ = GetGroupMsgReqIdl.DataReq(
                 groupMids = cursors.map { (groupId, lastMsgId) ->
                     GetGroupMsgReqIdl.DataReq.GroupLastId(
                         groupId = groupId,
@@ -217,7 +217,7 @@ class ImClient(
         res.error?.let {
             if (it.error_code != 0) throw ImException(it.error_code, it.error_msg)
         }
-        return res.data?.groupInfo.orEmpty().map { group ->
+        return res.data_?.groupInfo.orEmpty().map { group ->
             ImGroupMessages(
                 groupId = group.groupInfo?.groupId ?: 0,
                 groupType = group.groupInfo?.groupType ?: 0,
@@ -240,7 +240,7 @@ class ImClient(
 
     suspend fun sendMessage(toUid: Long, content: String, recordId: Long): ImSendResult {
         val req = CommitPersonalMsgReqIdl(
-            data = CommitPersonalMsgReqIdl.DataReq(
+            data_ = CommitPersonalMsgReqIdl.DataReq(
                 toUid = toUid,
                 msgType = MSG_TYPE_TEXT,
                 content = content,
@@ -253,7 +253,7 @@ class ImClient(
         res.error?.let {
             if (it.error_code != 0) throw ImException(it.error_code, it.error_msg)
         }
-        val data = res.data ?: throw ImException(-1, "发送回包为空")
+        val data = res.data_ ?: throw ImException(-1, "发送回包为空")
         data.blockInfo?.let {
             if (it.blockErrno != 0) throw ImException(it.blockErrno, it.blockErrmsg)
         }
@@ -263,7 +263,7 @@ class ImClient(
 
     suspend fun markRead(groupId: Long, toUid: Long, msgId: Long) {
         val req = CommitReceivedPmsgReqIdl(
-            data = CommitReceivedPmsgReqIdl.DataReq(
+            data_ = CommitReceivedPmsgReqIdl.DataReq(
                 groupId = groupId,
                 toUid = toUid,
                 msgType = MSG_TYPE_READED,
