@@ -8,24 +8,25 @@ import com.huanchengfly.tieba.post.api.models.protos.GetGroupMsgResIdl
 import com.huanchengfly.tieba.post.api.models.protos.UpdateClientInfoReqIdl
 import com.huanchengfly.tieba.post.api.models.protos.UpdateClientInfoResIdl
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.Response
-import okhttp3.WebSocket
-import okhttp3.WebSocketListener
-import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.nio.ByteBuffer
 import java.security.KeyFactory
 import java.security.SecureRandom
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.GZIPInputStream
 import javax.crypto.Cipher
@@ -46,6 +47,12 @@ import javax.crypto.spec.SecretKeySpec
  *   and returns the account's message groups;
  * - CMD 205001 sends a private message, CMD 202003 pulls group
  *   messages incrementally, CMD 205006 marks a message read.
+ *
+ * The transport is a hand-rolled websocket client over a plain
+ * socket (phase 128.3): the handshake must carry a non-standard
+ * Sec-WebSocket-Extensions value (im_version=2.3), which OkHttp
+ * reserves and refuses to send. The endpoint is plaintext ws, so
+ * no TLS is involved.
  *
  * One instance serves one chat session; [close] tears the socket
  * down. Server pushes are ignored for now -- callers poll
@@ -108,15 +115,17 @@ class ImClient(
         )
     }
 
-    private val wsSecKey = ByteArray(31).also { SecureRandom().nextBytes(it) }
+    private val random = SecureRandom()
+    private val wsSecKey = ByteArray(31).also { random.nextBytes(it) }
     private val aesKey = SecretKeySpec(pbkdf2Sha1(wsSecKey, PBKDF2_SALT, 5, 32), "AES")
 
-    private val httpClient = OkHttpClient.Builder()
-        .pingInterval(20, TimeUnit.SECONDS)
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .build()
+    private var tcp: Socket? = null
+    private var tcpIn: DataInputStream? = null
+    private var tcpOut: DataOutputStream? = null
+    private val writeLock = Any()
 
-    private var socket: WebSocket? = null
+    @Volatile
+    private var closedFlag = true
     private val pending = ConcurrentHashMap<Int, CompletableDeferred<ByteArray>>()
     private val reqCounter = AtomicInteger(1)
 
@@ -126,38 +135,34 @@ class ImClient(
         private set
 
     suspend fun connect() {
-        val openDeferred = CompletableDeferred<Unit>()
-        val request = Request.Builder()
-            .url("http://im.tieba.baidu.com:8000/")
-            .header("Sec-WebSocket-Extensions", "im_version=2.3")
-            .header("Accept-Encoding", "gzip")
-            .header("User-Agent", "TiebaLite")
-            .build()
-        socket = httpClient.newWebSocket(request, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                openDeferred.complete(Unit)
+        close()
+        withContext(Dispatchers.IO) {
+            val socket = Socket()
+            socket.connect(InetSocketAddress("im.tieba.baidu.com", 8000), 15_000)
+            socket.tcpNoDelay = true
+            tcp = socket
+            tcpOut = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
+            tcpIn = DataInputStream(BufferedInputStream(socket.getInputStream()))
+            closedFlag = false
+            try {
+                handshake()
+            } catch (e: Exception) {
+                closedFlag = true
+                runCatching { socket.close() }
+                throw e
             }
-
-            override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
-                handleFrame(bytes.toByteArray())
-            }
-
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                if (!openDeferred.isCompleted) openDeferred.completeExceptionally(t)
-                failPending(t)
-            }
-
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                failPending(ImException(-1, "私信连接已关闭"))
-            }
-        })
-        withTimeout(20_000) { openDeferred.await() }
+            Thread({ readLoop() }, "im-reader").apply { isDaemon = true }.start()
+        }
         login()
     }
 
     fun close() {
-        socket?.close(1000, null)
-        socket = null
+        closedFlag = true
+        val socket = tcp
+        tcp = null
+        tcpIn = null
+        tcpOut = null
+        runCatching { socket?.close() }
         failPending(ImException(-1, "私信连接已关闭"))
     }
 
@@ -166,6 +171,126 @@ class ImClient(
         pending.clear()
         all.forEach { if (!it.isCompleted) it.completeExceptionally(t) }
     }
+
+    // --- websocket transport (RFC 6455, client-masked frames) ---
+
+    private fun handshake() {
+        val out = tcpOut ?: throw ImException(-1, "私信未连接")
+        val input = tcpIn ?: throw ImException(-1, "私信未连接")
+        val key = Base64.getEncoder().encodeToString(ByteArray(16).also { random.nextBytes(it) })
+        val request = buildString {
+            append("GET / HTTP/1.1\r\n")
+            append("Host: im.tieba.baidu.com:8000\r\n")
+            append("Upgrade: websocket\r\n")
+            append("Connection: Upgrade\r\n")
+            append("Sec-WebSocket-Key: ").append(key).append("\r\n")
+            append("Sec-WebSocket-Version: 13\r\n")
+            append("Sec-WebSocket-Extensions: im_version=2.3\r\n")
+            append("\r\n")
+        }
+        out.write(request.toByteArray(Charsets.US_ASCII))
+        out.flush()
+        // Read the response headers byte by byte; any frame bytes
+        // the buffer over-reads stay in tcpIn for the read loop.
+        val head = ByteArrayOutputStream()
+        val end = byteArrayOf(13, 10, 13, 10)
+        var matched = 0
+        while (true) {
+            val b = input.read()
+            if (b < 0) throw ImException(-1, "私信握手被断开")
+            head.write(b)
+            matched = when {
+                b == end[matched].toInt() -> matched + 1
+                b == 13 -> 1
+                else -> 0
+            }
+            if (matched == 4) break
+        }
+        val statusLine = head.toByteArray().toString(Charsets.US_ASCII)
+            .lineSequence().firstOrNull().orEmpty()
+        if (!statusLine.contains("101")) {
+            throw ImException(-1, "私信握手失败：$statusLine")
+        }
+    }
+
+    private fun writeWsFrame(opcode: Int, payload: ByteArray) {
+        val out = tcpOut ?: throw ImException(-1, "私信未连接")
+        synchronized(writeLock) {
+            val mask = ByteArray(4).also { random.nextBytes(it) }
+            out.write(0x80 or opcode)
+            val len = payload.size
+            when {
+                len < 126 -> out.write(0x80 or len)
+                len <= 0xFFFF -> {
+                    out.write(0x80 or 126)
+                    out.write(len ushr 8)
+                    out.write(len)
+                }
+                else -> {
+                    out.write(0x80 or 127)
+                    for (i in 7 downTo 0) out.write((len.toLong() ushr (8 * i)).toInt())
+                }
+            }
+            out.write(mask)
+            val masked = ByteArray(len) { i ->
+                (payload[i].toInt() xor mask[i % 4].toInt()).toByte()
+            }
+            out.write(masked)
+            out.flush()
+        }
+    }
+
+    private fun readLoop() {
+        val input = tcpIn ?: return
+        val fragments = ByteArrayOutputStream()
+        try {
+            while (!closedFlag) {
+                val b0 = input.read()
+                if (b0 < 0) break
+                val b1 = input.read()
+                if (b1 < 0) break
+                val fin = b0 and 0x80 != 0
+                val opcode = b0 and 0x0F
+                val masked = b1 and 0x80 != 0
+                var len = (b1 and 0x7F).toLong()
+                if (len == 126L) {
+                    len = ((input.readUnsignedByte() shl 8) or input.readUnsignedByte()).toLong()
+                } else if (len == 127L) {
+                    len = 0
+                    repeat(8) { len = (len shl 8) or input.readUnsignedByte().toLong() }
+                }
+                val maskKey = if (masked) ByteArray(4).also { input.readFully(it) } else null
+                val payload = ByteArray(len.toInt())
+                input.readFully(payload)
+                if (maskKey != null) {
+                    for (i in payload.indices) {
+                        payload[i] = (payload[i].toInt() xor maskKey[i % 4].toInt()).toByte()
+                    }
+                }
+                when (opcode) {
+                    0x0, 0x1, 0x2 -> {
+                        fragments.write(payload)
+                        if (fin) {
+                            val message = fragments.toByteArray()
+                            fragments.reset()
+                            handleFrame(message)
+                        }
+                    }
+                    0x9 -> runCatching { writeWsFrame(0xA, payload) }
+                    0x8 -> break
+                    else -> Unit
+                }
+            }
+        } catch (e: Exception) {
+            // fall through to the disconnect handling below
+        }
+        if (!closedFlag) {
+            closedFlag = true
+            failPending(ImException(-1, "私信连接已断开"))
+        }
+    }
+
+    // --- tieba IM protocol ---
 
     private suspend fun login() {
         val device = JSONObject()
@@ -276,13 +401,13 @@ class ImClient(
     }
 
     private suspend fun request(cmd: Int, payload: ByteArray, encrypt: Boolean = true): ByteArray {
-        val ws = socket ?: throw ImException(-1, "私信未连接")
+        if (closedFlag) throw ImException(-1, "私信未连接")
         val reqId = reqCounter.getAndIncrement()
         val deferred = CompletableDeferred<ByteArray>()
         pending[reqId] = deferred
         try {
-            if (!ws.send(buildFrame(cmd, reqId, payload, encrypt).toByteString())) {
-                throw ImException(-1, "私信发送失败")
+            withContext(Dispatchers.IO) {
+                writeWsFrame(0x2, buildFrame(cmd, reqId, payload, encrypt))
             }
             return withTimeout(20_000) { deferred.await() }
         } finally {
