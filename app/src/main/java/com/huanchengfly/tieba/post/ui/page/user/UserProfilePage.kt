@@ -68,6 +68,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.NoAccounts
 import androidx.compose.material.icons.rounded.Verified
@@ -156,6 +157,7 @@ import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.FollowListPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.PrivateChatPageDestination
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.collections.immutable.ImmutableList
@@ -1213,6 +1215,45 @@ private fun UserProfileDetail(
                 )
             }
             Spacer(modifier = Modifier.weight(1f))
+            if (showBtn && !isSelf) {
+                // Phase 128: private message entry, opening the
+                // one-to-one IM chat with this user.
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(ExtendedTheme.colors.chip)
+                        .debounceClickable(onClick = {
+                            navigator.navigate(
+                                PrivateChatPageDestination(
+                                    userId = user.get { id },
+                                    userName = user.get { nameShow }
+                                        .ifEmpty { user.get { name } },
+                                    portrait = user.get { portrait },
+                                )
+                            )
+                        })
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ChatBubbleOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = ExtendedTheme.colors.text
+                        )
+                        Text(
+                            text = stringResource(id = R.string.button_private_message),
+                            color = ExtendedTheme.colors.text,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
             if (showBtn) {
                 val isPrimaryAction = user.get { has_concerned } == 0 || isSelf
                 Box(

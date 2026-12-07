@@ -570,4 +570,13 @@
     <string name="release_to_load_latest_posts">松开加载最新回复</string>
     <string name="pull_to_load_latest_posts">继续上拉加载最新回复</string>
     <string name="settings_home_page_show_history_forum">首页显示最近逛的吧</string>
+    <string name="button_private_message">私信</string>
+    <string name="button_send">发送</string>
+    <string name="hint_im_input">输入消息…</string>
+    <string name="tip_im_connecting">正在连接私信服务…</string>
+    <string name="tip_im_connect_failed">连接失败</string>
+    <string name="tip_im_retry">点按重试</string>
+    <string name="tip_im_not_login">登录后才能使用私信</string>
+    <string name="tip_im_empty">还没有消息记录</string>
+    <string name="tip_im_send_failed">发送失败</string>
 </resources>

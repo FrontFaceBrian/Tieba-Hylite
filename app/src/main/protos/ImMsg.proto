@@ -1,0 +1,139 @@
+syntax = "proto3";
+
+package tieba;
+
+option java_package = "com.huanchengfly.tieba.post.api.models.protos";
+
+import "Error.proto";
+
+// Phase 128: private messages (personal IM) over the tieba
+// websocket channel (im.tieba.baidu.com:8000). Definitions mirror
+// the official client's CommitPersonalMsg / GetGroupMsg /
+// UpdateClientInfo / CommitReceivedPmsg IDLs.
+
+// CMD 1001: registers the session (bduss + RSA-encrypted AES key)
+// and returns every message group of the account.
+message UpdateClientInfoReqIdl {
+  string cuid = 1;
+  message DataReq {
+    string bduss = 1;
+    string device = 2;
+    bytes secretKey = 3;
+    string stoken = 12;
+  }
+  DataReq data = 2;
+}
+
+message UpdateClientInfoResIdl {
+  Error error = 1;
+  message DataRes {
+    message GroupInfo {
+      int64 groupId = 1;
+      int32 groupType = 20;
+      int64 lastMsgId = 21;
+    }
+    message UserInfo {
+      int64 userId = 1;
+      string userName = 2;
+      string portrait = 4;
+    }
+    repeated GroupInfo groupInfo = 1;
+    UserInfo userInfo = 2;
+    int64 isUserAvailable = 6;
+  }
+  DataRes data = 2;
+}
+
+// CMD 205001: send one private message.
+message CommitPersonalMsgReqIdl {
+  message DataReq {
+    int64 toUid = 2;
+    int32 msgType = 3;
+    string content = 4;
+    int64 recordId = 6;
+  }
+  DataReq data = 1;
+}
+
+message CommitPersonalMsgResIdl {
+  Error error = 1;
+  message DataRes {
+    int64 msgId = 1;
+    int64 groupId = 2;
+    int64 recordId = 3;
+    int64 toUid = 4;
+    int32 toUserType = 5;
+    message BlockInfo {
+      int32 blockErrno = 1;
+      string blockErrmsg = 2;
+    }
+    BlockInfo blockInfo = 6;
+  }
+  DataRes data = 2;
+}
+
+// CMD 202003: pull messages of one or more groups, incrementally
+// from each group's lastMsgId cursor.
+message GetGroupMsgReqIdl {
+  string cuid = 1;
+  message DataReq {
+    message GroupLastId {
+      int64 groupId = 1;
+      int64 lastMsgId = 2;
+    }
+    repeated GroupLastId groupMids = 6;
+    string gettype = 7;
+  }
+  DataReq data = 2;
+}
+
+message GetGroupMsgResIdl {
+  Error error = 1;
+  message DataRes {
+    message GroupMsg {
+      message GroupInfo {
+        int64 groupId = 1;
+        int32 groupType = 20;
+      }
+      GroupInfo groupInfo = 1;
+      message MsgInfo {
+        int64 msgId = 1;
+        int32 msgType = 3;
+        string content = 5;
+        int32 createTime = 8;
+        message UserInfo {
+          int64 userId = 1;
+          string userName = 2;
+          string portrait = 4;
+        }
+        UserInfo userInfo = 10;
+      }
+      repeated MsgInfo msgList = 2;
+    }
+    repeated GroupMsg groupInfo = 1;
+  }
+  DataRes data = 2;
+}
+
+// CMD 205006: mark a received private message as read
+// (msgType 22 = READED).
+message CommitReceivedPmsgReqIdl {
+  message DataReq {
+    int64 groupId = 1;
+    int64 toUid = 2;
+    int32 msgType = 3;
+    int64 msgId = 4;
+  }
+  DataReq data = 1;
+}
+
+message CommitReceivedPmsgResIdl {
+  Error error = 1;
+  message DataRes {
+    int64 readMsgId = 1;
+    int64 groupId = 2;
+    int64 toUid = 3;
+    int32 toUserType = 4;
+  }
+  DataRes data = 2;
+}
