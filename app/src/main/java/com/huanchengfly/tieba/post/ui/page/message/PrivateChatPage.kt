@@ -177,18 +177,17 @@ fun PrivateChatPage(
                     }
                     messages.sortBy { it.msgId }
                 }
-                // ---- 128.12 structured pull experiments.
-                // Account A (9 login groups, five servable
-                // type-30 streams) receives private history;
-                // account B (3 login groups, no servable stream)
-                // never does, under batch, single, seeded and
-                // polled pulls alike. One page-open now runs:
-                // (1) sequential single pulls of every group,
-                // (2) private-group pulls with gettype "0" at
-                // cursor 0 and at the login top, (3) the usual
-                // gettype "1" top pull again -- in case earlier
-                // pulls activate the sync. Every returned peer
-                // message is merged in.
+                // ---- 128.13 pull model, settled by the
+                // 128.9-128.12 device experiments: the private
+                // group's GetGroupMsg is a FORWARD incremental
+                // sync -- it returns messages with id greater
+                // than the cursor, treats cursor 0 as "no sync
+                // state" (returns nothing) and cursor == the
+                // newest id as "nothing new". History therefore
+                // starts from the smallest positive cursor (1);
+                // if that ever returns nothing, fall back to
+                // top-1, which at least anchors the newest
+                // message so the lagging cursor can take over.
                 // ----
                 fun ingest(groups: List<ImGroupMessages>): Int {
                     val all = groups.flatMap { it.messages }
@@ -200,39 +199,17 @@ fun PrivateChatPage(
                         .firstOrNull { it.groupId == privGid }
                         ?.messages?.size ?: -1
                 }
-                val singleCounts = mutableListOf<String>()
-                for (g in im.groups) {
-                    val r = runCatching {
-                        im.fetchMessages(mapOf(g.groupId to 0L))
-                    }.getOrDefault(emptyList())
-                    ingest(r)
-                    singleCounts +=
-                        "${g.groupId}:${r.sumOf { it.messages.size }}"
-                }
-                var gt0Top = -1
-                var gt0Zero = -1
-                var gt1TopAfter = -1
+                var histAtOne = -1
+                var histAtTopMinus = -1
                 if (privGid != 0L) {
-                    gt0Zero = runCatching {
-                        ingest(
-                            im.fetchMessages(
-                                mapOf(privGid to 0L), getType = "0"
-                            )
-                        )
+                    histAtOne = runCatching {
+                        ingest(im.fetchMessages(mapOf(privGid to 1L)))
                     }.getOrDefault(-9)
-                    if (privTop > 0L) {
-                        gt0Top = runCatching {
+                    if (histAtOne <= 0 && privTop > 1L) {
+                        histAtTopMinus = runCatching {
                             ingest(
                                 im.fetchMessages(
-                                    mapOf(privGid to privTop),
-                                    getType = "0",
-                                )
-                            )
-                        }.getOrDefault(-9)
-                        gt1TopAfter = runCatching {
-                            ingest(
-                                im.fetchMessages(
-                                    mapOf(privGid to privTop)
+                                    mapOf(privGid to privTop - 1)
                                 )
                             )
                         }.getOrDefault(-9)
@@ -244,8 +221,8 @@ fun PrivateChatPage(
                             }
                         }
                 }
-                debugText = "单拉$singleCounts gt0零$gt0Zero gt0顶$gt0Top " +
-                    "gt1顶后$gt1TopAfter 对方累计" +
+                debugText = "史拉@1:$histAtOne @顶-1:$histAtTopMinus " +
+                    "对方累计" +
                     "${messages.count { it.user.userId == userId }}条"
                 var ticks = 0
                 while (true) {
@@ -254,7 +231,7 @@ fun PrivateChatPage(
                     if (++ticks % 8 == 0) im.ping()
                     val gid = groupId
                     if (gid != 0L) {
-                        val cursor = if (lastId > 0L) lastId else privTop
+                        val cursor = if (lastId > 0L) lastId else 1L
                         val groups = im.fetchMessages(mapOf(gid to cursor))
                         val all = groups.firstOrNull { it.groupId == gid }
                             ?.messages.orEmpty()
