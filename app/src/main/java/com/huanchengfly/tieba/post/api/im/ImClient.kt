@@ -102,6 +102,7 @@ class ImClient(
         const val CMD_MARK_READ = 205006
         const val CMD_PUSH_NOTIFY = 202006
         const val MSG_TYPE_TEXT = 1
+        const val MSG_TYPE_FOLLOW_NOTICE = 30
         const val MSG_TYPE_READED = 22
         const val GROUP_TYPE_PRIVATE = 6
 

@@ -109,8 +109,16 @@ fun PrivateChatPage(
     val listState = rememberLazyListState()
 
     fun appendMessages(incoming: List<ImMessage>) {
+        // Only text and the plain-text follow notice render as
+        // bubbles. The stream also carries type-22 read receipts
+        // and type-11 system notices whose content is raw JSON --
+        // TiebaFrosted consumes those as state, never as bubbles.
         val fresh = incoming
-            .filter { it.content.isNotEmpty() && seenIds.add(it.msgId) }
+            .filter {
+                (it.msgType == ImClient.MSG_TYPE_TEXT ||
+                    it.msgType == ImClient.MSG_TYPE_FOLLOW_NOTICE) &&
+                    it.content.isNotEmpty() && seenIds.add(it.msgId)
+            }
             .sortedBy { it.msgId }
         if (fresh.isNotEmpty()) {
             messages.addAll(fresh)
@@ -221,9 +229,7 @@ fun PrivateChatPage(
                             }
                         }
                 }
-                debugText = "史拉@1:$histAtOne @顶-1:$histAtTopMinus " +
-                    "对方累计" +
-                    "${messages.count { it.user.userId == userId }}条"
+                debugText = ""
                 var ticks = 0
                 while (true) {
                     delay(4_000)
