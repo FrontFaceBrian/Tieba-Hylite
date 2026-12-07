@@ -156,6 +156,9 @@ fun PrivateChatPage(
                 val privGid = im.privateGroup?.groupId?.takeIf { it != 0L }
                     ?: store.groupIdOf(userId)
                 if (privGid != 0L) groupId = privGid
+                val privTop = im.groups
+                    .firstOrNull { it.groupId == privGid }
+                    ?.lastMsgId ?: 0L
                 val selfNow = im.self
                 if (selfNow != null) {
                     for (own in store.ownMessages(userId)) {
@@ -173,46 +176,51 @@ fun PrivateChatPage(
                     }
                     messages.sortBy { it.msgId }
                 }
-                // ---- 128.10: the login table's type-6 group
-                // never serves messages via GetGroupMsg (128.9
-                // proved it), while some type-30 streams do.
-                // TiebaFrosted filters pull responses by the
-                // RESPONSE entry's groupType, so dump every
-                // response entry (gid:type:count:speakers) and
-                // merge this peer's messages from ALL entries.
+                // ---- 128.11: batch-pull every group first
+                // (the 2000000-prefixed type-30 streams answer
+                // at cursor 0 and warm the session up), then
+                // pull the private group with a cursor seeded
+                // from its login lastMsgId: at cursor 0 the
+                // private group has never returned anything,
+                // while the seeded-cursor polls delivered the
+                // history in the 128.10 device test.
                 // ----
-                val groupTable = im.groups.joinToString(",") {
-                    "${it.groupId}:${it.groupType}@${it.lastMsgId}"
-                }
-                var batchErr = ""
                 val batch = runCatching {
                     im.fetchMessages(
                         im.groups.associate { it.groupId to 0L }
                     )
-                }.onFailure { batchErr = it.message ?: "?" }
-                    .getOrDefault(emptyList())
-                val batchInfo = batch.joinToString(",") { g ->
-                    val sp = g.messages.map { it.user.userId }
-                        .distinct().take(4)
-                    "${g.groupId}:${g.groupType}:${g.messages.size}:$sp"
-                }
+                }.getOrDefault(emptyList())
                 val allBatch = batch.flatMap { it.messages }
                 noteIds(allBatch)
-                val peerMsgs = allBatch.filter { it.user.userId == userId }
-                appendMessages(peerMsgs)
-                peerMsgs.maxByOrNull { it.msgId }?.let { latest ->
-                    val host = batch.firstOrNull { g ->
-                        g.messages.any { it.msgId == latest.msgId }
-                    }
-                    if (host != null) {
-                        groupId = host.groupId
-                        runCatching {
-                            im.markRead(host.groupId, userId, latest.msgId)
+                appendMessages(
+                    allBatch.filter { it.user.userId == userId }
+                )
+                var seededCount = -1
+                if (privGid != 0L) {
+                    val seed = if (lastId > 0L) lastId else privTop
+                    if (seed > 0L) {
+                        val pulled = runCatching {
+                            im.fetchMessages(mapOf(privGid to seed))
+                        }.getOrDefault(emptyList())
+                        val all = pulled
+                            .firstOrNull { it.groupId == privGid }
+                            ?.messages.orEmpty()
+                        seededCount = all.size
+                        noteIds(all)
+                        val peerMsgs = all.filter {
+                            it.user.userId == userId
+                        }
+                        appendMessages(peerMsgs)
+                        peerMsgs.maxByOrNull { it.msgId }?.let {
+                            runCatching {
+                                im.markRead(privGid, userId, it.msgId)
+                            }
                         }
                     }
                 }
-                debugText = "组表[$groupTable] 批拉{$batchInfo} " +
-                    "批错[$batchErr] 对方${peerMsgs.size}条"
+                debugText = "总组 $privGid 顶 $privTop 播种拉 $seededCount 条 · " +
+                    "批拉 ${allBatch.size} 条 · 对方累计 " +
+                    "${messages.count { it.user.userId == userId }} 条"
                 var ticks = 0
                 while (true) {
                     delay(4_000)
@@ -220,7 +228,8 @@ fun PrivateChatPage(
                     if (++ticks % 8 == 0) im.ping()
                     val gid = groupId
                     if (gid != 0L) {
-                        val groups = im.fetchMessages(mapOf(gid to lastId))
+                        val cursor = if (lastId > 0L) lastId else privTop
+                        val groups = im.fetchMessages(mapOf(gid to cursor))
                         val all = groups.firstOrNull { it.groupId == gid }
                             ?.messages.orEmpty()
                         noteIds(all)
