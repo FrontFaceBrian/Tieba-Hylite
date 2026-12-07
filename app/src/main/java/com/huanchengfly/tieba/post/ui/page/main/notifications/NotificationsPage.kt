@@ -104,6 +104,9 @@ fun NotificationsPage(
         },
         stringResource(id = R.string.title_at_me) to @Composable {
             NotificationsListPage(type = NotificationsType.AtMe)
+        },
+        stringResource(id = R.string.title_agree_me) to @Composable {
+            NotificationsListPage(type = NotificationsType.AgreeMe)
         }
     )
     val pagerState = rememberPagerState(
@@ -173,8 +176,12 @@ fun NotificationsPage(
         stringResource(id = R.string.title_at_me) to @Composable {
             NotificationsListPage(type = NotificationsType.AtMe, topPadding = topClearance)
         },
-        // Phase 130: private-message conversations as the
-        // third tab of the messages page.
+        // Phase 137: received likes as the third tab.
+        stringResource(id = R.string.title_agree_me) to @Composable {
+            NotificationsListPage(type = NotificationsType.AgreeMe, topPadding = topClearance)
+        },
+        // Phase 130: private-message conversations as a tab
+        // of the messages page (fourth since phase 137).
         stringResource(id = R.string.title_private_messages) to @Composable {
             PrivateConversationList(topPadding = topClearance)
         }

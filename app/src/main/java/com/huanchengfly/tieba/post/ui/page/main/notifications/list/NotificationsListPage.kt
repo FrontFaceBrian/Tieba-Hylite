@@ -47,6 +47,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.StringUtil
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import kotlinx.collections.immutable.persistentListOf
 
@@ -58,6 +59,7 @@ fun NotificationsListPage(
     viewModel: NotificationsListViewModel = when (type) {
         NotificationsType.ReplyMe -> pageViewModel<NotificationsListUiIntent, ReplyMeListViewModel>()
         NotificationsType.AtMe -> pageViewModel<NotificationsListUiIntent, AtMeListViewModel>()
+        NotificationsType.AgreeMe -> pageViewModel<NotificationsListUiIntent, AgreeMeListViewModel>()
     }
 ) {
     LazyLoad(loaded = viewModel.initialized) {
@@ -181,6 +183,19 @@ fun NotificationsListPage(
                                         },
                                     ) {}
                                 }
+                                if (type == NotificationsType.AgreeMe) {
+                                    Text(
+                                        text = stringResource(
+                                            id = if (info.isFloor == "1") {
+                                                R.string.text_agree_my_post
+                                            } else {
+                                                R.string.text_agree_my_thread
+                                            }
+                                        ),
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        fontSize = 13.sp,
+                                    )
+                                }
                                 EmoticonText(text = info.content ?: "")
                                 val quoteText = if (type == NotificationsType.ReplyMe) {
                                     if ("1" == info.isFloor) {
@@ -191,6 +206,8 @@ fun NotificationsListPage(
                                             info.title ?: ""
                                         )
                                     }
+                                } else if (type == NotificationsType.AgreeMe && "1" == info.isFloor) {
+                                    info.quoteContent
                                 } else {
                                     info.title
                                 }
