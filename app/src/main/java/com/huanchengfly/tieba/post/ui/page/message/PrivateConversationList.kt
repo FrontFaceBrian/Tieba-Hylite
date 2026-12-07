@@ -199,7 +199,7 @@ fun PrivateConversationList(topPadding: Dp) {
                                     Text(
                                         text = formatMsgTime(conv.createTime),
                                         fontSize = 11.sp,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariant,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     )
                                 }
                             }
@@ -207,7 +207,7 @@ fun PrivateConversationList(topPadding: Dp) {
                                 Text(
                                     text = conv.preview,
                                     fontSize = 13.sp,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariant,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )

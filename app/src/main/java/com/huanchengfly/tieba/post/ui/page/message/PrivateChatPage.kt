@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,6 +32,7 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -60,6 +62,10 @@ import com.huanchengfly.tieba.post.api.im.ImStore
 import com.huanchengfly.tieba.post.api.im.ImUser
 import com.github.panpf.sketch.compose.AsyncImage
 import com.huanchengfly.tieba.post.components.ImageUploader
+import com.huanchengfly.tieba.post.goToActivity
+import com.huanchengfly.tieba.post.models.PhotoViewData
+import com.huanchengfly.tieba.post.models.PicItem
+import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
@@ -125,6 +131,7 @@ fun PrivateChatPage(
     var sessionKey by remember { mutableIntStateOf(0) }
     var sending by remember { mutableStateOf(false) }
     var sendingImage by remember { mutableStateOf(false) }
+    var pendingImageUri by remember { mutableStateOf<Uri?>(null) }
     val inputState = rememberTextFieldState()
     val listState = rememberLazyListState()
 
@@ -436,7 +443,9 @@ fun PrivateChatPage(
     val pickImageLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
-        if (uri != null) sendImage(uri)
+        // Phase 130.1: stage the pick above the input row;
+        // it only goes out when the user taps send.
+        if (uri != null) pendingImageUri = uri
     }
 
     // Phase 129: the header floats over the message list with
@@ -570,14 +579,40 @@ fun PrivateChatPage(
             }
                 }
             }
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .imePadding()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
+                pendingImageUri?.let { staged ->
+                    Row(
+                        modifier = Modifier.padding(bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AsyncImage(
+                            imageUri = staged.toString(),
+                            contentDescription = stringResource(id = R.string.desc_image),
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MiuixTheme.colorScheme.surfaceContainer),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        IconButton(onClick = { pendingImageUri = null }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(id = R.string.button_cancel),
+                                tint = MiuixTheme.colorScheme.onBackgroundVariant,
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                 IconButton(
                     onClick = {
                         if (status == ImStatus.Ready && !sendingImage) {
@@ -606,7 +641,8 @@ fun PrivateChatPage(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 val canSend = status == ImStatus.Ready && !sending &&
-                    inputState.text.isNotBlank()
+                    !sendingImage &&
+                    (inputState.text.isNotBlank() || pendingImageUri != null)
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -614,7 +650,22 @@ fun PrivateChatPage(
                             if (canSend) MiuixTheme.colorScheme.primary
                             else MiuixTheme.colorScheme.surfaceContainer
                         )
-                        .debounceClickable(onClick = { if (canSend) send() })
+                        .debounceClickable(onClick = {
+                            if (canSend) {
+                                // A staged image takes the send
+                                // tap on its own (any typed text
+                                // stays for the next tap), so the
+                                // two send paths never race for
+                                // record ids.
+                                val staged = pendingImageUri
+                                if (staged != null) {
+                                    pendingImageUri = null
+                                    sendImage(staged)
+                                } else {
+                                    send()
+                                }
+                            }
+                        })
                         .padding(horizontal = 18.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -626,6 +677,7 @@ fun PrivateChatPage(
                         fontWeight = FontWeight.Medium,
                     )
                 }
+                }
             }
         }
     }
@@ -633,6 +685,7 @@ fun PrivateChatPage(
 
 @Composable
 private fun MessageBubble(msg: ImMessage, mine: Boolean) {
+    val context = LocalContext.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
@@ -651,6 +704,9 @@ private fun MessageBubble(msg: ImMessage, mine: Boolean) {
                     imageUri = image.src.ifEmpty { image.bigSrc },
                     contentDescription = stringResource(id = R.string.desc_image),
                     modifier = Modifier
+                        .debounceClickable(onClick = {
+                            openImImageViewer(context, image)
+                        })
                         .width(200.dp)
                         .aspectRatio(
                             if (image.width > 0 && image.height > 0) {
@@ -721,6 +777,30 @@ private fun parseImImage(content: String): ImImageItem? = runCatching {
         height = size.getOrNull(1)?.trim()?.toIntOrNull() ?: 0,
     )
 }.getOrNull()
+
+/** Phase 130.1: tap an image bubble to view it in the app's
+ * shared photo viewer (the same one feed pictures open). */
+private fun openImImageViewer(context: android.content.Context, image: ImImageItem) {
+    val url = image.bigSrc.ifEmpty { image.src }
+    context.goToActivity<PhotoViewActivity> {
+        putExtra(
+            PhotoViewActivity.EXTRA_PHOTO_VIEW_DATA,
+            PhotoViewData(
+                picItems = listOf(
+                    PicItem(
+                        picId = "",
+                        picIndex = 0,
+                        url = url,
+                        originUrl = url,
+                        showOriginBtn = false,
+                        originSize = 0,
+                    )
+                ),
+                index = 0,
+            ),
+        )
+    }
+}
 
 private fun buildImImageContent(
     smallUrl: String,
