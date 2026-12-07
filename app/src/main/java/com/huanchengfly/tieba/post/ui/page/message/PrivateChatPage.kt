@@ -137,14 +137,22 @@ fun PrivateChatPage(
             im.connect()
             selfUser = im.self
             status = ImStatus.Ready
-            // One batched pull over every group from the login
-            // response: learn peer -> group mappings (the login
-            // groups carry no peer info) and pick up this chat's
-            // history in the same pass.
-            val all = im.fetchMessages(im.groups.associate { it.groupId to 0L })
-            debugText = "登录 ${im.groups.size} 组 · 发现 ${all.size} 组/" +
-                "${all.sumOf { it.messages.size }} 条"
-            for (group in all) {
+            // Pull every group from the login response ONE BY ONE
+            // to learn peer -> group mappings (the login groups
+            // carry no peer info) and pick up this chat's history.
+            // A single batched pull is capped server-side (phase
+            // 128.4 diagnostics: 9 groups in, only 5 groups / 200
+            // messages back), which silently drops whole groups.
+            val counts = mutableListOf<Int>()
+            for (loginGroup in im.groups) {
+                val pulled = im.fetchMessages(mapOf(loginGroup.groupId to 0L))
+                val group = pulled.firstOrNull { it.groupId == loginGroup.groupId }
+                    ?: pulled.firstOrNull()
+                if (group == null) {
+                    counts += -1
+                    continue
+                }
+                counts += group.messages.size
                 val peers = group.messages
                     .map { it.user.userId }
                     .filter { it != im.self?.userId && it != 0L }
@@ -156,7 +164,7 @@ fun PrivateChatPage(
                     appendMessages(group.messages)
                 }
             }
-            debugText += " · 本组 $groupId/${messages.size} 条"
+            debugText = "逐组 ${im.groups.size} 组 $counts · 本组 $groupId/${messages.size} 条"
             while (true) {
                 delay(4_000)
                 val gid = groupId
