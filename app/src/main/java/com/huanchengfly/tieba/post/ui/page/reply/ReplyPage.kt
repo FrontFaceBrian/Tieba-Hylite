@@ -78,24 +78,16 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.Placeholder
-import androidx.compose.foundation.text.PlaceholderVerticalAlign
-import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.withAnnotation
-import androidx.core.graphics.drawable.toBitmap
-import com.huanchengfly.tieba.post.utils.EmoticonUtil
-import java.util.regex.Pattern
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -285,176 +277,49 @@ internal fun ReplyPageContent(
     var threadTitle by remember { mutableStateOf("") }
 
     // Phase 144: the input field is a Compose
-    // BasicTextField (the AndroidView UndoableEditText
-    // is retired). Focus and the IME now live in one
-    // system: focusRequester.requestFocus() +
+    // BasicTextField on a TextFieldState (the
+    // AndroidView UndoableEditText is retired). Focus
+    // and the IME now live in one system:
+    // focusRequester.requestFocus() +
     // keyboardController.show() raise the keyboard
     // deterministically, which the cross-boundary
     // showSoftInput on an interop view never could
     // (the phase 142/143 flakiness).
     //
-    // The field state is kept in DISPLAY coordinates --
-    // exactly what the field produces and consumes, so
-    // selection and IME composition are never remapped
-    // on the typing path. An emoticon code is a single
-    // placeholder char annotated with its full code;
-    // the raw text is reconstructed from the
-    // annotations only when something reads it (send,
-    // draft autosave, char count, programmatic
-    // inserts). Deleting a placeholder deletes the
-    // whole emoticon, like mainstream editors.
+    // The text model is unchanged -- a plain string
+    // with #(name) emoticon codes, exactly what send,
+    // drafts and the char count have always consumed.
+    // One honest loss: this Compose version's editable
+    // field has no inline-content API (the legacy
+    // TextFieldValue overload that had it is hidden in
+    // foundation 1.11), so while EDITING an emoticon
+    // shows as its code text instead of the little
+    // picture the old span-based field drew. The sent
+    // content is identical either way.
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    var fieldValue by remember {
-        mutableStateOf(TextFieldValue(AnnotatedString("")))
-    }
-    val emoticonPattern = remember {
-        Pattern.compile(
-            EmoticonUtil.getRegex(EmoticonUtil.EMOTICON_ALL_TYPE)
-        )
-    }
-    val emoticonPlaceholder = '\uFFFC'
-    val emoticonInlineTag = "emoticonCode"
-    val emoticonInlineId = "emoticon"
-
-    fun displayAnnotated(raw: String): AnnotatedString =
-        buildAnnotatedString {
-            val matcher = emoticonPattern.matcher(raw)
-            var last = 0
-            while (matcher.find()) {
-                append(raw.substring(last, matcher.start()))
-                val code = matcher.group()
-                withAnnotation(emoticonInlineTag, code) {
-                    appendInlineContent(emoticonInlineId, code)
-                }
-                last = matcher.end()
-            }
-            append(raw.substring(last))
-        }
-
+    val fieldState = rememberTextFieldState()
     fun getText(): String {
-        val annotated = fieldValue.annotatedString
-        if (!annotated.text.contains(emoticonPlaceholder)) {
-            return annotated.text
-        }
-        val out = StringBuilder()
-        var i = 0
-        while (i < annotated.text.length) {
-            val ch = annotated.text[i]
-            if (ch == emoticonPlaceholder) {
-                val code = annotated
-                    .getStringAnnotations(emoticonInlineTag, i, i + 1)
-                    .firstOrNull()?.item
-                if (code != null) {
-                    out.append(code)
-                }
-            } else {
-                out.append(ch)
-            }
-            i++
-        }
-        return out.toString()
+        return fieldState.text.toString()
     }
 
     fun setText(text: String) {
-        val display = displayAnnotated(text)
-        fieldValue = TextFieldValue(
-            annotatedString = display,
-            selection = TextRange(display.length)
-        )
+        fieldState.setTextAndPlaceCursorAtEnd(text)
     }
 
     fun insertEmoticon(text: String) {
-        // Insert in raw space: map the display selection
-        // through the reconstruction lengths, splice the
-        // code in, rebuild the display string and put
-        // the cursor right behind the inserted emoticon.
-        val annotated = fieldValue.annotatedString
-        fun rawOffset(displayOffset: Int): Int {
-            var raw = 0
-            var i = 0
-            val target = displayOffset.coerceIn(0, annotated.text.length)
-            while (i < target) {
-                raw += if (annotated.text[i] == emoticonPlaceholder) {
-                    annotated
-                        .getStringAnnotations(emoticonInlineTag, i, i + 1)
-                        .firstOrNull()?.item?.length ?: 0
-                } else {
-                    1
-                }
-                i++
-            }
-            return raw
+        fieldState.edit {
+            val sel = selection
+            replace(sel.start, sel.end, text)
+            selection = TextRange(sel.start + text.length)
         }
-        val raw = getText()
-        val start = rawOffset(fieldValue.selection.start)
-        val end = rawOffset(fieldValue.selection.end)
-        val newRaw = raw.replaceRange(start, end, text)
-        val cursorRaw = start + text.length
-        var displayCursor = 0
-        var rawPos = 0
-        val matcher = emoticonPattern.matcher(newRaw)
-        while (true) {
-            val found = matcher.find()
-            val segEnd = if (found) matcher.start() else newRaw.length
-            if (cursorRaw <= segEnd) {
-                displayCursor += cursorRaw - rawPos
-                break
-            }
-            displayCursor += segEnd - rawPos + 1
-            rawPos = matcher.end()
-            if (cursorRaw <= rawPos) {
-                break
-            }
-        }
-        fieldValue = TextFieldValue(
-            annotatedString = displayAnnotated(newRaw),
-            selection = TextRange(displayCursor)
-        )
-    }
-
-    val emoticonInlineContent = remember {
-        mapOf(
-            emoticonInlineId to InlineTextContent(
-                Placeholder(
-                    width = 20.sp,
-                    height = 20.sp,
-                    placeholderVerticalAlign =
-                        PlaceholderVerticalAlign.TextCenter
-                )
-            ) { code ->
-                val name = code.removePrefix("#(").removeSuffix(")")
-                val drawable = remember(code) {
-                    EmoticonManager.getEmoticonDrawable(
-                        context,
-                        EmoticonManager.getEmoticonIdByName(name)
-                    )
-                }
-                val bitmap = remember(drawable) {
-                    drawable?.let { d ->
-                        runCatching {
-                            d.toBitmap(
-                                width = d.intrinsicWidth.coerceAtLeast(1),
-                                height = d.intrinsicHeight.coerceAtLeast(1)
-                            ).asImageBitmap()
-                        }.getOrNull()
-                    }
-                }
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-        )
     }
 
     val curTextFlow = remember { MutableStateFlow("") }
     val curText by curTextFlow.collectAsState()
-    LaunchedEffect(fieldValue) {
-        curTextFlow.emit(getText())
+    LaunchedEffect(Unit) {
+        snapshotFlow { fieldState.text.toString() }
+            .collect { curTextFlow.emit(it) }
     }
     LaunchedEffect(Unit) {
         val draft = DatabaseUtil.getDraft(hash)
@@ -745,12 +610,11 @@ internal fun ReplyPageContent(
                     .requiredHeightIn(min = minResult, max = maxResult)
                     .verticalScroll(textFieldScrollState)
             ) {
-                // Phase 144: Compose field (see the
-                // state block above for the emoticon
-                // placeholder model).
+                // Phase 144: Compose field on a
+                // TextFieldState (see the state block
+                // above).
                 BasicTextField(
-                    value = fieldValue,
-                    onValueChange = { fieldValue = it },
+                    state = fieldState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .wrapContentHeight(align = Alignment.Top)
@@ -777,10 +641,9 @@ internal fun ReplyPageContent(
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences
                     ),
-                    inlineContent = emoticonInlineContent,
-                    decorationBox = { innerTextField ->
+                    decorator = TextFieldDecorator { innerTextField ->
                         Box {
-                            if (fieldValue.text.isEmpty()) {
+                            if (fieldState.text.isEmpty()) {
                                 Text(
                                     text = hintText,
                                     style = TextStyle(
