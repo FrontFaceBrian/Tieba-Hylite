@@ -97,7 +97,9 @@ fun PrivateChatPage(
     var client by remember { mutableStateOf<ImClient?>(null) }
     var selfUser by remember { mutableStateOf<ImUser?>(null) }
     var groupId by remember { mutableStateOf(store.groupIdOf(userId)) }
-    var cursor by remember { mutableStateOf(0L) }
+    var currId by remember { mutableStateOf(0L) }
+    var lastId by remember { mutableStateOf(0L) }
+    var debugText by remember { mutableStateOf("") }
     var status by remember { mutableStateOf<ImStatus>(ImStatus.Connecting) }
     var sessionKey by remember { mutableIntStateOf(0) }
     var sending by remember { mutableStateOf(false) }
@@ -110,7 +112,15 @@ fun PrivateChatPage(
             .sortedBy { it.msgId }
         if (fresh.isNotEmpty()) {
             messages.addAll(fresh)
-            cursor = maxOf(cursor, fresh.maxOf { it.msgId })
+            // aiotieba cursor discipline: keep the last two msg ids
+            // and poll with the older one, so the newest message is
+            // always re-fetched once (dedupe happens via seenIds).
+            for (msg in fresh) {
+                if (msg.msgId > currId) {
+                    lastId = currId
+                    currId = msg.msgId
+                }
+            }
         }
     }
 
@@ -132,6 +142,8 @@ fun PrivateChatPage(
             // groups carry no peer info) and pick up this chat's
             // history in the same pass.
             val all = im.fetchMessages(im.groups.associate { it.groupId to 0L })
+            debugText = "登录 ${im.groups.size} 组 · 发现 ${all.size} 组/" +
+                "${all.sumOf { it.messages.size }} 条"
             for (group in all) {
                 val peers = group.messages
                     .map { it.user.userId }
@@ -144,12 +156,14 @@ fun PrivateChatPage(
                     appendMessages(group.messages)
                 }
             }
+            debugText += " · 本组 $groupId/${messages.size} 条"
             while (true) {
                 delay(4_000)
                 val gid = groupId
                 if (gid != 0L) {
-                    val groups = im.fetchMessages(mapOf(gid to cursor))
+                    val groups = im.fetchMessages(mapOf(gid to lastId))
                     val fresh = groups.firstOrNull { it.groupId == gid }?.messages.orEmpty()
+                    debugText = "组 $gid · 游标 $lastId/$currId · 轮询回 ${fresh.size} 条"
                     appendMessages(fresh)
                     fresh.filter { it.user.userId == userId }
                         .maxByOrNull { it.msgId }
@@ -179,7 +193,7 @@ fun PrivateChatPage(
         sending = true
         scope.launch {
             try {
-                val recordId = maxOf(store.lastLocalId(userId), cursor * 100) + 1
+                val recordId = maxOf(store.lastLocalId(userId), currId * 100) + 1
                 val result = im.sendMessage(userId, text, recordId)
                 store.saveLocalId(userId, recordId)
                 if (result.groupId != 0L) {
@@ -193,9 +207,9 @@ fun PrivateChatPage(
                     createTime = (System.currentTimeMillis() / 1000).toInt(),
                     user = self,
                 )
+                debugText = "发送回包 msgId=${result.msgId} 组=${result.groupId}"
                 if (seenIds.add(result.msgId)) {
                     messages.add(mine)
-                    cursor = maxOf(cursor, result.msgId)
                 }
                 inputState.edit { replace(0, length, "") }
             } catch (e: Exception) {
@@ -274,6 +288,14 @@ fun PrivateChatPage(
                     }
                 }
                 ImStatus.Ready -> Unit
+            }
+            if (debugText.isNotEmpty()) {
+                Text(
+                    text = debugText,
+                    fontSize = 10.sp,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                )
             }
             if (status == ImStatus.Ready && messages.isEmpty()) {
                 Box(
