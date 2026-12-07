@@ -181,35 +181,24 @@ fun FollowListPage(
         .asPaddingValues()
         .calculateTopPadding()
     val collapseState = rememberCollapseScrollState(followListState)
+    val followContentTop = topClearance +
+        (if (showActions) FollowTabsBandHeight else 0.dp) +
+        CollapseChromeDefaults.LargeTitleBlockHeight
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
     ) { contentPaddings ->
-        Column(
+        // Phase 134.1: full-height page, history-style --
+        // the list runs beneath the floating glass chrome
+        // and its top inset lives in the list's own content
+        // padding, so cards scroll under the bar instead of
+        // meeting a solid reserved block.
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(contentPaddings)
                 .glassRecord(dualBackdrops)
-                .padding(top = topClearance)
         ) {
-            // Phase 134: the old header (count line, dropdown
-            // filter chip, server tip) is gone -- the count
-            // moved into the bar title and the filter into
-            // the pinned glass capsule. Only the band's
-            // empty space remains in the flow.
-            if (showActions) {
-                Spacer(modifier = Modifier.height(FollowTabsBandHeight))
-            }
-            // Phase 120: the large title's block sits between
-            // the pinned filter header (the bar's extra chrome
-            // band) and the list -- the 119 padding math
-            // double-counted the band and shoved the page down.
-            Spacer(modifier = Modifier.height(CollapseChromeDefaults.LargeTitleBlockHeight))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) {
                 StateScreen(
                     modifier = Modifier.fillMaxSize(),
                     isEmpty = isEmpty,
@@ -221,6 +210,7 @@ fun FollowListPage(
                     HyperPullRefreshBox(
                         isRefreshing = isRefreshing,
                         onRefresh = ::refresh,
+                        topPadding = followContentTop,
                         modifier = Modifier
                             .fillMaxSize()
                     ) {
@@ -272,12 +262,12 @@ fun FollowListPage(
                                     navigator.navigate(UserProfilePageDestination(item.id))
                                 },
                                 lazyListState = followListState,
+                                topPadding = followContentTop,
                             )
                         }
 
                     }
                 }
-            }
         }
     }
         CollapsingTopBar(
@@ -390,9 +380,10 @@ private fun FollowList(
     onFollow: (FollowListBean.FollowUserBean) -> Unit,
     onClick: (FollowListBean.FollowUserBean) -> Unit,
     lazyListState: LazyListState = rememberLazyListState(),
+    topPadding: Dp = 0.dp,
 ) {
     val followBottomPadding = rememberLazyBottomPadding(lazyListState)
-    MyLazyColumn(state = lazyListState, contentPadding = PaddingValues(bottom = followBottomPadding)) {
+    MyLazyColumn(state = lazyListState, contentPadding = PaddingValues(top = topPadding, bottom = followBottomPadding)) {
         items(
             items = data,
             key = { it.id }
