@@ -157,6 +157,10 @@ internal fun SubPostsContent(
     loadFromSubPost: Boolean = false,
     isSheet: Boolean = false,
     onNavigateUp: () -> Unit = {},
+    // Phase 142: when the host page provides this (the
+    // thread page does), replies open in its glass
+    // editor sheet instead of the local dialog.
+    onReplyRequest: ((ReplyArgs) -> Unit)? = null,
 ) {
     val navigator = LocalNavigator.current
     val account = LocalAccount.current
@@ -279,6 +283,10 @@ internal fun SubPostsContent(
     }
 
     fun showReplyDialog(args: ReplyArgs) {
+        if (onReplyRequest != null) {
+            onReplyRequest(args)
+            return
+        }
         currentReplyArgs = args
         replyDialogState.show()
     }

@@ -166,7 +166,8 @@ import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.CopyTextDialogPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
-import com.huanchengfly.tieba.post.ui.page.destinations.ReplyPageDestination
+import com.huanchengfly.tieba.post.ui.page.reply.ReplyArgs
+import com.huanchengfly.tieba.post.ui.page.reply.ReplyEditorSheet
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
@@ -729,6 +730,25 @@ fun ThreadPage(
         }
     }
 
+    // Phase 142: the comment editor is a glass bottom
+    // sheet hosted on this page (ReplyEditorSheet), on
+    // the same overlay layer as the sub-posts sheet.
+    // Same session pattern: composed only while a target
+    // exists, show flips one frame after the target.
+    var replySheetTarget by remember {
+        mutableStateOf<ReplyArgs?>(null)
+    }
+    var replySheetShow by remember { mutableStateOf(false) }
+    LaunchedEffect(replySheetTarget) {
+        if (replySheetTarget != null) {
+            withFrameNanos { }
+            replySheetShow = true
+        }
+    }
+    fun openReplySheet(args: ReplyArgs) {
+        replySheetTarget = args
+    }
+
     val lazyListState = rememberLazyListState()
     val bottomSheetState = rememberModalBottomSheetState(
         initialValue = ModalBottomSheetValue.Hidden,
@@ -1205,8 +1225,8 @@ fun ThreadPage(
                 )
             },
             onReplyClick = {
-                navigator.navigate(
-                    ReplyPageDestination(
+                openReplySheet(
+                    ReplyArgs(
                         forumId = curForumId ?: 0,
                         forumName = forum?.get { name } ?: "",
                         threadId = threadId,
@@ -1229,8 +1249,8 @@ fun ThreadPage(
                 )
             },
             onSubPostReplyClick = { post, subPost ->
-                navigator.navigate(
-                    ReplyPageDestination(
+                openReplySheet(
+                    ReplyArgs(
                         forumId = curForumId ?: 0,
                         forumName = forum?.get { name } ?: "",
                         threadId = threadId,
@@ -1621,8 +1641,8 @@ fun ThreadPage(
                                                         )
                                                     },
                                                     onReplyClick = {
-                                                        navigator.navigate(
-                                                            ReplyPageDestination(
+                                                        openReplySheet(
+                                                            ReplyArgs(
                                                                 forumId = curForumId ?: 0,
                                                                 forumName = forum?.get { name }
                                                                     .orEmpty(),
@@ -2062,8 +2082,8 @@ fun ThreadPage(
                 BottomBar(
                     user = user,
                     onClickReply = {
-                        navigator.navigate(
-                            ReplyPageDestination(
+                        openReplySheet(
+                            ReplyArgs(
                                 forumId = curForumId ?: 0,
                                 forumName = forum?.get { name }.orEmpty(),
                                 threadId = threadId,
@@ -2139,10 +2159,28 @@ fun ThreadPage(
                                 loadFromSubPost = false,
                                 isSheet = true,
                                 onNavigateUp = { subPostsSheetShow = false },
+                                onReplyRequest = { args -> openReplySheet(args) },
                             )
                         }
                     }
                 }
+                }
+
+                // Phase 142: the comment editor sheet,
+                // hosted on the same overlay layer as the
+                // sub-posts sheet and drawn above it, so
+                // replies from inside the sub-posts sheet
+                // open here too.
+                if (replySheetTarget != null) {
+                    ReplyEditorSheet(
+                        target = replySheetTarget!!,
+                        show = replySheetShow,
+                        backdrop = threadMiuixBackdrop,
+                        onDismissFinished = {
+                            replySheetTarget = null
+                            replySheetShow = false
+                        }
+                    )
                 }
             }
             }

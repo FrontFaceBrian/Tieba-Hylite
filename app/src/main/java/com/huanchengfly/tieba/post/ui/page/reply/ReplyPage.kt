@@ -57,7 +57,9 @@ import androidx.compose.material.icons.outlined.InsertPhoto
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -65,6 +67,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -219,6 +222,12 @@ internal fun ReplyPageContent(
     replyUserPortrait: String? = null,
     tbs: String? = null,
     isDialog: Boolean = false,
+    // Phase 142: sheet mode -- the ReplyEditorSheet shell
+    // owns the surface, the IME motion and the bottom
+    // inset; the content drops its own sheet surface /
+    // IME padding and reports a draft flush hook.
+    isSheet: Boolean = false,
+    draftFlushRef: MutableState<(() -> Unit)?>? = null,
 ) {
     val hash = remember(forumId, threadId, postId, subPostId) {
         "${threadId}_${postId}_${subPostId}".toMD5()
@@ -380,6 +389,30 @@ internal fun ReplyPageContent(
         keyboardController?.hide()
     }
 
+    // Phase 142 (sheet mode): the shell owns the open /
+    // close choreography, so the content only has to
+    // raise the keyboard once the field exists, hide it
+    // when the session is torn down (page switch), and
+    // let the shell flush the draft before unmounting.
+    val replySuccessState = rememberUpdatedState(replySuccess)
+    if (isSheet) {
+        LaunchedEffect(editTextView) {
+            if (editTextView != null) {
+                showKeyboard()
+            }
+        }
+        DisposableEffect(Unit) {
+            onDispose { hideKeyboard() }
+        }
+        LaunchedEffect(Unit) {
+            draftFlushRef?.value = {
+                if (!replySuccessState.value) {
+                    DatabaseUtil.saveDraft(hash, getText())
+                }
+            }
+        }
+    }
+
     fun switchToPanel(type: ReplyPanelType) {
         if (curKeyboardType == type || type == NONE) {
             if (curKeyboardType != NONE) {
@@ -397,7 +430,7 @@ internal fun ReplyPageContent(
 
     MyBackHandler(
         enabled = curKeyboardType != NONE,
-        currentScreen = ReplyPageDestination.takeUnless { isDialog }
+        currentScreen = if (isSheet || isDialog) null else ReplyPageDestination
     ) {
         switchToPanel(NONE)
     }
@@ -469,21 +502,24 @@ internal fun ReplyPageContent(
     // Phase 108: Miuix sheet surface (surfaceContainer,
     // 28dp top corners), painted by the content itself so
     // the dialog host and the bottom-sheet destination
-    // look the same.
-    val parentModifier = Modifier
-        .fillMaxWidth()
-        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-        .background(MiuixTheme.colorScheme.surfaceContainer)
-        .navigationBarsPadding()
-        .consumeWindowInsets(WindowInsets.ime)
+    // look the same. Phase 142: in sheet mode the
+    // ReplyEditorSheet shell paints the glass surface
+    // and owns the IME motion + bottom inset, so the
+    // content keeps only its column.
+    val parentModifier = if (isSheet) {
+        Modifier.fillMaxWidth()
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .navigationBarsPadding()
+            .consumeWindowInsets(WindowInsets.ime)
+    }
 
-    Column(
-        modifier = parentModifier
-//            .onFirstVisible() {
-//                if (editTextView != null) {
-//                    showKeyboard()
-//                }
-//            }
+    var columnModifier = parentModifier
+    if (!isSheet) {
+        columnModifier = columnModifier
             .onVisibilityChanged { visibility ->
                 if (imeAnimationEnd && (visibility && imeAnimationTargetHeight == 0)) {
                     showKeyboard()
@@ -494,7 +530,11 @@ internal fun ReplyPageContent(
             }
             .padding(bottom = with(density) {
                 imeAnimationTargetHeight.toDp()
-            }),
+            })
+    }
+
+    Column(
+        modifier = columnModifier,
         verticalArrangement = Arrangement.Bottom
     ) {
         Row(
