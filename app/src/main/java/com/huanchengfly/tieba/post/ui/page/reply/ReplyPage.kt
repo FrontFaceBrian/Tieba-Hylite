@@ -389,33 +389,6 @@ internal fun ReplyPageContent(
         keyboardController?.hide()
     }
 
-    // Phase 142 (sheet mode): the shell owns the open /
-    // close choreography, so the content only has to
-    // raise the keyboard once the field exists, hide it
-    // when the session is torn down (page switch), and
-    // let the shell flush the draft before unmounting.
-    val replySuccessState = rememberUpdatedState(replySuccess)
-    if (isSheet) {
-        LaunchedEffect(editTextView) {
-            if (editTextView != null) {
-                showKeyboard()
-            }
-        }
-        DisposableEffect(Unit) {
-            onDispose { hideKeyboard() }
-        }
-        LaunchedEffect(Unit) {
-            draftFlushRef?.value = {
-                if (!replySuccessState.value) {
-                    val text = getText()
-                    coroutineScope.launch {
-                        DatabaseUtil.saveDraft(hash, text)
-                    }
-                }
-            }
-        }
-    }
-
     fun switchToPanel(type: ReplyPanelType) {
         if (curKeyboardType == type || type == NONE) {
             if (curKeyboardType != NONE) {
@@ -886,6 +859,55 @@ internal fun ReplyPageContent(
     LaunchedEffect(Unit) {
         if (context.appPreferences.postOrReplyWarning) {
             warningDialogState.show()
+        }
+    }
+
+    // Phase 142 (sheet mode): the shell owns the open /
+    // close choreography, so the content only has to
+    // raise the keyboard once the field exists, hide it
+    // when the session is torn down (page switch), and
+    // let the shell flush the draft before unmounting.
+    //
+    // Phase 142.3: the keyboard waits until the
+    // post/reply warning dialog has been seen and
+    // dismissed. Raising it first let the dialog window
+    // steal focus, the keyboard dropped, and the shell's
+    // IME-dismiss closed the whole sheet a frame after
+    // it opened (the user's flicker report). The pending
+    // flag reads the preference directly so the gate is
+    // up from the first composition, before the dialog's
+    // own show() lands.
+    val replySuccessState = rememberUpdatedState(replySuccess)
+    if (isSheet) {
+        val warningEnabled = remember {
+            context.appPreferences.postOrReplyWarning
+        }
+        var warningSeen by remember { mutableStateOf(false) }
+        LaunchedEffect(warningDialogState.show) {
+            if (warningDialogState.show) {
+                warningSeen = true
+            }
+        }
+        val warningPending = warningEnabled && !warningSeen
+        LaunchedEffect(editTextView, warningDialogState.show, warningPending) {
+            if (editTextView != null && !warningDialogState.show &&
+                !warningPending
+            ) {
+                showKeyboard()
+            }
+        }
+        DisposableEffect(Unit) {
+            onDispose { hideKeyboard() }
+        }
+        LaunchedEffect(Unit) {
+            draftFlushRef?.value = {
+                if (!replySuccessState.value) {
+                    val text = getText()
+                    coroutineScope.launch {
+                        DatabaseUtil.saveDraft(hash, text)
+                    }
+                }
+            }
         }
     }
 }

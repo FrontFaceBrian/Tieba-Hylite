@@ -301,12 +301,23 @@ fun ReplyEditorSheet(
                     .clip(panelShape)
                     .then(
                         if (backdrop != null) {
-                            Modifier.topGlassBackdrop(
-                                backdrop = backdrop,
-                                isDark = isDark,
-                                userBlurMultiplier = userBlurMultiplier,
-                                shape = panelShape
-                            )
+                            Modifier
+                                .topGlassBackdrop(
+                                    backdrop = backdrop,
+                                    isDark = isDark,
+                                    userBlurMultiplier = userBlurMultiplier,
+                                    shape = panelShape
+                                )
+                                // Phase 142.3: the bare top-bar
+                                // glass read too transparent for
+                                // a big editor panel (user
+                                // report); a surface wash over
+                                // the blur keeps the glass feel
+                                // but restores readability.
+                                .background(
+                                    MiuixTheme.colorScheme.surfaceContainer
+                                        .copy(alpha = 0.6f)
+                                )
                         } else {
                             Modifier.background(
                                 MiuixTheme.colorScheme.surfaceContainer
