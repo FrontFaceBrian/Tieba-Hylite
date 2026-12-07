@@ -275,7 +275,13 @@ fun ReplyEditorSheet(
                 }
                 .pointerInput(allowDismiss) {
                     detectTapGestures {
-                        if (allowDismiss) close()
+                        // Phase 142.2: only a fully-open
+                        // sheet can be tap-dismissed; a tap
+                        // landing while the panel is still
+                        // rising must not kill the session.
+                        if (allowDismiss && panelProgress.value > 0.9f) {
+                            close()
+                        }
                     }
                 }
         )

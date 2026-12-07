@@ -6,6 +6,14 @@
  * navigation bar) is the primary signal, with a fallback
  * for floating keyboards that never report a bottom
  * height and only flip the visibility flag.
+ *
+ * Phase 142.2: a detected close is confirmed 300 ms
+ * later against the live insets before dismissing. On
+ * HyperOS the visibility flag can flicker false for a
+ * frame or two while the keyboard is still rising;
+ * without the confirmation that flicker killed the
+ * editor session right after it opened (user report:
+ * "tap reply, it flickers once, then nothing").
  */
 package com.huanchengfly.tieba.post.ui.page.reply
 
@@ -22,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -31,8 +40,13 @@ internal fun ComposerImeDismissEffect(
     dismiss: () -> Unit,
 ) {
     val density = LocalDensity.current
-    val docked = WindowInsets.ime.getBottom(density) >
-        WindowInsets.navigationBars.getBottom(density)
+    // Captured in composition scope so the confirmation
+    // pass below can re-read the live values from the
+    // coroutine (the properties themselves are
+    // @Composable and cannot be read there).
+    val imeInsets = WindowInsets.ime
+    val navInsets = WindowInsets.navigationBars
+    val docked = imeInsets.getBottom(density) > navInsets.getBottom(density)
     val reportedVisible = WindowInsets.isImeVisible
     val onDismiss by rememberUpdatedState(dismiss)
     var wasDocked by remember { mutableStateOf(docked) }
@@ -47,6 +61,11 @@ internal fun ComposerImeDismissEffect(
         wasDocked = docked
         hadDockedHeight = docked || (reportedVisible && hadDockedHeight)
         wasReportedVisible = reportedVisible
-        if (closed && editing && !auxiliary) onDismiss()
+        if (closed && editing && !auxiliary) {
+            delay(300)
+            val stillClosed = imeInsets.getBottom(density) <=
+                navInsets.getBottom(density)
+            if (stillClosed) onDismiss()
+        }
     }
 }
