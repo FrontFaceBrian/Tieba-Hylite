@@ -63,8 +63,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
-import com.huanchengfly.tieba.post.utils.AppIconUtil
-import com.huanchengfly.tieba.post.utils.LauncherIcons
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -191,101 +189,7 @@ fun CustomSettingsPage(
                     useSelectedAsSummary = true,
                 )
             }
-            prefsItem {
-                ListPref(
-                    key = "app_icon",
-                    title = stringResource(id = R.string.settings_app_icon),
-                    defaultValue = LauncherIcons.DEFAULT_ICON,
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.Apps,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    entries = mapOf(
-                        LauncherIcons.NEW_ICON to "新图标",
-                        LauncherIcons.NEW_ICON_INVERT to "新图标（反色）",
-                        LauncherIcons.OLD_ICON to "旧图标",
-                    ),
-                    icons = mapOf(
-                        LauncherIcons.NEW_ICON to {
-                            Image(
-                                painter = rememberDrawablePainter(
-                                    drawable = LocalContext.current.getDrawable(
-                                        R.drawable.ic_launcher_new_round
-                                    )
-                                ),
-                                contentDescription = "新图标",
-                                modifier = Modifier.size(Sizes.Medium)
-                            )
-                        },
-                        LauncherIcons.NEW_ICON_INVERT to {
-                            Image(
-                                painter = rememberDrawablePainter(
-                                    drawable = LocalContext.current.getDrawable(
-                                        R.drawable.ic_launcher_new_invert_round
-                                    )
-                                ),
-                                contentDescription = "新图标（反色）",
-                                modifier = Modifier.size(Sizes.Medium)
-                            )
-                        },
-                        LauncherIcons.OLD_ICON to {
-                            Image(
-                                painter = rememberDrawablePainter(
-                                    drawable = LocalContext.current.getDrawable(
-                                        R.drawable.ic_launcher_round
-                                    )
-                                ),
-                                contentDescription = "旧图标",
-                                modifier = Modifier.size(Sizes.Medium)
-                            )
-                        },
-                    ),
-                    onValueChange = { AppIconUtil.setIcon(icon = it) },
-                    useSelectedAsSummary = true,
-                )
-            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                prefsItem {
-                    val supportThemedIcons = remember {
-                        persistentListOf(
-                            LauncherIcons.NEW_ICON,
-//                            LauncherIcons.NEW_ICON_INVERT,
-                        )
-                    }
-                    val currentLauncherIcon by rememberPreferenceAsState(
-                        key = stringPreferencesKey("app_icon"),
-                        defaultValue = LauncherIcons.NEW_ICON
-                    )
-                    val isCurrentSupportThemedIcon by remember {
-                        derivedStateOf {
-                            supportThemedIcons.contains(currentLauncherIcon)
-                        }
-                    }
-                    SwitchPref(
-                        key = "useThemedIcon",
-                        title = stringResource(id = R.string.title_settings_use_themed_icon),
-                        defaultChecked = false,
-                        enabled = isCurrentSupportThemedIcon,
-                        leadingIcon = {
-                            LeadingIcon {
-                                AvatarIcon(
-                                    icon = Icons.Outlined.ColorLens,
-                                    size = Sizes.Small,
-                                    contentDescription = null,
-                                )
-                            }
-                        },
-                        onCheckedChange = {
-                            AppIconUtil.setIcon(isThemed = it)
-                        },
-                        summary = stringResource(id = R.string.tip_settings_use_themed_icon_summary_not_supported).takeUnless { isCurrentSupportThemedIcon },
-                    )
-                }
             }
             prefsItem {
                 SwitchPref(
