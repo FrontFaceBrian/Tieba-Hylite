@@ -1,24 +1,42 @@
+/*
+ * Phase 140: the about page rebuilt after QxTeak/bdFun's
+ * about page (GPL-3.0): an animated glow background
+ * (AboutBackground.kt), a floating identity header whose
+ * bear artwork carries a slowly rotating flowing outline
+ * in the background's own palette (the outline technique
+ * is bdFun's, adapted from Deadliner, MIT), and the links
+ * as a Miuix card group. The 7-tap version easter egg and
+ * the collapsing large-title chrome are unchanged.
+ */
 package com.huanchengfly.tieba.post.ui.page.settings.about
 
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -26,35 +44,54 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.huanchengfly.tieba.post.BuildConfig
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.toastShort
-import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
-import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
-import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
-import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
-import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
-import androidx.compose.foundation.rememberScrollState
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.launchUrl
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import kotlin.math.PI
+import kotlin.math.cos
 
 @Destination
 @Composable
@@ -63,116 +100,91 @@ fun AboutPage(
 ) {
     var lastClickTime by remember { mutableLongStateOf(0L) }
     var clickCount by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
 
     // Phase 97: HyperOS chrome -- floating glass title
     // bar over the recorded content (shared GlassChrome).
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
-    // Phase 119: the about page does not scroll; the bar
-    // still gets a (dormant) scroll state so it presents
-    // the same large-title header as the other pages.
+    // Phase 119/120: a real scroll container whose content
+    // is one viewport + the collapse range tall, so the
+    // page flings and collapses like every other page.
     val aboutScrollState = rememberScrollState()
     val aboutCollapseState = rememberCollapseScrollState(aboutScrollState)
+    // Phase 140: one shared animation clock for the glow
+    // background and the header's flowing outline.
+    val aboutTime = rememberAboutAnimationTime()
+    val glowFadePx = with(LocalDensity.current) { 240.dp.toPx() }
     Box(modifier = Modifier.fillMaxSize()) {
-    MyScaffold(
-        backgroundColor = Color.Transparent,
-    ) {
-        // Phase 120: the static page gets a real scroll
-        // container whose content is one viewport + the
-        // collapse range tall, so it flings and collapses
-        // like every other page.
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .glassRecord(dualBackdrops)
-        ) {
-        val aboutViewportH = maxHeight
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(aboutScrollState)
-        ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(aboutViewportH)
-                .padding(top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        MyScaffold(
+            backgroundColor = Color.Transparent,
         ) {
             Box(
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .glassRecord(dualBackdrops)
             ) {
-                Column(modifier = Modifier.align(Alignment.Center)) {
-                    Image(
-                        painter = rememberDrawablePainter(
-                            drawable = LocalContext.current.getDrawable(
-                                R.mipmap.ic_launcher_new
-                            )
-                        ),
-                        contentDescription = null,
-                        modifier = Modifier.size(100.dp)
-                    )
-                }
-            }
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth(0.5f)
-            ) {
-                val context = LocalContext.current
-                TextButton(
-                    shape = RoundedCornerShape(100),
-                    colors = ButtonDefaults.textButtonColors(
-                        backgroundColor = ExtendedTheme.colors.text.copy(
-                            alpha = 0.1f
-                        ),
-                        contentColor = ExtendedTheme.colors.text
-                    ),
-                    onClick = {
-                        launchUrl(context, navigator, "https://github.com/zzc10086/TiebaLite")
+                AboutGlowBackground(
+                    modifier = Modifier.matchParentSize(),
+                    alpha = {
+                        1f - (aboutScrollState.value / glowFadePx)
+                            .coerceIn(0f, 1f)
                     },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(text = stringResource(id = R.string.source_code), modifier = Modifier.padding(vertical = 4.dp))
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(id = R.string.tip_about, BuildConfig.VERSION_NAME),
-                    style = MaterialTheme.typography.caption,
-                    color = ExtendedTheme.colors.textSecondary,
-                    modifier = Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {
-                            val currentTime = System.currentTimeMillis()
-                            if (currentTime - lastClickTime < 500) {
-                                clickCount++
-                            } else {
-                                clickCount = 1
-                            }
-                            lastClickTime = currentTime
-                            if (clickCount >= 7) {
-                                clickCount = 0
-                                context.appPreferences.showExperimentalFeatures =
-                                    !context.appPreferences.showExperimentalFeatures
-                                if (context.appPreferences.showExperimentalFeatures) {
-                                    context.toastShort(R.string.toast_experimental_features_enabled)
-                                } else {
-                                    context.toastShort(R.string.toast_experimental_features_disabled)
-                                }
-                            }
-                        }
-                    )
+                    animationTime = aboutTime,
                 )
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val aboutViewportH = maxHeight
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(aboutScrollState)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(aboutViewportH)
+                                .padding(
+                                    top = topClearance +
+                                        CollapseChromeDefaults.LargeTitleBlockHeight,
+                                ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            AboutIdentityHeader(
+                                animationTime = aboutTime,
+                                onVersionTap = {
+                                    val currentTime = System.currentTimeMillis()
+                                    if (currentTime - lastClickTime < 500) {
+                                        clickCount++
+                                    } else {
+                                        clickCount = 1
+                                    }
+                                    lastClickTime = currentTime
+                                    if (clickCount >= 7) {
+                                        clickCount = 0
+                                        context.appPreferences.showExperimentalFeatures =
+                                            !context.appPreferences.showExperimentalFeatures
+                                        if (context.appPreferences.showExperimentalFeatures) {
+                                            context.toastShort(R.string.toast_experimental_features_enabled)
+                                        } else {
+                                            context.toastShort(R.string.toast_experimental_features_disabled)
+                                        }
+                                    }
+                                },
+                            )
+                            Spacer(modifier = Modifier.height(30.dp))
+                            AboutLinkCard(
+                                onOpen = { url -> launchUrl(context, navigator, url) },
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                        // Phase 125: blank travel at the very bottom.
+                        Spacer(modifier = Modifier.height(96.dp))
+                    }
+                }
             }
-            Spacer(modifier = Modifier.height(48.dp))
         }
-        // Phase 125: the original phase-120 scheme --
-        // blank travel appended at the very bottom.
-        Spacer(modifier = Modifier.height(96.dp))
-        }
-        }
-    }
         CollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_about),
@@ -181,4 +193,235 @@ fun AboutPage(
             modifier = Modifier.align(Alignment.TopCenter),
         )
     }
+}
+
+/**
+ * The identity block: the bear artwork from the launcher
+ * icon's foreground layer, floating gently, with a 1dp
+ * flowing outline traced around its silhouette in the
+ * glow background's current palette. The artwork itself
+ * occupies the centre of the square canvas, so the image
+ * is shown large and the bear lands at about half size.
+ */
+@Composable
+private fun AboutIdentityHeader(
+    animationTime: MutableFloatState,
+    onVersionTap: () -> Unit,
+) {
+    val bear = rememberDrawablePainter(
+        drawable = LocalContext.current.getDrawable(R.mipmap.ic_launcher_new_foreground)
+    )
+    val dark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+    val bearFilter = remember(dark) {
+        if (dark) {
+            ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.72f) })
+        } else {
+            null
+        }
+    }
+    val outlinePaint = remember { Paint() }
+    val floatTransition = rememberInfiniteTransition(label = "about-bear-float")
+    val offsetY by floatTransition.animateFloat(
+        initialValue = -3f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = SineEaseInOut),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "about-bear-offset",
+    )
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(top = 10.dp),
+    ) {
+        Image(
+            painter = bear,
+            colorFilter = bearFilter,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .size(196.dp)
+                .graphicsLayer {
+                    translationY = offsetY.dp.toPx()
+                    alpha = if (dark) 0.88f else 1f
+                }
+                .drawWithContent {
+                    drawFlowingOutline(bear, animationTime.floatValue, dark, outlinePaint)
+                    drawContent()
+                },
+        )
+        Text(
+            text = stringResource(id = R.string.app_name),
+            color = MiuixTheme.colorScheme.onBackground,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Medium,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = stringResource(id = R.string.tip_about, BuildConfig.VERSION_NAME),
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            fontSize = 13.sp,
+            modifier = Modifier
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onVersionTap,
+                )
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun AboutLinkCard(
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    MiuixCard(
+        cornerRadius = 20.dp,
+        insideMargin = androidx.compose.foundation.layout.PaddingValues(0.dp),
+        colors = hyperCardColors(),
+        pressFeedbackType = PressFeedbackType.Tilt,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        AboutLinkRow(
+            title = stringResource(id = R.string.source_code),
+            summary = "FrontFaceBrian/TiebaLite",
+            onClick = { onOpen("https://github.com/FrontFaceBrian/TiebaLite") },
+        )
+        AboutLinkDivider()
+        AboutLinkRow(
+            title = stringResource(id = R.string.text_original_project),
+            summary = "zzc10086/TiebaLite",
+            onClick = { onOpen("https://github.com/zzc10086/TiebaLite") },
+        )
+        AboutLinkDivider()
+        AboutLinkRow(
+            title = stringResource(id = R.string.text_open_source_license),
+            summary = "GNU GPL v3",
+            onClick = {
+                onOpen("https://github.com/FrontFaceBrian/TiebaLite/blob/4.0-dev/LICENSE")
+            },
+        )
+    }
+}
+
+@Composable
+private fun AboutLinkRow(
+    title: String,
+    summary: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = MiuixTheme.colorScheme.onSurface,
+                fontSize = 15.sp,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = summary,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 12.sp,
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun AboutLinkDivider() {
+    Box(
+        modifier = Modifier
+            .padding(start = 16.dp)
+            .fillMaxWidth()
+            .height(0.5.dp)
+            .background(MiuixTheme.colorScheme.dividerLine),
+    )
+}
+
+/**
+ * Trace the artwork's silhouette with a 1dp outline in
+ * the glow palette: draw eight 1dp-offset copies of the
+ * artwork into an offscreen layer, keep only their union
+ * via a rotating sweep gradient with SrcIn, then the
+ * caller draws the artwork itself over the middle.
+ * Ported from bdFun's SettingsAboutIdentity (which
+ * adapted it from Deadliner, MIT).
+ */
+private fun DrawScope.drawFlowingOutline(
+    artwork: Painter,
+    time: Float,
+    dark: Boolean,
+    layerPaint: Paint,
+) {
+    val palette = animatedAboutColors(time, dark)
+    if (palette.isEmpty()) return
+    val colors = outlineColors(palette, dark)
+    val edge = 1.dp.toPx()
+    val center = Offset(size.width / 2f, size.height / 2f)
+    // The offscreen layer must extend past the canvas, or
+    // the outline drawn outside the artwork is clipped.
+    val pad = edge * 3f
+    drawIntoCanvas { canvas ->
+        canvas.saveLayer(
+            Rect(Offset(-pad, -pad), Size(size.width + pad * 2f, size.height + pad * 2f)),
+            layerPaint,
+        )
+        RingDirections.forEach { (ux, uy) ->
+            translate(ux * edge, uy * edge) { with(artwork) { draw(size) } }
+        }
+        canvas.save()
+        // 70 degrees per second, about five seconds a turn.
+        canvas.translate(center.x, center.y)
+        canvas.rotate((time * 70f) % 360f)
+        canvas.translate(-center.x, -center.y)
+        drawRect(
+            brush = Brush.sweepGradient(colors + colors.first(), center),
+            topLeft = Offset(-size.width, -size.height),
+            size = Size(size.width * 3f, size.height * 3f),
+            blendMode = BlendMode.SrcIn,
+        )
+        canvas.restore()
+        canvas.restore()
+    }
+}
+
+/** The eight 1dp offset directions for the silhouette union. */
+private val RingDirections = listOf(
+    -1f to 0f, 1f to 0f, 0f to -1f, 0f to 1f,
+    -1f to -1f, 1f to -1f, -1f to 1f, 1f to 1f,
+)
+
+/**
+ * The background palette is tuned for large soft blobs;
+ * on a 1dp line it would vanish, so keep the hues and
+ * raise saturation/value until the line reads.
+ */
+private fun outlineColors(palette: List<Color>, dark: Boolean): List<Color> {
+    if (dark) return palette.map { it.copy(alpha = 1f) }
+    val hsv = FloatArray(3)
+    return palette.map { color ->
+        android.graphics.Color.colorToHSV(color.toArgb(), hsv)
+        hsv[1] = (hsv[1] * 2.2f).coerceIn(0.35f, 0.9f)
+        hsv[2] = (hsv[2] * 0.9f).coerceIn(0.55f, 1f)
+        Color(android.graphics.Color.HSVToColor(hsv))
+    }
+}
+
+private val SineEaseInOut = Easing { fraction ->
+    ((1f - cos(fraction * PI)) / 2f).toFloat()
 }
