@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeightIn
@@ -139,6 +140,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -889,11 +891,28 @@ internal fun ReplyPageContent(
             }
         }
         val warningPending = warningEnabled && !warningSeen
+        val navBarInset = WindowInsets.navigationBars
         LaunchedEffect(editTextView, warningDialogState.show, warningPending) {
             if (editTextView != null && !warningDialogState.show &&
                 !warningPending
             ) {
-                showKeyboard()
+                // Phase 142.5: a single showSoftInput right
+                // at view creation often loses the race
+                // (the view is not attached / the window is
+                // not focused yet while the sheet springs
+                // in) and the keyboard silently never
+                // appears -- the user had to tap the field
+                // to raise it. Retry until the IME is
+                // really docked above the navigation bar.
+                repeat(8) {
+                    showKeyboard()
+                    delay(120)
+                    if (imeInset.getBottom(density) >
+                        navBarInset.getBottom(density)
+                    ) {
+                        return@LaunchedEffect
+                    }
+                }
             }
         }
         DisposableEffect(Unit) {
