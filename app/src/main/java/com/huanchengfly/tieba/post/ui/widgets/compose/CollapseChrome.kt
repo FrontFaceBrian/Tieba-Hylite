@@ -625,7 +625,12 @@ fun CollapsingTopBar(
     // Phase 103: extra pinned chrome band under the bar
     // (e.g. the history page's tab capsule). The bar blur
     // extends over it and the large title starts below it.
+    // Phase 138: with extraChromeBelowTitle the order flips
+    // -- the large title sits directly under the bar and the
+    // band (drawn by the page, riding the collapse) pins
+    // below the title once it has collapsed away.
     extraChromeHeight: Dp = 0.dp,
+    extraChromeBelowTitle: Boolean = false,
     leading: @Composable RowScope.() -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
     center: @Composable BoxScope.() -> Unit = {},
@@ -692,7 +697,9 @@ fun CollapsingTopBar(
         Box(
             modifier = Modifier
                 .padding(
-                    top = barZoneHeight + extraChromeHeight + CollapseChromeDefaults.LargeTitleTopGap,
+                    top = barZoneHeight +
+                        (if (extraChromeBelowTitle) 0.dp else extraChromeHeight) +
+                        CollapseChromeDefaults.LargeTitleTopGap,
                     start = CollapseChromeDefaults.LargeTitleStartPadding,
                     end = 16.dp,
                 )

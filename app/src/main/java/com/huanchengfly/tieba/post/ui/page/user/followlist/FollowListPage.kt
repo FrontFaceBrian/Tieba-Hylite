@@ -68,6 +68,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
@@ -277,6 +278,7 @@ fun FollowListPage(
                 "（$totalFollowNum）",
             scrollState = collapseState,
             extraChromeHeight = if (showActions) FollowTabsBandHeight else 0.dp,
+            extraChromeBelowTitle = true,
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )
@@ -284,10 +286,18 @@ fun FollowListPage(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
+                    .graphicsLayer {
+                        // Phase 138: the capsule rests below the
+                        // large title and rides the collapse up
+                        // until it pins under the bar.
+                        translationY = -collapseState.collapse *
+                            collapseState.collapseRangePx
+                    }
                     .padding(
                         start = 12.dp,
                         top = statusBarTop +
-                            CollapseChromeDefaults.TopBarHeight + 4.dp,
+                            CollapseChromeDefaults.TopBarHeight +
+                            CollapseChromeDefaults.LargeTitleBlockHeight + 4.dp,
                     ),
             ) {
                 FollowFilterCapsule(

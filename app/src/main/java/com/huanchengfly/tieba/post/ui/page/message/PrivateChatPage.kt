@@ -88,7 +88,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -533,7 +533,10 @@ fun PrivateChatPage(
                             .padding(vertical = 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator(size = 22.dp)
+                        InfiniteProgressIndicator(
+                            color = MiuixTheme.colorScheme.onBackgroundVariant,
+                            size = 22.dp,
+                        )
                     }
                 }
                 is ImStatus.Failed -> {

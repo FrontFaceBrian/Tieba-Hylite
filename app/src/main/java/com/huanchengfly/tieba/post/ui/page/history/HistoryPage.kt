@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -192,6 +193,7 @@ fun HistoryPage(
                 scrollState = collapseState,
                 onBack = { navigator.navigateUp() },
                 extraChromeHeight = HistoryTabsBandHeight,
+                extraChromeBelowTitle = true,
                 trailing = {
                     TopGlassButton(
                         backdrop = historyMiuixBackdrop,
@@ -210,9 +212,17 @@ fun HistoryPage(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
+                    .graphicsLayer {
+                        // Phase 138: the capsule rests below the
+                        // large title and rides the collapse up
+                        // until it pins under the bar.
+                        translationY = -collapseState.collapse *
+                            collapseState.collapseRangePx
+                    }
                     .padding(
                         start = 12.dp,
-                        top = statusBarTop + CollapseChromeDefaults.TopBarHeight + 4.dp,
+                        top = statusBarTop + CollapseChromeDefaults.TopBarHeight +
+                            CollapseChromeDefaults.LargeTitleBlockHeight + 4.dp,
                     ),
             ) {
                 HistoryTabsCapsule(

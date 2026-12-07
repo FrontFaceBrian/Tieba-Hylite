@@ -46,7 +46,7 @@ import com.huanchengfly.tieba.post.utils.StringUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -135,7 +135,10 @@ fun PrivateConversationList(topPadding: Dp) {
                     .padding(top = 120.dp),
                 contentAlignment = Alignment.TopCenter,
             ) {
-                CircularProgressIndicator(size = 30.dp)
+                InfiniteProgressIndicator(
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    size = 36.dp,
+                )
             }
             conversations.isEmpty() -> CenterHint(
                 text = stringResource(id = R.string.tip_im_empty),
