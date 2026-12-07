@@ -61,7 +61,7 @@ android {
     defaultConfig {
         // Coexistence build (user choice 2026-12-02): suffix .hyperos so this
         // fork installs side-by-side with the user's existing TiebaLite.
-        applicationId = "com.huanchengfly.tieba.post.hyperos"
+        applicationId = "com.albatross.tieba"
         // Raised 24 -> 33 (user choice 2026-12-04): admits the Miuix blur/glass
         // artifacts (their AARs declare minSdk 33) for the bdFun-style liquid
         // glass port. Drops Android 12 and below; the user's device is on 15.
