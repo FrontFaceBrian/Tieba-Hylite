@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
@@ -188,8 +189,7 @@ fun PrivateChatPage(
                 // All private messages flow through ONE type-6
                 // group (the model TiebaFrosted uses): pull it,
                 // keep only this peer's messages, and merge the
-                // locally stored own messages -- the pull stream
-                // never returns self-authored messages.
+                // locally stored own messages for this peer.
                 val privGid = im.privateGroup?.groupId?.takeIf { it != 0L }
                     ?: store.groupIdOf(userId)
                 if (privGid != 0L) groupId = privGid
@@ -228,17 +228,16 @@ fun PrivateChatPage(
                 fun ingest(groups: List<ImGroupMessages>): Int {
                     val all = groups.flatMap { it.messages }
                     noteIds(all)
-                    // The full-history pull returns BOTH sides'
-                    // messages -- the user's own included, authored
-                    // by the self uid; the bubble side is chosen
-                    // by author at render time. Filtering to the
-                    // peer only (the pre-128.15 code) silently
-                    // dropped the user's own history.
+                    // Only this peer's messages may land here.
+                    // The stream is ONE group for EVERY
+                    // conversation, and self-authored messages
+                    // carry no recipient -- accepting them (the
+                    // 128.15 widening) sprayed the user's own
+                    // messages into every chat. Own messages
+                    // come from the per-peer local store and
+                    // from in-session sends instead.
                     appendMessages(
-                        all.filter {
-                            it.user.userId == userId ||
-                                it.user.userId == im.self?.userId
-                        }
+                        all.filter { it.user.userId == userId }
                     )
                     return groups
                         .firstOrNull { it.groupId == privGid }
@@ -279,11 +278,9 @@ fun PrivateChatPage(
                         val all = groups.firstOrNull { it.groupId == gid }
                             ?.messages.orEmpty()
                         noteIds(all)
-                        val fresh = all.filter {
-                            it.user.userId == userId ||
-                                it.user.userId == im.self?.userId
-                        }
-                        appendMessages(fresh)
+                        appendMessages(
+                            all.filter { it.user.userId == userId }
+                        )
                         all.filter { it.user.userId == userId }
                             .maxByOrNull { it.msgId }
                             ?.let { im.markRead(gid, userId, it.msgId) }
@@ -531,10 +528,10 @@ fun PrivateChatPage(
                             .padding(vertical = 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = stringResource(id = R.string.tip_im_connecting),
-                            fontSize = 12.sp,
-                            color = MiuixTheme.colorScheme.onBackgroundVariant,
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = MiuixTheme.colorScheme.primary,
+                            strokeWidth = 2.dp,
                         )
                     }
                 }

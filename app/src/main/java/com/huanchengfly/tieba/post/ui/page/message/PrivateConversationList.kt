@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -144,9 +146,18 @@ fun PrivateConversationList(topPadding: Dp) {
     Box(modifier = Modifier.fillMaxSize()) {
         when {
             failed != null -> CenterHint(text = failed!!)
-            loading -> CenterHint(
-                text = stringResource(id = R.string.tip_im_connecting),
-            )
+            loading -> Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = 120.dp),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(28.dp),
+                    color = MiuixTheme.colorScheme.primary,
+                    strokeWidth = 3.dp,
+                )
+            }
             conversations.isEmpty() -> CenterHint(
                 text = stringResource(id = R.string.tip_im_empty),
             )
