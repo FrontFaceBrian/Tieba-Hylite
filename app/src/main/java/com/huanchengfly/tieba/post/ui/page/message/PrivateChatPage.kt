@@ -48,6 +48,7 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.ClientVersion
 import com.huanchengfly.tieba.post.api.im.ImClient
 import com.huanchengfly.tieba.post.api.im.ImException
+import com.huanchengfly.tieba.post.api.im.ImGroupMessages
 import com.huanchengfly.tieba.post.api.im.ImMessage
 import com.huanchengfly.tieba.post.api.im.ImStore
 import com.huanchengfly.tieba.post.api.im.ImUser
@@ -176,51 +177,76 @@ fun PrivateChatPage(
                     }
                     messages.sortBy { it.msgId }
                 }
-                // ---- 128.11: batch-pull every group first
-                // (the 2000000-prefixed type-30 streams answer
-                // at cursor 0 and warm the session up), then
-                // pull the private group with a cursor seeded
-                // from its login lastMsgId: at cursor 0 the
-                // private group has never returned anything,
-                // while the seeded-cursor polls delivered the
-                // history in the 128.10 device test.
+                // ---- 128.12 structured pull experiments.
+                // Account A (9 login groups, five servable
+                // type-30 streams) receives private history;
+                // account B (3 login groups, no servable stream)
+                // never does, under batch, single, seeded and
+                // polled pulls alike. One page-open now runs:
+                // (1) sequential single pulls of every group,
+                // (2) private-group pulls with gettype "0" at
+                // cursor 0 and at the login top, (3) the usual
+                // gettype "1" top pull again -- in case earlier
+                // pulls activate the sync. Every returned peer
+                // message is merged in.
                 // ----
-                val batch = runCatching {
-                    im.fetchMessages(
-                        im.groups.associate { it.groupId to 0L }
+                fun ingest(groups: List<ImGroupMessages>): Int {
+                    val all = groups.flatMap { it.messages }
+                    noteIds(all)
+                    appendMessages(
+                        all.filter { it.user.userId == userId }
                     )
-                }.getOrDefault(emptyList())
-                val allBatch = batch.flatMap { it.messages }
-                noteIds(allBatch)
-                appendMessages(
-                    allBatch.filter { it.user.userId == userId }
-                )
-                var seededCount = -1
+                    return groups
+                        .firstOrNull { it.groupId == privGid }
+                        ?.messages?.size ?: -1
+                }
+                val singleCounts = mutableListOf<String>()
+                for (g in im.groups) {
+                    val r = runCatching {
+                        im.fetchMessages(mapOf(g.groupId to 0L))
+                    }.getOrDefault(emptyList())
+                    ingest(r)
+                    singleCounts +=
+                        "${g.groupId}:${r.sumOf { it.messages.size }}"
+                }
+                var gt0Top = -1
+                var gt0Zero = -1
+                var gt1TopAfter = -1
                 if (privGid != 0L) {
-                    val seed = if (lastId > 0L) lastId else privTop
-                    if (seed > 0L) {
-                        val pulled = runCatching {
-                            im.fetchMessages(mapOf(privGid to seed))
-                        }.getOrDefault(emptyList())
-                        val all = pulled
-                            .firstOrNull { it.groupId == privGid }
-                            ?.messages.orEmpty()
-                        seededCount = all.size
-                        noteIds(all)
-                        val peerMsgs = all.filter {
-                            it.user.userId == userId
-                        }
-                        appendMessages(peerMsgs)
-                        peerMsgs.maxByOrNull { it.msgId }?.let {
+                    gt0Zero = runCatching {
+                        ingest(
+                            im.fetchMessages(
+                                mapOf(privGid to 0L), getType = "0"
+                            )
+                        )
+                    }.getOrDefault(-9)
+                    if (privTop > 0L) {
+                        gt0Top = runCatching {
+                            ingest(
+                                im.fetchMessages(
+                                    mapOf(privGid to privTop),
+                                    getType = "0",
+                                )
+                            )
+                        }.getOrDefault(-9)
+                        gt1TopAfter = runCatching {
+                            ingest(
+                                im.fetchMessages(
+                                    mapOf(privGid to privTop)
+                                )
+                            )
+                        }.getOrDefault(-9)
+                    }
+                    messages.filter { it.user.userId == userId }
+                        .maxByOrNull { it.msgId }?.let {
                             runCatching {
                                 im.markRead(privGid, userId, it.msgId)
                             }
                         }
-                    }
                 }
-                debugText = "总组 $privGid 顶 $privTop 播种拉 $seededCount 条 · " +
-                    "批拉 ${allBatch.size} 条 · 对方累计 " +
-                    "${messages.count { it.user.userId == userId }} 条"
+                debugText = "单拉$singleCounts gt0零$gt0Zero gt0顶$gt0Top " +
+                    "gt1顶后$gt1TopAfter 对方累计" +
+                    "${messages.count { it.user.userId == userId }}条"
                 var ticks = 0
                 while (true) {
                     delay(4_000)

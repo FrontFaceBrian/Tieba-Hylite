@@ -345,7 +345,10 @@ class ImClient(
     }
 
     /** Pull messages for [cursors] (groupId -> lastMsgId), one batched request. */
-    suspend fun fetchMessages(cursors: Map<Long, Long>): List<ImGroupMessages> {
+    suspend fun fetchMessages(
+        cursors: Map<Long, Long>,
+        getType: String = "1",
+    ): List<ImGroupMessages> {
         if (cursors.isEmpty()) return emptyList()
         val req = GetGroupMsgReqIdl(
             data_ = GetGroupMsgReqIdl.DataReq(
@@ -355,7 +358,7 @@ class ImClient(
                         lastMsgId = lastMsgId,
                     )
                 },
-                gettype = "1",
+                gettype = getType,
             ),
         )
         val res = GetGroupMsgResIdl.ADAPTER.decode(
