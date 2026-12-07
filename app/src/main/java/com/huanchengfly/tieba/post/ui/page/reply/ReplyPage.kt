@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Log
-import android.view.View
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -78,14 +77,31 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.Placeholder
+import androidx.compose.foundation.text.PlaceholderVerticalAlign
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.withAnnotation
+import androidx.core.graphics.drawable.toBitmap
+import com.huanchengfly.tieba.post.utils.EmoticonUtil
+import java.util.regex.Pattern
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.widget.addTextChangedListener
 import com.github.panpf.sketch.compose.AsyncImage
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.huanchengfly.tieba.post.App
@@ -121,16 +137,12 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyBackHandler
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
-import com.huanchengfly.tieba.post.ui.widgets.edittext.widget.UndoableEditText
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.DatabaseUtil
 import com.huanchengfly.tieba.post.utils.Emoticon
 import com.huanchengfly.tieba.post.utils.EmoticonManager
 import com.huanchengfly.tieba.post.utils.PickMediasRequest
-import com.huanchengfly.tieba.post.utils.StringUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
-import com.huanchengfly.tieba.post.utils.hideKeyboard
-import com.huanchengfly.tieba.post.utils.showKeyboard
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.ramcosta.composedestinations.spec.DestinationStyleBottomSheet
@@ -270,35 +282,180 @@ internal fun ReplyPageContent(
     //threadId为0时切换为发主题帖
     if (forumId != 0L && threadId == 0L) viewModel.send(ReplyUiIntent.SwitchReplyType(ReplyType.TOPIC_THREAD))
     val keyboardController = LocalSoftwareKeyboardController.current
-    var initialText by remember { mutableStateOf("") }
     var threadTitle by remember { mutableStateOf("") }
-    var waitEditTextToSet by remember { mutableStateOf(false) }
-    var editTextView by remember { mutableStateOf<UndoableEditText?>(null) }
+
+    // Phase 144: the input field is a Compose
+    // BasicTextField (the AndroidView UndoableEditText
+    // is retired). Focus and the IME now live in one
+    // system: focusRequester.requestFocus() +
+    // keyboardController.show() raise the keyboard
+    // deterministically, which the cross-boundary
+    // showSoftInput on an interop view never could
+    // (the phase 142/143 flakiness).
+    //
+    // The field state is kept in DISPLAY coordinates --
+    // exactly what the field produces and consumes, so
+    // selection and IME composition are never remapped
+    // on the typing path. An emoticon code is a single
+    // placeholder char annotated with its full code;
+    // the raw text is reconstructed from the
+    // annotations only when something reads it (send,
+    // draft autosave, char count, programmatic
+    // inserts). Deleting a placeholder deletes the
+    // whole emoticon, like mainstream editors.
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    var fieldValue by remember {
+        mutableStateOf(TextFieldValue(AnnotatedString("")))
+    }
+    val emoticonPattern = remember {
+        Pattern.compile(
+            EmoticonUtil.getRegex(EmoticonUtil.EMOTICON_ALL_TYPE)
+        )
+    }
+    val emoticonPlaceholder = '\uFFFC'
+    val emoticonInlineTag = "emoticonCode"
+    val emoticonInlineId = "emoticon"
+
+    fun displayAnnotated(raw: String): AnnotatedString =
+        buildAnnotatedString {
+            val matcher = emoticonPattern.matcher(raw)
+            var last = 0
+            while (matcher.find()) {
+                append(raw.substring(last, matcher.start()))
+                val code = matcher.group()
+                withAnnotation(emoticonInlineTag, code) {
+                    appendInlineContent(emoticonInlineId, code)
+                }
+                last = matcher.end()
+            }
+            append(raw.substring(last))
+        }
+
     fun getText(): String {
-        return editTextView?.text?.toString().orEmpty()
+        val annotated = fieldValue.annotatedString
+        if (!annotated.text.contains(emoticonPlaceholder)) {
+            return annotated.text
+        }
+        val out = StringBuilder()
+        var i = 0
+        while (i < annotated.text.length) {
+            val ch = annotated.text[i]
+            if (ch == emoticonPlaceholder) {
+                val code = annotated
+                    .getStringAnnotations(emoticonInlineTag, i, i + 1)
+                    .firstOrNull()?.item
+                if (code != null) {
+                    out.append(code)
+                }
+            } else {
+                out.append(ch)
+            }
+            i++
+        }
+        return out.toString()
     }
 
     fun setText(text: String) {
-        if (editTextView != null) {
-            editTextView?.setText(StringUtil.getEmoticonContent(editTextView!!, text))
-            editTextView?.setSelection(text.length)
-        } else {
-            initialText = text
-            waitEditTextToSet = true
-        }
+        val display = displayAnnotated(text)
+        fieldValue = TextFieldValue(
+            annotatedString = display,
+            selection = TextRange(display.length)
+        )
     }
 
     fun insertEmoticon(text: String) {
-        editTextView?.apply {
-            val start = selectionStart
-            this.text?.insert(start, text)
-            this.setText(StringUtil.getEmoticonContent(this, this.text))
-            setSelection(start + text.length)
+        // Insert in raw space: map the display selection
+        // through the reconstruction lengths, splice the
+        // code in, rebuild the display string and put
+        // the cursor right behind the inserted emoticon.
+        val annotated = fieldValue.annotatedString
+        fun rawOffset(displayOffset: Int): Int {
+            var raw = 0
+            var i = 0
+            val target = displayOffset.coerceIn(0, annotated.text.length)
+            while (i < target) {
+                raw += if (annotated.text[i] == emoticonPlaceholder) {
+                    annotated
+                        .getStringAnnotations(emoticonInlineTag, i, i + 1)
+                        .firstOrNull()?.item?.length ?: 0
+                } else {
+                    1
+                }
+                i++
+            }
+            return raw
         }
+        val raw = getText()
+        val start = rawOffset(fieldValue.selection.start)
+        val end = rawOffset(fieldValue.selection.end)
+        val newRaw = raw.replaceRange(start, end, text)
+        val cursorRaw = start + text.length
+        var displayCursor = 0
+        var rawPos = 0
+        val matcher = emoticonPattern.matcher(newRaw)
+        while (true) {
+            val found = matcher.find()
+            val segEnd = if (found) matcher.start() else newRaw.length
+            if (cursorRaw <= segEnd) {
+                displayCursor += cursorRaw - rawPos
+                break
+            }
+            displayCursor += segEnd - rawPos + 1
+            rawPos = matcher.end()
+            if (cursorRaw <= rawPos) {
+                break
+            }
+        }
+        fieldValue = TextFieldValue(
+            annotatedString = displayAnnotated(newRaw),
+            selection = TextRange(displayCursor)
+        )
+    }
+
+    val emoticonInlineContent = remember {
+        mapOf(
+            emoticonInlineId to InlineTextContent(
+                Placeholder(
+                    width = 20.sp,
+                    height = 20.sp,
+                    placeholderVerticalAlign =
+                        PlaceholderVerticalAlign.TextCenter
+                )
+            ) { code ->
+                val name = code.removePrefix("#(").removeSuffix(")")
+                val drawable = remember(code) {
+                    EmoticonManager.getEmoticonDrawable(
+                        context,
+                        EmoticonManager.getEmoticonIdByName(name)
+                    )
+                }
+                val bitmap = remember(drawable) {
+                    drawable?.let { d ->
+                        runCatching {
+                            d.toBitmap(
+                                width = d.intrinsicWidth.coerceAtLeast(1),
+                                height = d.intrinsicHeight.coerceAtLeast(1)
+                            ).asImageBitmap()
+                        }.getOrNull()
+                    }
+                }
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        )
     }
 
     val curTextFlow = remember { MutableStateFlow("") }
     val curText by curTextFlow.collectAsState()
+    LaunchedEffect(fieldValue) {
+        curTextFlow.emit(getText())
+    }
     LaunchedEffect(Unit) {
         val draft = DatabaseUtil.getDraft(hash)
         if (draft != null) {
@@ -326,13 +483,13 @@ internal fun ReplyPageContent(
             else -> context.getString(R.string.title_reply)
         }
     }
-    LaunchedEffect(replyType, editTextView) {
-        editTextView?.hint = when {
-            replyType == ReplyType.TOPIC_THREAD -> context.getString(R.string.tip_thread_content)
-            subPostId != null && subPostId != 0L && replyUserName != null ->
-                context.getString(R.string.hint_reply, replyUserName)
-            else -> context.getString(R.string.tip_reply)
-        }
+    // Phase 144: the hint is a composed value now (the
+    // Compose field draws it as a placeholder).
+    val hintText = when {
+        isTopicThread -> context.getString(R.string.tip_thread_content)
+        subPostId != null && subPostId != 0L && replyUserName != null ->
+            context.getString(R.string.hint_reply, replyUserName)
+        else -> context.getString(R.string.tip_reply)
     }
     viewModel.onEvent<ReplyUiEvent.ReplySuccess> {
         if (it.expInc.isEmpty()) {
@@ -373,20 +530,17 @@ internal fun ReplyPageContent(
     var closingPanel by remember { mutableStateOf(false) }
     var startClosingAnimation by remember { mutableStateOf(false) }
 
+    // Phase 144: with a Compose field, raising the
+    // keyboard is just focus + show on the same input
+    // connection -- no view posting, no IMM calls.
     fun showKeyboard() {
-        editTextView?.post {
-            editTextView?.requestFocus()
-            showKeyboard(context, editTextView!!)
-        }
+        focusRequester.requestFocus()
         keyboardController?.show()
     }
 
     fun hideKeyboard() {
-        editTextView?.apply {
-            hideKeyboard(context, this)
-            clearFocus()
-        }
         keyboardController?.hide()
+        focusManager.clearFocus()
     }
 
     fun switchToPanel(type: ReplyPanelType) {
@@ -399,12 +553,12 @@ internal fun ReplyPageContent(
             viewModel.send(ReplyUiIntent.SwitchPanel(NONE))
         } else {
             if (isSheet) {
-                // Phase 143: hide only the IME, keep the
-                // field's focus -- losing focus here would
-                // drop `editing` and collapse the composer
-                // while its auxiliary panel is opening
-                // (bdFun keeps focus for the same reason).
-                editTextView?.let { hideKeyboard(context, it) }
+                // Phase 143/144: hide only the IME, keep
+                // the field's focus -- losing focus here
+                // would drop `editing` and collapse the
+                // composer while its auxiliary panel is
+                // opening (bdFun keeps focus for the same
+                // reason).
                 keyboardController?.hide()
             } else {
                 hideKeyboard()
@@ -591,68 +745,55 @@ internal fun ReplyPageContent(
                     .requiredHeightIn(min = minResult, max = maxResult)
                     .verticalScroll(textFieldScrollState)
             ) {
-                AndroidView(
-                    factory = { ctx ->
-                        (View.inflate(
-                            ctx,
-                            R.layout.layout_reply_edit_text,
-                            null
-                        ) as UndoableEditText).apply {
-                            editTextView = this
-                            hint = when {
-                                isTopicThread -> ctx.getString(R.string.tip_thread_content)
-                                subPostId != null && subPostId != 0L && replyUserName != null ->
-                                    ctx.getString(R.string.hint_reply, replyUserName)
-                                else -> ctx.getString(R.string.tip_reply)
-                            }
-                            setOnFocusChangeListener { _, hasFocus ->
-                                // Phase 143: in composer mode
-                                // this callback is the ONE
-                                // source of `editing` -- the
-                                // host never sets it directly.
-                                if (isSheet) {
-                                    composerState?.editing = hasFocus
-                                }
-                                if (hasFocus) {
-                                    switchToPanel(NONE)
-                                }
-                            }
-                            addTextChangedListener(
-                                afterTextChanged = {
-                                    coroutineScope.launch {
-                                        curTextFlow.emit(it?.toString() ?: "")
-                                    }
-                                }
-                            )
-                            if (waitEditTextToSet) {
-                                waitEditTextToSet = false
-                                this.setText(StringUtil.getEmoticonContent(this, initialText))
-                                this.setSelection(initialText.length)
-                            }
-                        }
-                    },
+                // Phase 144: Compose field (see the
+                // state block above for the emoticon
+                // placeholder model).
+                BasicTextField(
+                    value = fieldValue,
+                    onValueChange = { fieldValue = it },
                     modifier = Modifier
                         .fillMaxWidth()
                         .wrapContentHeight(align = Alignment.Top)
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { focusState ->
+                            // Phase 143/144: in composer
+                            // mode this callback is the ONE
+                            // source of `editing` -- the
+                            // host never sets it directly.
+                            if (isSheet) {
+                                composerState?.editing = focusState.isFocused
+                            }
+                            if (focusState.isFocused) {
+                                switchToPanel(NONE)
+                            }
+                        },
+                    textStyle = TextStyle(
+                        fontSize = 14.sp,
+                        color = ExtendedTheme.colors.text
+                    ),
+                    cursorBrush = SolidColor(
+                        MiuixTheme.colorScheme.primary
+                    ),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences
+                    ),
+                    inlineContent = emoticonInlineContent,
+                    decorationBox = { innerTextField ->
+                        Box {
+                            if (fieldValue.text.isEmpty()) {
+                                Text(
+                                    text = hintText,
+                                    style = TextStyle(
+                                        fontSize = 14.sp,
+                                        color = ExtendedTheme.colors.textSecondary
+                                    )
+                                )
+                            }
+                            innerTextField()
+                        }
+                    }
                 )
             }
-//            BaseTextField(
-//                value = text,
-//                onValueChange = { text = it },
-//                modifier = Modifier
-//                    .fillMaxWidth()
-//                    .padding(16.dp)
-//                    .requiredHeightIn(min = minResult, max = maxResult)
-//                    .focusRequester(focusRequester)
-//                    .verticalScroll(textFieldScrollState)
-//                    .onFocusChanged {
-//                        Log.i("ReplyPage", "onFocusChanged: $it")
-//                        if (it.hasFocus) {
-//                            switchToKeyboard(NONE)
-//                        }
-//                    },
-//                placeholder = { Text(text = stringResource(id = R.string.tip_reply)) },
-//            )
         }
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -919,17 +1060,16 @@ internal fun ReplyPageContent(
             }
         }
         DisposableEffect(Unit) {
+            // Phase 144: with a Compose field the hooks
+            // are one-liners on the same input system --
+            // this is the deterministic keyboard raise
+            // the whole migration exists for.
             composerState.focusFieldHook = {
-                editTextView?.let { view ->
-                    view.post {
-                        view.requestFocus()
-                        showKeyboard(context, view)
-                        keyboardController?.show()
-                    }
-                }
+                focusRequester.requestFocus()
+                keyboardController?.show()
             }
             composerState.clearFocusHook = {
-                editTextView?.clearFocus()
+                focusManager.clearFocus()
             }
             composerState.flushDraftHook = { flushDraftNow() }
             onDispose {
