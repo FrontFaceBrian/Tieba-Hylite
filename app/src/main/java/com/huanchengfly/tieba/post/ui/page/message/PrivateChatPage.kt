@@ -1,8 +1,13 @@
 package com.huanchengfly.tieba.post.ui.page.message
 
+import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +31,7 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +58,12 @@ import com.huanchengfly.tieba.post.api.im.ImGroupMessages
 import com.huanchengfly.tieba.post.api.im.ImMessage
 import com.huanchengfly.tieba.post.api.im.ImStore
 import com.huanchengfly.tieba.post.api.im.ImUser
+import com.github.panpf.sketch.compose.AsyncImage
+import com.huanchengfly.tieba.post.components.ImageUploader
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.utils.AccountUtil
@@ -61,7 +73,13 @@ import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -105,6 +123,7 @@ fun PrivateChatPage(
     var status by remember { mutableStateOf<ImStatus>(ImStatus.Connecting) }
     var sessionKey by remember { mutableIntStateOf(0) }
     var sending by remember { mutableStateOf(false) }
+    var sendingImage by remember { mutableStateOf(false) }
     val inputState = rememberTextFieldState()
     val listState = rememberLazyListState()
 
@@ -116,6 +135,7 @@ fun PrivateChatPage(
         val fresh = incoming
             .filter {
                 (it.msgType == ImClient.MSG_TYPE_TEXT ||
+                    it.msgType == ImClient.MSG_TYPE_IMAGE ||
                     it.msgType == ImClient.MSG_TYPE_FOLLOW_NOTICE) &&
                     it.content.isNotEmpty() && seenIds.add(it.msgId)
             }
@@ -337,39 +357,156 @@ fun PrivateChatPage(
         }
     }
 
+    // Phase 129: image messages go through the app's existing
+    // chunked uploadPicture pipeline (forumName empty, the
+    // same call TiebaFrosted makes for IM), then travel as a
+    // msgType-2 CommitPersonalMsg whose content is the official
+    // JSON array. The local store is not used for images: the
+    // full-history pull returns them with the right type.
+    fun sendImage(uri: Uri) {
+        val im = client ?: return
+        val self = selfUser ?: return
+        if (sendingImage || sending || status != ImStatus.Ready) return
+        if (!im.isConnected) {
+            Toast.makeText(context, "连接已断开，正在重连，请稍后再发", Toast.LENGTH_SHORT).show()
+            return
+        }
+        sendingImage = true
+        scope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    val tmp = File.createTempFile("im_img_", ".jpg", context.cacheDir)
+                    val input = context.contentResolver.openInputStream(uri)
+                        ?: throw ImException(-1, "无法读取所选图片")
+                    input.use { ins -> tmp.outputStream().use { ins.copyTo(it) } }
+                    tmp
+                }
+                val bean = ImageUploader("")
+                    .uploadImages(listOf(file.absolutePath))
+                    .last()
+                    .firstOrNull()
+                    ?: throw ImException(-1, "图片上传失败")
+                val info = bean.picInfo ?: throw ImException(-1, "图片上传失败")
+                val content = buildImImageContent(
+                    smallUrl = info.smallPic.picUrl,
+                    bigUrl = info.bigPic.picUrl
+                        .ifEmpty { info.originPic.picUrl },
+                    smallSize = "${info.smallPic.width},${info.smallPic.height}",
+                    bigSize = "${info.bigPic.width},${info.bigPic.height}",
+                    picId = bean.picId,
+                )
+                val recordId = maxOf(store.lastLocalId(userId), currId * 100) + 1
+                val result = im.sendMessage(
+                    userId, content, recordId, ImClient.MSG_TYPE_IMAGE,
+                )
+                store.saveLocalId(userId, recordId)
+                if (result.groupId != 0L) {
+                    groupId = result.groupId
+                    store.saveGroup(userId, result.groupId)
+                }
+                val mine = ImMessage(
+                    msgId = result.msgId,
+                    msgType = ImClient.MSG_TYPE_IMAGE,
+                    content = content,
+                    createTime = (System.currentTimeMillis() / 1000).toInt(),
+                    user = self,
+                )
+                if (seenIds.add(result.msgId)) {
+                    messages.add(mine)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(
+                    context,
+                    e.message ?: context.getString(R.string.tip_im_send_failed),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            } finally {
+                sendingImage = false
+            }
+        }
+    }
+
+    val pickImageLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) sendImage(uri)
+    }
+
+    // Phase 129: the header floats over the message list with
+    // a progressive blur edge (the house ProgressiveBlurEdge
+    // sampling the Miuix recording of the list), HyperOS
+    // style. The list extends under the header; its top
+    // content padding keeps the first message clear of it.
+    val chatBackdrops = rememberDualGlassBackdrops()
+    val chatTopClearance = glassTopClearance()
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MiuixTheme.colorScheme.background)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = { navigator.navigateUp() }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(id = R.string.button_back),
-                        tint = MiuixTheme.colorScheme.onBackground,
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .glassRecord(chatBackdrops),
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = chatTopClearance + 8.dp,
+                        bottom = 12.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(messages, key = { it.msgId }) { msg ->
+                        MessageBubble(
+                            msg = msg,
+                            mine = msg.user.userId == selfUser?.userId,
+                        )
+                    }
+                }
+                ProgressiveBlurEdge(
+                    backdrop = chatBackdrops.miuix,
+                    isTop = true,
+                    height = chatTopClearance,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = { navigator.navigateUp() }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(id = R.string.button_back),
+                            tint = MiuixTheme.colorScheme.onBackground,
+                        )
+                    }
+                    Avatar(
+                        data = StringUtil.getAvatarUrl(portrait),
+                        size = 32.dp,
+                        contentDescription = null,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = userName,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MiuixTheme.colorScheme.onBackground,
                     )
                 }
-                Avatar(
-                    data = StringUtil.getAvatarUrl(portrait),
-                    size = 32.dp,
-                    contentDescription = null,
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = userName,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MiuixTheme.colorScheme.onBackground,
-                )
-            }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = chatTopClearance),
+                ) {
             when (val s = status) {
                 ImStatus.Connecting -> {
                     Box(
@@ -414,7 +551,7 @@ fun PrivateChatPage(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 48.dp),
+                        .padding(top = 24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -424,19 +561,6 @@ fun PrivateChatPage(
                     )
                 }
             }
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(messages, key = { it.msgId }) { msg ->
-                    MessageBubble(
-                        msg = msg,
-                        mine = msg.user.userId == selfUser?.userId,
-                    )
                 }
             }
             Row(
@@ -447,6 +571,27 @@ fun PrivateChatPage(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                IconButton(
+                    onClick = {
+                        if (status == ImStatus.Ready && !sendingImage) {
+                            pickImageLauncher.launch(
+                                PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly
+                                )
+                            )
+                        }
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Image,
+                        contentDescription = stringResource(id = R.string.desc_image),
+                        tint = if (sendingImage) {
+                            MiuixTheme.colorScheme.onBackgroundVariant
+                        } else {
+                            MiuixTheme.colorScheme.onBackground
+                        },
+                    )
+                }
                 TextField(
                     state = inputState,
                     label = stringResource(id = R.string.hint_im_input),
@@ -489,21 +634,48 @@ private fun MessageBubble(msg: ImMessage, mine: Boolean) {
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
             modifier = Modifier.widthIn(max = 280.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        if (mine) MiuixTheme.colorScheme.primary
-                        else MiuixTheme.colorScheme.surfaceContainer
-                    )
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                Text(
-                    text = msg.content,
-                    color = if (mine) MiuixTheme.colorScheme.onPrimary
-                    else MiuixTheme.colorScheme.onSurface,
-                    fontSize = 15.sp,
+            val image = if (msg.msgType == ImClient.MSG_TYPE_IMAGE) {
+                parseImImage(msg.content)
+            } else {
+                null
+            }
+            if (image != null) {
+                AsyncImage(
+                    imageUri = image.src.ifEmpty { image.bigSrc },
+                    contentDescription = stringResource(id = R.string.desc_image),
+                    modifier = Modifier
+                        .width(200.dp)
+                        .aspectRatio(
+                            if (image.width > 0 && image.height > 0) {
+                                image.width.toFloat() / image.height
+                            } else {
+                                4f / 3f
+                            }
+                        )
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MiuixTheme.colorScheme.surfaceContainer),
                 )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            if (mine) MiuixTheme.colorScheme.primary
+                            else MiuixTheme.colorScheme.surfaceContainer
+                        )
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = if (msg.msgType == ImClient.MSG_TYPE_IMAGE) {
+                            stringResource(id = R.string.tip_im_image)
+                        } else {
+                            msg.content
+                        },
+                        color = if (mine) MiuixTheme.colorScheme.onPrimary
+                        else MiuixTheme.colorScheme.onSurface,
+                        fontSize = 15.sp,
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(2.dp))
             Text(
@@ -514,6 +686,50 @@ private fun MessageBubble(msg: ImMessage, mine: Boolean) {
             )
         }
     }
+}
+
+private data class ImImageItem(
+    val src: String,
+    val bigSrc: String,
+    val width: Int,
+    val height: Int,
+)
+
+/**
+ * Phase 129: msgType-2 image payloads are a JSON array whose
+ * first item carries src (small) / big_src (large) / bsize /
+ * big_size / picId -- the official client's shape, mirrored
+ * from TiebaFrosted's ImImagePayload.
+ */
+private fun parseImImage(content: String): ImImageItem? = runCatching {
+    val item = JSONArray(content).optJSONObject(0) ?: return null
+    val src = item.optString("src")
+    val bigSrc = item.optString("big_src")
+    if (src.isEmpty() && bigSrc.isEmpty()) return null
+    val size = item.optString("bsize").split(",")
+    ImImageItem(
+        src = src,
+        bigSrc = bigSrc,
+        width = size.getOrNull(0)?.trim()?.toIntOrNull() ?: 0,
+        height = size.getOrNull(1)?.trim()?.toIntOrNull() ?: 0,
+    )
+}.getOrNull()
+
+private fun buildImImageContent(
+    smallUrl: String,
+    bigUrl: String,
+    smallSize: String,
+    bigSize: String,
+    picId: String?,
+): String {
+    val item = JSONObject()
+    item.put("bsize", smallSize)
+    item.put("big_src", bigUrl)
+    item.put("type", "3")
+    item.put("src", smallUrl)
+    picId?.toLongOrNull()?.let { item.put("picId", it) }
+    item.put("big_size", bigSize)
+    return JSONArray().put(item).toString()
 }
 
 private fun formatMsgTime(createTime: Int): String {

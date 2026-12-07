@@ -102,6 +102,7 @@ class ImClient(
         const val CMD_MARK_READ = 205006
         const val CMD_PUSH_NOTIFY = 202006
         const val MSG_TYPE_TEXT = 1
+        const val MSG_TYPE_IMAGE = 2
         const val MSG_TYPE_FOLLOW_NOTICE = 30
         const val MSG_TYPE_READED = 22
         const val GROUP_TYPE_PRIVATE = 6
@@ -389,11 +390,16 @@ class ImClient(
         }
     }
 
-    suspend fun sendMessage(toUid: Long, content: String, recordId: Long): ImSendResult {
+    suspend fun sendMessage(
+        toUid: Long,
+        content: String,
+        recordId: Long,
+        msgType: Int = MSG_TYPE_TEXT,
+    ): ImSendResult {
         val req = CommitPersonalMsgReqIdl(
             data_ = CommitPersonalMsgReqIdl.DataReq(
                 toUid = toUid,
-                msgType = MSG_TYPE_TEXT,
+                msgType = msgType,
                 content = content,
                 recordId = recordId,
             ),
