@@ -186,10 +186,10 @@ fun NotificationsListPage(
                                 if (type == NotificationsType.AgreeMe) {
                                     Text(
                                         text = stringResource(
-                                            id = if (info.isFloor == "1") {
-                                                R.string.text_agree_my_post
-                                            } else {
+                                            id = if (info.postId == "0") {
                                                 R.string.text_agree_my_thread
+                                            } else {
+                                                R.string.text_agree_my_post
                                             }
                                         ),
                                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -206,8 +206,9 @@ fun NotificationsListPage(
                                             info.title ?: ""
                                         )
                                     }
-                                } else if (type == NotificationsType.AgreeMe && "1" == info.isFloor) {
-                                    info.quoteContent
+                                } else if (type == NotificationsType.AgreeMe) {
+                                    // The thread title is the context chip for likes.
+                                    info.title
                                 } else {
                                     info.title
                                 }

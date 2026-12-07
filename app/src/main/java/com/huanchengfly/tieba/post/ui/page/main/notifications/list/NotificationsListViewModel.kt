@@ -86,7 +86,7 @@ private class NotificationsListPartialChangeProducer(private val type: Notificat
                 ((when (type) {
                     NotificationsType.ReplyMe -> messageListBean.replyList
                     NotificationsType.AtMe -> messageListBean.atList
-                    NotificationsType.AgreeMe -> messageListBean.agreeList
+                    NotificationsType.AgreeMe -> messageListBean.agreeList?.map { it.toMessageInfo() }
                 }) ?: emptyList()).fastMap {
                     MessageItemData(it)
                 }
@@ -108,7 +108,7 @@ private class NotificationsListPartialChangeProducer(private val type: Notificat
                 ((when (type) {
                     NotificationsType.ReplyMe -> messageListBean.replyList
                     NotificationsType.AtMe -> messageListBean.atList
-                    NotificationsType.AgreeMe -> messageListBean.agreeList
+                    NotificationsType.AgreeMe -> messageListBean.agreeList?.map { it.toMessageInfo() }
                 }) ?: emptyList()).fastMap {
                     MessageItemData(it)
                 }

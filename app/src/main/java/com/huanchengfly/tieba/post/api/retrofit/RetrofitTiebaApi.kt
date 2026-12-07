@@ -80,25 +80,6 @@ object RetrofitTiebaApi {
     private val gsonConverterFactory = GsonConverterFactory.create()
     private val sortAndSignInterceptor = SortAndSignInterceptor("tiebaclient!!!")
 
-    // TEMP phase 137.1 diagnostic: dump the raw agreeme payload so the
-    // real field names can be read from logcat / the cache file. Removed
-    // again in 137.2 once the bean matches the payload.
-    private val agreeDumpInterceptor = Interceptor { chain ->
-        val response = chain.proceed(chain.request())
-        if (chain.request().url.encodedPath.endsWith("/c/u/feed/agreeme")) {
-            try {
-                val raw = response.peekBody(1_000_000).string()
-                java.io.File(App.INSTANCE.cacheDir, "agree137.txt").writeText(raw)
-                raw.chunked(3000).forEachIndexed { i, part ->
-                    android.util.Log.wtf("AGREE137", "[$i] $part")
-                }
-            } catch (e: Exception) {
-                android.util.Log.wtf("AGREE137", "dump failed: $e")
-            }
-        }
-        response
-    }
-
     val NEW_TIEBA_API: NewTiebaApi by lazy {
         createJsonApi<NewTiebaApi>(
             "http://c.tieba.baidu.com/",
@@ -113,7 +94,6 @@ object RetrofitTiebaApi {
                 Param.CLIENT_VERSION to { "8.2.2" }
             ),
             stParamInterceptor,
-            agreeDumpInterceptor,
         )
     }
 

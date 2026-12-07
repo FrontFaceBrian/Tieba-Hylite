@@ -19,9 +19,8 @@ class MessageListBean : BaseBean() {
     @SerializedName("at_list")
     val atList: List<MessageInfoBean>? = null
 
-    @JsonAdapter(MessageListAdapter::class)
     @SerializedName("agree_list")
-    val agreeList: List<MessageInfoBean>? = null
+    val agreeList: List<AgreeInfoBean>? = null
     val page: PageInfoBean? = null
     val message: MessageBean? = null
 
@@ -81,6 +80,65 @@ class MessageListBean : BaseBean() {
         @SerializedName("thread_type")
         val threadType: String? = null,
         val unread: String? = null,
+    )
+
+    // Phase 137.2: the agreeme payload has its own item shape (nested
+    // thread_info / post_info / agreeer), unlike replyme/atme. Field
+    // names verified against a real response on 2026-12-07.
+    data class AgreeInfoBean(
+        @SerializedName("thread_id")
+        val threadId: String? = null,
+
+        @SerializedName("post_id")
+        val postId: String? = null,
+
+        // 1 = liked a floor post, 2 = liked a sub-post, 3 = liked the thread
+        val type: String? = null,
+        val time: String? = null,
+        val agreeer: ReplyerInfoBean? = null,
+
+        @SerializedName("thread_info")
+        val threadInfo: AgreeThreadInfoBean? = null,
+
+        @SerializedName("post_info")
+        val postInfo: AgreePostInfoBean? = null,
+    ) {
+        fun toMessageInfo(): MessageInfoBean = MessageInfoBean(
+            isFloor = if (type == "2") "1" else "0",
+            title = threadInfo?.title,
+            content = postInfo?.content?.joinToString("") { it.text ?: "" },
+            quoteContent = null,
+            replyer = agreeer,
+            quoteUser = null,
+            threadId = threadId,
+            postId = postId,
+            time = time,
+            forumName = threadInfo?.forumName,
+            quotePid = postInfo?.quoteId,
+            threadType = threadInfo?.threadType,
+            unread = null,
+        )
+    }
+
+    data class AgreeThreadInfoBean(
+        val title: String? = null,
+
+        @SerializedName("fname")
+        val forumName: String? = null,
+
+        @SerializedName("thread_type")
+        val threadType: String? = null,
+    )
+
+    data class AgreePostInfoBean(
+        val content: List<AgreeContentBean>? = null,
+
+        @SerializedName("quote_id")
+        val quoteId: String? = null,
+    )
+
+    data class AgreeContentBean(
+        val text: String? = null,
     )
 
     class MessageBean {
