@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.ClientVersion
 import com.huanchengfly.tieba.post.api.im.ImClient
+import com.huanchengfly.tieba.post.api.im.ImException
 import com.huanchengfly.tieba.post.api.im.ImMessage
 import com.huanchengfly.tieba.post.api.im.ImStore
 import com.huanchengfly.tieba.post.api.im.ImUser
@@ -130,58 +131,80 @@ fun PrivateChatPage(
             status = ImStatus.Failed(context.getString(R.string.tip_im_not_login))
             return@LaunchedEffect
         }
-        status = ImStatus.Connecting
-        val im = ImClient(bduss, ClientVersion.TIEBA_V12.version)
-        client = im
-        try {
-            im.connect()
-            selfUser = im.self
-            status = ImStatus.Ready
-            // Pull every group from the login response ONE BY ONE
-            // to learn peer -> group mappings (the login groups
-            // carry no peer info) and pick up this chat's history.
-            // A single batched pull is capped server-side (phase
-            // 128.4 diagnostics: 9 groups in, only 5 groups / 200
-            // messages back), which silently drops whole groups.
-            val counts = mutableListOf<Int>()
-            for (loginGroup in im.groups) {
-                val pulled = im.fetchMessages(mapOf(loginGroup.groupId to 0L))
-                val group = pulled.firstOrNull { it.groupId == loginGroup.groupId }
-                    ?: pulled.firstOrNull()
-                if (group == null) {
-                    counts += -1
-                    continue
+        // Session loop: connect, discover this peer's group,
+        // poll -- and reconnect when the socket dies (the server
+        // drops quiet connections; the 128.5 test hit "not
+        // connected" on send after about a minute on the page).
+        while (true) {
+            val im = ImClient(bduss, ClientVersion.TIEBA_V12.version)
+            client = im
+            try {
+                status = ImStatus.Connecting
+                im.connect()
+                selfUser = im.self
+                status = ImStatus.Ready
+                // Pull every group from the login response ONE BY
+                // ONE to learn peer -> group mappings (the login
+                // groups carry no peer info) and pick up this
+                // chat's history. A single batched pull is capped
+                // server-side (128.4 diagnostics: 9 groups in,
+                // only 5 groups / 200 messages back).
+                val diag = StringBuilder()
+                diag.append("自${im.self?.userId} 对$userId\n")
+                for (loginGroup in im.groups) {
+                    val pulled = im.fetchMessages(mapOf(loginGroup.groupId to 0L))
+                    val group = pulled.firstOrNull { it.groupId == loginGroup.groupId }
+                        ?: pulled.firstOrNull()
+                    if (group == null) {
+                        diag.append("#${loginGroup.groupId} t${loginGroup.groupType} 无回包\n")
+                        continue
+                    }
+                    val speakers = group.messages.map { it.user.userId }.distinct()
+                    diag.append(
+                        "#${group.groupId} t${group.groupType} " +
+                            "${group.messages.size}条 说话人$speakers\n"
+                    )
+                    val peers = speakers.filter { it != im.self?.userId && it != 0L }
+                    if (peers.size == 1) store.saveGroup(peers[0], group.groupId)
+                    if (group.groupId == groupId || peers.contains(userId)) {
+                        groupId = group.groupId
+                        store.saveGroup(userId, group.groupId)
+                        appendMessages(group.messages)
+                    }
                 }
-                counts += group.messages.size
-                val peers = group.messages
-                    .map { it.user.userId }
-                    .filter { it != im.self?.userId && it != 0L }
-                    .distinct()
-                if (peers.size == 1) store.saveGroup(peers[0], group.groupId)
-                if (group.groupId == groupId || peers.contains(userId)) {
-                    groupId = group.groupId
-                    store.saveGroup(userId, group.groupId)
-                    appendMessages(group.messages)
+                diag.append("本组 $groupId/${messages.size} 条")
+                debugText = diag.toString()
+                var ticks = 0
+                while (true) {
+                    delay(4_000)
+                    if (!im.isConnected) throw ImException(-1, "连接已断开")
+                    if (++ticks % 8 == 0) im.ping()
+                    val gid = groupId
+                    if (gid != 0L) {
+                        val groups = im.fetchMessages(mapOf(gid to lastId))
+                        val fresh = groups.firstOrNull { it.groupId == gid }?.messages.orEmpty()
+                        appendMessages(fresh)
+                        fresh.filter { it.user.userId == userId }
+                            .maxByOrNull { it.msgId }
+                            ?.let { im.markRead(gid, userId, it.msgId) }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                im.close()
+                if (status == ImStatus.Ready) {
+                    // Was connected: quietly reconnect instead of
+                    // dropping into an error state.
+                    debugText = "连接中断，正在重连…（${e.message}）"
+                    delay(3_000)
+                } else {
+                    status = ImStatus.Failed(
+                        e.message ?: context.getString(R.string.tip_im_connect_failed)
+                    )
+                    return@LaunchedEffect
                 }
             }
-            debugText = "逐组 ${im.groups.size} 组 $counts · 本组 $groupId/${messages.size} 条"
-            while (true) {
-                delay(4_000)
-                val gid = groupId
-                if (gid != 0L) {
-                    val groups = im.fetchMessages(mapOf(gid to lastId))
-                    val fresh = groups.firstOrNull { it.groupId == gid }?.messages.orEmpty()
-                    debugText = "组 $gid · 游标 $lastId/$currId · 轮询回 ${fresh.size} 条"
-                    appendMessages(fresh)
-                    fresh.filter { it.user.userId == userId }
-                        .maxByOrNull { it.msgId }
-                        ?.let { im.markRead(gid, userId, it.msgId) }
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            status = ImStatus.Failed(e.message ?: context.getString(R.string.tip_im_connect_failed))
         }
     }
     DisposableEffect(sessionKey) {
@@ -198,6 +221,10 @@ fun PrivateChatPage(
         val self = selfUser ?: return
         val text = inputState.text.toString().trim()
         if (text.isEmpty() || sending || status != ImStatus.Ready) return
+        if (!im.isConnected) {
+            Toast.makeText(context, "连接已断开，正在重连，请稍后再发", Toast.LENGTH_SHORT).show()
+            return
+        }
         sending = true
         scope.launch {
             try {

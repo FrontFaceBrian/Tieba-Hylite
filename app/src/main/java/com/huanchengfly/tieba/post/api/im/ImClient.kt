@@ -156,6 +156,15 @@ class ImClient(
         login()
     }
 
+    val isConnected: Boolean
+        get() = !closedFlag && tcp != null
+
+    /** Websocket-level heartbeat (aiotieba pings every 180s). */
+    fun ping() {
+        if (closedFlag) return
+        runCatching { writeWsFrame(0x9, ByteArray(0)) }
+    }
+
     fun close() {
         closedFlag = true
         val socket = tcp
