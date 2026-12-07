@@ -212,7 +212,7 @@ fun PrivateChatPage(
                     }
                 }
                 debugText = "组表[$groupTable] 批拉{$batchInfo} " +
-                    "批错[$batchErr] 对方${peerMsgs.size}条
+                    "批错[$batchErr] 对方${peerMsgs.size}条"
                 var ticks = 0
                 while (true) {
                     delay(4_000)
