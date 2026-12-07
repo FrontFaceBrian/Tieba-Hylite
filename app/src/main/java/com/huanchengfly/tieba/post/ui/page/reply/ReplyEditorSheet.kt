@@ -120,8 +120,15 @@ fun ReplyEditorSheet(
 
     // Docked = the IME really occupies height above the
     // navigation bar (never trust isImeVisible alone).
-    val navBottomPx = WindowInsets.navigationBars.getBottom(density)
-    val imeBottomPx = WindowInsets.ime.getBottom(density)
+    // The insets objects are captured here, in
+    // composition scope: the WindowInsets.ime /
+    // imeAnimationTarget / navigationBars properties are
+    // @Composable and cannot be read inside snapshotFlow.
+    val imeInsets = WindowInsets.ime
+    val imeTargetInsets = WindowInsets.imeAnimationTarget
+    val navInsets = WindowInsets.navigationBars
+    val navBottomPx = navInsets.getBottom(density)
+    val imeBottomPx = imeInsets.getBottom(density)
     val docked = imeBottomPx > navBottomPx
 
     // Remembered keyboard height from the IME animation
@@ -130,9 +137,9 @@ fun ReplyEditorSheet(
     var keyboardHeightPx by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         val fortyDpPx = with(density) { 40.dp.toPx() }
-        snapshotFlow { WindowInsets.imeAnimationTarget.getBottom(density) }
+        snapshotFlow { imeTargetInsets.getBottom(density) }
             .collect { targetBottom ->
-                val nav = WindowInsets.navigationBars.getBottom(density)
+                val nav = navInsets.getBottom(density)
                 if (panelTypeState.value == ReplyPanelType.NONE &&
                     targetBottom > nav + fortyDpPx
                 ) {
@@ -196,9 +203,9 @@ fun ReplyEditorSheet(
     // (keyboardHeight - nav), snapped per IME frame.
     LaunchedEffect(mode) {
         if (mode != ReplySheetMode.FollowIme) return@LaunchedEffect
-        snapshotFlow { WindowInsets.ime.getBottom(density) }
+        snapshotFlow { imeInsets.getBottom(density) }
             .collect { imeBottom ->
-                val nav = WindowInsets.navigationBars.getBottom(density)
+                val nav = navInsets.getBottom(density)
                 val kh = keyboardHeightPx
                 val p = if (kh > nav) {
                     ((imeBottom - nav).toFloat() / (kh - nav)).coerceIn(0f, 1f)

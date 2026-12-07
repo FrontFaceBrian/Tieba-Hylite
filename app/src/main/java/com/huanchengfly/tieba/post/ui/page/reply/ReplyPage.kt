@@ -407,7 +407,10 @@ internal fun ReplyPageContent(
         LaunchedEffect(Unit) {
             draftFlushRef?.value = {
                 if (!replySuccessState.value) {
-                    DatabaseUtil.saveDraft(hash, getText())
+                    val text = getText()
+                    coroutineScope.launch {
+                        DatabaseUtil.saveDraft(hash, text)
+                    }
                 }
             }
         }
