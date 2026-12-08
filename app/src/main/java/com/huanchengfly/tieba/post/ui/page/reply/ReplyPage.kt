@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeightIn
@@ -477,8 +478,24 @@ internal fun ReplyPageContent(
             }
     }
 
+    // Phase 148: in sheet mode the composer host pads
+    // the navigation bar below the panel itself, and
+    // the remembered IME height is measured from the
+    // screen bottom (it already contains the nav bar),
+    // so the panel content must give that slice back --
+    // otherwise switching to the emoji/image panel
+    // raises the whole editor by one nav-bar height.
     val panelHeight by remember {
-        derivedStateOf { max(imeVisibleHeightPx.pxToDpFloat(), 150f).dp }
+        derivedStateOf {
+            val rawPx = imeVisibleHeightPx.pxToDpFloat()
+            val adjustedPx = if (isSheet) {
+                rawPx - WindowInsets.navigationBars
+                    .getBottom(density).pxToDpFloat()
+            } else {
+                rawPx
+            }
+            max(adjustedPx, 150f).dp
+        }
     }
 
     val textMeasurer = rememberTextMeasurer()
