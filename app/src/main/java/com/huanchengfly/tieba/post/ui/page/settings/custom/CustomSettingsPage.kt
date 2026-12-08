@@ -2,6 +2,7 @@ package com.huanchengfly.tieba.post.ui.page.settings.custom
 
 import android.os.Build
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,7 +43,7 @@ import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.goToActivity
 import com.huanchengfly.tieba.post.rememberPreferenceAsState
 import com.huanchengfly.tieba.post.ui.common.prefs.PrefsScreen
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.ListPref
+import com.huanchengfly.tieba.post.ui.common.prefs.widgets.GlassDropDownPref
 import com.huanchengfly.tieba.post.ui.common.prefs.widgets.SwitchPref
 import com.huanchengfly.tieba.post.ui.common.prefs.widgets.TextPref
 import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
@@ -62,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.ramcosta.composedestinations.annotation.Destination
@@ -86,13 +88,22 @@ fun CustomSettingsPage(
     MyScaffold(
         backgroundColor = Color.Transparent,
     ) { paddingValues ->
+        // Phase 159: page-local Miuix Scaffold purely to
+        // host the glass dropdown popups (the thread page's
+        // sheet-host pattern).
+        MiuixScaffold(
+            modifier = Modifier
+                .padding(paddingValues)
+                .fillMaxSize(),
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        ) { _ ->
         PrefsScreen(
             dataStore = context.dataStore,
             listState = prefsListState,
             topContentPadding = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
             dividerThickness = 0.dp,
             modifier = Modifier
-                .padding(paddingValues)
                 .fillMaxSize()
                 .glassRecord(dualBackdrops),
         ) {
@@ -114,8 +125,9 @@ fun CustomSettingsPage(
                 )
             }
             prefsItem {
-                ListPref(
+                GlassDropDownPref(
                     key = "frame_rate",
+                    backdrop = dualBackdrops.miuix,
                     title = stringResource(id = R.string.title_frame_rate),
                     defaultValue = "system",
                     leadingIcon = {
@@ -134,7 +146,6 @@ fun CustomSettingsPage(
                         "120" to "120 Hz",
                         "max" to stringResource(id = R.string.frame_rate_max),
                     ),
-                    useSelectedAsSummary = true,
                 )
             }
             prefsItem {
@@ -142,8 +153,9 @@ fun CustomSettingsPage(
                 // recipe's three-factor blur radius
                 // (92 x 1.36 x this); the top-bar button
                 // group reads it live via GlassDefaults.
-                ListPref(
+                GlassDropDownPref(
                     key = "glass_blur_multiplier",
+                    backdrop = dualBackdrops.miuix,
                     title = stringResource(id = R.string.title_glass_blur),
                     defaultValue = "0.25",
                     leadingIcon = {
@@ -162,14 +174,14 @@ fun CustomSettingsPage(
                         "0.75" to "75%",
                         "1.00" to "100%",
                     ),
-                    useSelectedAsSummary = true,
                 )
             }
             prefsItem {
                 val darkThemeValues = stringArrayResource(id = R.array.dark_theme_values)
                 val darkThemeNames = stringArrayResource(id = R.array.dark_theme_names)
-                ListPref(
+                GlassDropDownPref(
                     key = "dark_theme",
+                    backdrop = dualBackdrops.miuix,
                     title = stringResource(id = R.string.settings_night_mode),
                     defaultValue = ThemeUtil.THEME_AMOLED_DARK,
                     leadingIcon = {
@@ -186,7 +198,6 @@ fun CustomSettingsPage(
                             value
                         )]
                     },
-                    useSelectedAsSummary = true,
                 )
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -236,6 +247,7 @@ fun CustomSettingsPage(
                     }
                 }
             }
+        }
         }
     }
         // Phase 102: scroll-linked collapsing bar,

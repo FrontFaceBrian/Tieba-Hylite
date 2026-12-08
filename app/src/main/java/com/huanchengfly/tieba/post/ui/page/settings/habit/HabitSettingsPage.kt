@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.settings.habit
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.ExperimentalMaterialApi
@@ -33,8 +34,8 @@ import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.common.prefs.PrefsScreen
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.ListPref
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.ListPrefInt
+import com.huanchengfly.tieba.post.ui.common.prefs.widgets.GlassDropDownPref
+import com.huanchengfly.tieba.post.ui.common.prefs.widgets.GlassDropDownPrefInt
 import com.huanchengfly.tieba.post.ui.common.prefs.widgets.SwitchPref
 import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
@@ -53,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.utils.isPhotoPickerAvailable
 import com.ramcosta.composedestinations.annotation.Destination
@@ -76,19 +78,29 @@ fun HabitSettingsPage(
     MyScaffold(
         backgroundColor = Color.Transparent,
     ) { paddingValues ->
+        // Phase 159: page-local Miuix Scaffold purely to
+        // host the glass dropdown popups (the thread page's
+        // sheet-host pattern).
+        MiuixScaffold(
+            modifier = Modifier
+                .padding(paddingValues)
+                .fillMaxSize(),
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        ) { _ ->
         PrefsScreen(
             listState = prefsListState,
             topContentPadding = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
             dataStore = LocalContext.current.dataStore,
             dividerThickness = 0.dp,
             modifier = Modifier
-                .padding(paddingValues)
                 .fillMaxSize()
                 .glassRecord(dualBackdrops),
         ) {
             prefsItem {
-                ListPref(
+                GlassDropDownPref(
                     key = "image_load_type",
+                    backdrop = dualBackdrops.miuix,
                     title = stringResource(id = R.string.title_settings_image_load_type),
                     entries = mapOf(
                         "0" to stringResource(id = R.string.title_image_load_type_smart_origin),
@@ -96,7 +108,6 @@ fun HabitSettingsPage(
                         "2" to stringResource(id = R.string.title_image_load_type_all_origin),
                         "3" to stringResource(id = R.string.title_image_load_type_all_no)
                     ),
-                    useSelectedAsSummary = true,
                     defaultValue = "0",
                     leadingIcon = {
                         LeadingIcon {
@@ -110,15 +121,15 @@ fun HabitSettingsPage(
                 )
             }
             prefsItem {
-                ListPref(
+                GlassDropDownPref(
                     key = "pic_watermark_type",
+                    backdrop = dualBackdrops.miuix,
                     title = stringResource(id = R.string.title_settings_image_watermark),
                     entries = mapOf(
                         "0" to stringResource(id = R.string.title_image_watermark_none),
                         "1" to stringResource(id = R.string.title_image_watermark_user_name),
                         "2" to stringResource(id = R.string.title_image_watermark_forum_name)
                     ),
-                    useSelectedAsSummary = true,
                     defaultValue = "2",
                     leadingIcon = {
                         LeadingIcon {
@@ -147,14 +158,14 @@ fun HabitSettingsPage(
                 }
             }
             prefsItem {
-                ListPref(
+                GlassDropDownPref(
                     key = "default_sort_type",
+                    backdrop = dualBackdrops.miuix,
                     title = stringResource(id = R.string.title_settings_default_sort_type),
                     entries = mapOf(
                         "0" to stringResource(id = R.string.title_sort_by_reply),
                         "1" to stringResource(id = R.string.title_sort_by_send),
                     ),
-                    useSelectedAsSummary = true,
                     defaultValue = "0",
                     leadingIcon = {
                         LeadingIcon {
@@ -168,8 +179,9 @@ fun HabitSettingsPage(
                 )
             }
             prefsItem {
-                ListPref(
+                GlassDropDownPref(
                     key = "forumFabFunction",
+                    backdrop = dualBackdrops.miuix,
                     title = stringResource(id = R.string.settings_forum_fab_function),
                     defaultValue = "post",
                     leadingIcon = {
@@ -181,7 +193,6 @@ fun HabitSettingsPage(
                             )
                         }
                     },
-                    useSelectedAsSummary = true,
                     entries = mapOf(
                         "post" to stringResource(id = R.string.btn_post),
                         "refresh" to stringResource(id = R.string.btn_refresh),
@@ -191,8 +202,9 @@ fun HabitSettingsPage(
                 )
             }
             prefsItem {
-                ListPrefInt(
+                GlassDropDownPrefInt(
                     key = "defaultStart",
+                    backdrop = dualBackdrops.miuix,
                     title = stringResource(id = R.string.settings_default_start),
                     defaultValue = 0,
                     leadingIcon = {
@@ -204,7 +216,6 @@ fun HabitSettingsPage(
                             )
                         }
                     },
-                    useSelectedAsSummary = true,
                     entries = mapOf(
                         0 to stringResource(id = R.string.title_main),
                         1 to stringResource(id = R.string.title_explore),
@@ -383,6 +394,7 @@ fun HabitSettingsPage(
                     enabled = isPhotoPickerAvailable()
                 )
             }
+        }
         }
     }
         // Phase 102: scroll-linked collapsing bar,

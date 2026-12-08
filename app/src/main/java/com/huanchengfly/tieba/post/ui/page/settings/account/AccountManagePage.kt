@@ -7,8 +7,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Scaffold
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.Icon
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
@@ -16,8 +14,6 @@ import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.SupervisedUserCircle
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -43,7 +39,6 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
@@ -60,6 +55,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.AllAccounts
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
@@ -88,84 +86,68 @@ fun AccountManagePage(
     ) { paddingValues ->
         val account = LocalAccount.current
         val context = LocalContext.current
+        // Phase 159: page-local Miuix Scaffold purely to
+        // host the glass dropdown popup.
+        MiuixScaffold(
+            modifier = Modifier
+                .padding(paddingValues)
+                .fillMaxSize(),
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        ) { _ ->
         PrefsScreen(
             dataStore = LocalContext.current.dataStore,
             dividerThickness = 0.dp,
             listState = prefsListState,
             topContentPadding = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
             modifier = Modifier
-                .padding(paddingValues)
                 .fillMaxSize()
                 .glassRecord(dualBackdrops),
         ) {
             prefsItem {
                 if (account != null) {
-                    // Phase 158: account switching uses the home
-                    // page's menu pattern (ClickMenu -- the morph
-                    // glass popup) instead of the DropDownPref
-                    // popup. The row is a plain TextPref; the
-                    // ClickMenu wrapper owns the tap.
+                    // Phase 159: the bdFun color-style pattern --
+                    // Miuix GlassDropdownPreference; the current
+                    // account stays as the summary, the glass
+                    // menu lists every account.
                     val allAccounts = AllAccounts.current
-                    ClickMenu(
-                        menuContent = {
-                            allAccounts.forEach { acc ->
-                                val selected = acc.id == account.id
-                                DropdownMenuItem(
-                                    onClick = {
-                                        dismiss()
-                                        if (!selected) {
-                                            AccountUtil.switchAccount(
-                                                context,
-                                                acc.id.toInt(),
-                                            )
-                                        }
-                                    }
-                                ) {
-                                    Text(
-                                        text = acc.nameShow ?: acc.name,
-                                        color = if (selected) {
-                                            ExtendedTheme.colors.primary
-                                        } else {
-                                            ExtendedTheme.colors.text
-                                        },
-                                        modifier = Modifier.weight(1f),
+                    GlassDropdownPreference(
+                        onSelectedIndexChange = { index ->
+                            allAccounts.getOrNull(index)?.let { acc ->
+                                if (acc.id != account.id) {
+                                    AccountUtil.switchAccount(
+                                        context,
+                                        acc.id.toInt(),
                                     )
-                                    if (selected) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Check,
-                                            contentDescription = null,
-                                            tint = ExtendedTheme.colors.primary,
-                                        )
-                                    }
                                 }
                             }
                         },
-                    ) {
-                        TextPref(
-                            title = stringResource(id = R.string.title_switch_account),
-                            summary = stringResource(
-                                id = R.string.summary_now_account,
-                                account.nameShow ?: account.name
-                            ),
-                            enabled = true,
-                            leadingIcon = {
-                                LeadingIcon {
-                                    AvatarIcon(
-                                        icon = Icons.Outlined.AccountCircle,
-                                        size = Sizes.Small,
-                                        contentDescription = null,
-                                    )
-                                }
-                            },
-                            trailingContent = {
-                                Icon(
-                                    imageVector = Icons.Rounded.ChevronRight,
+                        items = allAccounts.map {
+                            it.nameShow ?: it.name
+                        },
+                        selectedIndex = allAccounts.indexOfFirst {
+                            it.id == account.id
+                        }.coerceAtLeast(0),
+                        title = stringResource(
+                            id = R.string.title_switch_account
+                        ),
+                        backdrop = dualBackdrops.miuix,
+                        summary = stringResource(
+                            id = R.string.summary_now_account,
+                            account.nameShow ?: account.name
+                        ),
+                        showValue = false,
+                        renderInRootScaffold = false,
+                        startAction = {
+                            LeadingIcon {
+                                AvatarIcon(
+                                    icon = Icons.Outlined.AccountCircle,
+                                    size = Sizes.Small,
                                     contentDescription = null,
-                                    tint = ExtendedTheme.colors.textSecondary,
                                 )
-                            },
-                        )
-                    }
+                            }
+                        },
+                    )
                 } else {
                     TextPref(
                         title = stringResource(id = R.string.title_switch_account),
@@ -297,6 +279,7 @@ fun AccountManagePage(
                     dialogTitle = stringResource(id = R.string.title_dialog_modify_little_tail),
                 )
             }
+        }
         }
     }
         CollapsingTopBar(
