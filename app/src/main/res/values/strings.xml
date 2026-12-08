@@ -25,8 +25,6 @@
     <string name="title_settings_custom">个性化</string>
     <string name="title_frame_rate">帧率</string>
     <string name="title_glass_blur">玻璃模糊强度</string>
-    <string name="title_glass_refraction">玻璃折射</string>
-    <string name="summary_glass_refraction">玻璃边缘的折射与高光，关闭后只保留模糊</string>
     <string name="frame_rate_system">跟随系统</string>
     <string name="frame_rate_max">最高刷新率</string>
     <string name="tip_signed">已签</string>

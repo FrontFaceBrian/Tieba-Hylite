@@ -65,7 +65,6 @@ miuix-preference-android = { group = "top.yukonga.miuix.kmp", name = "miuix-pref
 miuix-icons-android = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-android", version.ref = "miuix" }
 miuix-blur-android = { group = "top.yukonga.miuix.kmp", name = "miuix-blur-android", version.ref = "miuix" }
 miuix-glass-android = { group = "top.yukonga.miuix.kmp", name = "miuix-glass-android", version.ref = "miuix" }
-miuix-material-android = { group = "top.yukonga.miuix.kmp", name = "miuix-material-android", version.ref = "miuix" }
 kyant-shapes = { group = "io.github.kyant0", name = "shapes", version.ref = "kyant-shapes" }
 compose-material-navigation = { group = "androidx.compose.material", name = "material-navigation" }
 compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }

@@ -212,7 +212,6 @@ dependencies {
     implementation(libs.miuix.ui.android)
     implementation(libs.miuix.blur.android)
     implementation(libs.miuix.glass.android)
-    implementation(libs.miuix.material.android)
     implementation(libs.miuix.preference.android)
     implementation(libs.miuix.icons.android)
     // Kyant Backdrop 1.0.6 (Jetpack Compose line; the 2.x line targets
