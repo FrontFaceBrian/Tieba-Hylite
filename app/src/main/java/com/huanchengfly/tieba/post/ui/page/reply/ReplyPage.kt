@@ -485,12 +485,16 @@ internal fun ReplyPageContent(
     // so the panel content must give that slice back --
     // otherwise switching to the emoji/image panel
     // raises the whole editor by one nav-bar height.
+    // The nav height is read here, in composition
+    // scope: the WindowInsets.navigationBars property
+    // is @Composable and cannot be read inside the
+    // derivedStateOf lambda below (build #259).
+    val navBottomPx = WindowInsets.navigationBars.getBottom(density)
     val panelHeight by remember {
         derivedStateOf {
             val rawPx = imeVisibleHeightPx.pxToDpFloat()
             val adjustedPx = if (isSheet) {
-                rawPx - WindowInsets.navigationBars
-                    .getBottom(density).pxToDpFloat()
+                rawPx - navBottomPx.pxToDpFloat()
             } else {
                 rawPx
             }
