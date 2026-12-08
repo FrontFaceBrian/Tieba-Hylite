@@ -167,15 +167,14 @@ fun PrivateConversationList(topPadding: Dp) {
             failed != null && conversations.isEmpty() ->
                 CenterHint(text = failed!!)
             loading -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = 120.dp),
-                contentAlignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
             ) {
-                InfiniteProgressIndicator(
-                    color = MiuixTheme.colorScheme.onBackgroundVariant,
-                    size = 36.dp,
-                )
+                // Phase 162: Miuix's stock indicator with no
+                // custom size or color -- the phase-139 36dp
+                // resize broke the ring/dot proportions and
+                // made it look hand-rolled.
+                InfiniteProgressIndicator()
             }
             conversations.isEmpty() -> CenterHint(
                 text = stringResource(id = R.string.tip_im_empty),

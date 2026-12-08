@@ -11,7 +11,6 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.Brightness2
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.Explore
@@ -30,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
@@ -65,7 +63,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
-import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.collections.immutable.persistentListOf
@@ -174,30 +171,6 @@ fun CustomSettingsPage(
                         "0.75" to "75%",
                         "1.00" to "100%",
                     ),
-                )
-            }
-            prefsItem {
-                val darkThemeValues = stringArrayResource(id = R.array.dark_theme_values)
-                val darkThemeNames = stringArrayResource(id = R.array.dark_theme_names)
-                GlassDropDownPref(
-                    key = "dark_theme",
-                    backdrop = dualBackdrops.miuix,
-                    title = stringResource(id = R.string.settings_night_mode),
-                    defaultValue = ThemeUtil.THEME_AMOLED_DARK,
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.Brightness2,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    entries = darkThemeValues.associateWith { value ->
-                        darkThemeNames[darkThemeValues.indexOf(
-                            value
-                        )]
-                    },
                 )
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
