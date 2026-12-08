@@ -861,7 +861,12 @@ fun ForumPage(
                                             forumName = forumInfo!!.get { name },
                                             isGood = pageIndex == 1,
                                             lazyListState = if (pageIndex == 0) latestListState else goodListState,
-                                            topPadding = forumTopClearance + with(density) { headerHeight.toDp() } + 64.dp
+                                            // Phase 161: 78 = tab plate
+                                            // (8 offset + ~60 plate)
+                                            // + a real gap above the
+                                            // first card (forum rule);
+                                            // at 64 they touched.
+                                            topPadding = forumTopClearance + with(density) { headerHeight.toDp() } + 78.dp
                                         )
                                         else -> {
                                             val tabIndex = pageIndex - 2
@@ -878,7 +883,7 @@ fun ForumPage(
                                                     forumName = forumInfo!!.get { name },
                                                     navTabInfo = generalTabs[tabIndex],
                                                     viewModel = pageViewModel(key = "general_tab_$tabIndex"),
-                                                    topPadding = forumTopClearance + with(density) { headerHeight.toDp() } + 64.dp,
+                                                    topPadding = forumTopClearance + with(density) { headerHeight.toDp() } + 78.dp,
                                                 )
                                             }
                                         }
