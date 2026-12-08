@@ -109,6 +109,7 @@ import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
+import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 object CollapseChromeDefaults {
@@ -479,25 +480,21 @@ fun TopGlassButton(
     // shadow and rim -- and is read in the draw phase; the
     // icon below is a sibling and stays fully opaque.
     val isDark = ExtendedTheme.colors.text.luminance() > 0.5f
-    val userBlurMultiplier = rememberGlassUserBlurMultiplier()
-    val optical = glassOpticalSupported() && rememberGlassRefractionEnabled()
     Box(modifier = modifier.size(CollapseChromeDefaults.ButtonSize)) {
         if (revealVisible && backdrop != null) {
+            // Phase 153: official Miuix Liquid Glass panel
+            // (glassPanel draws its own shadow and rim; the
+            // fallback covers devices without runtime shaders).
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer { alpha = revealState.value }
-                    .topGlassShadow(isDark)
-                    .clip(CircleShape)
-                    .topGlassBackdrop(
+                    .appGlassPanel(
                         backdrop = backdrop,
-                        isDark = isDark,
-                        userBlurMultiplier = userBlurMultiplier,
-                    )
-                    .border(
-                        width = GlassDefaults.edgeStrokeWidth(isDark),
-                        brush = GlassDefaults.edgeBrush(isDark, optical),
-                        shape = CircleShape,
+                        shape = GlassShape(CollapseChromeDefaults.ButtonSize / 2),
+                        fallback = Modifier
+                            .clip(CircleShape)
+                            .background(GlassDefaults.topBarTint(isDark), CircleShape),
                     )
                     .then(
                         if (onClick != null) {

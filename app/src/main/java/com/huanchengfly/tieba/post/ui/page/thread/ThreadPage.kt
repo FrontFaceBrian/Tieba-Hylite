@@ -98,6 +98,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.appGlassPanel
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsContent
@@ -105,6 +106,7 @@ import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsViewModel
 import androidx.compose.ui.unit.DpSize
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import androidx.compose.ui.geometry.Offset
@@ -2273,18 +2275,23 @@ private fun BottomBar(
     ) {
         Row(
             modifier = Modifier
-                .shadow(8.dp, g2Rounded(24.dp))
-                .clip(g2Rounded(24.dp))
                 .then(
                     if (backdrop != null) {
-                        // Phase 116: the recipe (was Kyant).
-                        Modifier.miuixRecipeGlass(
+                        // Phase 153: official Miuix Liquid Glass panel
+                        // (glassPanel draws its own shadow; the fallback
+                        // covers devices without runtime shaders).
+                        Modifier.appGlassPanel(
                             backdrop = backdrop,
-                            shape = g2Rounded(24.dp),
-                            cornerRadius = 24.dp,
+                            shape = GlassShape(24.dp),
+                            fallback = Modifier
+                                .clip(g2Rounded(24.dp))
+                                .background(if (isTranslucentTheme()) glassTintColor(0.92f) else capsuleColor.copy(alpha = 0.96f)),
                         )
                     } else {
-                        Modifier.background(if (isTranslucentTheme()) glassTintColor(0.92f) else capsuleColor.copy(alpha = 0.96f))
+                        Modifier
+                            .shadow(8.dp, g2Rounded(24.dp))
+                            .clip(g2Rounded(24.dp))
+                            .background(if (isTranslucentTheme()) glassTintColor(0.92f) else capsuleColor.copy(alpha = 0.96f))
                     }
                 )
                 .height(IntrinsicSize.Min)
