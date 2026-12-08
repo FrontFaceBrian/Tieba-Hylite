@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -276,6 +277,11 @@ fun BlockListPage(
             title = stringResource(id = R.string.title_block_list),
             scrollState = collapseState,
             extraChromeHeight = 52.dp,
+            // Phase 160: below-title order like the history
+            // page -- with the default order the bar parked
+            // the large title in the capsule band and the
+            // page's capsules landed on top of the title.
+            extraChromeBelowTitle = true,
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )
@@ -285,6 +291,13 @@ fun BlockListPage(
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
+                // Phase 160: ride the collapse like the history
+                // page's capsule -- rest below the large title,
+                // pin under the bar once it has collapsed away.
+                .graphicsLayer {
+                    translationY = -collapseState.collapse *
+                        collapseState.collapseRangePx
+                }
                 .padding(top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
