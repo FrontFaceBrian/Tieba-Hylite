@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.DropdownMenuItem
+import androidx.compose.material.Text as MaterialText
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +46,8 @@ import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.PrivateChatPageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
+import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.StringUtil
@@ -52,11 +56,9 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
-import top.yukonga.miuix.kmp.window.WindowListPopup
 
 private data class ImConversation(
     val peerId: Long,
@@ -107,11 +109,7 @@ fun PrivateConversationList(topPadding: Dp) {
     var loading by remember { mutableStateOf(!cacheHit) }
     var refreshing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf<String?>(null) }
-    // Phase 157: the long-press menu's target conversation.
-    var menuPeerId by remember { mutableStateOf<Long?>(null) }
-
     fun togglePin(conv: ImConversation) {
-        menuPeerId = null
         val updated = conversations
             .map {
                 if (it.peerId == conv.peerId) {
@@ -130,7 +128,6 @@ fun PrivateConversationList(topPadding: Dp) {
     }
 
     fun deleteConversation(conv: ImConversation) {
-        menuPeerId = null
         val updated = conversations.filterNot { it.peerId == conv.peerId }
         conversations = updated
         ImConversationCache.conversations = updated
@@ -206,8 +203,8 @@ fun PrivateConversationList(topPadding: Dp) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(conversations, key = { it.peerId }) { conv ->
-                        Box {
-                        MiuixCard(
+                        ConversationItem(
+                            conv = conv,
                             onClick = {
                                 navigator.navigate(
                                     PrivateChatPageDestination(
@@ -217,97 +214,9 @@ fun PrivateConversationList(topPadding: Dp) {
                                     )
                                 )
                             },
-                            // Phase 157: long-press opens the
-                            // pin / delete menu (popup below).
-                            onLongPress = { menuPeerId = conv.peerId },
-                            cornerRadius = 20.dp,
-                            insideMargin = PaddingValues(12.dp),
-                            colors = hyperCardColors(),
-                            pressFeedbackType = PressFeedbackType.Tilt,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Avatar(
-                                    data = StringUtil.getAvatarUrl(conv.portrait),
-                                    size = 44.dp,
-                                    contentDescription = null,
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment =
-                                            Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = conv.name,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MiuixTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        if (conv.pinned) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.PushPin,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(12.dp),
-                                                tint = MiuixTheme.colorScheme
-                                                    .onSurfaceVariantSummary,
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                        }
-                                        if (conv.createTime > 0) {
-                                            Text(
-                                                text = formatMsgTime(conv.createTime),
-                                                fontSize = 11.sp,
-                                                color = MiuixTheme.colorScheme
-                                                    .onSurfaceVariantSummary,
-                                            )
-                                        }
-                                    }
-                                    if (conv.preview.isNotEmpty()) {
-                                        Text(
-                                            text = conv.preview,
-                                            fontSize = 13.sp,
-                                            color = MiuixTheme.colorScheme
-                                                .onSurfaceVariantSummary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        // Phase 157: the long-press menu,
-                        // anchored at the card (the phase-34
-                        // WindowListPopup pattern).
-                        WindowListPopup(
-                            show = menuPeerId == conv.peerId,
-                            onDismissRequest = { menuPeerId = null },
-                        ) {
-                            ListPopupColumn {
-                                Column {
-                                    ConversationMenuRow(
-                                        text = stringResource(
-                                            id = if (conv.pinned) {
-                                                R.string.menu_top_del
-                                            } else {
-                                                R.string.menu_top
-                                            }
-                                        ),
-                                        onClick = { togglePin(conv) },
-                                    )
-                                    ConversationMenuRow(
-                                        text = stringResource(
-                                            id = R.string.title_delete
-                                        ),
-                                        onClick = { deleteConversation(conv) },
-                                    )
-                                }
-                            }
-                        }
-                        }
+                            onTogglePin = { togglePin(conv) },
+                            onDelete = { deleteConversation(conv) },
+                        )
                     }
                 }
             }
@@ -415,20 +324,116 @@ private fun previewOf(context: Context, msg: ImMessage): String =
         else -> msg.content.replace('\n', ' ')
     }
 
-/** Phase 157: one row of the conversation long-press menu. */
+/**
+ * Phase 158: one conversation row. The long-press menu is the
+ * home page's forum-item pattern -- a LongClickMenu (the morph
+ * glass menu when the activity host is present) wrapping a
+ * plain Tilt card; menu rows are material DropdownMenuItems
+ * that close via menuState.
+ */
 @Composable
-private fun ConversationMenuRow(text: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .width(160.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun ConversationItem(
+    conv: ImConversation,
+    onClick: () -> Unit,
+    onTogglePin: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val menuState = rememberMenuState()
+    LongClickMenu(
+        // No rectangular ripple under the card -- the press
+        // feedback is the card's own Tilt (home page pattern).
+        indication = null,
+        shape = RoundedCornerShape(20.dp),
+        menuContent = {
+            DropdownMenuItem(
+                onClick = {
+                    onTogglePin()
+                    menuState.expanded = false
+                }
+            ) {
+                MaterialText(
+                    text = stringResource(
+                        id = if (conv.pinned) {
+                            R.string.menu_top_del
+                        } else {
+                            R.string.menu_top
+                        }
+                    )
+                )
+            }
+            DropdownMenuItem(
+                onClick = {
+                    onDelete()
+                    menuState.expanded = false
+                }
+            ) {
+                MaterialText(
+                    text = stringResource(id = R.string.title_delete)
+                )
+            }
+        },
+        menuState = menuState,
+        onClick = onClick,
     ) {
-        Text(
-            text = text,
-            fontSize = 14.sp,
-            color = MiuixTheme.colorScheme.onSurface,
-        )
+        MiuixCard(
+            cornerRadius = 20.dp,
+            insideMargin = PaddingValues(12.dp),
+            colors = hyperCardColors(),
+            pressFeedbackType = PressFeedbackType.Tilt,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Avatar(
+                    data = StringUtil.getAvatarUrl(conv.portrait),
+                    size = 44.dp,
+                    contentDescription = null,
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment =
+                            Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = conv.name,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (conv.pinned) {
+                            Icon(
+                                imageVector = Icons.Rounded.PushPin,
+                                contentDescription = null,
+                                modifier = Modifier.size(12.dp),
+                                tint = MiuixTheme.colorScheme
+                                    .onSurfaceVariantSummary,
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                        }
+                        if (conv.createTime > 0) {
+                            Text(
+                                text = formatMsgTime(conv.createTime),
+                                fontSize = 11.sp,
+                                color = MiuixTheme.colorScheme
+                                    .onSurfaceVariantSummary,
+                            )
+                        }
+                    }
+                    if (conv.preview.isNotEmpty()) {
+                        Text(
+                            text = conv.preview,
+                            fontSize = 13.sp,
+                            color = MiuixTheme.colorScheme
+                                .onSurfaceVariantSummary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
     }
 }

@@ -7,6 +7,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Scaffold
+import androidx.compose.material.DropdownMenuItem
+import androidx.compose.material.Icon
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
@@ -14,6 +16,8 @@ import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.SupervisedUserCircle
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -33,13 +37,13 @@ import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.common.prefs.PrefsScreen
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.DropDownPref
 import com.huanchengfly.tieba.post.ui.common.prefs.widgets.EditTextPref
 import com.huanchengfly.tieba.post.ui.common.prefs.widgets.TextPref
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
@@ -96,29 +100,72 @@ fun AccountManagePage(
         ) {
             prefsItem {
                 if (account != null) {
-                    DropDownPref(
-                        key = "switch_account",
-                        title = stringResource(id = R.string.title_switch_account),
-                        summary = stringResource(
-                            id = R.string.summary_now_account,
-                            account.nameShow ?: account.name
-                        ),
-                        leadingIcon = {
-                            LeadingIcon {
-                                AvatarIcon(
-                                    icon = Icons.Outlined.AccountCircle,
-                                    size = Sizes.Small,
-                                    contentDescription = null,
-                                )
+                    // Phase 158: account switching uses the home
+                    // page's menu pattern (ClickMenu -- the morph
+                    // glass popup) instead of the DropDownPref
+                    // popup. The row is a plain TextPref; the
+                    // ClickMenu wrapper owns the tap.
+                    val allAccounts = AllAccounts.current
+                    ClickMenu(
+                        menuContent = {
+                            allAccounts.forEach { acc ->
+                                val selected = acc.id == account.id
+                                DropdownMenuItem(
+                                    onClick = {
+                                        dismiss()
+                                        if (!selected) {
+                                            AccountUtil.switchAccount(
+                                                context,
+                                                acc.id.toInt(),
+                                            )
+                                        }
+                                    }
+                                ) {
+                                    Text(
+                                        text = acc.nameShow ?: acc.name,
+                                        color = if (selected) {
+                                            ExtendedTheme.colors.primary
+                                        } else {
+                                            ExtendedTheme.colors.text
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = ExtendedTheme.colors.primary,
+                                        )
+                                    }
+                                }
                             }
                         },
-                        onValueChange = { AccountUtil.switchAccount(context, it.toInt()) },
-                        enabled = true,
-                        defaultValue = account.id.toString(),
-                        entries = AllAccounts.current.associate {
-                            it.id.toString() to (it.nameShow ?: it.name)
-                        }
-                    )
+                    ) {
+                        TextPref(
+                            title = stringResource(id = R.string.title_switch_account),
+                            summary = stringResource(
+                                id = R.string.summary_now_account,
+                                account.nameShow ?: account.name
+                            ),
+                            enabled = true,
+                            leadingIcon = {
+                                LeadingIcon {
+                                    AvatarIcon(
+                                        icon = Icons.Outlined.AccountCircle,
+                                        size = Sizes.Small,
+                                        contentDescription = null,
+                                    )
+                                }
+                            },
+                            trailingContent = {
+                                Icon(
+                                    imageVector = Icons.Rounded.ChevronRight,
+                                    contentDescription = null,
+                                    tint = ExtendedTheme.colors.textSecondary,
+                                )
+                            },
+                        )
+                    }
                 } else {
                     TextPref(
                         title = stringResource(id = R.string.title_switch_account),
