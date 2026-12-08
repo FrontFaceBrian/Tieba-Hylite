@@ -1,94 +1,192 @@
 package com.huanchengfly.tieba.post.api.im
 
 import android.content.Context
+import com.huanchengfly.tieba.post.App
+import com.huanchengfly.tieba.post.database.AppDatabaseEntryPoint
+import com.huanchengfly.tieba.post.database.ImMessageDao
+import com.huanchengfly.tieba.post.models.database.ImOwnMessage
+import com.huanchengfly.tieba.post.models.database.ImPeer
+import dagger.hilt.android.EntryPointAccessors
 
 /**
- * Phase 128: local bookkeeping for private messages.
+ * Local bookkeeping for private messages.
  *
- * Originally this kept the user's own sent messages because the
- * incremental pull never echoes them; phase 128.15 showed the
- * full-history pull (cursor 1) DOES return both sides, so the
- * own-message copies are now just a redundant fallback. Also
- * holds the per-peer local record id counter for the send
- * command, the private group id learned from send receipts,
- * and (phase 130) peer name/portrait snapshots so the
- * conversation list can show peers the user wrote to but who
- * never wrote back (their messages cannot be attributed from
- * the stream alone).
+ * Phase 128: originally SharedPreferences -- the user's own
+ * sent messages (the stream cannot attribute self-authored
+ * messages to a peer, 130.2, so they exist only on device),
+ * the per-peer local record id counter, the private group
+ * id learned from send receipts, and (phase 130) peer
+ * name/portrait snapshots so the conversation list can show
+ * peers the user wrote to but who never wrote back.
+ *
+ * Phase 151: Room-backed (im_own_message / im_peer in the
+ * app database). The SharedPreferences copy is imported
+ * once, on first use, and its keys are dropped. Own
+ * messages are no longer capped at 100 per peer, and they
+ * keep their type -- own image messages survive leaving
+ * and re-entering a chat now (before, only text was kept
+ * and own images vanished on re-entry).
  */
 class ImStore(context: Context) {
-    private val prefs = context.getSharedPreferences("im_store", Context.MODE_PRIVATE)
+    private val prefs = context.applicationContext
+        .getSharedPreferences("im_store", Context.MODE_PRIVATE)
 
-    fun groupIdOf(userId: Long): Long = prefs.getLong("group_$userId", 0)
-
-    fun saveGroup(userId: Long, groupId: Long) {
-        if (userId == 0L || groupId == 0L) return
-        prefs.edit().putLong("group_$userId", groupId).apply()
+    private val dao: ImMessageDao by lazy {
+        EntryPointAccessors.fromApplication(
+            App.INSTANCE,
+            AppDatabaseEntryPoint::class.java,
+        ).appDatabase().imMessageDao()
     }
 
-    fun savePeerInfo(userId: Long, name: String, portrait: String) {
-        if (userId == 0L) return
+    @Volatile
+    private var migrated = false
+
+    /**
+     * One-time import of the phase-128 SharedPreferences
+     * data. Runs inside the first call, whichever it is;
+     * failures leave the prefs untouched for a later retry.
+     */
+    private suspend fun ensureMigrated() {
+        if (migrated) return
+        if (prefs.getBoolean(KEY_MIGRATED, false)) {
+            migrated = true
+            return
+        }
+        val own = mutableListOf<ImOwnMessage>()
+        val peers = mutableMapOf<Long, ImPeer>()
+        fun peer(id: Long): ImPeer = peers.getOrPut(id) { ImPeer(peerId = id) }
+        for ((key, value) in prefs.all) {
+            val userId = key.substringAfter('_').toLongOrNull() ?: continue
+            when {
+                key.startsWith("own_") -> {
+                    val raw = value as? String ?: continue
+                    for (line in raw.split("\n")) {
+                        val parts = line.split("\t", limit = 3)
+                        if (parts.size < 3) continue
+                        val id = parts[0].toLongOrNull() ?: continue
+                        val time = parts[1].toIntOrNull() ?: continue
+                        own += ImOwnMessage(
+                            peerId = userId,
+                            msgId = id,
+                            msgType = ImClient.MSG_TYPE_TEXT,
+                            content = unescape(parts[2]),
+                            createTime = time,
+                        )
+                    }
+                }
+                key.startsWith("peer_") -> {
+                    val raw = value as? String ?: continue
+                    val parts = raw.split("\t", limit = 2)
+                    if (parts.size < 2) continue
+                    peer(userId)
+                    peers[userId] = peer(userId).copy(
+                        name = unescape(parts[0]),
+                        portrait = unescape(parts[1]),
+                    )
+                }
+                key.startsWith("group_") -> {
+                    val groupId = (value as? Long) ?: continue
+                    peers[userId] = peer(userId).copy(groupId = groupId)
+                }
+                key.startsWith("local_") -> {
+                    val localId = (value as? Long) ?: continue
+                    peers[userId] = peer(userId).copy(lastLocalId = localId)
+                }
+            }
+        }
+        if (own.isNotEmpty()) dao.insertOwnMessages(own)
+        for (row in peers.values) {
+            dao.ensurePeer(ImPeer(peerId = row.peerId))
+            if (row.name.isNotEmpty() || row.portrait.isNotEmpty()) {
+                dao.updatePeerInfo(row.peerId, row.name, row.portrait)
+            }
+            if (row.groupId != 0L) dao.updatePeerGroupId(row.peerId, row.groupId)
+            if (row.lastLocalId != 0L) {
+                dao.updatePeerLocalId(row.peerId, row.lastLocalId)
+            }
+        }
         prefs.edit()
-            .putString("peer_$userId", "${escape(name)}\t${escape(portrait)}")
+            .clear()
+            .putBoolean(KEY_MIGRATED, true)
             .apply()
+        migrated = true
     }
 
-    fun peerInfo(userId: Long): Pair<String, String>? {
-        val raw = prefs.getString("peer_$userId", null) ?: return null
-        val parts = raw.split("\t", limit = 2)
-        if (parts.size < 2) return null
-        return unescape(parts[0]) to unescape(parts[1])
+    suspend fun groupIdOf(userId: Long): Long {
+        ensureMigrated()
+        return dao.peer(userId)?.groupId ?: 0
+    }
+
+    suspend fun saveGroup(userId: Long, groupId: Long) {
+        if (userId == 0L || groupId == 0L) return
+        ensureMigrated()
+        dao.ensurePeer(ImPeer(peerId = userId))
+        dao.updatePeerGroupId(userId, groupId)
+    }
+
+    suspend fun savePeerInfo(userId: Long, name: String, portrait: String) {
+        if (userId == 0L) return
+        ensureMigrated()
+        dao.ensurePeer(ImPeer(peerId = userId))
+        dao.updatePeerInfo(userId, name, portrait)
+    }
+
+    suspend fun peerInfo(userId: Long): Pair<String, String>? {
+        ensureMigrated()
+        val row = dao.peer(userId) ?: return null
+        return row.name to row.portrait
     }
 
     /** Every peer this device has any local trace of. */
-    fun knownPeerIds(): Set<Long> {
-        val out = mutableSetOf<Long>()
-        for (key in prefs.all.keys) {
-            if (!key.startsWith("group_") &&
-                !key.startsWith("own_") &&
-                !key.startsWith("peer_")
-            ) {
-                continue
-            }
-            key.substringAfter('_').toLongOrNull()?.let { out += it }
-        }
-        return out
+    suspend fun knownPeerIds(): Set<Long> {
+        ensureMigrated()
+        return dao.allPeerIds().toSet() + dao.ownMessagePeerIds()
     }
 
-    fun lastLocalId(userId: Long): Long = prefs.getLong("local_$userId", 0)
+    suspend fun lastLocalId(userId: Long): Long {
+        ensureMigrated()
+        return dao.peer(userId)?.lastLocalId ?: 0
+    }
 
-    fun saveLocalId(userId: Long, localId: Long) {
-        prefs.edit().putLong("local_$userId", localId).apply()
+    suspend fun saveLocalId(userId: Long, localId: Long) {
+        ensureMigrated()
+        dao.ensurePeer(ImPeer(peerId = userId))
+        dao.updatePeerLocalId(userId, localId)
     }
 
     /** One own sent message, kept locally (see class doc). */
-    data class OwnMessage(val msgId: Long, val content: String, val createTime: Int)
+    data class OwnMessage(
+        val msgId: Long,
+        val msgType: Int,
+        val content: String,
+        val createTime: Int,
+    )
 
-    fun saveOwnMessage(userId: Long, msgId: Long, content: String, createTime: Int) {
-        val list = ownMessages(userId).toMutableList()
-        if (list.any { it.msgId == msgId }) return
-        list += OwnMessage(msgId, content, createTime)
-        list.sortBy { it.msgId }
-        val capped = list.takeLast(100)
-        val raw = capped.joinToString("\n") { m ->
-            "${m.msgId}\t${m.createTime}\t${escape(m.content)}"
-        }
-        prefs.edit().putString("own_$userId", raw).apply()
+    suspend fun saveOwnMessage(
+        userId: Long,
+        msgId: Long,
+        content: String,
+        createTime: Int,
+        msgType: Int = ImClient.MSG_TYPE_TEXT,
+    ) {
+        ensureMigrated()
+        dao.insertOwnMessage(
+            ImOwnMessage(
+                peerId = userId,
+                msgId = msgId,
+                msgType = msgType,
+                content = content,
+                createTime = createTime,
+            )
+        )
     }
 
-    fun ownMessages(userId: Long): List<OwnMessage> {
-        val raw = prefs.getString("own_$userId", null) ?: return emptyList()
-        return raw.split("\n").mapNotNull { line ->
-            val parts = line.split("\t", limit = 3)
-            if (parts.size < 3) return@mapNotNull null
-            val id = parts[0].toLongOrNull() ?: return@mapNotNull null
-            val time = parts[1].toIntOrNull() ?: return@mapNotNull null
-            OwnMessage(id, unescape(parts[2]), time)
+    suspend fun ownMessages(userId: Long): List<OwnMessage> {
+        ensureMigrated()
+        return dao.ownMessages(userId).map {
+            OwnMessage(it.msgId, it.msgType, it.content, it.createTime)
         }
     }
-
-    private fun escape(text: String): String =
-        text.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n")
 
     private fun unescape(text: String): String {
         val out = StringBuilder()
@@ -109,5 +207,9 @@ class ImStore(context: Context) {
             }
         }
         return out.toString()
+    }
+
+    private companion object {
+        const val KEY_MIGRATED = "db_migrated_v151"
     }
 }

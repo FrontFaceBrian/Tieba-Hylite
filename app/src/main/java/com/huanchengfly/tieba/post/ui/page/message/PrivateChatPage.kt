@@ -125,7 +125,10 @@ fun PrivateChatPage(
     val seenIds = remember { mutableSetOf<Long>() }
     var client by remember { mutableStateOf<ImClient?>(null) }
     var selfUser by remember { mutableStateOf<ImUser?>(null) }
-    var groupId by remember { mutableStateOf(store.groupIdOf(userId)) }
+    // Phase 151: the store is Room-backed now (async);
+    // the session loop below fills this from the login /
+    // store before anything reads it.
+    var groupId by remember { mutableStateOf(0L) }
     var currId by remember { mutableStateOf(0L) }
     var lastId by remember { mutableStateOf(0L) }
     var debugText by remember { mutableStateOf("") }
@@ -203,7 +206,10 @@ fun PrivateChatPage(
                             messages.add(
                                 ImMessage(
                                     msgId = own.msgId,
-                                    msgType = ImClient.MSG_TYPE_TEXT,
+                                    // Phase 151: rows keep
+                                    // their type -- own image
+                                    // messages merge back too.
+                                    msgType = own.msgType,
                                     content = own.content,
                                     createTime = own.createTime,
                                     user = selfNow,
@@ -375,8 +381,11 @@ fun PrivateChatPage(
     // chunked uploadPicture pipeline (forumName empty, the
     // same call TiebaFrosted makes for IM), then travel as a
     // msgType-2 CommitPersonalMsg whose content is the official
-    // JSON array. The local store is not used for images: the
-    // full-history pull returns them with the right type.
+    // JSON array.
+    // Phase 151: own images are kept in the local store too,
+    // with their type -- the pull filters self-authored
+    // messages out (130.2), so without this they vanished
+    // when the chat was re-entered.
     fun sendImage(uri: Uri) {
         val im = client ?: return
         val self = selfUser ?: return
@@ -414,6 +423,13 @@ fun PrivateChatPage(
                     userId, content, recordId, ImClient.MSG_TYPE_IMAGE,
                 )
                 store.saveLocalId(userId, recordId)
+                store.saveOwnMessage(
+                    userId,
+                    result.msgId,
+                    content,
+                    (System.currentTimeMillis() / 1000).toInt(),
+                    ImClient.MSG_TYPE_IMAGE,
+                )
                 if (result.groupId != 0L) {
                     groupId = result.groupId
                     store.saveGroup(userId, result.groupId)
