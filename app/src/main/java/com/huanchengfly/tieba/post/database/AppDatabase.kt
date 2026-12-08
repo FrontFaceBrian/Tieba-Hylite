@@ -27,7 +27,7 @@ import dagger.hilt.components.SingletonComponent
         ImOwnMessage::class,
         ImPeer::class,
     ],
-    version = 41,
+    version = 42,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

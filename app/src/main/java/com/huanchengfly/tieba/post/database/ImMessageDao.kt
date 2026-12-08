@@ -38,4 +38,16 @@ interface ImMessageDao {
 
     @Query("UPDATE im_peer SET lastLocalId = :localId WHERE peerId = :peerId")
     suspend fun updatePeerLocalId(peerId: Long, localId: Long)
+
+    @Query("SELECT * FROM im_peer")
+    suspend fun allPeers(): List<ImPeer>
+
+    @Query("UPDATE im_peer SET pinned = :pinned WHERE peerId = :peerId")
+    suspend fun updatePeerPinned(peerId: Long, pinned: Boolean)
+
+    @Query("UPDATE im_peer SET hiddenUntilMsgId = :msgId WHERE peerId = :peerId")
+    suspend fun updatePeerHiddenUntil(peerId: Long, msgId: Long)
+
+    @Query("DELETE FROM im_own_message WHERE peerId = :peerId")
+    suspend fun deleteOwnMessages(peerId: Long)
 }

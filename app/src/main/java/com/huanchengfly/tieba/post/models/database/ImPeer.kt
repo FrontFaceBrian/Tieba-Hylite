@@ -19,4 +19,9 @@ data class ImPeer(
     val portrait: String = "",
     val groupId: Long = 0L,
     val lastLocalId: Long = 0L,
+    // Phase 157: conversation-list pinning, and the
+    // delete watermark -- a conversation stays hidden
+    // while its latest message id is at or below this.
+    val pinned: Boolean = false,
+    val hiddenUntilMsgId: Long = 0L,
 )

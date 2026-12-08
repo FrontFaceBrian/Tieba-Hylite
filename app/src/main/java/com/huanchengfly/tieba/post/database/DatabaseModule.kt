@@ -11,6 +11,13 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
+private val MIGRATION_41_42 = Migration(41, 42) { db ->
+    // Phase 157: conversation pinning + delete watermark
+    // on the per-peer private-message bookkeeping.
+    db.execSQL("ALTER TABLE `im_peer` ADD COLUMN `pinned` INTEGER NOT NULL DEFAULT 0")
+    db.execSQL("ALTER TABLE `im_peer` ADD COLUMN `hiddenUntilMsgId` INTEGER NOT NULL DEFAULT 0")
+}
+
 private val MIGRATION_40_41 = Migration(40, 41) { db ->
     // Phase 151: private-message bookkeeping moves into
     // Room (own sent messages + per-peer snapshots).
@@ -77,7 +84,7 @@ object DatabaseModule {
     @Singleton
     fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase {
         return Room.databaseBuilder(context, AppDatabase::class.java, "tblite.db")
-            .addMigrations(MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41)
+            .addMigrations(MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42)
             .build()
     }
 

@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,6 +22,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,10 +50,13 @@ import com.huanchengfly.tieba.post.utils.StringUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import top.yukonga.miuix.kmp.window.WindowListPopup
 
 private data class ImConversation(
     val peerId: Long,
@@ -58,6 +65,8 @@ private data class ImConversation(
     val preview: String,
     val createTime: Int,
     val latestMsgId: Long,
+    // Phase 157: pinned conversations sort to the top.
+    val pinned: Boolean = false,
 )
 
 /**
@@ -98,6 +107,37 @@ fun PrivateConversationList(topPadding: Dp) {
     var loading by remember { mutableStateOf(!cacheHit) }
     var refreshing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf<String?>(null) }
+    // Phase 157: the long-press menu's target conversation.
+    var menuPeerId by remember { mutableStateOf<Long?>(null) }
+
+    fun togglePin(conv: ImConversation) {
+        menuPeerId = null
+        val updated = conversations
+            .map {
+                if (it.peerId == conv.peerId) {
+                    it.copy(pinned = !conv.pinned)
+                } else {
+                    it
+                }
+            }
+            .sortedWith(
+                compareByDescending<ImConversation> { it.pinned }
+                    .thenByDescending { it.latestMsgId }
+            )
+        conversations = updated
+        ImConversationCache.conversations = updated
+        scope.launch { store.setPinned(conv.peerId, !conv.pinned) }
+    }
+
+    fun deleteConversation(conv: ImConversation) {
+        menuPeerId = null
+        val updated = conversations.filterNot { it.peerId == conv.peerId }
+        conversations = updated
+        ImConversationCache.conversations = updated
+        scope.launch {
+            store.deleteConversation(conv.peerId, conv.latestMsgId)
+        }
+    }
 
     suspend fun refresh() {
         try {
@@ -166,6 +206,7 @@ fun PrivateConversationList(topPadding: Dp) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(conversations, key = { it.peerId }) { conv ->
+                        Box {
                         MiuixCard(
                             onClick = {
                                 navigator.navigate(
@@ -176,6 +217,9 @@ fun PrivateConversationList(topPadding: Dp) {
                                     )
                                 )
                             },
+                            // Phase 157: long-press opens the
+                            // pin / delete menu (popup below).
+                            onLongPress = { menuPeerId = conv.peerId },
                             cornerRadius = 20.dp,
                             insideMargin = PaddingValues(12.dp),
                             colors = hyperCardColors(),
@@ -203,6 +247,16 @@ fun PrivateConversationList(topPadding: Dp) {
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f),
                                         )
+                                        if (conv.pinned) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.PushPin,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(12.dp),
+                                                tint = MiuixTheme.colorScheme
+                                                    .onSurfaceVariantSummary,
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                        }
                                         if (conv.createTime > 0) {
                                             Text(
                                                 text = formatMsgTime(conv.createTime),
@@ -224,6 +278,35 @@ fun PrivateConversationList(topPadding: Dp) {
                                     }
                                 }
                             }
+                        }
+                        // Phase 157: the long-press menu,
+                        // anchored at the card (the phase-34
+                        // WindowListPopup pattern).
+                        WindowListPopup(
+                            show = menuPeerId == conv.peerId,
+                            onDismissRequest = { menuPeerId = null },
+                        ) {
+                            ListPopupColumn {
+                                Column {
+                                    ConversationMenuRow(
+                                        text = stringResource(
+                                            id = if (conv.pinned) {
+                                                R.string.menu_top_del
+                                            } else {
+                                                R.string.menu_top
+                                            }
+                                        ),
+                                        onClick = { togglePin(conv) },
+                                    )
+                                    ConversationMenuRow(
+                                        text = stringResource(
+                                            id = R.string.title_delete
+                                        ),
+                                        onClick = { deleteConversation(conv) },
+                                    )
+                                }
+                            }
+                        }
                         }
                     }
                 }
@@ -287,7 +370,24 @@ private suspend fun loadImConversations(
                 latestMsgId = own?.msgId ?: 0,
             )
         }
-        return byPeer.values.sortedByDescending { it.latestMsgId }
+        // Phase 157: apply the local pin / hide flags. A
+        // deleted conversation stays out while its latest
+        // message is at or below the delete watermark; a
+        // newer message revives it. Pinned first, then by
+        // recency within each group.
+        val rows = store.peerRows().associateBy { it.peerId }
+        return byPeer.values
+            .filter { conv ->
+                val hiddenUntil = rows[conv.peerId]?.hiddenUntilMsgId ?: 0L
+                hiddenUntil == 0L || conv.latestMsgId > hiddenUntil
+            }
+            .map { conv ->
+                conv.copy(pinned = rows[conv.peerId]?.pinned == true)
+            }
+            .sortedWith(
+                compareByDescending<ImConversation> { it.pinned }
+                    .thenByDescending { it.latestMsgId }
+            )
     } finally {
         // Shared ImSession connection: left open on purpose.
     }
@@ -314,3 +414,21 @@ private fun previewOf(context: Context, msg: ImMessage): String =
         ImClient.MSG_TYPE_IMAGE -> context.getString(R.string.tip_im_image)
         else -> msg.content.replace('\n', ' ')
     }
+
+/** Phase 157: one row of the conversation long-press menu. */
+@Composable
+private fun ConversationMenuRow(text: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .width(160.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            fontSize = 14.sp,
+            color = MiuixTheme.colorScheme.onSurface,
+        )
+    }
+}

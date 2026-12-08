@@ -188,6 +188,35 @@ class ImStore(context: Context) {
         }
     }
 
+    /** Phase 157: every peer row (pin / hide flags included). */
+    suspend fun peerRows(): List<ImPeer> {
+        ensureMigrated()
+        return dao.allPeers()
+    }
+
+    /** Phase 157: pin or unpin a conversation. */
+    suspend fun setPinned(userId: Long, pinned: Boolean) {
+        if (userId == 0L) return
+        ensureMigrated()
+        dao.ensurePeer(ImPeer(peerId = userId))
+        dao.updatePeerPinned(userId, pinned)
+    }
+
+    /**
+     * Phase 157: delete a conversation locally -- the
+     * device's own sent copies go, and the peer stays
+     * hidden until a message newer than [untilMsgId]
+     * shows up in the stream (the server-side history
+     * itself is untouched and still loads inside a chat).
+     */
+    suspend fun deleteConversation(userId: Long, untilMsgId: Long) {
+        if (userId == 0L) return
+        ensureMigrated()
+        dao.ensurePeer(ImPeer(peerId = userId))
+        dao.deleteOwnMessages(userId)
+        dao.updatePeerHiddenUntil(userId, untilMsgId)
+    }
+
     private fun unescape(text: String): String {
         val out = StringBuilder()
         var i = 0
