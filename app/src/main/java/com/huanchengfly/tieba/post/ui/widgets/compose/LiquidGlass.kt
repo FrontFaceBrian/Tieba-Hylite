@@ -6,8 +6,10 @@
  * One style entry point for every migrated surface:
  * [rememberAppGlassStyle] returns the liquid style, or the
  * classic style when the user turns the glass-refraction
- * switch off -- the same switch that gates the phase-101
- * recipe, so the whole app flips from one place.
+ * switch off. (The switch came with phase 152 for the old
+ * recipe's hand-rolled lens; phase 154 voided 152 and
+ * retired that lens, and the switch now drives only this
+ * official style.)
  *
  * Tuning is by copy() on the official presets, per the
  * library's GlassStyles: ior 2.4 (between window glass

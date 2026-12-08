@@ -42,7 +42,6 @@ import com.huanchengfly.tieba.post.dataStore
 import top.yukonga.miuix.kmp.blur.colorControls
 import top.yukonga.miuix.kmp.blur.drawBackdrop
 import top.yukonga.miuix.kmp.blur.effect
-import top.yukonga.miuix.kmp.blur.runtimeShaderEffect
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.foundation.shape.CircleShape
@@ -311,11 +310,12 @@ fun glassOpticalSupported(): Boolean =
     GlassDefaults.RefractionEnabled && isRuntimeShaderSupported()
 
 /**
- * Phase 152: the user's glass-refraction switch (settings,
- * default on), read live from DataStore. Combined with
- * [glassOpticalSupported] at every recipe call site: off
- * means the chain runs blur-only and the rims use the
- * fallback brush, exactly the phase 118-151 look.
+ * The user's glass-refraction switch (settings, default
+ * on), read live from DataStore. Phase 152 introduced it
+ * for this recipe's AGSL lens; phase 154 voided 152 and
+ * retired the lens, and the switch now drives only the
+ * official Miuix Liquid Glass style (LiquidGlass.kt:
+ * on = liquid, off = classic).
  */
 @Composable
 fun rememberGlassRefractionEnabled(): Boolean {
@@ -391,11 +391,10 @@ fun Modifier.topGlassShadow(
 /**
  * The recipe's single effect chain on Miuix drawBackdrop
  * (bdFun's glassOpticalBackdrop): color treatment -> full
- * material blur -> AGSL refraction lens (rim highlight +
- * noise inside) -> gentle post softening; the neutral
- * tint is drawn on the surface. Without shader support
- * the same chain runs minus the lens, and the caller
- * draws the fallback rim instead.
+ * material blur; the neutral tint is drawn on the surface
+ * and the caller draws the fallback rim. (The AGSL lens
+ * that used to sit in this chain was retired in phase
+ * 154; see the note at the chain itself.)
  */
 @Composable
 fun Modifier.topGlassBackdrop(
@@ -407,14 +406,12 @@ fun Modifier.topGlassBackdrop(
 ): Modifier {
     val tint = GlassDefaults.topBarTint(isDark)
     val blurRadius = GlassDefaults.effectiveBlurRadius(userBlurMultiplier)
-    // Phase 152: the AGSL lens is back, behind the user's
-    // glass-refraction switch (default on). Phase 118 had
-    // turned it off because its pixel uniforms assumed an
-    // un-downscaled layer; the uniform block below now
-    // divides every pixel-space value by the scope's
-    // downscaleFactor, per Miuix's BackdropEffectScope
-    // contract.
-    val optical = glassOpticalSupported() && rememberGlassRefractionEnabled()
+    // Phase 154 (152 void): back to the phase 118-151
+    // chain -- color treatment + blur + tint, no AGSL
+    // lens. The hand-rolled refraction shader stays in
+    // this file dormant; refraction now comes from the
+    // official Miuix Liquid Glass on migrated surfaces
+    // (phase 153, LiquidGlass.kt).
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
@@ -431,70 +428,9 @@ fun Modifier.topGlassBackdrop(
             // effect(): on the user's GPU the raw effect
             // rendered almost no blur at large radii, which
             // made the strength setting look inverted/dead
-            // (10% read as the strongest glass). blur()
-            // raises the sampling padding itself and records
-            // the layer downscaled -- the lens below divides
-            // its pixel uniforms by downscaleFactor (152).
+            // (10% read as the strongest glass).
             if (blurRadius > 0f) {
                 blur(blurRadius)
-            }
-            if (optical) {
-                runtimeShaderEffect(
-                    key = GlassRefractionShaderKey,
-                    shaderString = GlassRefractionShader,
-                    uniformShaderName = "source",
-                ) {
-                    // The shader's coord lives in the
-                    // downscaled layer space (blur() above
-                    // raised downscaleFactor); every
-                    // pixel-space uniform is divided by it,
-                    // or the lens geometry lands outside
-                    // the layer and samples transparent
-                    // black (the phase-118 blocker).
-                    val scale = downscaleFactor.coerceAtLeast(1f)
-                    setFloatUniform("content_origin", 0f, 0f)
-                    setFloatUniform(
-                        "content_size",
-                        size.width / scale,
-                        size.height / scale,
-                    )
-                    setFloatUniform(
-                        "corner_radius",
-                        (cornerRadius?.toPx() ?: size.height / 2f) / scale,
-                    )
-                    setFloatUniform(
-                        "refraction_height",
-                        GlassDefaults.RefractionHeight.toPx() / scale,
-                    )
-                    setFloatUniform(
-                        "highlight_width",
-                        GlassDefaults.RimWidth.toPx() / scale,
-                    )
-                    setFloatUniform(
-                        "refraction_amount",
-                        GlassDefaults.RefractionAmount.toPx() / scale,
-                    )
-                    setFloatUniform(
-                        "depth_effect",
-                        GlassDefaults.RefractionDepthEffect.coerceIn(0f, 1f),
-                    )
-                    setFloatUniform(
-                        "chromatic_aberration",
-                        GlassDefaults.ChromaticAberration.toPx() / scale,
-                    )
-                    setFloatUniform(
-                        "noise_coefficient",
-                        GlassDefaults.NoiseCoefficient.coerceAtLeast(0f),
-                    )
-                    setFloatUniform(
-                        "highlight_alpha",
-                        GlassDefaults.highlightAlpha(isDark),
-                    )
-                    setFloatUniform(
-                        "highlight_gray",
-                        GlassDefaults.HighlightGray.coerceIn(0f, 1f),
-                    )
-                }
             }
         },
         onDrawSurface = { drawRect(tint) },
@@ -520,7 +456,6 @@ fun Modifier.miuixRecipeGlass(
 ): Modifier {
     val isDark = ExtendedTheme.colors.text.luminance() > 0.5f
     val userBlurMultiplier = rememberGlassUserBlurMultiplier()
-    val optical = glassOpticalSupported() && rememberGlassRefractionEnabled()
     return this
         .topGlassBackdrop(
             backdrop = backdrop,
@@ -531,7 +466,9 @@ fun Modifier.miuixRecipeGlass(
         )
         .border(
             width = GlassDefaults.edgeStrokeWidth(isDark),
-            brush = GlassDefaults.edgeBrush(isDark, optical),
+            // Phase 154 (152 void): the fallback rim, as in
+            // phases 118-151 -- the shader no longer draws it.
+            brush = GlassDefaults.edgeBrush(isDark, optical = false),
             shape = shape,
         )
 }
