@@ -89,7 +89,8 @@ import com.huanchengfly.tieba.post.ui.page.destinations.CopyTextDialogPageDestin
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyArgs
-import com.huanchengfly.tieba.post.ui.page.reply.ReplyDialog
+import com.huanchengfly.tieba.post.ui.page.reply.ReplyComposerHost
+import com.huanchengfly.tieba.post.ui.page.reply.ReplyComposerState
 import com.huanchengfly.tieba.post.ui.page.thread.PostAgreeBtn
 import com.huanchengfly.tieba.post.ui.page.thread.PostCard
 import com.huanchengfly.tieba.post.ui.page.thread.UserNameText
@@ -276,19 +277,18 @@ internal fun SubPostsContent(
         )
     }
 
-    val replyDialogState = rememberDialogState()
-    var currentReplyArgs by remember { mutableStateOf<ReplyArgs?>(null) }
-    if (currentReplyArgs != null) {
-        ReplyDialog(args = currentReplyArgs!!, state = replyDialogState)
-    }
+    // Phase 156: in standalone mode this page hosts the
+    // shared glass composer itself; in sheet mode the
+    // replies forward to ThreadPage's host through
+    // onReplyRequest and no host is composed here.
+    val replyComposerState = remember { ReplyComposerState() }
 
     fun showReplyDialog(args: ReplyArgs) {
         if (onReplyRequest != null) {
             onReplyRequest(args)
             return
         }
-        currentReplyArgs = args
-        replyDialogState.show()
+        replyComposerState.requestReply(args)
     }
 
     // Phase 74: HyperOS 4 shell -- the solid toolbar and bottom
@@ -641,6 +641,20 @@ internal fun SubPostsContent(
                         )
                     }
                 }
+            }
+            // Phase 156: the shared glass composer host
+            // (standalone mode only; see the state above).
+            if (onReplyRequest == null) {
+                ReplyComposerHost(
+                    state = replyComposerState,
+                    defaultTarget = ReplyArgs(
+                        forumId = forum?.get { id } ?: forumId,
+                        forumName = forum?.get { name }.orEmpty(),
+                        threadId = threadId,
+                        postId = post?.get { id } ?: postId,
+                    ),
+                    backdrop = pageMiuixBackdrop,
+                )
             }
         }
     }

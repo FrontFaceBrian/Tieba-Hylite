@@ -137,7 +137,9 @@ import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumDetailPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
-import com.huanchengfly.tieba.post.ui.page.destinations.ReplyPageDestination
+import com.huanchengfly.tieba.post.ui.page.reply.ReplyArgs
+import com.huanchengfly.tieba.post.ui.page.reply.ReplyComposerHost
+import com.huanchengfly.tieba.post.ui.page.reply.ReplyComposerState
 import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListPage
 import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListUiEvent
 import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumThreadListPage
@@ -534,6 +536,10 @@ fun ForumPage(
     // linger over another page holding a stale anchor.
     val forumMorphState = remember { TeakMorphMenuState() }
     ProvideTeakMorphBackdrop(forumMiuixBackdrop)
+    // Phase 156: the new-thread composer state -- the FAB /
+    // AddThread event opens it in place instead of
+    // navigating to the full reply page.
+    val forumComposerState = remember { ReplyComposerState() }
     val latestListState = rememberLazyListState()
     val goodListState = rememberLazyListState()
     // Phase 40: general tabs keep their own list states here so the
@@ -685,8 +691,11 @@ fun ForumPage(
         if (account == null) {
             context.toastShort(R.string.title_not_logged_in)
         } else if (forumInfo != null) {
-            navigator.navigate(
-                ReplyPageDestination(
+            // Phase 156: open the shared glass composer in
+            // place (threadId 0 = new topic thread) instead
+            // of navigating to the full reply page.
+            forumComposerState.requestReply(
+                ReplyArgs(
                     forumId = forumInfo!!.get { id },
                     forumName = forumName,
                     threadId = 0L,
@@ -1381,6 +1390,21 @@ fun ForumPage(
                     // Phase 61: the morph menu host lives at the
                     // activity root now (BaseComposeActivity); this
                     // page only publishes its backdrop and anchors.
+                    // Phase 156: the new-thread composer, hosted
+                    // as the last overlay in the content box so
+                    // its scrim covers the header and the tab
+                    // bar; it samples the pager's backdrop from
+                    // outside the recorded subtree. Always
+                    // composed; collapsed it is off-screen.
+                    ReplyComposerHost(
+                        state = forumComposerState,
+                        defaultTarget = ReplyArgs(
+                            forumId = forumInfo?.get { id } ?: 0L,
+                            forumName = forumName,
+                            threadId = 0L,
+                        ),
+                        backdrop = forumMiuixBackdrop,
+                    )
                 }
             }
         }
