@@ -480,7 +480,7 @@ fun TopGlassButton(
     // icon below is a sibling and stays fully opaque.
     val isDark = ExtendedTheme.colors.text.luminance() > 0.5f
     val userBlurMultiplier = rememberGlassUserBlurMultiplier()
-    val optical = glassOpticalSupported()
+    val optical = glassOpticalSupported() && rememberGlassRefractionEnabled()
     Box(modifier = modifier.size(CollapseChromeDefaults.ButtonSize)) {
         if (revealVisible && backdrop != null) {
             Box(

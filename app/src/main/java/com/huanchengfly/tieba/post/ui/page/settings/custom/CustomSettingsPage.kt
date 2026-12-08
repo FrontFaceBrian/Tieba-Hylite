@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.BlurOn
+import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.FormatColorFill
 import androidx.compose.material.icons.outlined.Upcoming
 import androidx.compose.material.icons.outlined.ViewAgenda
@@ -164,6 +165,25 @@ fun CustomSettingsPage(
                     ),
                     useSelectedAsSummary = true,
                 )
+            }
+            prefsItem {
+                // Phase 152: master switch for the glass
+                // recipe's AGSL refraction (default on);
+                // read live by GlassRecipe.
+                SwitchPref(
+                    key = "glass_refraction",
+                    title = stringResource(id = R.string.title_glass_refraction),
+                    summary = { stringResource(id = R.string.summary_glass_refraction) },
+                    defaultChecked = true,
+                ) {
+                    LeadingIcon {
+                        AvatarIcon(
+                            icon = Icons.Outlined.Opacity,
+                            size = Sizes.Small,
+                            contentDescription = null,
+                        )
+                    }
+                }
             }
             prefsItem {
                 val darkThemeValues = stringArrayResource(id = R.array.dark_theme_values)

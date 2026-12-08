@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.huanchengfly.tieba.post.collectPreferenceAsState
 import com.huanchengfly.tieba.post.dataStore
@@ -54,6 +55,9 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 object GlassDefaults {
     /** DataStore key (string) for the user blur multiplier. */
     const val UserBlurMultiplierKey = "glass_blur_multiplier"
+
+    /** DataStore key (boolean) for the refraction switch. */
+    const val RefractionPrefKey = "glass_refraction"
 
     // -- Blur: three factors, never written as one number --
     /** Global base radius (TeakMaterialTuning.DefaultBlurRadius). */
@@ -307,6 +311,23 @@ fun glassOpticalSupported(): Boolean =
     GlassDefaults.RefractionEnabled && isRuntimeShaderSupported()
 
 /**
+ * Phase 152: the user's glass-refraction switch (settings,
+ * default on), read live from DataStore. Combined with
+ * [glassOpticalSupported] at every recipe call site: off
+ * means the chain runs blur-only and the rims use the
+ * fallback brush, exactly the phase 118-151 look.
+ */
+@Composable
+fun rememberGlassRefractionEnabled(): Boolean {
+    val context = LocalContext.current
+    val enabled by context.dataStore.collectPreferenceAsState(
+        key = booleanPreferencesKey(GlassDefaults.RefractionPrefKey),
+        defaultValue = true,
+    )
+    return enabled
+}
+
+/**
  * BalancedDiffuse three-layer shadow (TopBar profile).
  * dropShadow draws outside the element's bounds and is
  * placed before any clip in the chain, so the shadow is
@@ -386,7 +407,14 @@ fun Modifier.topGlassBackdrop(
 ): Modifier {
     val tint = GlassDefaults.topBarTint(isDark)
     val blurRadius = GlassDefaults.effectiveBlurRadius(userBlurMultiplier)
-    val optical = false // Phase 118: shader off, see the blur() note above.
+    // Phase 152: the AGSL lens is back, behind the user's
+    // glass-refraction switch (default on). Phase 118 had
+    // turned it off because its pixel uniforms assumed an
+    // un-downscaled layer; the uniform block below now
+    // divides every pixel-space value by the scope's
+    // downscaleFactor, per Miuix's BackdropEffectScope
+    // contract.
+    val optical = glassOpticalSupported() && rememberGlassRefractionEnabled()
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
@@ -404,11 +432,9 @@ fun Modifier.topGlassBackdrop(
             // rendered almost no blur at large radii, which
             // made the strength setting look inverted/dead
             // (10% read as the strongest glass). blur()
-            // raises the sampling padding itself; the AGSL
-            // refraction below is disabled for now because
-            // its pixel uniforms assume an un-downscaled
-            // layer (see the phase note in the file header
-            // of this function).
+            // raises the sampling padding itself and records
+            // the layer downscaled -- the lens below divides
+            // its pixel uniforms by downscaleFactor (152).
             if (blurRadius > 0f) {
                 blur(blurRadius)
             }
@@ -418,23 +444,35 @@ fun Modifier.topGlassBackdrop(
                     shaderString = GlassRefractionShader,
                     uniformShaderName = "source",
                 ) {
+                    // The shader's coord lives in the
+                    // downscaled layer space (blur() above
+                    // raised downscaleFactor); every
+                    // pixel-space uniform is divided by it,
+                    // or the lens geometry lands outside
+                    // the layer and samples transparent
+                    // black (the phase-118 blocker).
+                    val scale = downscaleFactor.coerceAtLeast(1f)
                     setFloatUniform("content_origin", 0f, 0f)
-                    setFloatUniform("content_size", size.width, size.height)
+                    setFloatUniform(
+                        "content_size",
+                        size.width / scale,
+                        size.height / scale,
+                    )
                     setFloatUniform(
                         "corner_radius",
-                        cornerRadius?.toPx() ?: size.height / 2f,
+                        (cornerRadius?.toPx() ?: size.height / 2f) / scale,
                     )
                     setFloatUniform(
                         "refraction_height",
-                        GlassDefaults.RefractionHeight.toPx(),
+                        GlassDefaults.RefractionHeight.toPx() / scale,
                     )
                     setFloatUniform(
                         "highlight_width",
-                        GlassDefaults.RimWidth.toPx(),
+                        GlassDefaults.RimWidth.toPx() / scale,
                     )
                     setFloatUniform(
                         "refraction_amount",
-                        GlassDefaults.RefractionAmount.toPx(),
+                        GlassDefaults.RefractionAmount.toPx() / scale,
                     )
                     setFloatUniform(
                         "depth_effect",
@@ -442,7 +480,7 @@ fun Modifier.topGlassBackdrop(
                     )
                     setFloatUniform(
                         "chromatic_aberration",
-                        GlassDefaults.ChromaticAberration.toPx(),
+                        GlassDefaults.ChromaticAberration.toPx() / scale,
                     )
                     setFloatUniform(
                         "noise_coefficient",
@@ -482,7 +520,7 @@ fun Modifier.miuixRecipeGlass(
 ): Modifier {
     val isDark = ExtendedTheme.colors.text.luminance() > 0.5f
     val userBlurMultiplier = rememberGlassUserBlurMultiplier()
-    val optical = glassOpticalSupported()
+    val optical = glassOpticalSupported() && rememberGlassRefractionEnabled()
     return this
         .topGlassBackdrop(
             backdrop = backdrop,
