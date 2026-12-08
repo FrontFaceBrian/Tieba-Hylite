@@ -820,7 +820,20 @@ internal fun ReplyPageContent(
                     else -> {}
                 }
             }
-        } else if (closingPanel) {
+        } else if (closingPanel && !isSheet) {
+            // Phase 147: the closing spacer is an upstream
+            // mechanism for window-resized layouts. In
+            // sheet mode the composer host already carries
+            // the IME as its bottom inset, so the spacer
+            // double-counts the keyboard height: a quick
+            // double-tap on the emoji/image button (open,
+            // then close while the IME is still mid-flight)
+            // kept the spacer AND the still-high IME inset
+            // at once, the sheet stretched to the top of
+            // the screen, then dropped back when the
+            // spacer finally cleared. Sheet mode skips the
+            // spacer; the host's progress translation
+            // covers the transition on its own.
             Spacer(
                 modifier = Modifier
                     .fillMaxWidth()
