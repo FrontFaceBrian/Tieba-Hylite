@@ -324,6 +324,17 @@ fun ReplyComposerHost(
         } else {
             with(density) { maxOf(imePx, navPx).toDp() }
         }
+        // Phase 149: the slide-down distance must cover
+        // the bottom inset too. editorHeightPx measures
+        // only the inner column (grabber + content); the
+        // outer column adds this inset as bottom padding,
+        // so shifting by the content height alone left a
+        // navigation-bar-tall slice of the collapsed
+        // panel visible at the screen's bottom edge -- a
+        // pale glass strip that rode over every page
+        // (and over the sub-posts sheet, where the user
+        // spotted it as an extra white bar).
+        val bottomInsetPx = with(density) { bottomInset.toPx() }
 
         Box(modifier = Modifier.fillMaxSize()) {
             // Scrim: visible and tappable only while
@@ -365,7 +376,8 @@ fun ReplyComposerHost(
                         .fillMaxWidth()
                         .graphicsLayer {
                             translationY =
-                                editorHeightPx * (1f - progress) +
+                                (editorHeightPx + bottomInsetPx) *
+                                    (1f - progress) +
                                     dragOffsetY.value
                         }
                         .clip(panelShape)
