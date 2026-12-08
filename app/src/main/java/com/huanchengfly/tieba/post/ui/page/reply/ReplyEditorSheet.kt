@@ -184,8 +184,17 @@ fun ReplyComposerHost(
         state.focusFieldHook?.invoke()
     }
 
-    BackHandler(enabled = state.editing) {
-        state.requestDismiss()
+    // Phase 150: composed only while editing, so the
+    // callback registers when the session starts. The
+    // old always-composed handler registered at page
+    // start, so a sub-posts sheet opened later outranked
+    // it (callbacks fire most-recent-first): with an
+    // emoji/image panel open, Back closed the sheet and
+    // left this composer floating over the thread page.
+    if (state.editing) {
+        BackHandler {
+            state.requestDismiss()
+        }
     }
 
     DisposableEffect(state) {

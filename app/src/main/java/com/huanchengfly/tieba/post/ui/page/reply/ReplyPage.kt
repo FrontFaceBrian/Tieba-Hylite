@@ -377,9 +377,17 @@ internal fun ReplyPageContent(
                 .joinToString("\n") { image ->
                     "#(pic,${image.picId ?: 0},${image.picInfo?.originPic?.width ?: 0},${image.picInfo?.originPic?.height ?: 0})"
                 }
+            // Phase 150: mirror the send button's base
+            // content -- a sub-post reply keeps its
+            // reply-prefix markup when images attach.
+            val baseText = if (subPostId == null || subPostId == 0L) {
+                getText()
+            } else {
+                "回复 #(reply, ${replyUserPortrait}, ${replyUserName}) :${getText()}"
+            }
             viewModel.send(
                 ReplyUiIntent.Send(
-                    "${getText()}\n$imageContent",
+                    "$baseText\n$imageContent",
                     forumId,
                     forumName,
                     threadId,
@@ -698,9 +706,14 @@ internal fun ReplyPageContent(
             // and the addPost request carries the same
             // content field, pic markup included -- the
             // old postId gate was stricter than the
-            // interface. Sub-post replies stay text-only,
-            // like the official client.
-            if (subPostId == null || subPostId == 0L) {
+            // interface.
+            // Phase 150: the sub-post gate is gone too
+            // (user request). The request carries the
+            // same content field for sub-post replies,
+            // so pic markup goes through identically;
+            // the upload-success send below mirrors the
+            // text path's reply prefix.
+            run {
                 BadgedBox(
                     badge = {
                         if (selectedImageList.isNotEmpty()) {
