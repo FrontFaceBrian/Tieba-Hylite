@@ -1,5 +1,13 @@
 package com.huanchengfly.tieba.post.ui.page.user.followlist
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -331,6 +339,14 @@ private fun FollowFilterCapsule(
         targetValue = if (selected == FollowListFilter.All) 0f else 1f,
         label = "followFilterCapsule",
     )
+    // Phase 191: the capsule can be dragged to switch the
+    // filter, like the explore and history capsules. The
+    // selector follows the drag on top of the animated
+    // fraction and settles on release.
+    val coroutineScope = rememberCoroutineScope()
+    val dragFraction = remember { Animatable(0f) }
+    val fractionState = rememberUpdatedState(fraction)
+    val effectiveFraction = (fraction + dragFraction.value).coerceIn(0f, 1f)
     val entries = listOf(
         FollowListFilter.All to stringResource(id = R.string.filter_follow_all),
         FollowListFilter.Mutual to stringResource(id = R.string.filter_follow_mutual),
@@ -344,12 +360,46 @@ private fun FollowFilterCapsule(
                 backdrop = backdrop,
                 shape = G2Capsule,
             )
+            .pointerInput(entries.size) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        val current = fractionState.value
+                        val target = (current + dragFraction.value)
+                            .roundToInt()
+                            .coerceIn(0, entries.size - 1)
+                        coroutineScope.launch {
+                            launch {
+                                dragFraction.animateTo(
+                                    0f,
+                                    spring(
+                                        dampingRatio = Spring.DampingRatioLowBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
+                                )
+                            }
+                            val targetFilter = entries[target].first
+                            if (targetFilter != selected) {
+                                onSelect(targetFilter)
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        coroutineScope.launch { dragFraction.animateTo(0f) }
+                    },
+                ) { change, dragAmount ->
+                    change.consume()
+                    val current = fractionState.value
+                    val next = (dragFraction.value + dragAmount / segmentWidthPx)
+                        .coerceIn(-current, (entries.size - 1) - current)
+                    coroutineScope.launch { dragFraction.snapTo(next) }
+                }
+            }
             .padding(4.dp),
     ) {
         Box(
             modifier = Modifier
                 .offset {
-                    IntOffset((fraction * segmentWidthPx).roundToInt(), 0)
+                    IntOffset((effectiveFraction * segmentWidthPx).roundToInt(), 0)
                 }
                 .width(segmentWidth)
                 .fillMaxHeight()

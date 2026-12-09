@@ -1,5 +1,9 @@
 package com.huanchengfly.tieba.post.ui.page.subposts
 
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import androidx.compose.material.Surface
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.asPaddingValues
@@ -412,6 +416,16 @@ internal fun SubPostsContent(
                     loadEnd = !hasMore,
                     lazyListState = lazyListState,
                     isEmpty = post == null && subPosts.isEmpty(),
+                    // Phase 192: Miuix spinner for the
+                    // load-more pill, like the rest of the
+                    // app (was the Material indicator).
+                    indicator = { isLoading, loadEnd, willLoad ->
+                        SubPostsLoadMoreIndicator(
+                            isLoading = isLoading,
+                            loadEnd = loadEnd,
+                            willLoad = willLoad,
+                        )
+                    },
                 ) {
                     MyLazyColumn(
                         state = lazyListState,
@@ -762,7 +776,11 @@ private fun getDescText(
 ): String {
     val texts = listOfNotNull(
         time?.let { DateTimeUtils.getRelativeTimeString(App.INSTANCE, it) },
-        ipAddress?.let { App.INSTANCE.getString(R.string.text_ip_location, it) }
+        // Phase 193: skip blanks -- an empty ip used to
+        // render a dangling location label.
+        ipAddress?.takeIf { it.isNotBlank() }?.let {
+            App.INSTANCE.getString(R.string.text_ip_location, it)
+        }
     )
     if (texts.isEmpty()) return ""
     return texts.joinToString(" ")
@@ -1137,7 +1155,7 @@ private fun ParentFloorRow(
                             Text(
                                 text = getDescText(
                                     postHolder.get { time }.toLong(),
-                                    author.get { ip_address })
+                                    author.get { ip_address }.ifEmpty { author.get { ip } })
                             )
                         },
                         onClick = {
@@ -1287,7 +1305,7 @@ private fun SubPostItem(
                                 Text(
                                     text = getDescText(
                                         subPost.get { time }.toLong(),
-                                        author.get { ip_address })
+                                        author.get { ip_address }.ifEmpty { author.get { ip } })
                                 )
                             },
                             onClick = {
@@ -1345,5 +1363,57 @@ private fun SubPostsGlassButton(
         contentAlignment = Alignment.Center,
     ) {
         content()
+    }
+}
+
+
+/**
+ * Phase 192: the sub-posts load-more pill with Miuix's
+ * stock spinner (the shared DefaultIndicator still uses
+ * the Material one). Same pill shape and texts as the
+ * default; only the loading animation changes.
+ */
+@Composable
+private fun SubPostsLoadMoreIndicator(
+    isLoading: Boolean,
+    loadEnd: Boolean,
+    willLoad: Boolean,
+) {
+    Surface(
+        elevation = 8.dp,
+        shape = RoundedCornerShape(100),
+        color = ExtendedTheme.colors.loadMoreIndicator,
+        contentColor = ExtendedTheme.colors.text
+    ) {
+        Row(
+            modifier = Modifier
+                .height(IntrinsicSize.Min)
+                .padding(10.dp)
+                .animateContentSize(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isLoading) {
+                InfiniteProgressIndicator()
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(id = R.string.text_loading),
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+            } else if (loadEnd) {
+                Text(
+                    text = stringResource(id = R.string.no_more),
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+            } else {
+                Text(
+                    text = if (willLoad) {
+                        stringResource(id = R.string.release_to_load)
+                    } else {
+                        stringResource(id = R.string.pull_to_load)
+                    },
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+            }
+        }
     }
 }

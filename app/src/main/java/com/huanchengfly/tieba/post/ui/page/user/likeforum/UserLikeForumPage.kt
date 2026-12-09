@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -104,7 +105,12 @@ fun UserLikeForumPage(
         viewModel.send(UserLikeForumUiIntent.Refresh(uid))
     }
 
+    // Phase 189: fill the page -- without fillMaxSize the
+    // StateScreen box wrapped the loading indicator and
+    // parked it at the top of the pager page instead of
+    // centring it on first entry.
     StateScreen(
+        modifier = Modifier.fillMaxSize(),
         isEmpty = isEmpty,
         isError = isError,
         isLoading = isRefreshing,

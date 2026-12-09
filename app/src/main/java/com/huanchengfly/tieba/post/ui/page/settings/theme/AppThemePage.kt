@@ -1,5 +1,8 @@
 package com.huanchengfly.tieba.post.ui.page.settings.theme
 
+import androidx.compose.foundation.layout.WindowInsets
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
@@ -343,6 +346,14 @@ fun AppThemePage(
     val themeListState = rememberLazyListState()
     val themeCollapseState = rememberCollapseScrollState(themeListState)
     val themeBottomPadding = rememberLazyBottomPadding(themeListState, min = 24.dp)
+    // Phase 190: page-local Miuix Scaffold purely to host
+    // the appearance dropdown's popup (the settings pages'
+    // phase-159 pattern).
+    MiuixScaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    ) { _ ->
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = themeListState,
@@ -366,57 +377,30 @@ fun AppThemePage(
                         ThemeUtil.APPEARANCE_DARK to
                             stringResource(id = R.string.dark_color),
                     )
-                    MiuixCard(
+                    // Phase 190: the appearance selector becomes
+                    // a glass dropdown row, the same style as
+                    // the frame-rate row on the personalization
+                    // page (Miuix GlassDropdownPreference);
+                    // selections still go through the theme
+                    // engine's persist funnel.
+                    GlassDropdownPreference(
+                        title = stringResource(id = R.string.title_theme_appearance),
+                        items = appearanceOptions.map { it.second },
+                        selectedIndex = appearanceOptions.indexOfFirst {
+                            it.first == themeSelection.appearance
+                        }.coerceAtLeast(0),
+                        onSelectedIndexChange = { index ->
+                            appearanceOptions.getOrNull(index)?.let {
+                                ThemeUtil.setAppearance(it.first)
+                            }
+                        },
+                        backdrop = themeMiuixBackdrop,
+                        showValue = true,
+                        renderInRootScaffold = false,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 6.dp),
-                        insideMargin = PaddingValues(16.dp),
-                        colors = hyperCardColors(),
-                    ) {
-                        MiuixText(
-                            text = stringResource(id = R.string.title_theme_appearance),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MiuixTheme.colorScheme.onSurface,
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            appearanceOptions.forEach { (appearance, label) ->
-                                val selected =
-                                    themeSelection.appearance == appearance
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(36.dp)
-                                        .clip(RoundedCornerShape(100))
-                                        .background(
-                                            if (selected) {
-                                                MiuixTheme.colorScheme.primary
-                                            } else {
-                                                MiuixTheme.colorScheme.surfaceContainer
-                                            }
-                                        )
-                                        .debounceClickable(
-                                            onClick = { ThemeUtil.setAppearance(appearance) }
-                                        ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    MiuixText(
-                                        text = label,
-                                        fontSize = 13.sp,
-                                        color = if (selected) {
-                                            MiuixTheme.colorScheme.onPrimary
-                                        } else {
-                                            MiuixTheme.colorScheme.onSurface
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    )
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     item {
@@ -564,6 +548,7 @@ fun AppThemePage(
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )
+    }
     }
 }
 
