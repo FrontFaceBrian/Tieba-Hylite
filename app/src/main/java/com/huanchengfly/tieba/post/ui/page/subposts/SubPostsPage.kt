@@ -775,11 +775,32 @@ private fun ThreadedRail(
     val lineColor = ExtendedTheme.colors.divider
     Box(
         modifier = Modifier.drawBehind {
-            val centreY = (16.dp + Sizes.Small / 2).toPx()
+            // Phase 180: the avatar's centre is NOT at
+            // 16 + 18 dp. The header's text column (name
+            // over time, ~46 dp) is taller than the 36 dp
+            // avatar and the header row centres the avatar
+            // against it, so the centre sits near 40 dp
+            // from the row top -- measured on the user's
+            // screenshots, where the rail ran ~6 dp high
+            // and its ends poked out beside the avatar.
+            val centreY = 40.dp.toPx()
+            val elbowRadius = if (branch && depth > 0) {
+                (ThreadIndentStep - Sizes.Small / 2).toPx()
+            } else {
+                0f
+            }
             for (segment in segments) {
                 val centreX = (16.dp + Sizes.Small / 2 + ThreadIndentStep * segment.level).toPx()
                 val top = if (segment.connectTop) 0f else centreY
-                val bottom = if (segment.connectBottom) size.height else centreY
+                var bottom = if (segment.connectBottom) size.height else centreY
+                // Phase 180: when this row branches off the
+                // parent level and that level's line ends
+                // here, end the line where the elbow arc
+                // leaves it, so the end flows into the
+                // curve instead of poking past it.
+                if (elbowRadius > 0f && segment.level == depth - 1 && !segment.connectBottom) {
+                    bottom = centreY - elbowRadius
+                }
                 if (bottom > top) {
                     drawLine(
                         color = lineColor,
@@ -795,7 +816,7 @@ private fun ThreadedRail(
             if (branch && depth > 0) {
                 val parentCentreX = (16.dp + Sizes.Small / 2 + ThreadIndentStep * (depth - 1)).toPx()
                 val childCentreX = (16.dp + Sizes.Small / 2 + ThreadIndentStep * depth).toPx()
-                val radius = childCentreX - Sizes.Small.toPx() / 2 - parentCentreX
+                val radius = elbowRadius
                 if (radius > 0f) {
                     val elbow = Path().apply {
                         moveTo(parentCentreX, centreY - radius)

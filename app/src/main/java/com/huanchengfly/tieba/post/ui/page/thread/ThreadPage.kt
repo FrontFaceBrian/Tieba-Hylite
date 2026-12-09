@@ -90,6 +90,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -717,10 +718,32 @@ fun ThreadPage(
     // sheet overlaid on this page (same window, so its glass
     // can sample this page's backdrop). Declared early: the
     // PostCard callbacks below already open it.
-    var subPostsSheetTarget by remember {
-        mutableStateOf<SubPostsSheetTarget?>(null)
+    // Phase 180: the sheet target lives in saveable
+    // state. With plain remember, leaving this page --
+    // tapping a user inside the sheet to open their
+    // profile -- or an activity recreation dropped the
+    // target, and the sheet was gone on return (the
+    // user's bug report). The target is three Longs,
+    // so it is kept as three saveable fields.
+    var subPostsSheetForumId by rememberSaveable { mutableStateOf(0L) }
+    var subPostsSheetPostId by rememberSaveable { mutableStateOf(0L) }
+    var subPostsSheetSubPostId by rememberSaveable { mutableStateOf(0L) }
+    val subPostsSheetTarget: SubPostsSheetTarget? =
+        if (subPostsSheetPostId != 0L) {
+            SubPostsSheetTarget(
+                forumId = subPostsSheetForumId,
+                postId = subPostsSheetPostId,
+                subPostId = subPostsSheetSubPostId,
+            )
+        } else {
+            null
+        }
+    fun setSubPostsSheetTarget(target: SubPostsSheetTarget?) {
+        subPostsSheetForumId = target?.forumId ?: 0L
+        subPostsSheetPostId = target?.postId ?: 0L
+        subPostsSheetSubPostId = target?.subPostId ?: 0L
     }
-    var subPostsSheetShow by remember { mutableStateOf(false) }
+    var subPostsSheetShow by rememberSaveable { mutableStateOf(false) }
     // Phase 75.1: the sheet overlay is only composed while a
     // target exists (see below), so flip show one frame after
     // the target lands -- the sheet then still plays its enter
@@ -1259,10 +1282,12 @@ fun ThreadPage(
             },
             onOpenSubPosts = {
                 if (curForumId != null) {
-                    subPostsSheetTarget = SubPostsSheetTarget(
+                    setSubPostsSheetTarget(
+                        SubPostsSheetTarget(
                         forumId = curForumId,
                         postId = item.get { id },
                         subPostId = it,
+                        )
                     )
                 }
             },
@@ -2135,7 +2160,7 @@ fun ThreadPage(
                     GlassBottomSheet(
                         show = subPostsSheetShow,
                         onDismissRequest = { subPostsSheetShow = false },
-                        onDismissFinished = { subPostsSheetTarget = null },
+                        onDismissFinished = { setSubPostsSheetTarget(null) },
                         backdrop = threadMiuixBackdrop,
                         insideMargin = DpSize(0.dp, 0.dp),
                     ) { _ ->
