@@ -1425,7 +1425,8 @@ interface ITiebaApi {
         page: Int,
         loadType: Int,
         sortType: Int,
-        goodClassifyId: Int? = null
+        goodClassifyId: Int? = null,
+        defaultSortType: Int? = null
     ): Flow<FrsPageResponse>
 
     /**

@@ -81,8 +81,10 @@ private fun getFirstLoadIntent(
     context: Context,
     forumName: String,
     isGood: Boolean = false,
+    isHot: Boolean = false,
 ): ForumThreadListUiIntent {
     return if (isGood) ForumThreadListUiIntent.Refresh(forumName, -1, 0)
+    else if (isHot) ForumThreadListUiIntent.FirstLoad(forumName, -1, null)
     else ForumThreadListUiIntent.FirstLoad(forumName, getSortType(context, forumName), null)
 }
 
@@ -92,8 +94,10 @@ private fun getRefreshIntent(
     isGood: Boolean = false,
     sortType: Int = getSortType(context, forumName),
     goodClassifyId: Int? = if (isGood) 0 else null,
+    isHot: Boolean = false,
 ): ForumThreadListUiIntent {
     return if (isGood) ForumThreadListUiIntent.Refresh(forumName, -1, goodClassifyId)
+    else if (isHot) ForumThreadListUiIntent.Refresh(forumName, -1, null)
     else ForumThreadListUiIntent.Refresh(forumName, sortType, null)
 }
 
@@ -104,8 +108,10 @@ private fun getLoadMoreIntent(
     page: Int,
     threadListIds: List<Long>,
     isGood: Boolean = false,
+    isHot: Boolean = false,
 ): ForumThreadListUiIntent {
     return if (isGood) ForumThreadListUiIntent.LoadMore(forumId, forumName, page, threadListIds, 0)
+    else if (isHot) ForumThreadListUiIntent.LoadMore(forumId, forumName, page, threadListIds, -1)
     else ForumThreadListUiIntent.LoadMore(
         forumId,
         forumName,
@@ -288,7 +294,8 @@ fun ForumThreadListPage(
     forumId: Long,
     forumName: String,
     isGood: Boolean = false,
-    viewModel: ForumThreadListViewModel = if (isGood) pageViewModel<GoodThreadListViewModel>() else pageViewModel<LatestThreadListViewModel>(),
+    isHot: Boolean = false,
+    viewModel: ForumThreadListViewModel = if (isGood) pageViewModel<GoodThreadListViewModel>() else if (isHot) pageViewModel<HotThreadListViewModel>() else pageViewModel<LatestThreadListViewModel>(),
     lazyListState: LazyListState = rememberLazyListState(),
     // Phase 39: extra top inset so the first card clears the
     // floating glass tab bar on the forum page.
@@ -298,16 +305,16 @@ fun ForumThreadListPage(
     val navigator = LocalNavigator.current
 
     LazyLoad(loaded = viewModel.initialized) {
-        viewModel.send(getFirstLoadIntent(context, forumName, isGood))
+        viewModel.send(getFirstLoadIntent(context, forumName, isGood, isHot))
         viewModel.initialized = true
     }
     onGlobalEvent<ForumThreadListUiEvent.Refresh>(
-        filter = { it.isGood == isGood },
+        filter = { it.isGood == isGood && it.isHot == isHot },
     ) {
-        viewModel.send(getRefreshIntent(context, forumName, isGood, it.sortType))
+        viewModel.send(getRefreshIntent(context, forumName, isGood, it.sortType, isHot = isHot))
     }
     onGlobalEvent<ForumThreadListUiEvent.BackToTop>(
-        filter = { it.isGood == isGood },
+        filter = { it.isGood == isGood && it.isHot == isHot },
     ) {
         lazyListState.animateScrollToItem(0)
     }
@@ -385,7 +392,7 @@ fun ForumThreadListPage(
     )
     HyperPullRefreshBox(
         isRefreshing = isRefreshing,
-        onRefresh = { viewModel.send(getRefreshIntent(context, forumName, isGood)) },
+        onRefresh = { viewModel.send(getRefreshIntent(context, forumName, isGood, isHot = isHot)) },
         modifier = Modifier.fillMaxSize(),
         topPadding = topPadding
     ) {
@@ -423,7 +430,8 @@ fun ForumThreadListPage(
                             forumName,
                             currentPage,
                             threadListIds,
-                            isGood
+                            isGood,
+                            isHot
                         )
                     )
                 },

@@ -22,6 +22,7 @@ import "FrsPage/ActivityHead.proto";
 message FrsPageRequestData {
   optional string ad_context_list = 60;
   optional string ad_ext_params = 62;
+  optional int32 default_sort_type = 63;
   AdParam ad_param = 51;
   AppPosInfo app_pos = 50;
   optional int32 call_from = 56;

@@ -22,13 +22,14 @@ object FrsPageRepository {
         sortType: Int,
         goodClassifyId: Int? = null,
         forceNew: Boolean = false,
+        defaultSortType: Int? = null,
     ): Flow<FrsPageResponse> {
-        val hash = "${forumName}_${page}_${loadType}_${sortType}_${goodClassifyId}"
+        val hash = "${forumName}_${page}_${loadType}_${sortType}_${goodClassifyId}_${defaultSortType}"
         if (!forceNew && lastResponse != null && lastHash == hash) {
             return flowOf(lastResponse!!)
         }
         lastHash = hash
-        return TiebaApi.getInstance().frsPage(forumName, page, loadType, sortType, goodClassifyId)
+        return TiebaApi.getInstance().frsPage(forumName, page, loadType, sortType, goodClassifyId, defaultSortType)
             .map { response ->
                 if (response.data_ == null) throw TiebaUnknownException
                 val userList = response.data_.user_list

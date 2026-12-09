@@ -512,7 +512,7 @@ fun ForumPage(
     }
 
     val account = LocalAccount.current
-    val pagerState = rememberPagerState(pageCount = { 2 + generalTabs.size })
+    val pagerState = rememberPagerState(pageCount = { 3 + generalTabs.size })
     // Phase 37: record the pager for the bottom progressive blur edge.
     val forumPageBackground = MiuixTheme.colorScheme.background
     val wallpaperSource = rememberWallpaperBackdropSource()
@@ -541,6 +541,7 @@ fun ForumPage(
     // navigating to the full reply page.
     val forumComposerState = remember { ReplyComposerState() }
     val latestListState = rememberLazyListState()
+    val hotListState = rememberLazyListState()
     val goodListState = rememberLazyListState()
     // Phase 40: general tabs keep their own list states here so the
     // header choreography can follow whichever list is on screen.
@@ -556,7 +557,8 @@ fun ForumPage(
         derivedStateOf {
             when (currentPage) {
                 0 -> latestListState
-                1 -> goodListState
+                1 -> hotListState
+                2 -> goodListState
                 else -> generalListStates[currentPage] ?: goodListState
             }
         }
@@ -663,22 +665,24 @@ fun ForumPage(
 
     onGlobalEvent<GlobalEvent.AddThreadSuccess>() {
         coroutineScope.launch {
-            if (currentPage >= 2) {
+            if (currentPage >= 3) {
                 emitGlobalEvent(GeneralTabListUiEvent.BackToTop)
                 emitGlobalEvent(GeneralTabListUiEvent.Refresh())
             } else {
                 emitGlobalEventSuspend(
                     ForumThreadListUiEvent.BackToTop(
+                        currentPage == 2,
                         currentPage == 1
                     )
                 )
                 emitGlobalEventSuspend(
                     ForumThreadListUiEvent.Refresh(
-                        currentPage == 1,
+                        currentPage == 2,
                         getSortType(
                             context,
                             forumName
-                        )
+                        ),
+                        isHot = currentPage == 1
                     )
                 )
             }
@@ -735,22 +739,24 @@ fun ForumPage(
                                 when (context.appPreferences.forumFabFunction) {
                                     "refresh" -> {
                                         coroutineScope.launch {
-                                            if (currentPage >= 2) {
+                                            if (currentPage >= 3) {
                                                 emitGlobalEvent(GeneralTabListUiEvent.BackToTop)
                                                 emitGlobalEvent(GeneralTabListUiEvent.Refresh())
                                             } else {
                                                 emitGlobalEventSuspend(
                                                     ForumThreadListUiEvent.BackToTop(
+                                                        currentPage == 2,
                                                         currentPage == 1
                                                     )
                                                 )
                                                 emitGlobalEventSuspend(
                                                     ForumThreadListUiEvent.Refresh(
-                                                        currentPage == 1,
+                                                        currentPage == 2,
                                                         getSortType(
                                                             context,
                                                             forumName
-                                                        )
+                                                        ),
+                                                        isHot = currentPage == 1
                                                     )
                                                 )
                                             }
@@ -759,11 +765,12 @@ fun ForumPage(
 
                                     "back_to_top" -> {
                                         coroutineScope.launch {
-                                            if (currentPage >= 2) {
+                                            if (currentPage >= 3) {
                                                 emitGlobalEvent(GeneralTabListUiEvent.BackToTop)
                                             } else {
                                                 emitGlobalEvent(
                                                     ForumThreadListUiEvent.BackToTop(
+                                                        currentPage == 2,
                                                         currentPage == 1
                                                     )
                                                 )
@@ -828,16 +835,17 @@ fun ForumPage(
                 // sampling the recordings as before.
                 HyperPullRefreshBox(
                     isRefreshing = isFakeLoading,
-                    enabled = currentPage < 2,
+                    enabled = currentPage < 3,
                     topPadding = forumTopClearance,
                     onRefresh = {
                         coroutineScope.emitGlobalEvent(
                             ForumThreadListUiEvent.Refresh(
-                                currentPage == 1,
+                                currentPage == 2,
                                 getSortType(
                                     context,
                                     forumName
-                                )
+                                ),
+                                isHot = currentPage == 1
                             )
                         )
                         isFakeLoading = true
@@ -856,11 +864,16 @@ fun ForumPage(
                                     userScrollEnabled = true,
                                 ) { pageIndex ->
                                     when (pageIndex) {
-                                        0, 1 -> ForumThreadListPage(
+                                        0, 1, 2 -> ForumThreadListPage(
                                             forumId = forumInfo!!.get { id },
                                             forumName = forumInfo!!.get { name },
-                                            isGood = pageIndex == 1,
-                                            lazyListState = if (pageIndex == 0) latestListState else goodListState,
+                                            isGood = pageIndex == 2,
+                                            isHot = pageIndex == 1,
+                                            lazyListState = when (pageIndex) {
+                                                0 -> latestListState
+                                                1 -> hotListState
+                                                else -> goodListState
+                                            },
                                             // Phase 161: 78 = tab plate
                                             // (8 offset + ~60 plate)
                                             // + a real gap above the
@@ -869,7 +882,7 @@ fun ForumPage(
                                             topPadding = forumTopClearance + with(density) { headerHeight.toDp() } + 78.dp
                                         )
                                         else -> {
-                                            val tabIndex = pageIndex - 2
+                                            val tabIndex = pageIndex - 3
                                             if (tabIndex < generalTabs.size) {
                                                 val pageListState =
                                                     rememberLazyListState()
@@ -1281,8 +1294,9 @@ fun ForumPage(
                                                         setSortType(context, forumName, value)
                                                         emitGlobalEvent(
                                                             ForumThreadListUiEvent.Refresh(
-                                                                currentPage == 1,
-                                                                value
+                                                                currentPage == 2,
+                                                                value,
+                                                                isHot = currentPage == 1
                                                             )
                                                         )
                                                     }
@@ -1316,13 +1330,40 @@ fun ForumPage(
                                             .padding(horizontal = 16.dp, vertical = 7.dp)
                                     ) {
                                         Text(
+                                            text = stringResource(id = R.string.tab_forum_hot),
+                                            style = tabTextStyle
+                                        )
+                                    }
+                                }
+                                Tab(
+                                    selected = currentPage == 2,
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            pagerState.animateScrollToPage(2)
+                                        }
+                                    },
+                                    selectedContentColor = MaterialTheme.colors.onPrimary,
+                                    unselectedContentColor = ExtendedTheme.colors.text
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .padding(horizontal = 3.dp, vertical = 7.dp)
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .background(
+                                                if (currentPage == 2) ExtendedTheme.colors.primary
+                                                else MiuixTheme.colorScheme.surfaceContainer
+                                            )
+                                            .padding(horizontal = 16.dp, vertical = 7.dp)
+                                    ) {
+                                        Text(
                                             text = stringResource(id = R.string.tab_forum_good),
                                             style = tabTextStyle
                                         )
                                     }
                                 }
                                 generalTabs.forEach { tab ->
-                                    val tabIndex = 2 + generalTabs.indexOf(tab)
+                                    val tabIndex = 3 + generalTabs.indexOf(tab)
                                     var currentSortIndex by remember(tab.tabId) {
                                         mutableIntStateOf(0)
                                     }

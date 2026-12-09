@@ -60,7 +60,7 @@ abstract class ForumThreadListViewModel :
 }
 
 enum class ForumThreadListType {
-    Latest, Good
+    Latest, Good, Hot
 }
 
 @Stable
@@ -72,10 +72,23 @@ class LatestThreadListViewModel @Inject constructor() : ForumThreadListViewModel
 
 @Stable
 @HiltViewModel
+class HotThreadListViewModel @Inject constructor() : ForumThreadListViewModel() {
+    override fun createPartialChangeProducer(): PartialChangeProducer<ForumThreadListUiIntent, ForumThreadListPartialChange, ForumThreadListUiState> =
+        ForumThreadListPartialChangeProducer(ForumThreadListType.Hot)
+}
+
+@Stable
+@HiltViewModel
 class GoodThreadListViewModel @Inject constructor() : ForumThreadListViewModel() {
     override fun createPartialChangeProducer(): PartialChangeProducer<ForumThreadListUiIntent, ForumThreadListPartialChange, ForumThreadListUiState> =
         ForumThreadListPartialChangeProducer(ForumThreadListType.Good)
 }
+
+// Phase 195: frs/page default_sort_type value that makes the server
+// return the forum's hot feed (the official client's hot section);
+// verified live against the real API (reply feed at 0, create at 1,
+// follow at 2, hot at 3).
+private const val HOT_DEFAULT_SORT_TYPE = 3
 
 private class ForumThreadListPartialChangeProducer(val type: ForumThreadListType) :
     PartialChangeProducer<ForumThreadListUiIntent, ForumThreadListPartialChange, ForumThreadListUiState> {
@@ -98,7 +111,8 @@ private class ForumThreadListPartialChangeProducer(val type: ForumThreadListType
             1,
             1,
             sortType.takeIf { type == ForumThreadListType.Latest } ?: -1,
-            goodClassifyId.takeIf { type == ForumThreadListType.Good }
+            goodClassifyId.takeIf { type == ForumThreadListType.Good },
+            defaultSortType = HOT_DEFAULT_SORT_TYPE.takeIf { type == ForumThreadListType.Hot }
         )
             .map<FrsPageResponse, ForumThreadListPartialChange.FirstLoad> { response ->
                 if (response.data_?.page == null) throw TiebaUnknownException
@@ -125,7 +139,8 @@ private class ForumThreadListPartialChangeProducer(val type: ForumThreadListType
             1,
             sortType.takeIf { type == ForumThreadListType.Latest } ?: -1,
             goodClassifyId.takeIf { type == ForumThreadListType.Good },
-            forceNew = true
+            forceNew = true,
+            defaultSortType = HOT_DEFAULT_SORT_TYPE.takeIf { type == ForumThreadListType.Hot }
         )
             .map<FrsPageResponse, ForumThreadListPartialChange.Refresh> { response ->
                 if (response.data_?.page == null) throw TiebaUnknownException
@@ -168,7 +183,8 @@ private class ForumThreadListPartialChangeProducer(val type: ForumThreadListType
                 currentPage + 1,
                 2,
                 sortType.takeIf { type == ForumThreadListType.Latest } ?: -1,
-                goodClassifyId.takeIf { type == ForumThreadListType.Good }
+                goodClassifyId.takeIf { type == ForumThreadListType.Good },
+                defaultSortType = HOT_DEFAULT_SORT_TYPE.takeIf { type == ForumThreadListType.Hot }
             )
                 .map<FrsPageResponse, ForumThreadListPartialChange.LoadMore> { response ->
                     if (response.data_?.page == null) throw TiebaUnknownException
@@ -422,11 +438,13 @@ sealed interface ForumThreadListUiEvent : UiEvent {
 
     data class Refresh(
         val isGood: Boolean,
-        val sortType: Int
+        val sortType: Int,
+        val isHot: Boolean = false
     ) : ForumThreadListUiEvent
 
     data class BackToTop(
-        val isGood: Boolean
+        val isGood: Boolean,
+        val isHot: Boolean = false
     ) : ForumThreadListUiEvent
 
     data class AddThread(

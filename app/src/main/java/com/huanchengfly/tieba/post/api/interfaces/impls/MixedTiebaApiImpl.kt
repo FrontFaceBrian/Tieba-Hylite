@@ -1137,7 +1137,8 @@ object MixedTiebaApiImpl : ITiebaApi {
         page: Int,
         loadType: Int,
         sortType: Int,
-        goodClassifyId: Int?
+        goodClassifyId: Int?,
+        defaultSortType: Int?
     ): Flow<FrsPageResponse> {
         return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API.frsPageFlow(
             buildProtobufRequestBody(
@@ -1151,6 +1152,7 @@ object MixedTiebaApiImpl : ITiebaApi {
                         common = buildCommonRequest(clientVersion = ClientVersion.TIEBA_V12),
                         ctime = 0,
                         data_size = 0,
+                        default_sort_type = defaultSortType,
                         hot_thread_id = 0,
                         is_default_navtab = 0,
                         is_good = if (goodClassifyId != null) 1 else 0,
