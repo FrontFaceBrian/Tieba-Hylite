@@ -5,8 +5,10 @@
  * bear artwork carries a slowly rotating flowing outline
  * in the background's own palette (the outline technique
  * is bdFun's, adapted from Deadliner, MIT), and the links
- * as a Miuix card group. The 7-tap version easter egg and
- * the collapsing large-title chrome are unchanged.
+ * as a Miuix card group. Phase 168: the 7-tap version
+ * easter egg is gone, a check-for-updates row queries the
+ * Tieba-Hylite GitHub releases, and the source links point
+ * at the renamed repository.
  */
 package com.huanchengfly.tieba.post.ui.page.settings.about
 
@@ -19,7 +21,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -38,8 +39,6 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,9 +80,15 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
-import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.launchUrl
 import com.ramcosta.composedestinations.annotation.Destination
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.Icon
@@ -98,8 +103,6 @@ import kotlin.math.cos
 fun AboutPage(
     navigator: DestinationsNavigator,
 ) {
-    var lastClickTime by remember { mutableLongStateOf(0L) }
-    var clickCount by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
 
     // Phase 97: HyperOS chrome -- floating glass title
@@ -152,25 +155,6 @@ fun AboutPage(
                         ) {
                             AboutIdentityHeader(
                                 animationTime = aboutTime,
-                                onVersionTap = {
-                                    val currentTime = System.currentTimeMillis()
-                                    if (currentTime - lastClickTime < 500) {
-                                        clickCount++
-                                    } else {
-                                        clickCount = 1
-                                    }
-                                    lastClickTime = currentTime
-                                    if (clickCount >= 7) {
-                                        clickCount = 0
-                                        context.appPreferences.showExperimentalFeatures =
-                                            !context.appPreferences.showExperimentalFeatures
-                                        if (context.appPreferences.showExperimentalFeatures) {
-                                            context.toastShort(R.string.toast_experimental_features_enabled)
-                                        } else {
-                                            context.toastShort(R.string.toast_experimental_features_disabled)
-                                        }
-                                    }
-                                },
                             )
                             Spacer(modifier = Modifier.height(30.dp))
                             AboutLinkCard(
@@ -206,7 +190,6 @@ fun AboutPage(
 @Composable
 private fun AboutIdentityHeader(
     animationTime: MutableFloatState,
-    onVersionTap: () -> Unit,
 ) {
     val bear = rememberDrawablePainter(
         drawable = LocalContext.current.getDrawable(R.mipmap.ic_launcher_new_foreground)
@@ -262,11 +245,6 @@ private fun AboutIdentityHeader(
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             fontSize = 13.sp,
             modifier = Modifier
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onVersionTap,
-                )
                 .padding(horizontal = 12.dp, vertical = 4.dp),
         )
     }
@@ -284,10 +262,40 @@ private fun AboutLinkCard(
         pressFeedbackType = PressFeedbackType.Tilt,
         modifier = modifier.fillMaxWidth(),
     ) {
+        val updateScope = rememberCoroutineScope()
+        val updateContext = LocalContext.current
+        AboutLinkRow(
+            title = stringResource(id = R.string.title_check_update),
+            summary = stringResource(
+                id = R.string.tip_about,
+                BuildConfig.VERSION_NAME.substringBefore('+'),
+            ),
+            onClick = {
+                updateScope.launch {
+                    updateContext.toastShort(R.string.toast_checking_update)
+                    when (val result = fetchLatestRelease()) {
+                        is UpdateResult.Available -> {
+                            updateContext.toastShort(
+                                R.string.toast_new_version_available,
+                                result.version,
+                            )
+                            onOpen(result.url)
+                        }
+                        UpdateResult.Latest ->
+                            updateContext.toastShort(R.string.toast_already_latest)
+                        UpdateResult.None ->
+                            updateContext.toastShort(R.string.toast_no_update_available)
+                        UpdateResult.Failed ->
+                            updateContext.toastShort(R.string.toast_check_update_failed)
+                    }
+                }
+            },
+        )
+        AboutLinkDivider()
         AboutLinkRow(
             title = stringResource(id = R.string.source_code),
-            summary = "FrontFaceBrian/TiebaLite",
-            onClick = { onOpen("https://github.com/FrontFaceBrian/TiebaLite") },
+            summary = "FrontFaceBrian/Tieba-Hylite",
+            onClick = { onOpen("https://github.com/FrontFaceBrian/Tieba-Hylite") },
         )
         AboutLinkDivider()
         AboutLinkRow(
@@ -300,7 +308,7 @@ private fun AboutLinkCard(
             title = stringResource(id = R.string.text_open_source_license),
             summary = "GNU GPL v3",
             onClick = {
-                onOpen("https://github.com/FrontFaceBrian/TiebaLite/blob/4.0-dev/LICENSE")
+                onOpen("https://github.com/FrontFaceBrian/Tieba-Hylite/blob/4.0-dev/LICENSE")
             },
         )
     }
@@ -424,4 +432,50 @@ private fun outlineColors(palette: List<Color>, dark: Boolean): List<Color> {
 
 private val SineEaseInOut = Easing { fraction ->
     ((1f - cos(fraction * PI)) / 2f).toFloat()
+}
+
+/** Phase 168: manual update check against this fork's GitHub releases. */
+private sealed interface UpdateResult {
+    data class Available(val version: String, val url: String) : UpdateResult
+    data object Latest : UpdateResult
+    data object None : UpdateResult
+    data object Failed : UpdateResult
+}
+
+private suspend fun fetchLatestRelease(): UpdateResult =
+    withContext(Dispatchers.IO) {
+        runCatching {
+            val request = Request.Builder()
+                .url("https://api.github.com/repos/FrontFaceBrian/Tieba-Hylite/releases/latest")
+                .header("Accept", "application/vnd.github+json")
+                .build()
+            OkHttpClient().newCall(request).execute().use { response ->
+                when {
+                    response.code == 404 -> UpdateResult.None
+                    !response.isSuccessful -> UpdateResult.Failed
+                    else -> {
+                        val json = JSONObject(response.body?.string().orEmpty())
+                        val tag = json.optString("tag_name").removePrefix("v")
+                        val url = json.optString("html_url")
+                        val local = BuildConfig.VERSION_NAME.substringBefore('+')
+                        if (tag.isNotEmpty() && isNewerVersion(tag, local)) {
+                            UpdateResult.Available(tag, url)
+                        } else {
+                            UpdateResult.Latest
+                        }
+                    }
+                }
+            }
+        }.getOrElse { UpdateResult.Failed }
+    }
+
+private fun isNewerVersion(remote: String, local: String): Boolean {
+    val remoteParts = remote.split('.').map { it.toIntOrNull() ?: 0 }
+    val localParts = local.split('.').map { it.toIntOrNull() ?: 0 }
+    for (i in 0 until maxOf(remoteParts.size, localParts.size)) {
+        val r = remoteParts.getOrElse(i) { 0 }
+        val l = localParts.getOrElse(i) { 0 }
+        if (r != l) return r > l
+    }
+    return false
 }
