@@ -158,6 +158,25 @@ fun HabitSettingsPage(
                 }
             }
             prefsItem {
+                // Phase 194: predictive back opt-in
+                // (default off); the behaviour gate lives
+                // at the nav host in MainActivityV2.
+                SwitchPref(
+                    key = "predictiveBackAnimation",
+                    title = stringResource(id = R.string.settings_predictive_back_animation),
+                    summary = { stringResource(id = R.string.settings_predictive_back_animation_summary) },
+                    defaultChecked = false,
+                ) {
+                    LeadingIcon {
+                        AvatarIcon(
+                            icon = Icons.Outlined.Gesture,
+                            size = Sizes.Small,
+                            contentDescription = null,
+                        )
+                    }
+                }
+            }
+            prefsItem {
                 GlassDropDownPref(
                     key = "default_sort_type",
                     backdrop = dualBackdrops.miuix,

@@ -1,5 +1,9 @@
 package com.huanchengfly.tieba.post
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.activity.compose.BackHandler
 import android.annotation.SuppressLint
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
@@ -524,6 +528,36 @@ class MainActivityV2 : BaseComposeActivity() {
                             navGraph = NavGraphs.root,
                             engine = engine,
                         )
+                    }
+
+                    // Phase 194: predictive back is opt-in
+                    // (habit settings, default off). While
+                    // off, this classic handler -- composed
+                    // after the NavHost, so it outranks the
+                    // navigation library's predictive
+                    // callback while each screen's own back
+                    // handlers still outrank it -- pops
+                    // instantly, the classic behaviour.
+                    // While on, nothing is installed here
+                    // and the system predictive back (the
+                    // manifest's enableOnBackInvokedCallback)
+                    // drives the navigation preview.
+                    val predictiveBackEnabled by
+                        LocalContext.current.dataStore
+                            .collectPreferenceAsState(
+                                key = booleanPreferencesKey(
+                                    "predictiveBackAnimation"
+                                ),
+                                defaultValue = false,
+                            )
+                    val currentBackStackEntry by
+                        navController.currentBackStackEntryAsState()
+                    BackHandler(
+                        enabled = !predictiveBackEnabled &&
+                            currentBackStackEntry != null &&
+                            navController.previousBackStackEntry != null,
+                    ) {
+                        navController.navigateUp()
                     }
                 }
 

@@ -530,6 +530,8 @@
     <string name="title_dynamic_theme">动态取色</string>
     <string name="desc_night_theme">夜间主题</string>
     <string name="settings_image_darken_when_night_mode">夜间模式压暗缩略图</string>
+    <string name="settings_predictive_back_animation">预见式返回动画</string>
+    <string name="settings_predictive_back_animation_summary">手势返回时预览上一页（需 Android 14 及以上系统）</string>
     <string name="tip_toolbar_primary_color_summary">修改重启后生效</string>
     <string name="title_hide_reply">隐藏回贴入口</string>
     <string name="title_settings_use_themed_icon">应用图标使用动态取色</string>
