@@ -890,7 +890,7 @@ private fun buildSubPostRows(
         val parent = target?.let { lastByAuthor[it] }
         if (parent != null) {
             node.parent = parent
-            node.depth = minOf(parent.depth + 1, MAX_THREAD_DEPTH)
+            node.depth = minOf(parent.depth + 1, MAX_THREAD_DEPTH - 1)
             parent.children.add(node)
         }
         lastByAuthor[node.item.subPost.get { author_id }] = node
@@ -916,8 +916,14 @@ private fun buildSubPostRows(
     // carrying a line.)
     val firstTouch = HashMap<Int, Int>()
     val lastTouch = HashMap<Int, Int>()
+    // Phase 178: rows display one level deeper than the
+    // inferred depth -- the floor comment itself is
+    // level 0, so every sub-post hangs off the floor's
+    // line: indented one step right of the floor and
+    // joined to its line by an elbow, the way Reddit
+    // draws replies to a parent comment.
     flat.forEachIndexed { index, node ->
-        for (level in 0..node.depth) {
+        for (level in 0..(node.depth + 1)) {
             if (level !in firstTouch) {
                 firstTouch[level] = index
             }
@@ -925,7 +931,8 @@ private fun buildSubPostRows(
         }
     }
     return flat.mapIndexed { index, node ->
-        val segments = (0..node.depth).map { level ->
+        val displayDepth = node.depth + 1
+        val segments = (0..displayDepth).map { level ->
             RailSegment(
                 level = level,
                 // Level 0 is pre-touched by the floor row
@@ -937,9 +944,9 @@ private fun buildSubPostRows(
         }
         SubPostRow(
             item = node.item,
-            depth = node.depth,
+            depth = displayDepth,
             segments = segments,
-            branch = node.parent != null && node.parent!!.depth < node.depth,
+            branch = displayDepth > (node.parent?.depth?.plus(1) ?: 0),
         )
     }
 }
