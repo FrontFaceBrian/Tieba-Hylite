@@ -32,6 +32,8 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBac
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -92,7 +94,6 @@ import com.huanchengfly.tieba.post.ui.page.reply.ReplyArgs
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyComposerHost
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyComposerState
 import com.huanchengfly.tieba.post.ui.page.thread.PostAgreeBtn
-import com.huanchengfly.tieba.post.ui.page.thread.PostCard
 import com.huanchengfly.tieba.post.ui.page.thread.UserNameText
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
@@ -385,106 +386,83 @@ internal fun SubPostsContent(
                             bottom = bottomClearance
                         ),
                     ) {
-                        item(key = "Post$postId") {
-                        post?.let {
-                            PostCard(
-                                postHolder = it,
-                                contentRenders = postContentRenders,
-                                canDelete = { it.author_id == account?.uid?.toLongOrNull() || it.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } ==  account?.uid?.toLongOrNull() },
-                                    showSubPosts = false,
-                                onUserClick = {
-                                    navigator.navigate(UserProfilePageDestination(it.id))
-                                },
-                                onAgree = {
-                                    val hasAgreed = it.get { agree?.hasAgree != 0 }
-                                    viewModel.send(
-                                        SubPostsUiIntent.Agree(
-                                            forumId,
-                                            threadId,
-                                            post?.get { id } ?: postId,
-                                            agree = !hasAgreed
-                                        )
-                                    )
-                                },
-                                onReplyClick = {
-                                    val fid = forum?.get { id } ?: forumId
-                                    if (fid != 0L) {
-                                        showReplyDialog(
-                                            ReplyArgs(
-                                                forumId = fid,
-                                                forumName = forum?.get { name } ?: "",
-                                                threadId = threadId,
-                                                postId =  post?.get { id } ?: postId,
-                                                replyUserId = it.author?.id ?: it.author_id,
-                                                replyUserName = it.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
-                                                    ?: it.author?.name,
-                                                replyUserPortrait = it.author?.portrait,
-                                            )
-                                        )
-                                    }
-                                },
-                                onMenuCopyClick = {
-                                    navigator.navigate(
-                                        CopyTextDialogPageDestination(it)
-                                    )
-                                },
-                            ) {
-                                deleteSubPost = null
-                                confirmDeleteDialogState.show()
-                            }
-                        }
-                        }
                         itemsIndexed(
                             items = subPosts,
                             key = { _, subPost -> subPost.id }
                         ) { _, item ->
-                            SubPostItem(
-                                item = item,
-                                canDelete = { it.author_id == account?.uid?.toLongOrNull() || it.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } ==  account?.uid?.toLongOrNull() },
-                                threadAuthorId = thread?.get { author?.id },
-                                onUserClick = {
-                                    navigator.navigate(UserProfilePageDestination(it.id))
-                                },
-                                onAgree = {
-                                    val hasAgreed = it.agree?.hasAgree != 0
-                                    viewModel.send(
-                                        SubPostsUiIntent.Agree(
-                                            forumId,
-                                            threadId,
-                                            post?.get { id } ?: postId,
-                                            subPostId = it.id,
-                                            agree = !hasAgreed
-                                        )
+                            // Phase 172: reddit-style rail -- one
+                            // continuous divider-coloured line down
+                            // the left, the replies indented beside
+                            // it (the phase-22 recipe, moved to this
+                            // page; the parent floor card is gone).
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(24.dp)
+                                        .fillMaxHeight(),
+                                    contentAlignment = Alignment.TopCenter
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(2.dp)
+                                            .fillMaxHeight()
+                                            .background(ExtendedTheme.colors.divider)
                                     )
-                                },
-                                onReplyClick = {
-                                    val fid = forum?.get { id } ?: forumId
-                                    if (fid != 0L) {
-                                        showReplyDialog(
-                                            ReplyArgs(
-                                                forumId = fid,
-                                                forumName = forum?.get { name } ?: "",
-                                                threadId = threadId,
-                                                postId = post?.get { id } ?: postId,
+                                }
+                                Box(modifier = Modifier.weight(1f)) {
+                                SubPostItem(
+                                    item = item,
+                                    canDelete = { it.author_id == account?.uid?.toLongOrNull() || it.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } ==  account?.uid?.toLongOrNull() },
+                                    threadAuthorId = thread?.get { author?.id },
+                                    onUserClick = {
+                                        navigator.navigate(UserProfilePageDestination(it.id))
+                                    },
+                                    onAgree = {
+                                        val hasAgreed = it.agree?.hasAgree != 0
+                                        viewModel.send(
+                                            SubPostsUiIntent.Agree(
+                                                forumId,
+                                                threadId,
+                                                post?.get { id } ?: postId,
                                                 subPostId = it.id,
-                                                replyUserId = it.author?.id ?: it.author_id,
-                                                replyUserName = it.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
-                                                    ?: it.author?.name,
-                                                replyUserPortrait = it.author?.portrait,
+                                                agree = !hasAgreed
                                             )
                                         )
-                                    }
-                                },
-                                onMenuCopyClick = {
-                                    navigator.navigate(
-                                        CopyTextDialogPageDestination(it)
-                                    )
-                                },
-                                onMenuDeleteClick = {
-                                    deleteSubPost = it.wrapImmutable()
-                                    confirmDeleteDialogState.show()
-                                },
-                            )
+                                    },
+                                    onReplyClick = {
+                                        val fid = forum?.get { id } ?: forumId
+                                        if (fid != 0L) {
+                                            showReplyDialog(
+                                                ReplyArgs(
+                                                    forumId = fid,
+                                                    forumName = forum?.get { name } ?: "",
+                                                    threadId = threadId,
+                                                    postId = post?.get { id } ?: postId,
+                                                    subPostId = it.id,
+                                                    replyUserId = it.author?.id ?: it.author_id,
+                                                    replyUserName = it.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
+                                                        ?: it.author?.name,
+                                                    replyUserPortrait = it.author?.portrait,
+                                                )
+                                            )
+                                        }
+                                    },
+                                    onMenuCopyClick = {
+                                        navigator.navigate(
+                                            CopyTextDialogPageDestination(it)
+                                        )
+                                    },
+                                    onMenuDeleteClick = {
+                                        deleteSubPost = it.wrapImmutable()
+                                        confirmDeleteDialogState.show()
+                                    },
+                                )
+                                }
+                            }
                         }
                     }
                 }
