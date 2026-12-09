@@ -866,56 +866,45 @@ private fun buildSubPostRows(
         lastByAuthor[node.item.subPost.get { author_id }] = node
     }
     val flat = mutableListOf<Node>()
-    val subtreeEnd = HashMap<Node, Int>()
     fun dfs(node: Node) {
         flat.add(node)
         for (child in node.children) {
             dfs(child)
         }
-        subtreeEnd[node] = flat.size - 1
     }
     for (node in nodes) {
         if (node.parent == null) {
             dfs(node)
         }
     }
-    return flat.mapIndexed { index, node ->
-        val segments = mutableListOf<RailSegment>()
-        // Ancestor lines passing beside this row: one per
-        // distinct ancestor depth, governed by the deepest
-        // (nearest) ancestor at that depth. The chain is
-        // walked parent-first, so the first entry stored
-        // per level is the deepest one.
-        val deepestByLevel = HashMap<Int, Node>()
-        var cursor = node.parent
-        while (cursor != null) {
-            if (cursor.depth < node.depth && cursor.depth !in deepestByLevel) {
-                deepestByLevel[cursor.depth] = cursor
+    // Phase 176: rail segments follow the toucher rule --
+    // a level's line runs continuously through every row
+    // that touches that level, from the first touching
+    // row's avatar to the last one's. (Phase 175's
+    // per-thread segments left lone comments lineless:
+    // the user saw only the first comment of each level
+    // carrying a line.)
+    val firstTouch = HashMap<Int, Int>()
+    val lastTouch = HashMap<Int, Int>()
+    flat.forEachIndexed { index, node ->
+        for (level in 0..node.depth) {
+            if (level !in firstTouch) {
+                firstTouch[level] = index
             }
-            cursor = cursor.parent
+            lastTouch[level] = index
         }
-        for ((level, ancestor) in deepestByLevel) {
-            segments.add(
-                RailSegment(
-                    level = level,
-                    connectTop = true,
-                    connectBottom = index < (subtreeEnd[ancestor] ?: index),
-                )
-            )
-        }
-        val siblings = node.parent?.children
-        val hasPrevSibling = siblings != null && siblings.first() !== node
-        val hasNextSibling = siblings != null && siblings.last() !== node
-        segments.add(
+    }
+    return flat.mapIndexed { index, node ->
+        val segments = (0..node.depth).map { level ->
             RailSegment(
-                level = node.depth,
-                connectTop = (node.parent == null && index == 0) ||
-                    (node.parent != null && hasPrevSibling),
-                connectBottom = node.children.isNotEmpty() ||
-                    (node.parent != null && hasNextSibling),
+                level = level,
+                // Level 0 is pre-touched by the floor row
+                // above the list, so even its first row
+                // connects upwards.
+                connectTop = level == 0 || firstTouch[level] != index,
+                connectBottom = lastTouch[level] != index,
             )
-        )
-        segments.sortBy { it.level }
+        }
         SubPostRow(node.item, node.depth, segments)
     }
 }
