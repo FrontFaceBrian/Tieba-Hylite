@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.subposts
 
+import com.huanchengfly.tieba.post.ui.common.theme.compose.loadMoreIndicator
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import androidx.compose.material.Surface
 import androidx.compose.foundation.layout.IntrinsicSize
