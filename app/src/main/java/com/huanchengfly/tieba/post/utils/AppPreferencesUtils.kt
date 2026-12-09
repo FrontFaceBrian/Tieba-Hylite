@@ -123,6 +123,8 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
 
     var hideReply by DataStoreDelegates.boolean(defaultValue = false)
 
+    var subPostsRedditStyle by DataStoreDelegates.boolean(defaultValue = true)
+
     var homePageScroll by DataStoreDelegates.boolean(defaultValue = false)
 
     var homePageShowHistoryForum by DataStoreDelegates.boolean(defaultValue = true)

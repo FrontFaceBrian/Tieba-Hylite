@@ -55,6 +55,8 @@ import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.AccountTree
+import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -83,6 +85,7 @@ import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.api.models.protos.Post
+import com.huanchengfly.tieba.post.api.models.protos.PbContent
 import com.huanchengfly.tieba.post.ui.common.PbContentRender
 import kotlinx.collections.immutable.ImmutableList
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
@@ -102,6 +105,7 @@ import com.huanchengfly.tieba.post.ui.page.thread.UserNameText
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
+import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import com.huanchengfly.tieba.post.ui.widgets.compose.Card
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
@@ -215,6 +219,15 @@ internal fun SubPostsContent(
         prop1 = SubPostsUiState::subPosts,
         initial = persistentListOf()
     )
+    // Phase 175: comment style -- flat (original) or
+    // Reddit (inferred threading). Persisted; the toggle
+    // rides in the top row.
+    var redditStyle by remember {
+        mutableStateOf(context.appPreferences.subPostsRedditStyle)
+    }
+    val displayRows = remember(subPosts, redditStyle) {
+        buildSubPostRows(subPosts, redditStyle)
+    }
     val currentPage by viewModel.uiState.collectPartialAsState(
         prop1 = SubPostsUiState::currentPage,
         initial = 1
@@ -232,7 +245,10 @@ internal fun SubPostsContent(
 
     viewModel.onEvent<SubPostsUiEvent.ScrollToSubPosts> {
         delay(20)
-        lazyListState.scrollToItem(1 + subPosts.indexOfFirst { it.id == subPostId })
+        val targetIndex = displayRows.indexOfFirst { it.item.id == subPostId }
+        if (targetIndex >= 0) {
+            lazyListState.scrollToItem(1 + targetIndex)
+        }
     }
 
     val confirmDeleteDialogState = rememberDialogState()
@@ -393,8 +409,17 @@ internal fun SubPostsContent(
                         item(key = "Post$postId") {
                             post?.let {
                                 ThreadedRail(
-                                    connectTop = false,
-                                    connectBottom = subPosts.isNotEmpty()
+                                    segments = if (redditStyle && subPosts.isNotEmpty()) {
+                                        listOf(
+                                            RailSegment(
+                                                level = 0,
+                                                connectTop = false,
+                                                connectBottom = true
+                                            )
+                                        )
+                                    } else {
+                                        emptyList()
+                                    }
                                 ) {
                                     ParentFloorRow(
                                         postHolder = it,
@@ -444,18 +469,20 @@ internal fun SubPostsContent(
                             }
                         }
                         itemsIndexed(
-                            items = subPosts,
-                            key = { _, subPost -> subPost.id }
-                        ) { index, item ->
-                            // Phase 174: each row draws its own
-                            // thread-line segment behind its avatar
-                            // (see ThreadedRail); the 172 side rail
-                            // that ran beside the replies is gone.
+                            items = displayRows,
+                            key = { _, row -> row.item.id }
+                        ) { _, row ->
+                            // Phase 175: in Reddit mode the row
+                            // carries its inferred depth and
+                            // rail segments; in flat mode both
+                            // are empty and the list is the
+                            // plain server order.
                             ThreadedRail(
-                                connectBottom = index < subPosts.lastIndex
+                                depth = row.depth,
+                                segments = row.segments
                             ) {
                                 SubPostItem(
-                                    item = item,
+                                    item = row.item,
                                     canDelete = { it.author_id == account?.uid?.toLongOrNull() || it.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } ==  account?.uid?.toLongOrNull() },
                                     threadAuthorId = thread?.get { author?.id },
                                     onUserClick = {
@@ -586,6 +613,42 @@ internal fun SubPostsContent(
                         maxLines = 1,
                     )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
+                // Phase 175: the comment style toggle.
+                SubPostsGlassButton(
+                    backdrop = pageMiuixBackdrop,
+                    onClick = {
+                        val newValue = !redditStyle
+                        redditStyle = newValue
+                        context.appPreferences.subPostsRedditStyle = newValue
+                        AppToast.show(
+                            context,
+                            context.getString(
+                                if (newValue) {
+                                    R.string.sub_posts_style_reddit
+                                } else {
+                                    R.string.sub_posts_style_flat
+                                }
+                            )
+                        )
+                    },
+                ) {
+                    Icon(
+                        imageVector = if (redditStyle) {
+                            Icons.Rounded.AccountTree
+                        } else {
+                            Icons.Rounded.FormatListBulleted
+                        },
+                        contentDescription = stringResource(
+                            id = if (redditStyle) {
+                                R.string.sub_posts_style_reddit
+                            } else {
+                                R.string.sub_posts_style_flat
+                            }
+                        ),
+                        tint = glassContentColor(),
+                    )
+                }
                 Spacer(modifier = Modifier.weight(1f))
                 if (!isSheet) {
                     SubPostsGlassButton(
@@ -690,39 +753,170 @@ private fun getDescText(
 }
 
 /**
- * Phase 174: the Reddit thread line for one row of the
- * sub-posts list, drawn behind the row on the avatar
- * column's centre line. The avatar slot paints a
- * page-background disc under the avatar, so the line
- * reads as stringing the avatars together; neighbouring
- * rows' segments join into one continuous line.
- * [connectTop] / [connectBottom] trim this row's segment
- * at the ends of the chain.
+ * Phase 174/175: the Reddit thread lines for one row of
+ * the sub-posts list, drawn behind the row. Each segment
+ * runs on the avatar centre line of its depth level; the
+ * avatar slot paints a page-background disc under the
+ * avatar, so a line reads as stringing the avatars
+ * together. [depth] indents the row's content and
+ * [segments] says which levels' lines pass through this
+ * row and where each of them starts and stops.
  */
 @Composable
 private fun ThreadedRail(
-    connectTop: Boolean = true,
-    connectBottom: Boolean = true,
+    depth: Int = 0,
+    segments: List<RailSegment> = emptyList(),
     content: @Composable () -> Unit,
 ) {
     val lineColor = ExtendedTheme.colors.divider
     Box(
         modifier = Modifier.drawBehind {
-            val centreX = (16.dp + Sizes.Small / 2).toPx()
             val centreY = (16.dp + Sizes.Small / 2).toPx()
-            val top = if (connectTop) 0f else centreY
-            val bottom = if (connectBottom) size.height else centreY
-            if (bottom > top) {
-                drawLine(
-                    color = lineColor,
-                    start = Offset(centreX, top),
-                    end = Offset(centreX, bottom),
-                    strokeWidth = 2.dp.toPx(),
-                )
+            for (segment in segments) {
+                val centreX = (16.dp + Sizes.Small / 2 + ThreadIndentStep * segment.level).toPx()
+                val top = if (segment.connectTop) 0f else centreY
+                val bottom = if (segment.connectBottom) size.height else centreY
+                if (bottom > top) {
+                    drawLine(
+                        color = lineColor,
+                        start = Offset(centreX, top),
+                        end = Offset(centreX, bottom),
+                        strokeWidth = 2.dp.toPx(),
+                    )
+                }
             }
         }
     ) {
-        content()
+        Box(modifier = Modifier.padding(start = ThreadIndentStep * depth)) {
+            content()
+        }
+    }
+}
+
+private const val MAX_THREAD_DEPTH = 4
+private val ThreadIndentStep = 22.dp
+
+private data class RailSegment(
+    val level: Int,
+    val connectTop: Boolean,
+    val connectBottom: Boolean,
+)
+
+private class SubPostRow(
+    val item: SubPostItemData,
+    val depth: Int,
+    val segments: List<RailSegment>,
+)
+
+/**
+ * Phase 175: the reply target of a sub-post, read from
+ * its content. A sub-post that replies to another one
+ * opens with an optional "回复" text segment followed by
+ * an @ segment (type 4) whose uid names the target user;
+ * anything else counts as a reply to the floor itself.
+ */
+private fun leadingReplyTargetUid(content: List<PbContent>): Long? {
+    for (segment in content) {
+        when (segment.type) {
+            4 -> return segment.uid.takeIf { it != 0L }
+            0, 9, 27, 35, 40 -> {
+                val text = segment.text.trim()
+                if (text.isEmpty() || text == "回复" || text == "回复：" || text == "回复:") {
+                    continue
+                }
+                return null
+            }
+            else -> return null
+        }
+    }
+    return null
+}
+
+/**
+ * Phase 175: lay the flat sub-post list out for display.
+ * In Reddit mode, a sub-post that opens with an @ is
+ * hung under the most recent earlier sub-post by that
+ * user (the server data carries no parent id, so the
+ * tree is inferred), the rows come out depth-first, and
+ * each row carries the rail segments to draw. In flat
+ * mode the server order stands and no rail is drawn.
+ */
+private fun buildSubPostRows(
+    items: List<SubPostItemData>,
+    threaded: Boolean,
+): List<SubPostRow> {
+    if (!threaded) {
+        return items.map { SubPostRow(it, depth = 0, segments = emptyList()) }
+    }
+    class Node(val item: SubPostItemData) {
+        var parent: Node? = null
+        var depth: Int = 0
+        val children = mutableListOf<Node>()
+    }
+    val nodes = items.map { Node(it) }
+    val lastByAuthor = HashMap<Long, Node>()
+    for (node in nodes) {
+        val target = leadingReplyTargetUid(node.item.subPost.get { content })
+        val parent = target?.let { lastByAuthor[it] }
+        if (parent != null) {
+            node.parent = parent
+            node.depth = minOf(parent.depth + 1, MAX_THREAD_DEPTH)
+            parent.children.add(node)
+        }
+        lastByAuthor[node.item.subPost.get { author_id }] = node
+    }
+    val flat = mutableListOf<Node>()
+    val subtreeEnd = HashMap<Node, Int>()
+    fun dfs(node: Node) {
+        flat.add(node)
+        for (child in node.children) {
+            dfs(child)
+        }
+        subtreeEnd[node] = flat.size - 1
+    }
+    for (node in nodes) {
+        if (node.parent == null) {
+            dfs(node)
+        }
+    }
+    return flat.mapIndexed { index, node ->
+        val segments = mutableListOf<RailSegment>()
+        // Ancestor lines passing beside this row: one per
+        // distinct ancestor depth, governed by the deepest
+        // (nearest) ancestor at that depth. The chain is
+        // walked parent-first, so the first entry stored
+        // per level is the deepest one.
+        val deepestByLevel = HashMap<Int, Node>()
+        var cursor = node.parent
+        while (cursor != null) {
+            if (cursor.depth < node.depth && cursor.depth !in deepestByLevel) {
+                deepestByLevel[cursor.depth] = cursor
+            }
+            cursor = cursor.parent
+        }
+        for ((level, ancestor) in deepestByLevel) {
+            segments.add(
+                RailSegment(
+                    level = level,
+                    connectTop = true,
+                    connectBottom = index < (subtreeEnd[ancestor] ?: index),
+                )
+            )
+        }
+        val siblings = node.parent?.children
+        val hasPrevSibling = siblings != null && siblings.first() !== node
+        val hasNextSibling = siblings != null && siblings.last() !== node
+        segments.add(
+            RailSegment(
+                level = node.depth,
+                connectTop = (node.parent == null && index == 0) ||
+                    (node.parent != null && hasPrevSibling),
+                connectBottom = node.children.isNotEmpty() ||
+                    (node.parent != null && hasNextSibling),
+            )
+        )
+        segments.sortBy { it.level }
+        SubPostRow(node.item, node.depth, segments)
     }
 }
 
