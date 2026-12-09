@@ -171,6 +171,10 @@ import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyArgs
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyComposerHost
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyComposerState
+import androidx.activity.compose.BackHandler
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import com.huanchengfly.tieba.post.collectPreferenceAsState
+import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
@@ -2183,6 +2187,31 @@ fun ThreadPage(
                         }
                     }
                 }
+                }
+
+                // Phase 196: the Miuix sheet registers its
+                // own predictive back callback when the
+                // session starts, which outranks the
+                // activity-level gate from phase 194, so
+                // with predictive back off the gesture still
+                // drove the sheet's preview. This plain
+                // handler is composed after the sheet, so
+                // while a session is active it sits above
+                // the sheet's callback: the gesture then
+                // previews nothing and a committed press
+                // just dismisses the sheet.
+                if (subPostsSheetTarget != null) {
+                    val predictiveBackEnabled by
+                        LocalContext.current.dataStore
+                            .collectPreferenceAsState(
+                                key = booleanPreferencesKey(
+                                    "predictiveBackAnimation"
+                                ),
+                                defaultValue = false,
+                            )
+                    BackHandler(enabled = !predictiveBackEnabled) {
+                        subPostsSheetShow = false
+                    }
                 }
 
                 // Phase 143: the comment editor composer,

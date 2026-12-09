@@ -165,7 +165,6 @@ fun HabitSettingsPage(
                 SwitchPref(
                     key = "predictiveBackAnimation",
                     title = stringResource(id = R.string.settings_predictive_back_animation),
-                    summary = { stringResource(id = R.string.settings_predictive_back_animation_summary) },
                     defaultChecked = false,
                 ) {
                     LeadingIcon {
