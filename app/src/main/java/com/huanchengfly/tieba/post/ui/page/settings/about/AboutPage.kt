@@ -174,6 +174,7 @@ fun AboutPage(
             title = stringResource(id = R.string.title_about),
             scrollState = aboutCollapseState,
             onBack = { navigator.navigateUp() },
+            transparentBlur = true,
             modifier = Modifier.align(Alignment.TopCenter),
         )
     }

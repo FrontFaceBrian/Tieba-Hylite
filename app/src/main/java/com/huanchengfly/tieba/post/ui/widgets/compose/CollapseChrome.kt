@@ -631,6 +631,10 @@ fun CollapsingTopBar(
     // below the title once it has collapsed away.
     extraChromeHeight: Dp = 0.dp,
     extraChromeBelowTitle: Boolean = false,
+    // Phase 170: true = the bar blur blends no background
+    // colour over itself (a purely transparent progressive
+    // blur); false keeps the usual background-tinted blend.
+    transparentBlur: Boolean = false,
     leading: @Composable RowScope.() -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
     center: @Composable BoxScope.() -> Unit = {},
@@ -653,11 +657,15 @@ fun CollapsingTopBar(
     val barTint = MiuixTheme.colorScheme.background
     // BlurDefaults.blurColors is itself @Composable in
     // Miuix rc02, so it cannot sit inside remember {}.
-    val blurColors = BlurDefaults.blurColors(
-        blendColors = listOf(
-            BlendColorEntry(color = barTint.copy(alpha = CollapseChromeDefaults.BarTintAlpha)),
-        ),
-    )
+    val blurColors = if (transparentBlur) {
+        BlurDefaults.blurColors()
+    } else {
+        BlurDefaults.blurColors(
+            blendColors = listOf(
+                BlendColorEntry(color = barTint.copy(alpha = CollapseChromeDefaults.BarTintAlpha)),
+            ),
+        )
+    }
     val collapseBlurRadiusPx = with(LocalDensity.current) {
         CollapseChromeDefaults.CollapseBlurRadius.toPx()
     }
