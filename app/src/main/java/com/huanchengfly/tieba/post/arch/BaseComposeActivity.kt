@@ -25,6 +25,8 @@ import com.stoyanvuchev.systemuibarstweaker.rememberSystemUIBarsTweaker
 import com.huanchengfly.tieba.post.activities.BaseActivity
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
+import com.huanchengfly.tieba.post.ui.widgets.compose.AppToastHost
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTeakMorphMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuOverlay
 import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuProvider
@@ -124,6 +126,7 @@ abstract class BaseComposeActivity : BaseActivity<Nothing>() {
                                         )
                                     }
                                 }
+                                AppToastHost()
                             }
                         }
                     }
@@ -147,7 +150,7 @@ abstract class BaseComposeActivity : BaseActivity<Nothing>() {
     fun handleCommonEvent(event: CommonUiEvent) {
         when (event) {
             is CommonUiEvent.Toast -> {
-                Toast.makeText(this, event.message, event.length).show()
+                AppToast.show(this, event.message, event.length == Toast.LENGTH_LONG)
             }
 
             else -> {}

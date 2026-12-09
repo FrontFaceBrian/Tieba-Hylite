@@ -20,7 +20,7 @@ import android.text.TextUtils
 import android.util.Base64
 import android.webkit.URLUtil
 import android.widget.ImageView
-import android.widget.Toast
+import com.huanchengfly.tieba.post.toastShort
 import androidx.annotation.IntDef
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -352,11 +352,7 @@ object ImageUtil {
                             }
                         }
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.toast_photo_saved, relativePath),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            context.toastShort(R.string.toast_photo_saved, relativePath)
                         }
                     } catch (e: Exception) {
                         e.printStackTrace()
@@ -400,11 +396,7 @@ object ImageUtil {
                             )
                         )
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.toast_photo_saved, destFile.path),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            context.toastShort(R.string.toast_photo_saved, destFile.path)
                         }
                     }
                 }

@@ -1,7 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.message
 
 import android.net.Uri
-import android.widget.Toast
+import com.huanchengfly.tieba.post.toastShort
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -334,7 +334,7 @@ fun PrivateChatPage(
         val text = inputState.text.toString().trim()
         if (text.isEmpty() || sending || status != ImStatus.Ready) return
         if (!im.isConnected) {
-            Toast.makeText(context, "连接已断开，正在重连，请稍后再发", Toast.LENGTH_SHORT).show()
+            context.toastShort("连接已断开，正在重连，请稍后再发")
             return
         }
         sending = true
@@ -366,11 +366,7 @@ fun PrivateChatPage(
                 }
                 inputState.edit { replace(0, length, "") }
             } catch (e: Exception) {
-                Toast.makeText(
-                    context,
-                    e.message ?: context.getString(R.string.tip_im_send_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                context.toastShort(e.message ?: context.getString(R.string.tip_im_send_failed))
             } finally {
                 sending = false
             }
@@ -391,7 +387,7 @@ fun PrivateChatPage(
         val self = selfUser ?: return
         if (sendingImage || sending || status != ImStatus.Ready) return
         if (!im.isConnected) {
-            Toast.makeText(context, "连接已断开，正在重连，请稍后再发", Toast.LENGTH_SHORT).show()
+            context.toastShort("连接已断开，正在重连，请稍后再发")
             return
         }
         sendingImage = true
@@ -447,11 +443,7 @@ fun PrivateChatPage(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Toast.makeText(
-                    context,
-                    e.message ?: context.getString(R.string.tip_im_send_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                context.toastShort(e.message ?: context.getString(R.string.tip_im_send_failed))
             } finally {
                 sendingImage = false
             }

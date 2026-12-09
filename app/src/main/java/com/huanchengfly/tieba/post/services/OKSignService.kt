@@ -6,7 +6,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.util.Log
-import android.widget.Toast
+import com.huanchengfly.tieba.post.toastShort
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -164,11 +164,7 @@ class OKSignService : IntentService(TAG), CoroutineScope, ProgressListener {
 
     override fun onStart(total: Int) {
         updateNotification(getString(R.string.title_start_sign), null)
-        if (total > 0) Toast.makeText(
-            this,
-            R.string.toast_oksign_start,
-            Toast.LENGTH_SHORT
-        ).show()
+        if (total > 0) toastShort(R.string.toast_oksign_start)
     }
 
     override fun onDestroy() {

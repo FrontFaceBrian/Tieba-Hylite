@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import android.animation.LayoutTransition
 import android.app.Activity
 import android.app.PendingIntent
@@ -12,7 +13,6 @@ import android.content.res.Configuration.SCREENLAYOUT_SIZE_MASK
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
 import androidx.annotation.ColorRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
@@ -106,7 +106,7 @@ inline fun <reified T : Activity> Fragment.goToActivity(pre: Intent.() -> Unit) 
 }
 
 fun Context.toastShort(text: String) {
-    runCatching { Toast.makeText(this, text, Toast.LENGTH_SHORT).show() }
+    AppToast.show(this, text)
 }
 
 fun Context.toastShort(resId: Int, vararg args: Any) {

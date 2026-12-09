@@ -1,6 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.settings.block.blocklist
 
-import android.widget.Toast
+import com.huanchengfly.tieba.post.toastShort
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -253,7 +253,7 @@ fun BlockListPage(
                                 }
 
                                 clipboardManager.setText(AnnotatedString(merged))
-                                Toast.makeText(context, R.string.toast_copy_success, Toast.LENGTH_SHORT).show()
+                                context.toastShort(R.string.toast_copy_success)
                             }) {
                                 Text(text = stringResource(id = R.string.title_copy))
                             }

@@ -3,7 +3,7 @@ package com.huanchengfly.tieba.post.utils
 import android.content.Context
 import android.content.Intent
 import android.webkit.CookieManager
-import android.widget.Toast
+import com.huanchengfly.tieba.post.toastShort
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
@@ -225,12 +225,12 @@ object AccountUtil {
             accounts = allAccounts
             account = accounts[0]
             switchAccount(context, account.id)
-            Toast.makeText(context, "退出登录成功，已切换至账号 " + account.nameShow, Toast.LENGTH_SHORT).show()
+            context.toastShort("退出登录成功，已切换至账号 " + account.nameShow)
             return
         }
         mutableCurrentAccountState.value = null
         context.getSharedPreferences("accountData", Context.MODE_PRIVATE).edit().clear().commit()
-        Toast.makeText(context, R.string.toast_exit_account_success, Toast.LENGTH_SHORT).show()
+        context.toastShort(R.string.toast_exit_account_success)
     }
 
     fun getSToken(): String? {
