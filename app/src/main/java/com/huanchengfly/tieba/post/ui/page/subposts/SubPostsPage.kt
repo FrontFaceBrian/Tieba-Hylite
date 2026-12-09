@@ -845,14 +845,24 @@ private class SubPostRow(
  * an @ segment (type 4) whose uid names the target user;
  * anything else counts as a reply to the floor itself.
  */
-private fun leadingReplyTargetUid(content: List<PbContent>): Long? {
+private class ReplyTarget(val uid: Long, val name: String?)
+
+private fun leadingReplyTarget(content: List<PbContent>): ReplyTarget? {
     for (segment in content) {
         when (segment.type) {
-            4 -> return segment.uid.takeIf { it != 0L }
+            4 -> return ReplyTarget(
+                uid = segment.uid,
+                name = segment.text.trim().removePrefix("@").takeIf { it.isNotEmpty() },
+            )
             0, 9, 27, 35, 40 -> {
                 val text = segment.text.trim()
                 if (text.isEmpty() || text == "回复" || text == "回复：" || text == "回复:") {
                     continue
+                }
+                // "回复 某人：" baked into a single text segment
+                val baked = Regex("^回复\\s+@?([^：:\\s]+)[：:]?$").find(text)
+                if (baked != null) {
+                    return ReplyTarget(0L, baked.groupValues[1])
                 }
                 return null
             }
@@ -885,62 +895,75 @@ private fun buildSubPostRows(
     }
     val nodes = items.map { Node(it) }
     val lastByAuthor = HashMap<Long, Node>()
+    val lastByName = HashMap<String, Node>()
     for (node in nodes) {
-        val target = leadingReplyTargetUid(node.item.subPost.get { content })
-        val parent = target?.let { lastByAuthor[it] }
+        val target = leadingReplyTarget(node.item.subPost.get { content })
+        val parent = target?.let { t ->
+            lastByAuthor[t.uid] ?: t.name?.let { lastByName[it] }
+        }
         if (parent != null) {
             node.parent = parent
             node.depth = minOf(parent.depth + 1, MAX_THREAD_DEPTH - 1)
             parent.children.add(node)
         }
-        lastByAuthor[node.item.subPost.get { author_id }] = node
-    }
-    val flat = mutableListOf<Node>()
-    fun dfs(node: Node) {
-        flat.add(node)
-        for (child in node.children) {
-            dfs(child)
+        // Phase 179: key by the author object's id -- the
+        // flat author_id field is not always populated --
+        // and register names so an @ whose uid does not
+        // resolve can still hang by name.
+        val sub = node.item.subPost
+        val authorId = sub.get { author?.id }?.takeIf { it != 0L }
+            ?: sub.get { author_id }.takeIf { it != 0L }
+        if (authorId != null) {
+            lastByAuthor[authorId] = node
         }
+        sub.get { author?.name }?.takeIf { it.isNotEmpty() }?.let { lastByName[it] = node }
+        sub.get { author?.nameShow }?.takeIf { it.isNotEmpty() }?.let { lastByName[it] = node }
+    }
+    // Phase 179: spines are per-thread, not per-level.
+    // A level's line exists only inside the subtree of
+    // the comment it belongs to: it leaves that
+    // comment's avatar and ends at its last descendant's
+    // avatar. Comments with no replies carry no line of
+    // their own, so unrelated siblings are never strung
+    // together (the Phase 176 toucher rule did exactly
+    // that, which the user flagged). Only the floor's
+    // level-0 line runs the whole list.
+    val subtreeEnd = HashMap<Node, Int>()
+    val rows = mutableListOf<Pair<Node, List<Node>>>()
+    fun dfs(node: Node, path: List<Node>) {
+        val myPath = path + node
+        rows.add(node to myPath)
+        for (child in node.children) {
+            dfs(child, myPath)
+        }
+        subtreeEnd[node] = rows.size - 1
     }
     for (node in nodes) {
         if (node.parent == null) {
-            dfs(node)
+            dfs(node, emptyList())
         }
     }
-    // Phase 176: rail segments follow the toucher rule --
-    // a level's line runs continuously through every row
-    // that touches that level, from the first touching
-    // row's avatar to the last one's. (Phase 175's
-    // per-thread segments left lone comments lineless:
-    // the user saw only the first comment of each level
-    // carrying a line.)
-    val firstTouch = HashMap<Int, Int>()
-    val lastTouch = HashMap<Int, Int>()
-    // Phase 178: rows display one level deeper than the
-    // inferred depth -- the floor comment itself is
-    // level 0, so every sub-post hangs off the floor's
-    // line: indented one step right of the floor and
-    // joined to its line by an elbow, the way Reddit
-    // draws replies to a parent comment.
-    flat.forEachIndexed { index, node ->
-        for (level in 0..(node.depth + 1)) {
-            if (level !in firstTouch) {
-                firstTouch[level] = index
-            }
-            lastTouch[level] = index
-        }
-    }
-    return flat.mapIndexed { index, node ->
+    return rows.mapIndexed { index, (node, path) ->
         val displayDepth = node.depth + 1
-        val segments = (0..displayDepth).map { level ->
-            RailSegment(
-                level = level,
-                // Level 0 is pre-touched by the floor row
-                // above the list, so even its first row
-                // connects upwards.
-                connectTop = level == 0 || firstTouch[level] != index,
-                connectBottom = lastTouch[level] != index,
-            )
+        val segments = (0..displayDepth).mapNotNull { level ->
+            if (level == 0) {
+                RailSegment(
+                    level = 0,
+                    connectTop = true,
+                    connectBottom = index != rows.size - 1,
+                )
+            } else {
+                val spine = path.lastOrNull { it.depth + 1 == level }
+                    ?: return@mapNotNull null
+                if (spine.children.isEmpty()) {
+                    return@mapNotNull null
+                }
+                RailSegment(
+                    level = level,
+                    connectTop = spine !== node,
+                    connectBottom = index != subtreeEnd[spine],
+                )
+            }
         }
         SubPostRow(
             item = node.item,
