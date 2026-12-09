@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.forum
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
@@ -438,9 +439,8 @@ fun ForumPage(
     }
 
     val scaffoldState = rememberScaffoldState()
-    val snackbarHostState = scaffoldState.snackbarHostState
     viewModel.onEvent<ForumUiEvent.SignIn.Success> {
-        snackbarHostState.showSnackbar(
+        AppToast.showSnackbar(
             message = context.getString(
                 R.string.toast_sign_success,
                 "${it.signBonusPoint}",
@@ -449,7 +449,7 @@ fun ForumPage(
         )
     }
     viewModel.onEvent<ForumUiEvent.SignIn.Failure> {
-        snackbarHostState.showSnackbar(
+        AppToast.showSnackbar(
             message = context.getString(
                 R.string.toast_sign_failed,
                 it.errorMsg
@@ -457,7 +457,7 @@ fun ForumPage(
         )
     }
     viewModel.onEvent<ForumUiEvent.Like.Success> {
-        snackbarHostState.showSnackbar(
+        AppToast.showSnackbar(
             message = context.getString(
                 R.string.toast_like_success,
                 it.memberSum,
@@ -465,7 +465,7 @@ fun ForumPage(
         )
     }
     viewModel.onEvent<ForumUiEvent.Like.Failure> {
-        snackbarHostState.showSnackbar(
+        AppToast.showSnackbar(
             message = context.getString(
                 R.string.toast_like_failed,
                 it.errorMsg
@@ -473,14 +473,14 @@ fun ForumPage(
         )
     }
     viewModel.onEvent<ForumUiEvent.Unlike.Success> {
-        snackbarHostState.showSnackbar(
+        AppToast.showSnackbar(
             message = context.getString(
                 R.string.toast_unlike_success
             )
         )
     }
     viewModel.onEvent<ForumUiEvent.Unlike.Failure> {
-        snackbarHostState.showSnackbar(
+        AppToast.showSnackbar(
             message = context.getString(
                 R.string.toast_unlike_failed,
                 it.errorMsg
@@ -1155,7 +1155,7 @@ fun ForumPage(
                                                             forum,
                                                             onSuccess = {
                                                                 coroutineScope.launch {
-                                                                    snackbarHostState.showSnackbar(
+                                                                    AppToast.showSnackbar(
                                                                         message = context.getString(
                                                                             R.string.toast_send_to_desktop_success
                                                                         )
@@ -1164,7 +1164,7 @@ fun ForumPage(
                                                             },
                                                             onFailure = {
                                                                 coroutineScope.launch {
-                                                                    snackbarHostState.showSnackbar(
+                                                                    AppToast.showSnackbar(
                                                                         message = context.getString(
                                                                             R.string.toast_send_to_desktop_failed,
                                                                             it

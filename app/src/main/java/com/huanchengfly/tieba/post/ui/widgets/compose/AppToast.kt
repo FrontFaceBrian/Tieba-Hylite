@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.SnackbarResult
 
 /**
  * Phase 166: every in-app toast goes through Miuix's Snackbar.
@@ -54,6 +55,21 @@ object AppToast {
                 runCatching { Toast.makeText(appContext, text, length).show() }
             }
         }
+    }
+
+    suspend fun showSnackbar(
+        message: String,
+        actionLabel: String? = null,
+        duration: SnackbarDuration = SnackbarDuration.Short,
+    ): SnackbarResult = hostState.showSnackbar(
+        message = message,
+        actionLabel = actionLabel,
+        withDismissAction = false,
+        duration = duration,
+    )
+
+    suspend fun dismissCurrent() {
+        hostState.oldestSnackbarData()?.dismiss()
     }
 
     internal fun attach() {

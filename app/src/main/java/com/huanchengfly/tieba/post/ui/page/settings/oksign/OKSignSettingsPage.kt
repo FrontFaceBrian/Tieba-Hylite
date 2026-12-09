@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.settings.oksign
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +40,6 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
@@ -82,7 +82,6 @@ fun OKSignSettingsPage(
     ) { paddingValues ->
         val context = LocalContext.current
         val dataStore = context.dataStore
-        val snackbarHostState = LocalSnackbarHostState.current
         PrefsScreen(
             listState = prefsListState,
             topContentPadding = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
@@ -205,7 +204,7 @@ fun OKSignSettingsPage(
                                 context.requestIgnoreBatteryOptimizations()
                             } else {
                                 coroutineScope.launch {
-                                    snackbarHostState.showSnackbar(context.getString(R.string.toast_ignore_battery_optimization_already))
+                                    AppToast.showSnackbar(context.getString(R.string.toast_ignore_battery_optimization_already))
                                 }
                             }
                         }

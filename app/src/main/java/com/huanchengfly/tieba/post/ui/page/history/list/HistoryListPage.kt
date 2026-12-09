@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.history.list
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +46,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
-import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
@@ -90,9 +90,8 @@ fun HistoryListPage(
     )
     val context = LocalContext.current
     val navigator = LocalNavigator.current
-    val snackbarHostState = LocalSnackbarHostState.current
     viewModel.onEvent<HistoryListUiEvent.Delete.Failure> {
-        snackbarHostState.showSnackbar(
+        AppToast.showSnackbar(
             context.getString(
                 R.string.delete_history_failure,
                 it.errorMsg
@@ -100,7 +99,7 @@ fun HistoryListPage(
         )
     }
     viewModel.onEvent<HistoryListUiEvent.Delete.Success> {
-        snackbarHostState.showSnackbar(context.getString(R.string.delete_history_success))
+        AppToast.showSnackbar(context.getString(R.string.delete_history_success))
     }
     Box(
         modifier = Modifier

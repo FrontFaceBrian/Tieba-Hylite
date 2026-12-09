@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.login
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.WebView
@@ -15,8 +16,7 @@ import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Icon
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
-import androidx.compose.material.SnackbarDuration
-import androidx.compose.material.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
@@ -47,7 +47,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadingState
-import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import androidx.compose.ui.graphics.Color
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
@@ -177,7 +176,6 @@ fun LoginPage(
         backgroundColor = Color.Transparent,
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
-            val snackbarHostState = LocalSnackbarHostState.current
             WebView(
                 state = webViewState,
                 modifier = Modifier
@@ -197,8 +195,7 @@ fun LoginPage(
                 client = remember(navigator) {
                     LoginWebViewClient(
                         navigator,
-                        coroutineScope,
-                        snackbarHostState
+                        coroutineScope
                     )
                 },
                 chromeClient = remember { MyWebChromeClient(context, coroutineScope) }
@@ -268,7 +265,6 @@ fun LoginPage(
 class LoginWebViewClient(
     nativeNavigator: DestinationsNavigator? = null,
     val coroutineScope: CoroutineScope,
-    val snackbarHostState: SnackbarHostState,
 ) : MyWebViewClient(nativeNavigator) {
     private var isLoadingAccount = false
 
@@ -297,7 +293,7 @@ class LoginWebViewClient(
                 }
             }
             coroutineScope.launch {
-                snackbarHostState.showSnackbar(
+                AppToast.showSnackbar(
                     context.getString(R.string.text_please_wait),
                     duration = SnackbarDuration.Indefinite
                 )
@@ -306,8 +302,8 @@ class LoginWebViewClient(
                 AccountUtil.fetchAccountFlow(bduss, sToken, cookieStr)
                     .catch {
                         coroutineScope.launch {
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                            snackbarHostState.showSnackbar(
+                            AppToast.dismissCurrent()
+                            AppToast.showSnackbar(
                                 context.getString(
                                     R.string.text_login_failed,
                                     it.getErrorMessage()
@@ -324,8 +320,8 @@ class LoginWebViewClient(
                             if (it >= 0) {
                                 AccountUtil.switchAccount(context, it.toInt())
                                 coroutineScope.launch {
-                                    snackbarHostState.currentSnackbarData?.dismiss()
-                                    snackbarHostState.showSnackbar(
+                                    AppToast.dismissCurrent()
+                                    AppToast.showSnackbar(
                                         context.getString(R.string.text_login_success),
                                         duration = SnackbarDuration.Short
                                     )
@@ -336,8 +332,8 @@ class LoginWebViewClient(
                                 }
                             } else {
                                 coroutineScope.launch {
-                                    snackbarHostState.currentSnackbarData?.dismiss()
-                                    snackbarHostState.showSnackbar(
+                                    AppToast.dismissCurrent()
+                                    AppToast.showSnackbar(
                                         context.getString(R.string.text_database_failed_default),
                                         duration = SnackbarDuration.Short
                                     )

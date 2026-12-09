@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.threadstore
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -148,7 +149,7 @@ fun ThreadStorePage(
     val context = LocalContext.current
     val scaffoldState = rememberScaffoldState()
     viewModel.onEvent<ThreadStoreUiEvent.Delete.Failure> {
-        scaffoldState.snackbarHostState.showSnackbar(
+        AppToast.showSnackbar(
             context.getString(
                 R.string.delete_store_failure,
                 it.errorMsg
@@ -156,7 +157,7 @@ fun ThreadStorePage(
         )
     }
     viewModel.onEvent<ThreadStoreUiEvent.Delete.Success> {
-        scaffoldState.snackbarHostState.showSnackbar(context.getString(R.string.delete_store_success))
+        AppToast.showSnackbar(context.getString(R.string.delete_store_success))
     }
     // Phase 78: HyperOS pass -- no solid toolbar; a floating
     // glass top row (back button + title capsule) floats over

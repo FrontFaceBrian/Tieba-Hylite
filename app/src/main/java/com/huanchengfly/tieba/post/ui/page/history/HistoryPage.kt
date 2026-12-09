@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.history
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -138,7 +139,7 @@ fun HistoryPage(
             HistoryUtil.deleteAll()
             emitGlobalEvent(HistoryListUiEvent.DeleteAll)
             launch {
-                scaffoldState.snackbarHostState.showSnackbar(
+                AppToast.showSnackbar(
                     context.getString(R.string.toast_clear_success)
                 )
             }

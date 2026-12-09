@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.forum.generaltablist
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +21,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.MaterialTheme
-import androidx.compose.material.SnackbarResult
+import top.yukonga.miuix.kmp.basic.SnackbarResult
 import androidx.compose.material.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
@@ -60,7 +61,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
-import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import kotlinx.collections.immutable.ImmutableList
@@ -90,7 +90,6 @@ fun GeneralTabListPage(
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
-    val snackbarHostState = LocalSnackbarHostState.current
     val coroutineScope = rememberCoroutineScope()
 
     LazyLoad(loaded = viewModel.initialized) {
@@ -156,7 +155,7 @@ fun GeneralTabListPage(
     }
     viewModel.onEvent<GeneralTabListUiEvent.AgreeFail> {
         coroutineScope.launch {
-            val snackbarResult = snackbarHostState.showSnackbar(
+            val snackbarResult = AppToast.showSnackbar(
                 message = context.getString(
                     R.string.snackbar_agree_fail,
                     it.errorCode,

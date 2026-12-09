@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.settings.more
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -38,7 +39,6 @@ import com.huanchengfly.tieba.post.ui.page.destinations.AboutPageDestination
 import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.LocalSnackbarHostState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
@@ -79,7 +79,6 @@ fun MoreSettingsPage(
     MyScaffold(
         backgroundColor = Color.Transparent,
     ) { paddingValues ->
-        val snackbarHostState = LocalSnackbarHostState.current
         val context = LocalContext.current
         var cacheSize by remember { mutableStateOf("0.0B") }
         LaunchedEffect(Unit) {
@@ -174,7 +173,7 @@ fun MoreSettingsPage(
                         coroutineScope.launch {
                             ImageCacheUtil.clearImageAllCache(context)
                             cacheSize = "0.0B"
-                            snackbarHostState.showSnackbar(context.getString(R.string.toast_clear_picture_cache_success))
+                            AppToast.showSnackbar(context.getString(R.string.toast_clear_picture_cache_success))
                         }
                     },
                     summary = stringResource(id = R.string.tip_cache, cacheSize)
