@@ -152,7 +152,6 @@ fun TopicDetailPage(
     val lazyListState = rememberLazyListState()
     viewModel.bindScrollToTopEvent(lazyListState = lazyListState)
     val density = LocalDensity.current
-    var heightOffset by rememberSaveable { mutableFloatStateOf(0f) }
     var headerHeight by rememberSaveable {
         mutableFloatStateOf(
             with(density) {
@@ -160,9 +159,14 @@ fun TopicDetailPage(
             }
         )
     }
+    // Phase 185: the header is now the list's first item
+    // (full-height page), so the title capsule follows the
+    // list's own scroll position instead of the removed
+    // nested-scroll collapse bookkeeping.
     val isShowTopBarArea by remember {
         derivedStateOf {
-            heightOffset.absoluteValue < headerHeight
+            lazyListState.firstVisibleItemIndex == 0 &&
+                lazyListState.firstVisibleItemScrollOffset < headerHeight / 2
         }
     }
 
@@ -223,83 +227,15 @@ fun TopicDetailPage(
                         isFakeLoading = true
                     }
                 ) {
-                    val headerNestedScrollConnection = remember {
-                        object : NestedScrollConnection {
-                            override fun onPreScroll(
-                                available: Offset,
-                                source: NestedScrollSource,
-                            ): Offset {
-                                if (available.y < 0) {
-                                    val prevHeightOffset = heightOffset
-                                    heightOffset = max(heightOffset + available.y, -headerHeight)
-                                    if (prevHeightOffset != heightOffset) {
-                                        return available.copy(x = 0f)
-                                    }
-                                }
-
-                                return Offset.Zero
-                            }
-
-                            override fun onPostScroll(
-                                consumed: Offset,
-                                available: Offset,
-                                source: NestedScrollSource,
-                            ): Offset {
-                                if (available.y > 0f) {
-                                    // Adjust the height offset in case the consumed delta Y is less than what was
-                                    // recorded as available delta Y in the pre-scroll.
-                                    val prevHeightOffset = heightOffset
-                                    heightOffset = min(heightOffset + available.y, 0f)
-                                    if (prevHeightOffset != heightOffset) {
-                                        return available.copy(x = 0f)
-                                    }
-                                }
-
-                                return Offset.Zero
-                            }
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .padding(contentPadding)
-                            .nestedScroll(headerNestedScrollConnection)
-                            .padding(top = topClearance)
-                    ) {
-                        Column {
-                            val containerHeight by remember {
-                                derivedStateOf {
-                                    with(density) {
-                                        (headerHeight + heightOffset).toDp()
-                                    }
-                                }
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .height(containerHeight)
-                                    .clipToBounds()
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .wrapContentHeight(
-                                            align = Alignment.Bottom,
-                                            unbounded = true
-                                        )
-                                        .onSizeChanged {
-                                            headerHeight = it.height.toFloat()
-                                        }
-                                ) {
-                                    topicInfo?.let {
-                                        TopicHeader(
-                                            it,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                            LoadMoreLayout(
+                    // Phase 185: full-height page, like the
+                    // rest of the app -- the topic header is
+                    // the list's first item and scrolls under
+                    // the floating glass chrome and its
+                    // progressive blur edge, instead of the
+                    // old padded Column whose hand-rolled
+                    // collapsing header box clipped the
+                    // first card under the title capsule.
+                    LoadMoreLayout(
                                 isLoading = isLoadingMore,
                                 onLoadMore = {
                                     if (hasMore) viewModel.send(
@@ -323,11 +259,33 @@ fun TopicDetailPage(
                                 lazyListState = lazyListState,
                                 loadEnd = loadMoreEnd,
                             ) {
-                                MyLazyColumn(
-                                    state = lazyListState,
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.fillMaxWidth(),
+                        MyLazyColumn(
+                            state = lazyListState,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(contentPadding),
+                            contentPadding = PaddingValues(
+                                top = topClearance,
+                                bottom = 16.dp
+                            ),
+                        ) {
+                            item(key = "topic_header") {
+                                Box(
+                                    modifier = Modifier.onSizeChanged {
+                                        headerHeight = it.height.toFloat()
+                                    }
                                 ) {
+                                    topicInfo?.let {
+                                        TopicHeader(
+                                            it,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(16.dp)
+                                        )
+                                    }
+                                }
+                            }
                                     itemsIndexed(
                                         items = relateThread,
                                         key = { _, item -> "${item.feedId}" },
@@ -382,8 +340,6 @@ fun TopicDetailPage(
                                     }
                                 }
                             }
-                        }
-                    }
                 }
             }
                 ProgressiveBlurEdge(
