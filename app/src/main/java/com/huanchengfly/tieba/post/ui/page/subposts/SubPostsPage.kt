@@ -30,10 +30,9 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -65,6 +64,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -391,80 +392,68 @@ internal fun SubPostsContent(
                     ) {
                         item(key = "Post$postId") {
                             post?.let {
-                                ParentFloorRow(
-                                    postHolder = it,
-                                    contentRenders = postContentRenders,
-                                    threadAuthorId = thread?.get { author?.id },
-                                    canDelete = { p -> p.author_id == account?.uid?.toLongOrNull() || p.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } == account?.uid?.toLongOrNull() },
-                                    onUserClick = { user ->
-                                        navigator.navigate(UserProfilePageDestination(user.id))
-                                    },
-                                    onAgree = {
-                                        val hasAgreed = it.get { agree?.hasAgree != 0 }
-                                        viewModel.send(
-                                            SubPostsUiIntent.Agree(
-                                                forumId,
-                                                threadId,
-                                                post?.get { id } ?: postId,
-                                                agree = !hasAgreed
-                                            )
-                                        )
-                                    },
-                                    onReplyClick = { p ->
-                                        val fid = forum?.get { id } ?: forumId
-                                        if (fid != 0L) {
-                                            showReplyDialog(
-                                                ReplyArgs(
-                                                    forumId = fid,
-                                                    forumName = forum?.get { name } ?: "",
-                                                    threadId = threadId,
-                                                    postId = post?.get { id } ?: postId,
-                                                    replyUserId = p.author?.id ?: p.author_id,
-                                                    replyUserName = p.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
-                                                        ?: p.author?.name,
-                                                    replyUserPortrait = p.author?.portrait,
+                                ThreadedRail(
+                                    connectTop = false,
+                                    connectBottom = subPosts.isNotEmpty()
+                                ) {
+                                    ParentFloorRow(
+                                        postHolder = it,
+                                        contentRenders = postContentRenders,
+                                        threadAuthorId = thread?.get { author?.id },
+                                        canDelete = { p -> p.author_id == account?.uid?.toLongOrNull() || p.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } == account?.uid?.toLongOrNull() },
+                                        onUserClick = { user ->
+                                            navigator.navigate(UserProfilePageDestination(user.id))
+                                        },
+                                        onAgree = {
+                                            val hasAgreed = it.get { agree?.hasAgree != 0 }
+                                            viewModel.send(
+                                                SubPostsUiIntent.Agree(
+                                                    forumId,
+                                                    threadId,
+                                                    post?.get { id } ?: postId,
+                                                    agree = !hasAgreed
                                                 )
                                             )
-                                        }
-                                    },
-                                    onMenuCopyClick = { text ->
-                                        navigator.navigate(CopyTextDialogPageDestination(text))
-                                    },
-                                    onMenuDeleteClick = {
-                                        deleteSubPost = null
-                                        confirmDeleteDialogState.show()
-                                    },
-                                )
+                                        },
+                                        onReplyClick = { p ->
+                                            val fid = forum?.get { id } ?: forumId
+                                            if (fid != 0L) {
+                                                showReplyDialog(
+                                                    ReplyArgs(
+                                                        forumId = fid,
+                                                        forumName = forum?.get { name } ?: "",
+                                                        threadId = threadId,
+                                                        postId = post?.get { id } ?: postId,
+                                                        replyUserId = p.author?.id ?: p.author_id,
+                                                        replyUserName = p.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
+                                                            ?: p.author?.name,
+                                                        replyUserPortrait = p.author?.portrait,
+                                                    )
+                                                )
+                                            }
+                                        },
+                                        onMenuCopyClick = { text ->
+                                            navigator.navigate(CopyTextDialogPageDestination(text))
+                                        },
+                                        onMenuDeleteClick = {
+                                            deleteSubPost = null
+                                            confirmDeleteDialogState.show()
+                                        },
+                                    )
+                                }
                             }
                         }
                         itemsIndexed(
                             items = subPosts,
                             key = { _, subPost -> subPost.id }
-                        ) { _, item ->
-                            // Phase 172: reddit-style rail -- one
-                            // continuous divider-coloured line down
-                            // the left, the replies indented beside
-                            // it (the phase-22 recipe, moved to this
-                            // page; the parent floor card is gone).
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Min)
+                        ) { index, item ->
+                            // Phase 174: each row draws its own
+                            // thread-line segment behind its avatar
+                            // (see ThreadedRail); the 172 side rail
+                            // that ran beside the replies is gone.
+                            ThreadedRail(
+                                connectBottom = index < subPosts.lastIndex
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(24.dp)
-                                        .fillMaxHeight(),
-                                    contentAlignment = Alignment.TopCenter
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(2.dp)
-                                            .fillMaxHeight()
-                                            .background(ExtendedTheme.colors.divider)
-                                    )
-                                }
-                                Box(modifier = Modifier.weight(1f)) {
                                 SubPostItem(
                                     item = item,
                                     canDelete = { it.author_id == account?.uid?.toLongOrNull() || it.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } ==  account?.uid?.toLongOrNull() },
@@ -512,7 +501,6 @@ internal fun SubPostsContent(
                                         confirmDeleteDialogState.show()
                                     },
                                 )
-                                }
                             }
                         }
                     }
@@ -701,6 +689,43 @@ private fun getDescText(
     return texts.joinToString(" ")
 }
 
+/**
+ * Phase 174: the Reddit thread line for one row of the
+ * sub-posts list, drawn behind the row on the avatar
+ * column's centre line. The avatar slot paints a
+ * page-background disc under the avatar, so the line
+ * reads as stringing the avatars together; neighbouring
+ * rows' segments join into one continuous line.
+ * [connectTop] / [connectBottom] trim this row's segment
+ * at the ends of the chain.
+ */
+@Composable
+private fun ThreadedRail(
+    connectTop: Boolean = true,
+    connectBottom: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val lineColor = ExtendedTheme.colors.divider
+    Box(
+        modifier = Modifier.drawBehind {
+            val centreX = (16.dp + Sizes.Small / 2).toPx()
+            val centreY = (16.dp + Sizes.Small / 2).toPx()
+            val top = if (connectTop) 0f else centreY
+            val bottom = if (connectBottom) size.height else centreY
+            if (bottom > top) {
+                drawLine(
+                    color = lineColor,
+                    start = Offset(centreX, top),
+                    end = Offset(centreX, bottom),
+                    strokeWidth = 2.dp.toPx(),
+                )
+            }
+        }
+    ) {
+        content()
+    }
+}
+
 @Composable
 private fun ParentFloorRow(
     postHolder: ImmutableHolder<Post>,
@@ -788,11 +813,21 @@ private fun ParentFloorRow(
                 if (author != null) {
                     UserHeader(
                         avatar = {
-                            Avatar(
-                                data = StringUtil.getAvatarUrl(author.get { portrait }),
-                                size = Sizes.Small,
-                                contentDescription = null
-                            )
+                            // Phase 174: a page-background disc
+                            // under the avatar, so the thread
+                            // line passes behind it.
+                            Box(
+                                modifier = Modifier.background(
+                                    ExtendedTheme.colors.background,
+                                    CircleShape
+                                )
+                            ) {
+                                Avatar(
+                                    data = StringUtil.getAvatarUrl(author.get { portrait }),
+                                    size = Sizes.Small,
+                                    contentDescription = null
+                                )
+                            }
                         },
                         name = {
                             UserNameText(
@@ -928,11 +963,21 @@ private fun SubPostItem(
                     if (author != null) {
                         UserHeader(
                             avatar = {
-                                Avatar(
-                                    data = StringUtil.getAvatarUrl(author.get { portrait }),
-                                    size = Sizes.Small,
-                                    contentDescription = null
-                                )
+                                // Phase 174: a page-background
+                                // disc under the avatar, so the
+                                // thread line passes behind it.
+                                Box(
+                                    modifier = Modifier.background(
+                                        ExtendedTheme.colors.background,
+                                        CircleShape
+                                    )
+                                ) {
+                                    Avatar(
+                                        data = StringUtil.getAvatarUrl(author.get { portrait }),
+                                        size = Sizes.Small,
+                                        contentDescription = null
+                                    )
+                                }
                             },
                             name = {
                                 UserNameText(
