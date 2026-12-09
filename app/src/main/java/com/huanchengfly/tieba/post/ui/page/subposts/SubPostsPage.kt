@@ -81,6 +81,9 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.arch.wrapImmutable
+import com.huanchengfly.tieba.post.api.models.protos.Post
+import com.huanchengfly.tieba.post.ui.common.PbContentRender
+import kotlinx.collections.immutable.ImmutableList
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.threadBottomBar
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
@@ -386,6 +389,54 @@ internal fun SubPostsContent(
                             bottom = bottomClearance
                         ),
                     ) {
+                        item(key = "Post$postId") {
+                            post?.let {
+                                ParentFloorRow(
+                                    postHolder = it,
+                                    contentRenders = postContentRenders,
+                                    threadAuthorId = thread?.get { author?.id },
+                                    canDelete = { p -> p.author_id == account?.uid?.toLongOrNull() || p.author?.id == account?.uid?.toLongOrNull() || thread?.get { author?.id } == account?.uid?.toLongOrNull() },
+                                    onUserClick = { user ->
+                                        navigator.navigate(UserProfilePageDestination(user.id))
+                                    },
+                                    onAgree = {
+                                        val hasAgreed = it.get { agree?.hasAgree != 0 }
+                                        viewModel.send(
+                                            SubPostsUiIntent.Agree(
+                                                forumId,
+                                                threadId,
+                                                post?.get { id } ?: postId,
+                                                agree = !hasAgreed
+                                            )
+                                        )
+                                    },
+                                    onReplyClick = { p ->
+                                        val fid = forum?.get { id } ?: forumId
+                                        if (fid != 0L) {
+                                            showReplyDialog(
+                                                ReplyArgs(
+                                                    forumId = fid,
+                                                    forumName = forum?.get { name } ?: "",
+                                                    threadId = threadId,
+                                                    postId = post?.get { id } ?: postId,
+                                                    replyUserId = p.author?.id ?: p.author_id,
+                                                    replyUserName = p.author?.nameShow.takeIf { name -> !name.isNullOrEmpty() }
+                                                        ?: p.author?.name,
+                                                    replyUserPortrait = p.author?.portrait,
+                                                )
+                                            )
+                                        }
+                                    },
+                                    onMenuCopyClick = { text ->
+                                        navigator.navigate(CopyTextDialogPageDestination(text))
+                                    },
+                                    onMenuDeleteClick = {
+                                        deleteSubPost = null
+                                        confirmDeleteDialogState.show()
+                                    },
+                                )
+                            }
+                        }
                         itemsIndexed(
                             items = subPosts,
                             key = { _, subPost -> subPost.id }
@@ -648,6 +699,144 @@ private fun getDescText(
     )
     if (texts.isEmpty()) return ""
     return texts.joinToString(" ")
+}
+
+@Composable
+private fun ParentFloorRow(
+    postHolder: ImmutableHolder<Post>,
+    contentRenders: ImmutableList<PbContentRender>,
+    threadAuthorId: Long? = null,
+    canDelete: (Post) -> Boolean = { false },
+    onUserClick: (User) -> Unit = {},
+    onAgree: () -> Unit = {},
+    onReplyClick: (Post) -> Unit = {},
+    onMenuCopyClick: ((String) -> Unit)? = null,
+    onMenuDeleteClick: (() -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    val navigator = LocalNavigator.current
+    val account = LocalAccount.current
+    val coroutineScope = rememberCoroutineScope()
+    val post = remember(postHolder) { postHolder.get() }
+    val author = remember(postHolder) { postHolder.get { author }?.wrapImmutable() }
+    val hasAgreed = remember(postHolder) {
+        postHolder.get { agree?.hasAgree == 1 }
+    }
+    val agreeNum = remember(postHolder) {
+        postHolder.get { agree?.diffAgreeNum ?: 0L }
+    }
+    val menuState = rememberMenuState()
+    // Phase 173: the parent floor stays on this page as a
+    // plain row in the sub-post layout -- phase 172 removed
+    // the whole comment along with its card, but the user
+    // only asked for the card to go.
+    LongClickMenu(
+        menuState = menuState,
+        indication = null,
+        menuContent = {
+            if (onMenuCopyClick != null) {
+                DropdownMenuItem(
+                    onClick = {
+                        onMenuCopyClick(contentRenders.joinToString("\n") { it.toString() })
+                        menuState.expanded = false
+                    }
+                ) {
+                    Text(text = stringResource(id = R.string.menu_copy))
+                }
+            }
+            if (account != null) {
+                if (!context.appPreferences.hideReply) {
+                    DropdownMenuItem(
+                        onClick = {
+                            onReplyClick(post)
+                            menuState.expanded = false
+                        }
+                    ) {
+                        Text(text = stringResource(id = R.string.btn_reply))
+                    }
+                }
+                DropdownMenuItem(
+                    onClick = {
+                        coroutineScope.launch {
+                            TiebaUtil.reportPost(
+                                context,
+                                navigator,
+                                post.id.toString()
+                            )
+                        }
+                        menuState.expanded = false
+                    }
+                ) {
+                    Text(text = stringResource(id = R.string.title_report))
+                }
+            }
+            if (canDelete(post) && onMenuDeleteClick != null) {
+                DropdownMenuItem(
+                    onClick = {
+                        onMenuDeleteClick()
+                        menuState.expanded = false
+                    }
+                ) {
+                    Text(text = stringResource(id = R.string.title_delete))
+                }
+            }
+        },
+        onClick = { onReplyClick(post) }.takeUnless { context.appPreferences.hideReply || account == null }
+    ) {
+        Card(
+            header = {
+                if (author != null) {
+                    UserHeader(
+                        avatar = {
+                            Avatar(
+                                data = StringUtil.getAvatarUrl(author.get { portrait }),
+                                size = Sizes.Small,
+                                contentDescription = null
+                            )
+                        },
+                        name = {
+                            UserNameText(
+                                userName = StringUtil.getUsernameAnnotatedString(
+                                    LocalContext.current,
+                                    author.get { name },
+                                    author.get { nameShow }
+                                ),
+                                userLevel = author.get { level_id },
+                                isLz = author.get { id } == threadAuthorId,
+                                bawuType = author.get { bawuType },
+                            )
+                        },
+                        desc = {
+                            Text(
+                                text = getDescText(
+                                    postHolder.get { time }.toLong(),
+                                    author.get { ip_address })
+                            )
+                        },
+                        onClick = {
+                            onUserClick(author.get())
+                        }
+                    ) {
+                        PostAgreeBtn(
+                            hasAgreed = hasAgreed,
+                            agreeNum = agreeNum,
+                            onClick = { onAgree() }
+                        )
+                    }
+                }
+            },
+            content = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .padding(start = Sizes.Small + 8.dp)
+                        .fillMaxWidth()
+                ) {
+                    contentRenders.fastForEach { it.Render() }
+                }
+            }
+        )
+    }
 }
 
 @Composable
