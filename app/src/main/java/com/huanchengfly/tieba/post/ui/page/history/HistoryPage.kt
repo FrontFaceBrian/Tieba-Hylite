@@ -1,5 +1,10 @@
 package com.huanchengfly.tieba.post.ui.page.history
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -266,6 +271,14 @@ private fun HistoryTabsCapsule(
         stringResource(id = R.string.title_history_thread),
         stringResource(id = R.string.title_history_forum),
     )
+    // Phase 187: the pill itself can be dragged to switch
+    // tabs, like the explore page's floating capsule
+    // (phase 56 there). The selector follows the drag and
+    // settles on the nearest tab when released.
+    val coroutineScope = rememberCoroutineScope()
+    val dragFraction = remember { Animatable(0f) }
+    val effectiveFraction = (fraction + dragFraction.value)
+        .coerceIn(0f, (labels.size - 1).toFloat())
     Box(
         modifier = Modifier
             .height(40.dp)
@@ -275,12 +288,47 @@ private fun HistoryTabsCapsule(
                 backdrop = backdrop,
                 shape = G2Capsule,
             )
+            .pointerInput(labels.size) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        val current = pagerState.currentPage +
+                            pagerState.currentPageOffsetFraction
+                        val target = (current + dragFraction.value)
+                            .roundToInt()
+                            .coerceIn(0, labels.size - 1)
+                        coroutineScope.launch {
+                            launch {
+                                dragFraction.animateTo(
+                                    0f,
+                                    spring(
+                                        dampingRatio = Spring.DampingRatioLowBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
+                                )
+                            }
+                            if (target != pagerState.currentPage) {
+                                onSelect(target)
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        coroutineScope.launch { dragFraction.animateTo(0f) }
+                    },
+                ) { change, dragAmount ->
+                    change.consume()
+                    val current = pagerState.currentPage +
+                        pagerState.currentPageOffsetFraction
+                    val next = (dragFraction.value + dragAmount / segmentWidthPx)
+                        .coerceIn(-current, (labels.size - 1) - current)
+                    coroutineScope.launch { dragFraction.snapTo(next) }
+                }
+            }
             .padding(4.dp),
     ) {
         Box(
             modifier = Modifier
                 .offset {
-                    IntOffset((fraction * segmentWidthPx).roundToInt(), 0)
+                    IntOffset((effectiveFraction * segmentWidthPx).roundToInt(), 0)
                 }
                 .width(segmentWidth)
                 .fillMaxHeight()

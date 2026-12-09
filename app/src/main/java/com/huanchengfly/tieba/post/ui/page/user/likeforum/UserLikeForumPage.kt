@@ -1,5 +1,8 @@
 package com.huanchengfly.tieba.post.ui.page.user.likeforum
 
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -155,15 +158,25 @@ private fun UserLikeForumList(
             key = { it.id }
         ) {
             Container(fluid = fluid) {
-                UserLikeForumItem(
-                    item = it,
-                    onClick = {
-                        onClickForum(it)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                )
+                // Phase 188: forum rows become Miuix cards,
+                // same pattern as the feed lists (12/5
+                // margins, Tilt press feedback).
+                MiuixCard(
+                    pressFeedbackType = PressFeedbackType.Tilt,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    insideMargin = PaddingValues(0.dp),
+                    colors = hyperCardColors(),
+                ) {
+                    UserLikeForumItem(
+                        item = it,
+                        onClick = {
+                            onClickForum(it)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    )
+                }
             }
         }
     }

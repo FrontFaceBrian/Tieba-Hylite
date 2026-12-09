@@ -245,11 +245,24 @@ internal fun SubPostsContent(
 
     val lazyListState = rememberLazyListState()
 
+    // Phase 186: only the first load positions to the
+    // entry target. A pull-to-refresh fires the same Load
+    // success event, and the user wants the list back at
+    // the very top after a refresh instead of jumping
+    // back to the entry position.
+    var hasPositionedTarget by remember { mutableStateOf(false) }
     viewModel.onEvent<SubPostsUiEvent.ScrollToSubPosts> {
         delay(20)
-        val targetIndex = displayRows.indexOfFirst { it.item.id == subPostId }
+        val targetIndex = if (hasPositionedTarget) {
+            -1
+        } else {
+            displayRows.indexOfFirst { it.item.id == subPostId }
+        }
+        hasPositionedTarget = true
         if (targetIndex >= 0) {
             lazyListState.scrollToItem(1 + targetIndex)
+        } else {
+            lazyListState.scrollToItem(0)
         }
     }
 
