@@ -974,7 +974,17 @@ private fun buildSubPostRows(
                     connectBottom = index != rows.size - 1,
                 )
             } else {
-                val spine = path.lastOrNull { it.depth + 1 == level }
+                // Phase 182: the spine belongs to the
+                // FIRST path node that reached this level,
+                // not the nearest one. With the depth cap,
+                // several nodes on the path share the
+                // deepest level; picking the nearest made
+                // every capped row restart its own line at
+                // its avatar (connectTop = false), so the
+                // column broke at every row boundary. The
+                // first node's subtree spans the whole
+                // capped run, so its line now runs through.
+                val spine = path.firstOrNull { it.depth + 1 == level }
                     ?: return@mapNotNull null
                 if (spine.children.isEmpty()) {
                     return@mapNotNull null

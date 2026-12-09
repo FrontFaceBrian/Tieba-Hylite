@@ -352,6 +352,19 @@ val List<PbContent>.renders: ImmutableList<PbContentRender>
                         )
                     )
                 }
+
+                else -> {
+                    // Phase 184: unknown segment types were
+                    // silently dropped, so a comment made
+                    // only of such a segment (e.g. a topic
+                    // segment) rendered completely blank.
+                    // Fall back to the segment's text (or
+                    // its link) as plain text.
+                    val fallback = it.text.ifBlank { it.link }
+                    if (fallback.isNotBlank()) {
+                        renders.appendText(fallback)
+                    }
+                }
             }
         }
 

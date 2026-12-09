@@ -80,9 +80,14 @@ fun ConcernPage(
     val lazyListState = rememberLazyListState()
     viewModel.bindScrollToTopEvent(lazyListState = lazyListState)
 
+    // Phase 183: pass topPadding like the personalized
+    // (recommended) tab does -- without it the refresh
+    // indicator sat at the very top of the screen instead
+    // of below the tab chrome.
     HyperPullRefreshBox(
         isRefreshing = isRefreshing,
-        onRefresh = { viewModel.send(ConcernUiIntent.Refresh) }
+        onRefresh = { viewModel.send(ConcernUiIntent.Refresh) },
+        topPadding = topPadding
     ) {
         LoadMoreLayout(
             isLoading = isLoadingMore,
