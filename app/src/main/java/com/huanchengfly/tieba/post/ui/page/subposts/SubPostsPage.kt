@@ -67,6 +67,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -479,7 +481,8 @@ internal fun SubPostsContent(
                             // plain server order.
                             ThreadedRail(
                                 depth = row.depth,
-                                segments = row.segments
+                                segments = row.segments,
+                                branch = row.branch
                             ) {
                                 SubPostItem(
                                     item = row.item,
@@ -766,6 +769,7 @@ private fun getDescText(
 private fun ThreadedRail(
     depth: Int = 0,
     segments: List<RailSegment> = emptyList(),
+    branch: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val lineColor = ExtendedTheme.colors.divider
@@ -785,6 +789,31 @@ private fun ThreadedRail(
                     )
                 }
             }
+            // Phase 177: the Reddit elbow -- a curve that
+            // leaves the parent level's line and bends
+            // into this row's avatar.
+            if (branch && depth > 0) {
+                val parentCentreX = (16.dp + Sizes.Small / 2 + ThreadIndentStep * (depth - 1)).toPx()
+                val childCentreX = (16.dp + Sizes.Small / 2 + ThreadIndentStep * depth).toPx()
+                val radius = childCentreX - Sizes.Small.toPx() / 2 - parentCentreX
+                if (radius > 0f) {
+                    val elbow = Path().apply {
+                        moveTo(parentCentreX, centreY - radius)
+                        quadraticBezierTo(
+                            parentCentreX,
+                            centreY,
+                            parentCentreX + radius,
+                            centreY
+                        )
+                        lineTo(childCentreX, centreY)
+                    }
+                    drawPath(
+                        path = elbow,
+                        color = lineColor,
+                        style = Stroke(width = 2.dp.toPx()),
+                    )
+                }
+            }
         }
     ) {
         Box(modifier = Modifier.padding(start = ThreadIndentStep * depth)) {
@@ -794,7 +823,7 @@ private fun ThreadedRail(
 }
 
 private const val MAX_THREAD_DEPTH = 4
-private val ThreadIndentStep = 22.dp
+private val ThreadIndentStep = 28.dp
 
 private data class RailSegment(
     val level: Int,
@@ -806,6 +835,7 @@ private class SubPostRow(
     val item: SubPostItemData,
     val depth: Int,
     val segments: List<RailSegment>,
+    val branch: Boolean = false,
 )
 
 /**
@@ -905,7 +935,12 @@ private fun buildSubPostRows(
                 connectBottom = lastTouch[level] != index,
             )
         }
-        SubPostRow(node.item, node.depth, segments)
+        SubPostRow(
+            item = node.item,
+            depth = node.depth,
+            segments = segments,
+            branch = node.parent != null && node.parent!!.depth < node.depth,
+        )
     }
 }
 
