@@ -169,7 +169,7 @@ fun HabitSettingsPage(
                 ) {
                     LeadingIcon {
                         AvatarIcon(
-                            icon = Icons.Outlined.Gesture,
+                            icon = Icons.AutoMirrored.Outlined.ArrowBack,
                             size = Sizes.Small,
                             contentDescription = null,
                         )
