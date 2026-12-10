@@ -928,6 +928,19 @@ interface ITiebaApi {
      */
     fun getAllFollowFlow(uid: Long? = null): Flow<FollowListBean>
 
+    /**
+     * 粉丝列表（客户端接口）
+     *
+     * **需登录**
+     *
+     * @param page 分页页码
+     * @param uid 用户 uid，留空表示当前登录用户
+     */
+    fun fansListFlow(
+        page: Int = 1,
+        uid: Long? = null,
+    ): Flow<FansListBean>
+
     fun hotMessageList(): Call<HotMessageListBean>
 
     /**
