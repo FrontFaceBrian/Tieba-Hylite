@@ -53,20 +53,6 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import javax.inject.Inject
 
-// TEMP phase 218 diagnostic: DESC pagination ground truth.
-// Writes to the app's external files dir (desc-debug.txt).
-// Remove together with every DescDebug call once fixed.
-private object DescDebug {
-    fun log(msg: String) {
-        runCatching {
-            val dir = App.INSTANCE.getExternalFilesDir(null) ?: return
-            java.io.File(dir, "desc-debug.txt").appendText(
-                System.currentTimeMillis().toString() + " " + msg + "\n"
-            )
-        }
-    }
-}
-
 private fun ThreadInfo.getNextPagePostId(
     postIds: List<Long> = emptyList(),
     sortType: Int = ThreadSortType.SORT_TYPE_DEFAULT
@@ -75,30 +61,13 @@ private fun ThreadInfo.getNextPagePostId(
         .filterNot { it.isBlank() }
         .map { it.toLong() }
     if (sortType == ThreadSortType.SORT_TYPE_DESC) {
-        // Phase 217: the anchor must be the post right
-        // BELOW the loaded block -- the largest id in
-        // the lookahead window that is not loaded yet
-        // and sits under the oldest loaded post. The
-        // pids window is in floor order: phase 214's
-        // "first unloaded" picked the thread's OLDEST
-        // unloaded post instead, the server served the
-        // chunk containing it, and descending threads
-        // jumped straight from today's posts to the
-        // first page ever written, swallowing
-        // everything in between. No candidate (window
-        // covers only the loaded block) falls back to
-        // 0 and lets pn drive.
-        val minLoaded = postIds.minOrNull()
-        val anchor = fetchedPostIds
-            .filter { it !in postIds && (minLoaded == null || it < minLoaded) }
-            .maxOrNull() ?: 0
-        DescDebug.log(
-            "anchor pids=" + pids.take(300) +
-                " loadedCount=" + postIds.size +
-                " minLoaded=" + minLoaded +
-                " anchor=" + anchor
-        )
-        return anchor
+        // Phase 219: DESC paging is driven purely by the
+        // mirrored page number (see the LoadMore call site
+        // in ThreadPage); the pid anchor never engages --
+        // the pids window only ever lists the chunk just
+        // served (phase 218 diagnostic log), so it holds
+        // no unloaded id to anchor on.
+        return 0
     }
     val nextPostIds = fetchedPostIds.filterNot { pid -> postIds.contains(pid) }
     return if (nextPostIds.isNotEmpty()) nextPostIds.last() else 0
@@ -254,17 +223,6 @@ class ThreadViewModel @Inject constructor() :
                     val postList = response.data_.post_list
                     val firstPost = response.data_.first_floor_post
                     val notFirstPosts = postList.filterNot { it.floor == 1 }
-                    if (sortType == ThreadSortType.SORT_TYPE_DESC) {
-                        DescDebug.log(
-                            "firstPage resp current=" + response.data_.page.current_page +
-                                " total=" + response.data_.page.new_total_page +
-                                " hasMore=" + response.data_.page.has_more +
-                                " hasPrev=" + response.data_.page.has_prev +
-                                " floors=" + (postList.firstOrNull()?.floor ?: -1) +
-                                ".." + (postList.lastOrNull()?.floor ?: -1) +
-                                " count=" + postList.size
-                        )
-                    }
                     ThreadPartialChange.LoadFirstPage.Success(
                         response.data_.thread.title,
                         response.data_.thread.author,
@@ -298,25 +256,15 @@ class ThreadViewModel @Inject constructor() :
                     ) throw TiebaUnknownException
                     val postList = response.data_.post_list
                     val posts = postList.filterNot { it.floor == 1 || postIds.contains(it.id) }
-                    if (sortType == ThreadSortType.SORT_TYPE_DESC) {
-                        DescDebug.log(
-                            "loadMore req pn=" + page + " pid=" + postId +
-                                " resp current=" + response.data_.page.current_page +
-                                " total=" + response.data_.page.new_total_page +
-                                " hasMore=" + response.data_.page.has_more +
-                                " floors=" + (postList.firstOrNull()?.floor ?: -1) +
-                                ".." + (postList.lastOrNull()?.floor ?: -1) +
-                                " rawCount=" + postList.size +
-                                " newCount=" + posts.size
-                        )
-                    }
                     ThreadPartialChange.LoadMore.Success(
                         response.data_.thread.author,
                         posts.map { PostItemData(it.wrapImmutable()) },
                         response.data_.thread,
                         response.data_.page.current_page,
                         response.data_.page.new_total_page,
-                        response.data_.page.has_more != 0,
+                        if (sortType == ThreadSortType.SORT_TYPE_DESC)
+                            response.data_.page.current_page > 1
+                        else response.data_.page.has_more != 0,
                         response.data_.thread.getNextPagePostId(
                             postIds + posts.map { it.id },
                             sortType
@@ -831,6 +779,7 @@ sealed interface ThreadPartialChange : PartialChange<ThreadUiState> {
                 currentPageMin = currentPage,
                 currentPageMax = currentPage,
                 totalPage = totalPage,
+                descLoadedPages = if (sortType == ThreadSortType.SORT_TYPE_DESC) 1 else 0,
                 hasMore = hasMore,
                 nextPagePostId = nextPagePostId,
                 hasPrevious = hasPrevious,
@@ -890,6 +839,7 @@ sealed interface ThreadPartialChange : PartialChange<ThreadUiState> {
                 currentPageMin = currentPage,
                 currentPageMax = currentPage,
                 totalPage = totalPage,
+                descLoadedPages = if (sortType == ThreadSortType.SORT_TYPE_DESC) 1 else 0,
                 hasMore = hasMore,
                 nextPagePostId = nextPagePostId,
                 hasPrevious = hasPrevious,
@@ -944,6 +894,9 @@ sealed interface ThreadPartialChange : PartialChange<ThreadUiState> {
                     threadInfo = threadInfo.wrapImmutable(),
                     currentPageMax = currentPage,
                     totalPage = totalPage,
+                    descLoadedPages = if (oldState.sortType == ThreadSortType.SORT_TYPE_DESC)
+                        oldState.descLoadedPages + 1
+                    else oldState.descLoadedPages,
                     // Phase 214: a successful page that adds
                     // nothing new is the end, whatever the
                     // server's has_more says -- otherwise the
@@ -1456,6 +1409,7 @@ data class ThreadUiState(
     val currentPageMin: Int = 0,
     val currentPageMax: Int = 0,
     val totalPage: Int = 0,
+    val descLoadedPages: Int = 0,
 
     val seeLz: Boolean = false,
     val sortType: Int = ThreadSortType.SORT_TYPE_DEFAULT,

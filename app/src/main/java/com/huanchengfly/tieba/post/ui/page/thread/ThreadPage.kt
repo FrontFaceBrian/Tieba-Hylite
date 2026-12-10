@@ -662,6 +662,10 @@ fun ThreadPage(
         prop1 = ThreadUiState::totalPage,
         initial = 0
     )
+    val descLoadedPages by viewModel.uiState.collectPartialAsState(
+        prop1 = ThreadUiState::descLoadedPages,
+        initial = 0
+    )
     val isSeeLz by viewModel.uiState.collectPartialAsState(
         prop1 = ThreadUiState::seeLz,
         initial = seeLz
@@ -1601,16 +1605,28 @@ fun ThreadPage(
                                     viewModel.send(
                                         ThreadUiIntent.LoadMore(
                                             threadId = threadId,
-                                            // pbPage's pn counts in the requested
-                                            // sort order for BOTH directions (page 1
-                                            // is the first chunk you see). The old
-                                            // DESC formula (totalPage - currentPageMax)
-                                            // ping-ponged between two page numbers,
-                                            // so descending threads stopped loading
-                                            // after at most one extra chunk.
-                                            page = currentPageMax + 1,
+                                            // pb/page pn semantics (phase 218
+                                            // diagnostic log, phase 219 fix):
+                                            // pn=0 returns the first chunk in
+                                            // the requested sort order, but
+                                            // pn>=1 always indexes ASCENDING
+                                            // chunks -- is_desc only flips the
+                                            // order inside the chunk. A DESC
+                                            // thread therefore pages BACKWARD
+                                            // through the ascending numbering:
+                                            // after k chunks the next pn is
+                                            // totalPage - k. The echoed
+                                            // current_page must not feed the
+                                            // counter (feeding it was the old
+                                            // formula's ping-pong), so DESC
+                                            // progress lives in descLoadedPages.
+                                            page = if (curSortType == ThreadSortType.SORT_TYPE_DESC)
+                                                totalPage - descLoadedPages
+                                            else currentPageMax + 1,
                                             forumId = forumId,
-                                            postId = nextPagePostId,
+                                            postId = if (curSortType == ThreadSortType.SORT_TYPE_DESC)
+                                                0
+                                            else nextPagePostId,
                                             seeLz = isSeeLz,
                                             sortType = curSortType,
                                             postIds = data.map { it.post.get { id } }
