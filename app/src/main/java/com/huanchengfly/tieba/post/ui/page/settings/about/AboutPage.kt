@@ -280,7 +280,19 @@ private fun AboutLinkCard(
                                 R.string.toast_new_version_available,
                                 result.version,
                             )
-                            onOpen(result.url)
+                            // Phase 212: do NOT route this
+                            // through launchUrl -- with the
+                            // in-app WebView preference on
+                            // (the default) the release page
+                            // opened inside the app, where
+                            // the APK download button does
+                            // nothing. Hand the APK (or, as a
+                            // fallback, the release page) to
+                            // the system browser directly.
+                            openUpdateInBrowser(
+                                updateContext,
+                                result.apkUrl ?: result.url,
+                            )
                         }
                         UpdateResult.Latest ->
                             updateContext.toastShort(R.string.toast_already_latest)
@@ -437,7 +449,11 @@ private val SineEaseInOut = Easing { fraction ->
 
 /** Phase 168: manual update check against this fork's GitHub releases. */
 private sealed interface UpdateResult {
-    data class Available(val version: String, val url: String) : UpdateResult
+    data class Available(
+        val version: String,
+        val url: String,
+        val apkUrl: String?,
+    ) : UpdateResult
     data object Latest : UpdateResult
     data object None : UpdateResult
     data object Failed : UpdateResult
@@ -458,9 +474,25 @@ private suspend fun fetchLatestRelease(): UpdateResult =
                         val json = JSONObject(response.body?.string().orEmpty())
                         val tag = json.optString("tag_name").removePrefix("v")
                         val url = json.optString("html_url")
+                        // Phase 212: grab the APK asset
+                        // too -- the update action downloads
+                        // it directly instead of landing on
+                        // the release page.
+                        val assets = json.optJSONArray("assets")
+                        var apkUrl: String? = null
+                        if (assets != null) {
+                            for (i in 0 until assets.length()) {
+                                val asset = assets.optJSONObject(i) ?: continue
+                                if (asset.optString("name").endsWith(".apk")) {
+                                    apkUrl = asset.optString("browser_download_url")
+                                        .takeIf { it.isNotEmpty() }
+                                    break
+                                }
+                            }
+                        }
                         val local = BuildConfig.VERSION_NAME.substringBefore('+')
                         if (tag.isNotEmpty() && isNewerVersion(tag, local)) {
-                            UpdateResult.Available(tag, url)
+                            UpdateResult.Available(tag, url, apkUrl)
                         } else {
                             UpdateResult.Latest
                         }
@@ -469,6 +501,18 @@ private suspend fun fetchLatestRelease(): UpdateResult =
             }
         }.getOrElse { UpdateResult.Failed }
     }
+
+private fun openUpdateInBrowser(context: android.content.Context, url: String) {
+    val intent = android.content.Intent(
+        android.content.Intent.ACTION_VIEW,
+        android.net.Uri.parse(url),
+    )
+    try {
+        context.startActivity(intent)
+    } catch (e: android.content.ActivityNotFoundException) {
+        context.toastShort(R.string.toast_check_update_failed)
+    }
+}
 
 private fun isNewerVersion(remote: String, local: String): Boolean {
     val remoteParts = remote.split('.').map { it.toIntOrNull() ?: 0 }
