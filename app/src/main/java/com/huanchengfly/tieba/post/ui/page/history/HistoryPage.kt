@@ -6,6 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.Animatable
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
+import com.huanchengfly.tieba.post.ui.widgets.compose.InsertionSnapEffect
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -145,6 +146,8 @@ fun HistoryPage(
             },
         )
     }
+    InsertionSnapEffect(threadListState)
+    InsertionSnapEffect(forumListState)
     val historyContentTop = statusBarTop + CollapseChromeDefaults.TopBarHeight +
         HistoryTabsBandHeight + CollapseChromeDefaults.LargeTitleBlockHeight
     val onDeleteAll: () -> Unit = {

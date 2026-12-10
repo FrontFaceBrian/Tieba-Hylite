@@ -762,6 +762,9 @@ private fun UserProfileContentNormal(
                             val scrolled =
                                 tracker.onReading(index, offset.toFloat(), itemCount)
                             heightOffset = -scrolled.coerceIn(0f, headerHeight)
+                            if (tracker.lastWasInsertion) {
+                                currentListState.scrollToItem(0)
+                            }
                         }
                     }
 

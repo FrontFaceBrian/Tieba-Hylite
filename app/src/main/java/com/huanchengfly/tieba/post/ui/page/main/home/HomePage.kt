@@ -86,6 +86,7 @@ import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
+import com.huanchengfly.tieba.post.ui.widgets.compose.InsertionSnapEffect
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
@@ -586,6 +587,7 @@ fun HomePage(
         val homeCollapse = remember(homeCollapseState) {
             derivedStateOf { homeCollapseState.collapse }
         }
+        InsertionSnapEffect(homeGridState)
         val homeBarShownState = rememberManualProgressState(
             target = if (homeCollapse.value > CollapseChromeDefaults.SmallTitleThreshold) 1f else 0f,
             durationMs = CollapseChromeDefaults.SmallTitleRevealDurationMs,

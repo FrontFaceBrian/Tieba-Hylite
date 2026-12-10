@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.settings.block.blocklist
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
+import com.huanchengfly.tieba.post.ui.widgets.compose.InsertionSnapEffect
 import com.huanchengfly.tieba.post.toastShort
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -196,6 +197,8 @@ fun BlockListPage(
             },
         )
     }
+    InsertionSnapEffect(blackListState)
+    InsertionSnapEffect(whiteListState)
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,

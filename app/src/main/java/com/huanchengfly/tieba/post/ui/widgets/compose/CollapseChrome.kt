@@ -53,6 +53,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -230,7 +231,12 @@ internal class InsertionAwareScrolled {
     private var prevOffset = 0f
     private var prevItems = -1
 
+    /** True when the latest [onReading] matched the insertion signature. */
+    var lastWasInsertion = false
+        private set
+
     fun onReading(index: Int, offsetPx: Float, items: Int): Float {
+        lastWasInsertion = false
         if (items <= 0) {
             prevIndex = -1
             prevItems = -1
@@ -246,6 +252,7 @@ internal class InsertionAwareScrolled {
             prevIndex - insertedAbove <= 0
         ) {
             insertedAbove += index - prevIndex
+            lastWasInsertion = true
         }
         prevIndex = index
         prevOffset = offsetPx
@@ -309,6 +316,7 @@ fun rememberCollapseScrollState(
     collapseRange: Dp = CollapseChromeDefaults.LargeTitleBlockHeight,
 ): CollapseScrollState {
     val rangePx = with(LocalDensity.current) { collapseRange.toPx() }
+    InsertionSnapEffect(listState)
     return remember(listState, rangePx) {
         CollapseScrollState(
             offsetPxProvider = { listState.firstVisibleItemScrollOffset.toFloat() },
@@ -317,6 +325,55 @@ fun rememberCollapseScrollState(
             firstIndexProvider = { listState.firstVisibleItemIndex },
             itemsCountProvider = { listState.layoutInfo.totalItemsCount },
         )
+    }
+}
+
+/**
+ * Phase 223: companion to [InsertionAwareScrolled]. The
+ * tracker keeps the header expanded when items insert
+ * above the anchor at the top, but the inserted items
+ * themselves are stranded in the top padding zone,
+ * overlapping the floating chrome (the forum rule row
+ * under the tab bar, home sections under the top bar).
+ * When the insertion signature fires, snap the list back
+ * to the true top so the new items land below the
+ * chrome. Mid-scroll insertions keep their anchor.
+ */
+@Composable
+fun InsertionSnapEffect(listState: LazyListState) {
+    LaunchedEffect(listState) {
+        val tracker = InsertionAwareScrolled()
+        snapshotFlow {
+            Triple(
+                listState.firstVisibleItemIndex,
+                listState.firstVisibleItemScrollOffset,
+                listState.layoutInfo.totalItemsCount,
+            )
+        }.collect { (index, offset, items) ->
+            tracker.onReading(index, offset.toFloat(), items)
+            if (tracker.lastWasInsertion) {
+                listState.scrollToItem(0)
+            }
+        }
+    }
+}
+
+@Composable
+fun InsertionSnapEffect(gridState: LazyGridState) {
+    LaunchedEffect(gridState) {
+        val tracker = InsertionAwareScrolled()
+        snapshotFlow {
+            Triple(
+                gridState.firstVisibleItemIndex,
+                gridState.firstVisibleItemScrollOffset,
+                gridState.layoutInfo.totalItemsCount,
+            )
+        }.collect { (index, offset, items) ->
+            tracker.onReading(index, offset.toFloat(), items)
+            if (tracker.lastWasInsertion) {
+                gridState.scrollToItem(0)
+            }
+        }
     }
 }
 
