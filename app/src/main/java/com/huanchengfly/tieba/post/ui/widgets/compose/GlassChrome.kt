@@ -96,8 +96,9 @@ internal fun Modifier.recipeGlassSurface(
     backdrop: MiuixLayerBackdrop,
 ): Modifier {
     val isDark = ExtendedTheme.colors.text.luminance() > 0.5f
+    val performanceMode = rememberGlassPerformanceMode()
     return this
-        .topGlassShadow(isDark, G2Capsule)
+        .topGlassShadow(isDark, G2Capsule, enabled = !performanceMode)
         .clip(G2Capsule)
         .miuixRecipeGlass(backdrop = backdrop, shape = G2Capsule)
 }

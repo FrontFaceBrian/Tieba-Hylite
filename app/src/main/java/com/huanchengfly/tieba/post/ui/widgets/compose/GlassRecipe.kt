@@ -342,7 +342,12 @@ fun glassOpticalSupported(): Boolean =
 fun Modifier.topGlassShadow(
     isDark: Boolean,
     shape: androidx.compose.ui.graphics.Shape = CircleShape,
+    enabled: Boolean = true,
 ): Modifier {
+    // Phase 210: with the blur off (performance mode)
+    // the floating controls lose their drop shadows
+    // too -- a solid surface sitting flat needs none.
+    if (!enabled) return this
     val ambientRadius: Dp
     val ambientAlpha: Float
     val outerRadius: Dp

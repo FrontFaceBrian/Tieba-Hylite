@@ -488,7 +488,7 @@ fun TopGlassButton(
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer { alpha = revealState.value }
-                    .topGlassShadow(isDark)
+                    .topGlassShadow(isDark, enabled = !glassPerformanceMode)
                     .clip(CircleShape)
                     .topGlassBackdrop(
                         backdrop = backdrop,
