@@ -61,16 +61,23 @@ private fun ThreadInfo.getNextPagePostId(
         .filterNot { it.isBlank() }
         .map { it.toLong() }
     if (sortType == ThreadSortType.SORT_TYPE_DESC) {
-        // Phase 214: the DESC branch used to take the
-        // first pid unconditionally. When that pid was
-        // a post already on screen (the boundary post
-        // the server includes in the lookahead window),
-        // the next request anchored on it and returned
-        // the same chunk again -- every post got deduped
-        // away and descending threads silently stopped
-        // loading. Mirror the ASC branch: only an id we
-        // have not loaded yet may anchor the next page.
-        return fetchedPostIds.firstOrNull { !postIds.contains(it) } ?: 0
+        // Phase 217: the anchor must be the post right
+        // BELOW the loaded block -- the largest id in
+        // the lookahead window that is not loaded yet
+        // and sits under the oldest loaded post. The
+        // pids window is in floor order: phase 214's
+        // "first unloaded" picked the thread's OLDEST
+        // unloaded post instead, the server served the
+        // chunk containing it, and descending threads
+        // jumped straight from today's posts to the
+        // first page ever written, swallowing
+        // everything in between. No candidate (window
+        // covers only the loaded block) falls back to
+        // 0 and lets pn drive.
+        val minLoaded = postIds.minOrNull()
+        return fetchedPostIds
+            .filter { it !in postIds && (minLoaded == null || it < minLoaded) }
+            .maxOrNull() ?: 0
     }
     val nextPostIds = fetchedPostIds.filterNot { pid -> postIds.contains(pid) }
     return if (nextPostIds.isNotEmpty()) nextPostIds.last() else 0

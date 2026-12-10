@@ -581,7 +581,14 @@ fun ForumPage(
 
     val density = LocalDensity.current
 
-    var heightOffset by rememberSaveable { mutableFloatStateOf(0f) }
+    // Phase 217: NOT rememberSaveable. heightOffset is
+    // derived from the current list's scroll position;
+    // restoring a stale collapsed value across entries
+    // opened the forum with the info card already
+    // hidden while the list sat at the top. The
+    // collector below re-derives it from the real list
+    // within the first frames.
+    var heightOffset by remember { mutableFloatStateOf(0f) }
     var headerHeight by rememberSaveable {
         mutableFloatStateOf(
             with(density) {
@@ -600,9 +607,18 @@ fun ForumPage(
         // which collapsed the header the moment the page opened.
         // The 41.3 rendering fix (inline progress) stays.
         snapshotFlow {
-            currentListState.firstVisibleItemIndex to
-                currentListState.firstVisibleItemScrollOffset
-        }.collect { (index, offset) ->
+            Triple(
+                currentListState.firstVisibleItemIndex,
+                currentListState.firstVisibleItemScrollOffset,
+                currentListState.layoutInfo.totalItemsCount,
+            )
+        }.collect { (index, offset, itemCount) ->
+            // Phase 217: before the list's first layout
+            // (the phase 96 data gate holds it back) its
+            // reported position is meaningless; a
+            // transient scrolled reading here collapsed
+            // the header on entry for good.
+            if (itemCount == 0) return@collect
             val scrolled =
                 if (index == 0) offset.toFloat() else Float.POSITIVE_INFINITY
             heightOffset = -scrolled.coerceIn(0f, headerHeight)
