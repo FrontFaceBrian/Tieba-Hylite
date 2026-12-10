@@ -162,6 +162,18 @@
 
     <style name="Base" />
 
+    <!-- Phase 206: the main activity's own variant. The
+         parent theme is translucent, and the system runs
+         no exit animation for translucent windows -- the
+         app just vanished on back-at-root. The main window
+         is opaque; other windows keep the parent. (The
+         see-through theme feature that wanted a
+         translucent main window has been dormant since
+         phase 103.) -->
+    <style name="Theme.NewAppTheme.Main" parent="Theme.NewAppTheme">
+        <item name="android:windowIsTranslucent">false</item>
+    </style>
+
     <style name="Theme.NewAppTheme" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

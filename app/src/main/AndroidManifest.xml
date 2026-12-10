@@ -121,7 +121,7 @@
             android:roundIcon="@mipmap/ic_launcher_new_round"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.NewAppTheme"
+            android:theme="@style/Theme.NewAppTheme.Main"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
