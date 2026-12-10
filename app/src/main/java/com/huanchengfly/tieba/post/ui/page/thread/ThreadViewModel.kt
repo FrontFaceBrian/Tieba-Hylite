@@ -53,6 +53,20 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import javax.inject.Inject
 
+// TEMP phase 218 diagnostic: DESC pagination ground truth.
+// Writes to the app's external files dir (desc-debug.txt).
+// Remove together with every DescDebug call once fixed.
+private object DescDebug {
+    fun log(msg: String) {
+        runCatching {
+            val dir = App.INSTANCE.getExternalFilesDir(null) ?: return
+            java.io.File(dir, "desc-debug.txt").appendText(
+                System.currentTimeMillis().toString() + " " + msg + "\n"
+            )
+        }
+    }
+}
+
 private fun ThreadInfo.getNextPagePostId(
     postIds: List<Long> = emptyList(),
     sortType: Int = ThreadSortType.SORT_TYPE_DEFAULT
@@ -75,9 +89,16 @@ private fun ThreadInfo.getNextPagePostId(
         // covers only the loaded block) falls back to
         // 0 and lets pn drive.
         val minLoaded = postIds.minOrNull()
-        return fetchedPostIds
+        val anchor = fetchedPostIds
             .filter { it !in postIds && (minLoaded == null || it < minLoaded) }
             .maxOrNull() ?: 0
+        DescDebug.log(
+            "anchor pids=" + pids.take(300) +
+                " loadedCount=" + postIds.size +
+                " minLoaded=" + minLoaded +
+                " anchor=" + anchor
+        )
+        return anchor
     }
     val nextPostIds = fetchedPostIds.filterNot { pid -> postIds.contains(pid) }
     return if (nextPostIds.isNotEmpty()) nextPostIds.last() else 0
@@ -233,6 +254,17 @@ class ThreadViewModel @Inject constructor() :
                     val postList = response.data_.post_list
                     val firstPost = response.data_.first_floor_post
                     val notFirstPosts = postList.filterNot { it.floor == 1 }
+                    if (sortType == ThreadSortType.SORT_TYPE_DESC) {
+                        DescDebug.log(
+                            "firstPage resp current=" + response.data_.page.current_page +
+                                " total=" + response.data_.page.new_total_page +
+                                " hasMore=" + response.data_.page.has_more +
+                                " hasPrev=" + response.data_.page.has_prev +
+                                " floors=" + (postList.firstOrNull()?.floor ?: -1) +
+                                ".." + (postList.lastOrNull()?.floor ?: -1) +
+                                " count=" + postList.size
+                        )
+                    }
                     ThreadPartialChange.LoadFirstPage.Success(
                         response.data_.thread.title,
                         response.data_.thread.author,
@@ -266,6 +298,18 @@ class ThreadViewModel @Inject constructor() :
                     ) throw TiebaUnknownException
                     val postList = response.data_.post_list
                     val posts = postList.filterNot { it.floor == 1 || postIds.contains(it.id) }
+                    if (sortType == ThreadSortType.SORT_TYPE_DESC) {
+                        DescDebug.log(
+                            "loadMore req pn=" + page + " pid=" + postId +
+                                " resp current=" + response.data_.page.current_page +
+                                " total=" + response.data_.page.new_total_page +
+                                " hasMore=" + response.data_.page.has_more +
+                                " floors=" + (postList.firstOrNull()?.floor ?: -1) +
+                                ".." + (postList.lastOrNull()?.floor ?: -1) +
+                                " rawCount=" + postList.size +
+                                " newCount=" + posts.size
+                        )
+                    }
                     ThreadPartialChange.LoadMore.Success(
                         response.data_.thread.author,
                         posts.map { PostItemData(it.wrapImmutable()) },

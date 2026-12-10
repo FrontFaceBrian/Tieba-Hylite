@@ -439,7 +439,11 @@ sealed interface ForumThreadListUiEvent : UiEvent {
     data class Refresh(
         val isGood: Boolean,
         val sortType: Int,
-        val isHot: Boolean = false
+        val isHot: Boolean = false,
+        // Phase 218: essence classify chosen from the
+        // forum tab strip's dropdown; null keeps the
+        // page's current classify.
+        val goodClassifyId: Int? = null
     ) : ForumThreadListUiEvent
 
     data class BackToTop(

@@ -126,29 +126,6 @@ private enum class ItemType {
 }
 
 @Composable
-private fun GoodClassifyTabs(
-    goodClassifyHolders: ImmutableList<ImmutableHolder<Classify>>,
-    selectedItem: Int?,
-    onSelected: (Int) -> Unit,
-) {
-    LazyRow(
-        modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(
-            items = goodClassifyHolders,
-            key = { it.get { "${class_id}_$class_name" } }
-        ) { holder ->
-            Chip(
-                text = holder.get { class_name },
-                invertColor = selectedItem == holder.get { class_id },
-                onClick = { onSelected(holder.get { class_id }) }
-            )
-        }
-    }
-}
-
-@Composable
 private fun TopThreadItem(
     title: String,
     onClick: () -> Unit,
@@ -311,7 +288,20 @@ fun ForumThreadListPage(
     onGlobalEvent<ForumThreadListUiEvent.Refresh>(
         filter = { it.isGood == isGood && it.isHot == isHot },
     ) {
-        viewModel.send(getRefreshIntent(context, forumName, isGood, it.sortType, isHot = isHot))
+        // Phase 218: the essence classify picker lives in
+        // the forum page's tab strip now and arrives via
+        // this event; an event without a classify (the
+        // latest tab's sort picker) keeps the current one.
+        viewModel.send(
+            getRefreshIntent(
+                context,
+                forumName,
+                isGood,
+                it.sortType,
+                goodClassifyId = if (isGood) it.goodClassifyId ?: goodClassifyId else null,
+                isHot = isHot
+            )
+        )
     }
     onGlobalEvent<ForumThreadListUiEvent.BackToTop>(
         filter = { it.isGood == isGood && it.isHot == isHot },
@@ -386,10 +376,6 @@ fun ForumThreadListPage(
         prop1 = ForumThreadListUiState::goodClassifyId,
         initial = null
     )
-    val goodClassifies by viewModel.uiState.collectPartialAsState(
-        prop1 = ForumThreadListUiState::goodClassifies,
-        initial = persistentListOf()
-    )
     HyperPullRefreshBox(
         isRefreshing = isRefreshing,
         onRefresh = { viewModel.send(getRefreshIntent(context, forumName, isGood, isHot = isHot)) },
@@ -399,33 +385,6 @@ fun ForumThreadListPage(
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
-            if (isGood) {
-                // Phase 216: the classify row is the
-                // Column's first child, outside the list,
-                // so the list's topPadding never applied
-                // to it and the chips rendered right under
-                // the status bar. Give the row the same
-                // clearance as a spacer and let the list
-                // start directly below it.
-                androidx.compose.foundation.layout.Spacer(
-                    modifier = Modifier.height(topPadding)
-                )
-                GoodClassifyTabs(
-                    goodClassifyHolders = goodClassifies,
-                    selectedItem = goodClassifyId,
-                    onSelected = {
-                        viewModel.send(
-                            getRefreshIntent(
-                                context,
-                                forumName,
-                                true,
-                                goodClassifyId = it
-                            )
-                        )
-                    }
-                )
-            }
-
             if (!dataDelivered) {
                 // Phase 96: hold the list's slot until the retained
                 // state arrives (see threadListSnapshot above).
@@ -451,10 +410,7 @@ fun ForumThreadListPage(
                 modifier = Modifier.weight(1f)
             ) {
                 ThreadList(
-                    // Phase 216: on the essence tab the
-                    // spacer above the classify row already
-                    // provides the clearance.
-                    topPadding = if (isGood) 0.dp else topPadding,
+                    topPadding = topPadding,
                     state = lazyListState,
                     items = threadList,
                     onItemClicked = {

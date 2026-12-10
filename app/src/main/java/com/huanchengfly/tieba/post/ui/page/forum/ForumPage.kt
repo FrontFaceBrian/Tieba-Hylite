@@ -145,6 +145,8 @@ import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListPa
 import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListUiEvent
 import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumThreadListPage
 import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumThreadListUiEvent
+import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumThreadListUiState
+import com.huanchengfly.tieba.post.ui.page.forum.threadlist.GoodThreadListViewModel
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarPlaceholder
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
@@ -514,6 +516,20 @@ fun ForumPage(
         initial = null
     )
     val tbs by viewModel.uiState.collectPartialAsState(prop1 = ForumUiState::tbs, initial = null)
+    // Phase 218: the essence tab's classify picker lives
+    // in this page's tab strip, so the good list's
+    // ViewModel (same destination-scoped instance the
+    // pager page uses) is hoisted here for its classify
+    // list and current selection.
+    val goodViewModel = pageViewModel<GoodThreadListViewModel>()
+    val goodClassifies by goodViewModel.uiState.collectPartialAsState(
+        prop1 = ForumThreadListUiState::goodClassifies,
+        initial = persistentListOf()
+    )
+    val goodClassifyId by goodViewModel.uiState.collectPartialAsState(
+        prop1 = ForumThreadListUiState::goodClassifyId,
+        initial = null
+    )
     val navTabInfo by viewModel.uiState.collectPartialAsState(
         prop1 = ForumUiState::navTabInfo,
         initial = null
@@ -1364,6 +1380,56 @@ fun ForumPage(
                                         )
                                     }
                                 }
+                                if (goodClassifies.isNotEmpty()) {
+                                    // Phase 218: essence
+                                    // classifications move into
+                                    // this tab's dropdown (the
+                                    // user's call), mirroring
+                                    // the latest tab's sort
+                                    // picker. Tapping switches
+                                    // to the essence page;
+                                    // tapping again while
+                                    // selected opens the picker.
+                                    TabClickMenu(
+                                        selected = currentPage == 2,
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                pagerState.animateScrollToPage(2)
+                                            }
+                                        },
+                                        text = {
+                                            Text(
+                                                text = stringResource(id = R.string.tab_forum_good),
+                                                style = tabTextStyle
+                                            )
+                                        },
+                                        menuContent = {
+                                            ListSinglePicker(
+                                                itemTitles = goodClassifies.map { it.get { class_name } }.toImmutableList(),
+                                                itemValues = goodClassifies.map { it.get { class_id } }.toImmutableList(),
+                                                selectedPosition = goodClassifies.indexOfFirst {
+                                                    it.get { class_id } == (goodClassifyId ?: 0)
+                                                }.coerceAtLeast(0),
+                                                onItemSelected = { _, _, value, changed ->
+                                                    if (changed) {
+                                                        coroutineScope.launch {
+                                                            emitGlobalEvent(
+                                                                ForumThreadListUiEvent.Refresh(
+                                                                    isGood = true,
+                                                                    sortType = -1,
+                                                                    goodClassifyId = value
+                                                                )
+                                                            )
+                                                        }
+                                                    }
+                                                    dismiss()
+                                                }
+                                            )
+                                        },
+                                        selectedContentColor = MaterialTheme.colors.onPrimary,
+                                        unselectedContentColor = ExtendedTheme.colors.text
+                                    )
+                                } else {
                                 Tab(
                                     selected = currentPage == 2,
                                     onClick = {
@@ -1390,6 +1456,7 @@ fun ForumPage(
                                             style = tabTextStyle
                                         )
                                     }
+                                }
                                 }
                                 generalTabs.forEach { tab ->
                                     val tabIndex = 3 + generalTabs.indexOf(tab)
