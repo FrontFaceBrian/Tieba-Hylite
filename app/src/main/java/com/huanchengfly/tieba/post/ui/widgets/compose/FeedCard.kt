@@ -327,49 +327,9 @@ fun ThreadContent(
 
 @Composable
 fun FeedCardPlaceholder() {
-    Card(
-        header = { UserHeaderPlaceholder(avatarSize = Sizes.Small) },
-        content = {
-            Text(
-                text = "TitlePlaceholder",
-                style = MaterialTheme.typography.subtitle1,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .placeholder(
-                        visible = true,
-                        color = MaterialTheme.colors.surface,
-                        highlight = PlaceholderHighlight.fade(),
-                    )
-            )
-
-            Text(
-                text = "Text",
-                style = MaterialTheme.typography.body1,
-                fontSize = 15.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .placeholder(
-                        visible = true,
-                        color = MaterialTheme.colors.surface,
-                        highlight = PlaceholderHighlight.fade(),
-                    )
-            )
-        },
-        action = {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                repeat(3) {
-                    ActionBtnPlaceholder(
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-    )
+    // Phase 224: the old text-based placeholder becomes
+    // the shared skeleton card (Skeleton.kt).
+    ThreadCardSkeleton()
 }
 
 @Composable

@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.forum.threadlist
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -385,10 +386,17 @@ fun ForumThreadListPage(
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
-            if (!dataDelivered) {
+            if (!dataDelivered || (threadList.isEmpty() && isRefreshing)) {
                 // Phase 96: hold the list's slot until the retained
                 // state arrives (see threadListSnapshot above).
-                Box(modifier = Modifier.weight(1f))
+                // Phase 224: that slot (and any empty first load)
+                // shows the skeleton list instead of a blank page;
+                // the real list still is not composed, so the
+                // restored scroll position stays untouched.
+                ThreadListSkeleton(
+                    topPadding = topPadding,
+                    modifier = Modifier.weight(1f),
+                )
             } else LoadMoreLayout(
                 isLoading = isLoadingMore,
                 onLoadMore = {

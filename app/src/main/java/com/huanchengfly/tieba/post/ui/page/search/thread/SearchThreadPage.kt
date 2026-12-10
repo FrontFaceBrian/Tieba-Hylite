@@ -25,6 +25,7 @@ import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.page.search.SearchUiEvent
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalShouldLoad
@@ -108,6 +109,9 @@ fun SearchThreadPage(
         isError = error != null,
         isLoading = isRefreshing,
         onReload = { viewModel.send(SearchThreadUiIntent.Refresh(keyword, sortType)) },
+        loadingScreen = {
+            ThreadListSkeleton(topPadding = topPadding)
+        },
         errorScreen = {
             error?.let {
                 val (e) = it

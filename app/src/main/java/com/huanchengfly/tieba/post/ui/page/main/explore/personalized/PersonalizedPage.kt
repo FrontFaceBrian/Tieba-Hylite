@@ -64,6 +64,7 @@ import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
@@ -177,6 +178,9 @@ fun PersonalizedPage(
         isError = isError,
         isLoading = isRefreshing,
         onReload = { viewModel.send(PersonalizedUiIntent.Refresh) },
+        loadingScreen = {
+            ThreadListSkeleton(topPadding = topPadding)
+        },
         errorScreen = {
             error?.let {
                 ErrorScreen(

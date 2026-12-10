@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.thread
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
+import com.huanchengfly.tieba.post.ui.widgets.compose.PostListSkeleton
 import android.util.Log
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -1404,6 +1405,13 @@ fun ThreadPage(
             isEmpty = isEmpty,
             isError = isError,
             isLoading = isRefreshing,
+            loadingScreen = {
+                PostListSkeleton(
+                    topPadding = WindowInsets.statusBars
+                        .asPaddingValues()
+                        .calculateTopPadding() + 56.dp
+                )
+            },
             errorScreen = {
                 error?.let {
                     val (e) = it

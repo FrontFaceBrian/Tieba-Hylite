@@ -1,0 +1,232 @@
+package com.huanchengfly.tieba.post.ui.widgets.compose
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.eygraber.compose.placeholder.PlaceholderHighlight
+import com.eygraber.compose.placeholder.material.fade
+import com.eygraber.compose.placeholder.material.placeholder
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
+
+/**
+ * Phase 224: skeleton loading screens. The home page had
+ * one since upstream; the forum thread list, the feed,
+ * search results and the thread page still showed a
+ * spinner or a blank list on first load. These skeletons
+ * mirror the real Miuix cards (same shell, same margins)
+ * so content lands without a layout jump.
+ *
+ * Skeletons appear after a short delay: fast loads and
+ * one-frame state deliveries never flash them.
+ */
+@Composable
+private fun SkeletonFadeIn(content: @Composable () -> Unit) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(180)
+        visible = true
+    }
+    AnimatedVisibility(visible = visible, enter = fadeIn()) {
+        content()
+    }
+}
+
+@Composable
+private fun SkeletonBlock(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(6.dp),
+) {
+    Box(
+        modifier = modifier.placeholder(
+            visible = true,
+            color = ExtendedTheme.colors.chip,
+            highlight = PlaceholderHighlight.fade(),
+            shape = shape,
+        )
+    )
+}
+
+@Composable
+private fun SkeletonHeader() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        SkeletonBlock(
+            modifier = Modifier.size(36.dp),
+            shape = CircleShape,
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column {
+            SkeletonBlock(modifier = Modifier.width(96.dp).height(14.dp))
+            Spacer(modifier = Modifier.height(6.dp))
+            SkeletonBlock(modifier = Modifier.width(64.dp).height(11.dp))
+        }
+    }
+}
+
+@Composable
+private fun SkeletonActionRow() {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceAround,
+    ) {
+        repeat(3) {
+            SkeletonBlock(modifier = Modifier.width(52.dp).height(14.dp))
+        }
+    }
+}
+
+/**
+ * One thread card skeleton. Outer padding is the caller's
+ * job, matching how the real lists pad their cards.
+ */
+@Composable
+fun ThreadCardSkeleton(
+    modifier: Modifier = Modifier,
+    withImage: Boolean = false,
+) {
+    MiuixCard(
+        pressFeedbackType = PressFeedbackType.Tilt,
+        modifier = modifier,
+        insideMargin = PaddingValues(0.dp),
+        colors = hyperCardColors(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            SkeletonHeader()
+            Spacer(modifier = Modifier.height(14.dp))
+            SkeletonBlock(modifier = Modifier.fillMaxWidth().height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            SkeletonBlock(modifier = Modifier.fillMaxWidth(0.72f).height(14.dp))
+            if (withImage) {
+                Spacer(modifier = Modifier.height(12.dp))
+                SkeletonBlock(
+                    modifier = Modifier.fillMaxWidth().height(168.dp),
+                    shape = RoundedCornerShape(12.dp),
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            SkeletonActionRow()
+        }
+    }
+}
+
+/**
+ * Full-list skeleton for thread lists (forum tabs, feed,
+ * search results). Not scrollable; cards alternate with
+ * and without an image block like a real feed.
+ */
+@Composable
+fun ThreadListSkeleton(
+    topPadding: Dp = 0.dp,
+    modifier: Modifier = Modifier,
+) {
+    SkeletonFadeIn {
+        LazyColumn(
+            modifier = modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = topPadding, bottom = 12.dp),
+            userScrollEnabled = false,
+        ) {
+            items(6) { index ->
+                ThreadCardSkeleton(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    withImage = index % 2 == 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PostCardSkeleton(
+    modifier: Modifier = Modifier,
+    isOriginalPost: Boolean = false,
+) {
+    MiuixCard(
+        pressFeedbackType = PressFeedbackType.Tilt,
+        modifier = modifier,
+        insideMargin = PaddingValues(0.dp),
+        colors = hyperCardColors(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            if (isOriginalPost) {
+                SkeletonBlock(modifier = Modifier.fillMaxWidth(0.85f).height(20.dp))
+                Spacer(modifier = Modifier.height(10.dp))
+                SkeletonBlock(modifier = Modifier.fillMaxWidth(0.55f).height(20.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+            SkeletonHeader()
+            Spacer(modifier = Modifier.height(14.dp))
+            SkeletonBlock(modifier = Modifier.fillMaxWidth().height(14.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            SkeletonBlock(modifier = Modifier.fillMaxWidth().height(14.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            SkeletonBlock(modifier = Modifier.fillMaxWidth(0.6f).height(14.dp))
+            if (isOriginalPost) {
+                Spacer(modifier = Modifier.height(12.dp))
+                SkeletonBlock(
+                    modifier = Modifier.fillMaxWidth().height(200.dp),
+                    shape = RoundedCornerShape(12.dp),
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            SkeletonActionRow()
+        }
+    }
+}
+
+/**
+ * Thread page skeleton: the original post card followed
+ * by reply cards.
+ */
+@Composable
+fun PostListSkeleton(
+    topPadding: Dp = 0.dp,
+    modifier: Modifier = Modifier,
+) {
+    SkeletonFadeIn {
+        LazyColumn(
+            modifier = modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = topPadding, bottom = 12.dp),
+            userScrollEnabled = false,
+        ) {
+            item {
+                PostCardSkeleton(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    isOriginalPost = true,
+                )
+            }
+            items(4) {
+                PostCardSkeleton(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+            }
+        }
+    }
+}
