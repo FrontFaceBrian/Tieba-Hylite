@@ -657,6 +657,9 @@ fun CollapsingTopBar(
         .calculateTopPadding()
     val barZoneHeight = statusBarTop + CollapseChromeDefaults.TopBarHeight
     val barTint = MiuixTheme.colorScheme.background
+    // Phase 208: performance mode also kills the small
+    // title's fade-in blur below.
+    val glassPerformanceMode = rememberGlassPerformanceMode()
     // BlurDefaults.blurColors is itself @Composable in
     // Miuix rc02, so it cannot sit inside remember {}.
     val blurColors = if (transparentBlur) {
@@ -762,7 +765,10 @@ fun CollapsingTopBar(
                             alpha = shown
                             translationY = (1f - shown) * smallTitleRisePx
                         }
-                        .blur(CollapseChromeDefaults.SmallTitleBlurRadius * (1f - shown)),
+                        .blur(
+                            if (glassPerformanceMode) 0.dp
+                            else CollapseChromeDefaults.SmallTitleBlurRadius * (1f - shown)
+                        ),
                 )
             }
         }

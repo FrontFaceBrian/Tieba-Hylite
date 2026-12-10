@@ -45,6 +45,7 @@ import top.yukonga.miuix.kmp.blur.effect
 import top.yukonga.miuix.kmp.blur.runtimeShaderEffect
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.blur
@@ -59,12 +60,16 @@ object GlassDefaults {
     /** DataStore key (boolean) for the performance mode. */
     const val PerformanceModeKey = "glass_performance_mode"
 
-    /** Phase 207: performance mode halves the effective
-     *  blur radius and drops the saturation lift to
-     *  neutral -- the two most expensive parts of the
-     *  backdrop chain -- while keeping the glass look. */
-    const val PerformanceBlurFactor = 0.5f
-    const val PerformanceSaturation = 1.0f
+    /** Phase 208 (user redefinition of 207's mode):
+     *  performance mode removes the backdrop glass
+     *  entirely; glass surfaces fall back to these
+     *  opaque solids, picked to sit where the tinted
+     *  glass composite lands over the page background. */
+    val PerformanceSolidLight: Color = Color(0xFFF7F7F9)
+    val PerformanceSolidDark: Color = Color(0xFF131315)
+
+    fun topBarSolid(isDark: Boolean): Color =
+        if (isDark) PerformanceSolidDark else PerformanceSolidLight
 
     // -- Blur: three factors, never written as one number --
     /** Global base radius (TeakMaterialTuning.DefaultBlurRadius). */
@@ -308,17 +313,9 @@ fun rememberGlassUserBlurMultiplier(): Float {
         key = stringPreferencesKey(GlassDefaults.UserBlurMultiplierKey),
         defaultValue = GlassDefaults.DefaultUserBlurMultiplier.toString(),
     )
-    val base = raw.toFloatOrNull()
+    return raw.toFloatOrNull()
         ?.coerceIn(GlassDefaults.MinUserBlurMultiplier, GlassDefaults.MaxUserBlurMultiplier)
         ?: GlassDefaults.DefaultUserBlurMultiplier
-    // Phase 207: performance mode folds into the
-    // multiplier every glass consumer already reads, so
-    // the whole app cheapens from one switch.
-    return if (rememberGlassPerformanceMode()) {
-        base * GlassDefaults.PerformanceBlurFactor
-    } else {
-        base
-    }
 }
 
 /** Whether the user turned on the glass performance mode. */
@@ -415,6 +412,12 @@ fun Modifier.topGlassBackdrop(
     cornerRadius: Dp? = null,
     performanceMode: Boolean = false,
 ): Modifier {
+    // Phase 208: performance mode skips the backdrop
+    // chain completely -- no recording, no blur, just
+    // an opaque fill in the same shape.
+    if (performanceMode) {
+        return background(GlassDefaults.topBarSolid(isDark), shape)
+    }
     val tint = GlassDefaults.topBarTint(isDark)
     val blurRadius = GlassDefaults.effectiveBlurRadius(userBlurMultiplier)
     val optical = false // Phase 118: shader off, see the blur() note above.
@@ -426,11 +429,7 @@ fun Modifier.topGlassBackdrop(
             colorControls(
                 brightness = GlassDefaults.Brightness,
                 contrast = GlassDefaults.Contrast,
-                saturation = if (performanceMode) {
-                    GlassDefaults.PerformanceSaturation
-                } else {
-                    GlassDefaults.Saturation
-                },
+                saturation = GlassDefaults.Saturation,
             )
             // Phase 118: miuix-blur's own blur() (the
             // shader-ladder Gaussian the progressive edges

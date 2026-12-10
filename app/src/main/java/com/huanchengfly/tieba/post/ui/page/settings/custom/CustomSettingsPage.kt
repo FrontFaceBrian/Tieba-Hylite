@@ -174,9 +174,10 @@ fun CustomSettingsPage(
                 )
             }
             prefsItem {
-                // Phase 207: performance mode -- halves
-                // the glass blur radius and neutralises
-                // the saturation lift (see GlassDefaults).
+                // Phase 207/208: performance mode --
+                // drops the glass blur everywhere the
+                // app's own recipe is used (see
+                // GlassDefaults).
                 SwitchPref(
                     key = "glass_performance_mode",
                     title = stringResource(id = R.string.title_glass_performance_mode),
