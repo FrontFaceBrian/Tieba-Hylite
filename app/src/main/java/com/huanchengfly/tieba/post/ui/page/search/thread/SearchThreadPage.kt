@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.search.thread
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -34,6 +36,7 @@ import kotlinx.collections.immutable.persistentListOf
 fun SearchThreadPage(
     keyword: String,
     initialSortType: Int = SearchThreadSortType.SORT_TYPE_NEWEST,
+    topPadding: Dp = 0.dp,
     viewModel: SearchThreadViewModel = pageViewModel(),
 ) {
     val navigator = LocalNavigator.current
@@ -114,6 +117,7 @@ fun SearchThreadPage(
         HyperPullRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { viewModel.send(SearchThreadUiIntent.Refresh(keyword, sortType)) },
+            topPadding = topPadding,
             modifier = Modifier
                 .fillMaxSize()
         ) {
@@ -128,6 +132,7 @@ fun SearchThreadPage(
                 lazyListState = lazyListState,
             ) {
                 SearchThreadList(
+                    contentPadding = PaddingValues(top = topPadding),
                     data = data,
                     lazyListState = lazyListState,
                     onItemClick = {

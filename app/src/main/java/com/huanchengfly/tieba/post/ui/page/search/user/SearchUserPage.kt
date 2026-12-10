@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.SearchUserBean
@@ -55,6 +56,7 @@ import kotlinx.collections.immutable.persistentListOf
 @Composable
 fun SearchUserPage(
     keyword: String,
+    topPadding: Dp = 0.dp,
     viewModel: SearchUserViewModel = pageViewModel(),
 ) {
     val navigator = LocalNavigator.current
@@ -124,12 +126,13 @@ fun SearchUserPage(
         HyperPullRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { viewModel.send(SearchUserUiIntent.Refresh(keyword)) },
+            topPadding = topPadding,
             modifier = Modifier
                 .fillMaxSize()
         ) {
-            MyLazyColumn(modifier = Modifier.fillMaxSize()) {
+            MyLazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = topPadding)) {
                 if (showExactMatchResult) {
-                    stickyHeader(key = "ExactMatchHeader") {
+                    item(key = "ExactMatchHeader") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -159,7 +162,7 @@ fun SearchUserPage(
                     }
                 }
                 if (showFuzzyMatchResult) {
-                    stickyHeader(key = "FuzzyMatchHeader") {
+                    item(key = "FuzzyMatchHeader") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()

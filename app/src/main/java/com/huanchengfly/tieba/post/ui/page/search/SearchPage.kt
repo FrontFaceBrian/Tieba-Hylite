@@ -209,6 +209,10 @@ fun SearchPage(
         if (it.keyword.isNotBlank()) emitGlobalEventSuspend(it)
     }
 
+    // Phase 199: results lists run full height under
+    // the floating search row and tab row; this is the
+    // top inset their own content padding carries.
+    val resultsTopPadding = glassTopClearance() + 52.dp
     val pages by remember {
         derivedStateOf {
             persistentListOf(
@@ -226,7 +230,7 @@ fun SearchPage(
                             }
                         )
                     },
-                    content = { SearchForumPage(keyword = keyword) }
+                    content = { SearchForumPage(keyword = keyword, topPadding = resultsTopPadding) }
                 ),
                 SearchPageItem(
                     id = "thread",
@@ -245,7 +249,8 @@ fun SearchPage(
                     content = {
                         SearchThreadPage(
                             keyword = keyword,
-                            initialSortType = initialSortType
+                            initialSortType = initialSortType,
+                            topPadding = resultsTopPadding
                         )
                     },
                     supportSort = true,
@@ -271,7 +276,7 @@ fun SearchPage(
                             }
                         )
                     },
-                    content = { SearchUserPage(keyword = keyword) }
+                    content = { SearchUserPage(keyword = keyword, topPadding = resultsTopPadding) }
                 ),
             )
         }
@@ -307,7 +312,7 @@ fun SearchPage(
         Box(modifier = Modifier
             .fillMaxSize()
             .padding(paddingValues)
-            .padding(top = topClearance + if (!isKeywordEmpty) 48.dp else 0.dp)) {
+            .padding(top = if (!isKeywordEmpty) 0.dp else topClearance)) {
             if (!isKeywordEmpty) {
                 ProvideNavigator(navigator = navigator) {
                     LazyLoadHorizontalPager(
@@ -354,7 +359,7 @@ fun SearchPage(
         ProgressiveBlurEdge(
             backdrop = dualBackdrops.miuix,
             isTop = true,
-            height = topClearance,
+            height = topClearance + if (!isKeywordEmpty) 52.dp else 0.dp,
             modifier = Modifier.align(Alignment.TopCenter),
         )
         Row(

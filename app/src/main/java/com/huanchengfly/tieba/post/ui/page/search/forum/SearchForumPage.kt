@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.SearchForumBean
@@ -55,6 +56,7 @@ import kotlinx.collections.immutable.persistentListOf
 @Composable
 fun SearchForumPage(
     keyword: String,
+    topPadding: Dp = 0.dp,
     viewModel: SearchForumViewModel = pageViewModel(),
 ) {
     val navigator = LocalNavigator.current
@@ -125,12 +127,13 @@ fun SearchForumPage(
         HyperPullRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { viewModel.send(SearchForumUiIntent.Refresh(keyword)) },
+            topPadding = topPadding,
             modifier = Modifier
                 .fillMaxSize()
         ) {
-            MyLazyColumn(modifier = Modifier.fillMaxSize()) {
+            MyLazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = topPadding)) {
                 if (showExactMatchResult) {
-                    stickyHeader(key = "ExactMatchHeader") {
+                    item(key = "ExactMatchHeader") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -155,7 +158,7 @@ fun SearchForumPage(
                     }
                 }
                 if (showFuzzyMatchResult) {
-                    stickyHeader(key = "FuzzyMatchHeader") {
+                    item(key = "FuzzyMatchHeader") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()

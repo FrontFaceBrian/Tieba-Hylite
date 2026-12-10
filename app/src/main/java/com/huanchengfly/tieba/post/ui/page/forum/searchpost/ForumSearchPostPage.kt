@@ -87,7 +87,21 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.RectangleShape
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
@@ -378,7 +392,7 @@ fun ForumSearchPostPage(
                             onRefresh = ::refresh,
                             modifier = Modifier
                                 .fillMaxSize(),
-                            topPadding = searchTopClearance
+                            topPadding = searchTopClearance + 52.dp
                         ) {
                             LoadMoreLayout(
                                 isLoading = isLoadingMore,
@@ -398,7 +412,6 @@ fun ForumSearchPostPage(
                                 lazyListState = lazyListState,
                             ) {
                                 SearchThreadList(
-                                    modifier = Modifier.padding(top = searchTopClearance),
                                     data = data,
                                     lazyListState = lazyListState,
                                     onItemClick = {
@@ -457,133 +470,8 @@ fun ForumSearchPostPage(
                                     },
                                     hideForum = true,
                                     searchKeyword = currentKeyword,
-                                ) {
-                                    stickyHeader(key = "Sort&Filter") {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier
-                                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                                                .shadow(6.dp, G2Capsule)
-                                                .clip(G2Capsule)
-                                                // Phase 89: no live backdrop
-                                                // sampling here. This header
-                                                // lives inside the recorded
-                                                // list, so sampling the page
-                                                // layer from it is the same
-                                                // self-reference cycle that
-                                                // crashed the page on entry.
-                                                // The tint surface keeps the
-                                                // frosted-capsule look.
-                                                .background(searchGlassTint, G2Capsule)
-                                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                                                .clickable(
-                                                    interactionSource = remember { MutableInteractionSource() },
-                                                    indication = LocalIndication.current,
-                                                    onClick = {}
-                                                )
-                                        ) {
-                                            val menuState = rememberMenuState()
-
-                                            val rotate by animateFloatAsState(
-                                                targetValue = if (menuState.expanded) 180f else 0f,
-                                                label = "ArrowIndicatorRotate"
-                                            )
-
-                                            ClickMenu(
-                                                menuContent = {
-                                                    ListSinglePicker(
-                                                        itemTitles = sortTypeMapping.values.toImmutableList(),
-                                                        itemValues = sortTypeMapping.keys.toImmutableList(),
-                                                        selectedPosition = sortTypeMapping.keys.indexOf(
-                                                            currentSortType
-                                                        ),
-                                                        onItemSelected = { _, _, newSortType, changed ->
-                                                            if (changed) {
-                                                                viewModel.send(
-                                                                    ForumSearchPostUiIntent.Refresh(
-                                                                        currentKeyword,
-                                                                        forumName,
-                                                                        forumId,
-                                                                        newSortType,
-                                                                        currentFilterType
-                                                                    )
-                                                                )
-                                                            }
-                                                            dismiss()
-                                                        }
-                                                    )
-                                                },
-                                                menuState = menuState,
-                                                indication = LocalIndication.current
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-//                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                ) {
-                                                    Text(
-                                                        text = sortTypeMapping[currentSortType]
-                                                            ?: "",
-                                                        fontSize = 13.sp,
-                                                        fontWeight = FontWeight.Bold
-                                                    )
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.ArrowDropDown,
-                                                        contentDescription = null,
-                                                        modifier = Modifier
-                                                            .size(16.dp)
-                                                            .rotate(rotate)
-                                                    )
-                                                }
-                                            }
-                                            Spacer(modifier = Modifier.weight(1f))
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.height(IntrinsicSize.Min)
-                                            ) {
-                                                filterTypeMapping.keys.map<Int, @Composable () -> Unit> { type ->
-                                                    {
-                                                        Text(
-                                                            text = filterTypeMapping[type] ?: "",
-                                                            fontSize = 13.sp,
-                                                            fontWeight = if (type == currentFilterType) {
-                                                                FontWeight.Bold
-                                                            } else {
-                                                                FontWeight.Normal
-                                                            },
-                                                            modifier = Modifier.clickable(
-                                                                interactionSource = remember { MutableInteractionSource() },
-                                                                indication = LocalIndication.current,
-                                                                role = Role.RadioButton,
-                                                                onClick = {
-                                                                    if (type != currentFilterType) {
-                                                                        viewModel.send(
-                                                                            ForumSearchPostUiIntent.Refresh(
-                                                                                currentKeyword,
-                                                                                forumName,
-                                                                                forumId,
-                                                                                currentSortType,
-                                                                                type
-                                                                            )
-                                                                        )
-                                                                    }
-                                                                }
-                                                            )
-                                                        )
-                                                    }
-                                                }.forEachIndexed { index, composable ->
-                                                    composable()
-                                                    if (index < filterTypeMapping.size - 1) {
-                                                        HorizontalDivider(
-                                                            modifier = Modifier.padding(
-                                                                horizontal = 8.dp
-                                                            )
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                                    contentPadding = PaddingValues(top = searchTopClearance + 52.dp),
+                                )
                             }
 
                         }
@@ -622,9 +510,46 @@ fun ForumSearchPostPage(
     ProgressiveBlurEdge(
         backdrop = searchMiuixBackdrop,
         isTop = true,
-        height = searchTopClearance,
+        height = searchTopClearance + if (!isKeywordEmpty) 52.dp else 0.dp,
         modifier = Modifier.align(Alignment.TopCenter),
     )
+    // Phase 199: the sort & filter bar floats under the
+    // search row as a real Miuix glass capsule (it was a
+    // sticky in-list header wearing a static tint).
+    if (!isKeywordEmpty) {
+        ForumSearchSortFilterBar(
+            sortTypeMapping = sortTypeMapping,
+            currentSortType = currentSortType,
+            filterTypeMapping = filterTypeMapping,
+            currentFilterType = currentFilterType,
+            backdrop = searchMiuixBackdrop,
+            onSortSelected = { newSortType ->
+                viewModel.send(
+                    ForumSearchPostUiIntent.Refresh(
+                        currentKeyword,
+                        forumName,
+                        forumId,
+                        newSortType,
+                        currentFilterType
+                    )
+                )
+            },
+            onFilterSelected = { newFilterType ->
+                viewModel.send(
+                    ForumSearchPostUiIntent.Refresh(
+                        currentKeyword,
+                        forumName,
+                        forumId,
+                        currentSortType,
+                        newFilterType
+                    )
+                )
+            },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = searchTopClearance + 4.dp),
+        )
+    }
     // Phase 83: floating glass search row -- a glass back
     // button and a glass search pill. Phase 89: the row moved
     // out of the recorded scaffold content (see the note at
@@ -727,5 +652,191 @@ private fun ForumSearchGlassButton(
         contentAlignment = Alignment.Center,
     ) {
         content()
+    }
+}
+
+/**
+ * Phase 199: the forum search sort & filter bar as a
+ * floating Miuix glass capsule. Until now it was a
+ * sticky header inside the results list wearing a
+ * static tint, because in-list content cannot sample
+ * the page backdrop (the phase 89 self-reference
+ * crash); as floating chrome it uses the real glass
+ * recipe. The filter half is a sliding-selector
+ * segmented capsule, the follow-list filter pattern.
+ */
+@Composable
+private fun ForumSearchSortFilterBar(
+    sortTypeMapping: Map<Int, String>,
+    currentSortType: Int,
+    filterTypeMapping: Map<Int, String>,
+    currentFilterType: Int,
+    backdrop: top.yukonga.miuix.kmp.blur.LayerBackdrop,
+    onSortSelected: (Int) -> Unit,
+    onFilterSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .shadow(6.dp, G2Capsule)
+            .clip(G2Capsule)
+            .miuixRecipeGlass(
+                backdrop = backdrop,
+                shape = G2Capsule,
+            )
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+    ) {
+        val menuState = rememberMenuState()
+        val rotate by animateFloatAsState(
+            targetValue = if (menuState.expanded) 180f else 0f,
+            label = "ArrowIndicatorRotate"
+        )
+        ClickMenu(
+            menuContent = {
+                ListSinglePicker(
+                    itemTitles = sortTypeMapping.values.toImmutableList(),
+                    itemValues = sortTypeMapping.keys.toImmutableList(),
+                    selectedPosition = sortTypeMapping.keys.indexOf(currentSortType),
+                    onItemSelected = { _, _, newSortType, changed ->
+                        if (changed) {
+                            onSortSelected(newSortType)
+                        }
+                        dismiss()
+                    }
+                )
+            },
+            menuState = menuState,
+            indication = LocalIndication.current
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = sortTypeMapping[currentSortType] ?: "",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ArrowDropDown,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(16.dp)
+                        .rotate(rotate)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        ForumSearchFilterSegments(
+            filterTypeMapping = filterTypeMapping,
+            currentFilterType = currentFilterType,
+            onFilterSelected = onFilterSelected,
+        )
+    }
+}
+
+@Composable
+private fun ForumSearchFilterSegments(
+    filterTypeMapping: Map<Int, String>,
+    currentFilterType: Int,
+    onFilterSelected: (Int) -> Unit,
+) {
+    val entries = remember(filterTypeMapping) { filterTypeMapping.keys.toList() }
+    val selectedIndex = entries.indexOf(currentFilterType).coerceAtLeast(0)
+    val segmentWidth = 72.dp
+    val segmentWidthPx = with(LocalDensity.current) { segmentWidth.toPx() }
+    val fraction by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        label = "forumSearchFilterCapsule",
+    )
+    // The selector can be dragged between the two
+    // filters, like the follow-list capsule (phase 191).
+    val coroutineScope = rememberCoroutineScope()
+    val dragFraction = remember { Animatable(0f) }
+    val fractionState = rememberUpdatedState(fraction)
+    val effectiveFraction = (fraction + dragFraction.value)
+        .coerceIn(0f, (entries.size - 1).toFloat())
+    Box(
+        modifier = Modifier
+            .height(32.dp)
+            .pointerInput(entries.size) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        val current = fractionState.value
+                        val target = (current + dragFraction.value)
+                            .roundToInt()
+                            .coerceIn(0, entries.size - 1)
+                        coroutineScope.launch {
+                            launch {
+                                dragFraction.animateTo(
+                                    0f,
+                                    spring(
+                                        dampingRatio = Spring.DampingRatioLowBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
+                                )
+                            }
+                            val targetFilter = entries[target]
+                            if (targetFilter != currentFilterType) {
+                                onFilterSelected(targetFilter)
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        coroutineScope.launch { dragFraction.animateTo(0f) }
+                    },
+                ) { change, dragAmount ->
+                    change.consume()
+                    val current = fractionState.value
+                    val next = (dragFraction.value + dragAmount / segmentWidthPx)
+                        .coerceIn(-current, (entries.size - 1) - current)
+                    coroutineScope.launch { dragFraction.snapTo(next) }
+                }
+            }
+            .padding(2.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .offset {
+                    IntOffset((effectiveFraction * segmentWidthPx).roundToInt(), 0)
+                }
+                .width(segmentWidth)
+                .fillMaxHeight()
+                .clip(G2Capsule)
+                .background(ExtendedTheme.colors.primary),
+        )
+        Row {
+            entries.forEach { type ->
+                val isSelected = type == currentFilterType
+                Box(
+                    modifier = Modifier
+                        .width(segmentWidth)
+                        .fillMaxHeight()
+                        .debounceClickable(onClick = {
+                            if (!isSelected) {
+                                onFilterSelected(type)
+                            }
+                        }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = filterTypeMapping[type] ?: "",
+                        fontSize = 13.sp,
+                        fontWeight = if (isSelected) {
+                            FontWeight.SemiBold
+                        } else {
+                            FontWeight.Normal
+                        },
+                        color = if (isSelected) {
+                            MaterialTheme.colors.onPrimary
+                        } else {
+                            glassContentColor().copy(alpha = 0.6f)
+                        },
+                    )
+                }
+            }
+        }
     }
 }

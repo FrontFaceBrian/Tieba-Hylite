@@ -59,6 +59,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.AboutPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.AppThemePageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.FansListPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.FollowListPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.HistoryPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SettingsPageDestination
@@ -108,7 +109,8 @@ private fun StatCardPlaceholder(modifier: Modifier = Modifier) {
 private fun StatCard(
     account: Account,
     modifier: Modifier = Modifier,
-    onFollowClick: (() -> Unit)? = null
+    onFollowClick: (() -> Unit)? = null,
+    onFansClick: (() -> Unit)? = null
 ) {
     val postNum by animateIntAsState(targetValue = account.postNum?.toIntOrNull() ?: 0)
     val fansNum by animateIntAsState(targetValue = account.fansNum?.toIntOrNull() ?: 0)
@@ -129,7 +131,12 @@ private fun StatCard(
         HorizontalDivider(color = ExtendedTheme.colors.divider)
         StatCardItem(
             statNum = fansNum,
-            statText = stringResource(id = R.string.text_stat_fans)
+            statText = stringResource(id = R.string.text_stat_fans),
+            modifier = if (onFansClick != null) {
+                Modifier.clickable(onClick = onFansClick)
+            } else {
+                Modifier
+            }
         )
         HorizontalDivider(color = ExtendedTheme.colors.divider)
         StatCardItem(
@@ -337,6 +344,9 @@ fun UserPage(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
                             onFollowClick = {
                                 navigator.navigate(FollowListPageDestination())
+                            },
+                            onFansClick = {
+                                navigator.navigate(FansListPageDestination())
                             }
                         )
                     } else if (isLoading) {

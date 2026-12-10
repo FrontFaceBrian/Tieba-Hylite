@@ -165,11 +165,13 @@ fun SearchThreadList(
     onMainPostClick: (SearchThreadBean.MainPost) -> Unit = {},
     hideForum: Boolean = false,
     searchKeyword: String? = null,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     header: LazyListScope.() -> Unit = {},
 ) {
     MyLazyColumn(
         state = lazyListState,
-        modifier = modifier
+        modifier = modifier,
+        contentPadding = contentPadding
     ) {
         header()
         itemsIndexed(data) { index, item ->
