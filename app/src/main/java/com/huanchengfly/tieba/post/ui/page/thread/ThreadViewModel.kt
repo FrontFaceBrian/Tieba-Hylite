@@ -893,7 +893,13 @@ sealed interface ThreadPartialChange : PartialChange<ThreadUiState> {
                     threadInfo = threadInfo.wrapImmutable(),
                     currentPageMax = currentPage,
                     totalPage = totalPage,
-                    hasMore = hasMore,
+                    // Phase 214: a successful page that adds
+                    // nothing new is the end, whatever the
+                    // server's has_more says -- otherwise the
+                    // list sits in the preload range forever
+                    // with hasMore stuck on and no way to
+                    // trigger another load.
+                    hasMore = hasMore && uniqueData.isNotEmpty(),
                     nextPagePostId = nextPagePostId,
                     latestPosts = persistentListOf(),
                 )

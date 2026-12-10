@@ -1584,7 +1584,14 @@ fun ThreadPage(
             )
         },
                     modifier = Modifier.padding(paddingValues),
-                    topPadding = threadTopClearance,
+                    // Phase 214: the refresh header parks at
+                    // topPadding; the floating sort capsule
+                    // lives in the 48.dp below the top row
+                    // (the list's content padding already
+                    // accounts for it), so the header needs
+                    // the same extra clearance or the capsule
+                    // covers the refresh animation.
+                    topPadding = threadTopClearance + 48.dp,
                     enabled = enablePullRefresh
                 ) {
                         LoadMoreLayout(

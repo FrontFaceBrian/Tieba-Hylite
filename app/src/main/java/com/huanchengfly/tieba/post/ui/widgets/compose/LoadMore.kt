@@ -94,8 +94,16 @@ fun LoadMoreLayout(
     LaunchedEffect(curLazyListState) {
         curLazyListState?.let { state ->
             snapshotFlow {
+                // Phase 214: !curIsLoading is part of the
+                // observed value on purpose: when a load
+                // finishes while the viewport is still
+                // inside the preload range, the value flips
+                // back to true and the next page chains in.
+                // Without it the flow stayed true forever
+                // after a no-growth load and nothing ever
+                // triggered again.
                 val shouldPreload =
-                    !curIsEmpty && curCanLoadMore && curPreloadCount > 0
+                    !curIsEmpty && curCanLoadMore && curPreloadCount > 0 && !curIsLoading
                 val isInPreloadRange =
                     state.firstVisibleItemIndex + state.layoutInfo.visibleItemsInfo.size - 1 >= state.layoutInfo.totalItemsCount - curPreloadCount
                 shouldPreload && isInPreloadRange && state.layoutInfo.totalItemsCount > 0
