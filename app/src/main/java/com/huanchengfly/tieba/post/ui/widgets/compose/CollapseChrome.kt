@@ -152,7 +152,7 @@ object CollapseChromeDefaults {
 
     /** Bar blur: Deadliner-style progressive top blur. */
     const val BarBlurRadius = 8f
-    const val BarTintAlpha = 0.94f
+    const val BarTintAlpha = 0.55f // Phase 228: was 0.94, user asked for less background tint
     val BarProgressiveBlur: ProgressiveBlur = ProgressiveBlur.Top.copy(
         startFraction = 0.60f,
         endFraction = 1f,

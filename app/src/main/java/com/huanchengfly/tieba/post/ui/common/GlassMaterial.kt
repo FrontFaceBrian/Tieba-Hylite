@@ -241,7 +241,7 @@ object ProgressiveBlurDefaults {
     const val StartFraction: Float = 0f
     const val EndFraction: Float = 1f
     const val Curve: Float = 1f
-    const val MeltAlpha: Float = 0.72f
+    const val MeltAlpha: Float = 0.40f // Phase 228: was 0.72
 
     /** Phase 84: translucent-theme edge values -- a bigger
      * radius abstracts the photo background into a color haze,
