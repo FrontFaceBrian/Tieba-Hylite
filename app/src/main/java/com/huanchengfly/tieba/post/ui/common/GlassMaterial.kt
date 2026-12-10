@@ -366,9 +366,27 @@ fun HyperPullRefreshBox(
         Box(modifier = modifier) { content() }
         return
     }
+    // Phase 215: refresh latch. One pull could fire
+    // onRefresh twice in quick succession (threshold
+    // bounce / leftover fling feeding a second pull
+    // while the header retracts): the first request
+    // finished fast, the header showed the complete
+    // text, then the second request flipped
+    // isRefreshing back on and the refresh animation
+    // popped up again. Forward at most one refresh
+    // per second, and never while one is running.
+    var lastRefreshAt by remember { mutableStateOf(0L) }
+    val curIsRefreshing by androidx.compose.runtime.rememberUpdatedState(isRefreshing)
+    val curOnRefresh by androidx.compose.runtime.rememberUpdatedState(onRefresh)
     PullToRefresh(
         isRefreshing = isRefreshing,
-        onRefresh = onRefresh,
+        onRefresh = {
+            val now = System.currentTimeMillis()
+            if (!curIsRefreshing && now - lastRefreshAt > 1000L) {
+                lastRefreshAt = now
+                curOnRefresh()
+            }
+        },
         modifier = modifier,
         contentPadding = PaddingValues(top = topPadding),
         color = ExtendedTheme.colors.primary,
