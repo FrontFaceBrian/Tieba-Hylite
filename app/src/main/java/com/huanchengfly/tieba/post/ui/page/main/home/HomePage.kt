@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Search
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -588,6 +589,26 @@ fun HomePage(
         val homeCollapse = remember(homeCollapseState) {
             derivedStateOf { homeCollapseState.collapse }
         }
+        LaunchedEffect(homeGridState) {
+            CardDebug.log("ENTER home")
+            var lastLogged: Pair<Int, Int>? = null
+            snapshotFlow {
+                Triple(
+                    homeGridState.firstVisibleItemIndex,
+                    homeGridState.firstVisibleItemScrollOffset,
+                    homeGridState.layoutInfo.totalItemsCount,
+                )
+            }.collect { (index, offset, itemCount) ->
+                val pair = index to itemCount
+                if (pair != lastLogged) {
+                    lastLogged = pair
+                    CardDebug.log(
+                        "home idx=" + index + " off=" + offset +
+                            " items=" + itemCount
+                    )
+                }
+            }
+        }
         val homeBarShownState = rememberManualProgressState(
             target = if (homeCollapse.value > CollapseChromeDefaults.SmallTitleThreshold) 1f else 0f,
             durationMs = CollapseChromeDefaults.SmallTitleRevealDurationMs,
@@ -993,4 +1014,19 @@ fun EmptyScreen(
             }
         },
     )
+}
+// TEMP phase 221 diagnostic: home header collapsed on
+// return. Same logger as ForumPage's CardDebug, same
+// file. Remove together with every CardDebug call once
+// fixed.
+private object CardDebug {
+    fun log(msg: String) {
+        runCatching {
+            val dir = com.huanchengfly.tieba.post.App.INSTANCE
+                .getExternalFilesDir(null) ?: return
+            java.io.File(dir, "card-debug.txt").appendText(
+                System.currentTimeMillis().toString() + " " + msg + "\n"
+            )
+        }
+    }
 }

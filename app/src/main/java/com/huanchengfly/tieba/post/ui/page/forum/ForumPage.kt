@@ -613,10 +613,15 @@ fun ForumPage(
         )
     }
 
+    LaunchedEffect(forumName) {
+        CardDebug.log("ENTER forum=" + forumName)
+    }
+
     // Phase 40: the collapse follows the current list's own scroll
     // offset, so the header, the tab bar and the content move
     // together in one motion instead of two stages.
     LaunchedEffect(currentListState) {
+        var lastLogged: Pair<Int, Int>? = null
         // Phase 41.4: back to the original scroll source — the
         // layoutInfo geometry tried in 41.3 reported a large
         // scrolled distance while the list was still at rest,
@@ -637,15 +642,16 @@ fun ForumPage(
             if (itemCount == 0) return@collect
             val scrolled =
                 if (index == 0) offset.toFloat() else Float.POSITIVE_INFINITY
-            val newOffset = -scrolled.coerceIn(0f, headerHeight)
-            if (newOffset != heightOffset) {
+            val pair = index to itemCount
+            if (pair != lastLogged) {
+                lastLogged = pair
                 CardDebug.log(
                     "forum=" + forumName + " page=" + currentPage +
                         " idx=" + index + " off=" + offset +
-                        " items=" + itemCount + " -> " + newOffset
+                        " items=" + itemCount
                 )
             }
-            heightOffset = newOffset
+            heightOffset = -scrolled.coerceIn(0f, headerHeight)
         }
     }
 
