@@ -181,7 +181,6 @@ fun CustomSettingsPage(
                 SwitchPref(
                     key = "glass_performance_mode",
                     title = stringResource(id = R.string.title_glass_performance_mode),
-                    summary = { stringResource(id = R.string.summary_glass_performance_mode) },
                     defaultChecked = false,
                 ) {
                     LeadingIcon {
