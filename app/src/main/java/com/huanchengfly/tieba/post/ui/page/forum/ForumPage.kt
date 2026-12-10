@@ -637,7 +637,15 @@ fun ForumPage(
             if (itemCount == 0) return@collect
             val scrolled =
                 if (index == 0) offset.toFloat() else Float.POSITIVE_INFINITY
-            heightOffset = -scrolled.coerceIn(0f, headerHeight)
+            val newOffset = -scrolled.coerceIn(0f, headerHeight)
+            if (newOffset != heightOffset) {
+                CardDebug.log(
+                    "forum=" + forumName + " page=" + currentPage +
+                        " idx=" + index + " off=" + offset +
+                        " items=" + itemCount + " -> " + newOffset
+                )
+            }
+            heightOffset = newOffset
         }
     }
 
@@ -1851,5 +1859,20 @@ private fun RowScope.StatCardItem(
             fontSize = 12.sp,
             color = ExtendedTheme.colors.textSecondary
         )
+    }
+}
+// TEMP phase 220 diagnostic: forum info card already
+// collapsed on entry. Logs every collapse-state change
+// with the list reading that produced it. Remove
+// together with every CardDebug call once fixed.
+private object CardDebug {
+    fun log(msg: String) {
+        runCatching {
+            val dir = com.huanchengfly.tieba.post.App.INSTANCE
+                .getExternalFilesDir(null) ?: return
+            java.io.File(dir, "card-debug.txt").appendText(
+                System.currentTimeMillis().toString() + " " + msg + "\n"
+            )
+        }
     }
 }
