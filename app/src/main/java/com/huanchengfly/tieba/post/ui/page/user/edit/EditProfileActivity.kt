@@ -68,6 +68,28 @@ import com.eygraber.compose.placeholder.material.placeholder
 import com.stoyanvuchev.systemuibarstweaker.SystemBarStyle
 import com.stoyanvuchev.systemuibarstweaker.rememberSystemUIBarsTweaker
 import com.huanchengfly.tieba.post.R
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.sp
+import com.huanchengfly.tieba.post.ui.common.G2Capsule
+import com.huanchengfly.tieba.post.ui.common.glassContentColor
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
+import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import com.huanchengfly.tieba.post.activities.BaseActivity
 import com.huanchengfly.tieba.post.arch.collectIn
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
@@ -271,25 +293,25 @@ fun EditProfileCard(
     nickName: String,
     sex: Int,
     intro: String,
-    //birthdayShowStatus: Boolean,
-    //birthdayTime: Long,
     loading: Boolean,
     onNickNameChange: ((String) -> Unit)? = null,
     onIntroChange: ((String) -> Unit)? = null,
     onUploadPortrait: (() -> Unit)? = null,
-    onModifySex: (() -> Unit)? = null,
+    onSexChange: ((Int) -> Unit)? = null,
     color: Color = ExtendedTheme.colors.background,
 ) {
-    val context = LocalContext.current
-    Card(elevation = 0.dp, backgroundColor = color) {
+    MiuixCard(
+        modifier = Modifier.fillMaxWidth(),
+        colors = hyperCardColors(),
+    ) {
         Column(
             modifier = Modifier
-                .padding(dimensionResource(id = R.dimen.card_margin))
                 .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 20.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(72.dp)
                     .clip(CircleShape)
                     .align(Alignment.CenterHorizontally)
                     .placeholder(visible = loading, color = MaterialTheme.colors.surface)
@@ -317,276 +339,248 @@ fun EditProfileCard(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(24.dp))
-            ConstraintLayout(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                val (
-                    nameTitle,
-                    nameContent,
-                    nickNameTitle,
-                    nickNameContent,
-                    sexTitle,
-                    sexContent,
-                    introTitle,
-                    introContent,
-                ) = createRefs()
-
-                val titleEndBarrier = createEndBarrier(
-                    nameTitle,
-                    nickNameTitle,
-                    sexTitle,
-                    introTitle,
-                    margin = 24.dp
-                )
-
-                Text(
-                    text = stringResource(id = R.string.title_username),
-                    color = ExtendedTheme.colors.textDisabled,
-                    modifier = Modifier.constrainAs(nameTitle) {
-                        top.linkTo(parent.top)
-                        bottom.linkTo(nameContent.bottom)
-                        start.linkTo(parent.start)
-                    }
-                )
+            Spacer(modifier = Modifier.height(20.dp))
+            ProfileFieldRow(label = stringResource(id = R.string.title_username)) {
                 Text(
                     text = name,
                     color = ExtendedTheme.colors.textDisabled,
-                    modifier = Modifier
-                        .constrainAs(nameContent) {
-                            top.linkTo(nameTitle.top)
-                            bottom.linkTo(nameTitle.bottom)
-                            start.linkTo(titleEndBarrier)
-                            end.linkTo(parent.end)
-                            width = Dimension.fillToConstraints
-                        }
-                        .placeholder(visible = loading, color = MaterialTheme.colors.surface)
-                )
-
-                Text(
-                    text = stringResource(id = R.string.title_nickname),
-                    color = ExtendedTheme.colors.textDisabled,
-                    modifier = Modifier.constrainAs(nickNameTitle) {
-                        top.linkTo(nameTitle.bottom, margin = 16.dp)
-                        start.linkTo(parent.start)
-                    }
-                )
-                Row(
-                    modifier = Modifier
-                        .constrainAs(nickNameContent) {
-                            top.linkTo(nickNameTitle.top)
-                            bottom.linkTo(nickNameTitle.bottom)
-                            start.linkTo(titleEndBarrier)
-                            end.linkTo(parent.end)
-                            width = Dimension.fillToConstraints
-                        }
-                        .placeholder(visible = loading, color = MaterialTheme.colors.surface)
-                ) {
-                    BaseTextField(
-                        value = nickName,
-                        onValueChange = { onNickNameChange?.invoke(it) },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        maxLines = 1,
+                    modifier = Modifier.placeholder(
+                        visible = loading,
+                        color = MaterialTheme.colors.surface
                     )
-                }
-
-                Text(
-                    text = stringResource(id = R.string.profile_sex),
-                    color = ExtendedTheme.colors.textDisabled,
-                    modifier = Modifier.constrainAs(sexTitle) {
-                        top.linkTo(nickNameTitle.bottom, margin = 16.dp)
-                        start.linkTo(parent.start)
-                    }
                 )
-                Row(
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            ProfileFieldRow(label = stringResource(id = R.string.title_nickname)) {
+                BaseTextField(
+                    value = nickName,
+                    onValueChange = { onNickNameChange?.invoke(it) },
                     modifier = Modifier
-                        .constrainAs(sexContent) {
-                            top.linkTo(sexTitle.top)
-                            bottom.linkTo(sexTitle.bottom)
-                            start.linkTo(titleEndBarrier)
-                            end.linkTo(parent.end)
-                            width = Dimension.fillToConstraints
-                        }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { onModifySex?.invoke() }
-                        .placeholder(visible = loading, color = MaterialTheme.colors.surface)
-                ) {
-                    Text(
-                        text = stringResource(
-                            id = when (sex) {
-                                1 -> R.string.profile_sex_male
-                                2 -> R.string.profile_sex_female
-                                else -> R.string.profile_sex_unset
-                            }
+                        .fillMaxWidth()
+                        .placeholder(
+                            visible = loading,
+                            color = MaterialTheme.colors.surface
                         ),
-                        color = ExtendedTheme.colors.text,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Icon(
-                        imageVector = ImageVector.vectorResource(id = R.drawable.ic_round_chevron_right),
-                        contentDescription = null,
-                        tint = ExtendedTheme.colors.textSecondary,
-                        modifier = Modifier
-                            .size(16.dp)
-                            .align(Alignment.CenterVertically)
-                    )
-                }
-
-                Text(
-                    text = stringResource(id = R.string.title_intro),
-                    color = ExtendedTheme.colors.textDisabled,
-                    modifier = Modifier.constrainAs(introTitle) {
-                        top.linkTo(sexTitle.bottom, margin = 16.dp)
-                        start.linkTo(parent.start)
-                    }
+                    singleLine = true,
+                    maxLines = 1,
                 )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            ProfileFieldRow(label = stringResource(id = R.string.profile_sex)) {
+                val menuState = rememberMenuState()
+                ClickMenu(
+                    menuContent = {
+                        ListSinglePicker(
+                            itemTitles = persistentListOf(
+                                stringResource(id = R.string.profile_sex_male),
+                                stringResource(id = R.string.profile_sex_female)
+                            ),
+                            itemValues = persistentListOf(1, 2),
+                            selectedPosition = if (sex == 1) 0 else if (sex == 2) 1 else -1,
+                            onItemSelected = { _, _, value, _ ->
+                                onSexChange?.invoke(value)
+                                dismiss()
+                            }
+                        )
+                    },
+                    menuState = menuState,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .placeholder(
+                                visible = loading,
+                                color = MaterialTheme.colors.surface
+                            )
+                    ) {
+                        Text(
+                            text = stringResource(
+                                id = when (sex) {
+                                    1 -> R.string.profile_sex_male
+                                    2 -> R.string.profile_sex_female
+                                    else -> R.string.profile_sex_unset
+                                }
+                            ),
+                            color = ExtendedTheme.colors.text,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = ImageVector.vectorResource(id = R.drawable.ic_round_chevron_right),
+                            contentDescription = null,
+                            tint = ExtendedTheme.colors.textSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = stringResource(id = R.string.title_intro),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 15.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MiuixTheme.colorScheme.surfaceContainer)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                val context = LocalContext.current
                 CounterTextField(
                     value = intro,
                     onValueChange = { onIntroChange?.invoke(it) },
                     maxLength = 500,
                     countWhitespace = false,
-                    onLengthBeyondRestrict = { context.toastShort(R.string.toast_intro_length_beyond_restrict) },
+                    onLengthBeyondRestrict = {
+                        context.toastShort(R.string.toast_intro_length_beyond_restrict)
+                    },
                     placeholder = { Text(text = stringResource(id = R.string.tip_no_intro)) },
                     modifier = Modifier
-                        .constrainAs(introContent) {
-                            top.linkTo(introTitle.top)
-                            start.linkTo(titleEndBarrier)
-                            end.linkTo(parent.end)
-                            width = Dimension.fillToConstraints
-                        }
-                        .placeholder(visible = loading, color = MaterialTheme.colors.surface),
+                        .fillMaxWidth()
+                        .placeholder(
+                            visible = loading,
+                            color = MaterialTheme.colors.surface
+                        ),
                 )
             }
         }
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun ProfileFieldRow(
+    label: String,
+    content: @Composable () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MiuixText(
+            text = label,
+            fontSize = 15.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.width(72.dp)
+        )
+        Box(modifier = Modifier.weight(1f)) {
+            content()
+        }
+    }
+}
+
+/**
+ * Phase 200: the edit-profile page rebuilt in the
+ * Miuix glass style -- the Material scaffold, toolbar
+ * and card are gone, the sex picker is the glass
+ * morph menu the rest of the app uses instead of the
+ * abrupt legacy dialog, and saving rides a floating
+ * glass capsule. The view model, intents and the
+ * avatar pick/crop flow are unchanged.
+ */
 @Composable
 fun PageEditProfile(
     viewModel: EditProfileViewModel,
     onBackPressed: () -> Unit,
 ) {
-    val isLoading by viewModel.uiState.collectPartialAsState(
-        EditProfileState::isLoading,
-        initial = false
-    )
-    if (!isLoading) {
-        val uiState by viewModel.uiState.collectAsState()
-        var sex by remember { mutableIntStateOf(uiState.sex) }
-        val birthdayTime by remember { mutableLongStateOf(uiState.birthdayTime) }
-        val birthdayShowStatus by remember { mutableStateOf(uiState.birthdayShowStatus) }
-        var intro by remember { mutableStateOf(uiState.intro) }
-        var nickName by remember { mutableStateOf(uiState.nickName) }
-        Scaffold(
-            topBar = {
-                Toolbar(
-                    title = stringResource(id = R.string.title_activity_edit_profile),
-                    navigationIcon = { BackNavigationIcon { onBackPressed() } },
-                    actions = {
-                        ActionItem(
-                            icon = ImageVector.vectorResource(id = R.drawable.ic_round_save_24),
-                            contentDescription = stringResource(id = R.string.button_save_profile)
-                        ) {
-                            if (sex != uiState.sex ||
-                                birthdayTime != uiState.birthdayTime ||
-                                birthdayShowStatus != uiState.birthdayShowStatus ||
-                                intro != uiState.intro ||
-                                nickName != uiState.nickName
-                            ) {
-                                if (nickName.isNotEmpty()) {
-                                    viewModel.send(
-                                        EditProfileIntent.Submit(
-                                            sex,
-                                            birthdayTime,
-                                            birthdayShowStatus,
-                                            intro ?: "",
-                                            nickName
-                                        )
-                                    )
-                                }
-                            } else {
-                                viewModel.send(EditProfileIntent.SubmitWithoutChange)
-                            }
-                        }
-                    }
-                )
-            },
-        ) { contentPadding ->
+    val uiState by viewModel.uiState.collectAsState()
+    val dualBackdrops = rememberDualGlassBackdrops()
+    ProvideTeakMorphBackdrop(dualBackdrops.miuix)
+    val scrollState = rememberScrollState()
+    val collapseState = rememberCollapseScrollState(scrollState)
+    // Local edits, (re)initialised from the loaded
+    // profile whenever a load completes.
+    var sex by remember(uiState.isLoading) { mutableIntStateOf(uiState.sex) }
+    val birthdayTime by remember(uiState.isLoading) { mutableLongStateOf(uiState.birthdayTime) }
+    val birthdayShowStatus by remember(uiState.isLoading) { mutableStateOf(uiState.birthdayShowStatus) }
+    var intro by remember(uiState.isLoading) { mutableStateOf(uiState.intro) }
+    var nickName by remember(uiState.isLoading) { mutableStateOf(uiState.nickName) }
+    Box(modifier = Modifier.fillMaxSize()) {
+        MyScaffold(
+            modifier = Modifier.glassRecord(dualBackdrops),
+            backgroundColor = Color.Transparent,
+        ) { paddingValues ->
             Column(
                 modifier = Modifier
-                    .padding(contentPadding)
-                    .padding(horizontal = dimensionResource(id = R.dimen.card_margin))
-                    .imePadding()
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .padding(paddingValues)
+                    .verticalScroll(scrollState)
+                    .imePadding()
+                    .padding(horizontal = 12.dp)
             ) {
-                val dialogState = rememberDialogState()
-                Dialog(
-                    dialogState = dialogState,
-                    title = { Text(text = stringResource(id = R.string.title_modify_sex)) },
-                    buttons = {
-                        DialogNegativeButton(text = stringResource(id = R.string.button_cancel))
-                    }
-                ) {
-                    ListSinglePicker(
-                        itemTitles = persistentListOf(
-                            stringResource(id = R.string.profile_sex_male),
-                            stringResource(id = R.string.profile_sex_female)
-                        ),
-                        itemValues = persistentListOf(1, 2),
-                        selectedPosition = if (sex == 1) 0 else if (sex == 2) 1 else -1,
-                        onItemSelected = { _, _, value, _ ->
-                            sex = value
-                            dismiss()
-                        }
-                    )
-                }
-                Spacer(modifier = Modifier.height(dimensionResource(id = R.dimen.card_margin)))
+                Spacer(modifier = Modifier.height(glassTopClearance() + 8.dp))
                 EditProfileCard(
                     portrait = uiState.portrait,
                     name = uiState.name,
-                    nickName = nickName,
-                    sex = sex,
-                    intro = intro ?: "",
+                    nickName = if (uiState.isLoading) "" else nickName,
+                    sex = if (uiState.isLoading) 0 else sex,
+                    intro = if (uiState.isLoading) "" else (intro ?: ""),
                     loading = uiState.isLoading,
                     onNickNameChange = { nickName = it },
                     onIntroChange = { intro = it },
                     onUploadPortrait = { viewModel.send(EditProfileIntent.UploadPortraitStart) },
-                    onModifySex = { dialogState.show = true }
+                    onSexChange = { sex = it }
                 )
-                Spacer(modifier = Modifier.height(dimensionResource(id = R.dimen.card_margin)))
+                Spacer(modifier = Modifier.height(24.dp))
             }
         }
-    } else {
-        Scaffold(
-            topBar = {
-                Toolbar(
-                    title = stringResource(id = R.string.title_activity_edit_profile),
-                    navigationIcon = { BackNavigationIcon { onBackPressed() } }
-                )
-            },
-        ) { contentPadding ->
-            Column(
+        CollapsingTopBar(
+            backdrop = dualBackdrops.miuix,
+            title = stringResource(id = R.string.title_activity_edit_profile),
+            scrollState = collapseState,
+            onBack = onBackPressed,
+        )
+        if (!uiState.isLoading) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .padding(contentPadding)
-                    .padding(horizontal = dimensionResource(id = R.dimen.card_margin))
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(end = 12.dp, top = 8.dp)
+                    .shadow(6.dp, G2Capsule)
+                    .clip(G2Capsule)
+                    .miuixRecipeGlass(
+                        backdrop = dualBackdrops.miuix,
+                        shape = G2Capsule,
+                    )
+                    .debounceClickable(onClick = {
+                        if (sex != uiState.sex ||
+                            birthdayTime != uiState.birthdayTime ||
+                            birthdayShowStatus != uiState.birthdayShowStatus ||
+                            intro != uiState.intro ||
+                            nickName != uiState.nickName
+                        ) {
+                            if (nickName.isNotEmpty()) {
+                                viewModel.send(
+                                    EditProfileIntent.Submit(
+                                        sex,
+                                        birthdayTime,
+                                        birthdayShowStatus,
+                                        intro ?: "",
+                                        nickName
+                                    )
+                                )
+                            }
+                        } else {
+                            viewModel.send(EditProfileIntent.SubmitWithoutChange)
+                        }
+                    })
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
-                Spacer(modifier = Modifier.height(dimensionResource(id = R.dimen.card_margin)))
-                EditProfileCard(
-                    portrait = "",
-                    name = "",
-                    nickName = "",
-                    sex = 0,
-                    intro = "",
-                    loading = true
+                Icon(
+                    imageVector = ImageVector.vectorResource(id = R.drawable.ic_round_save_24),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = glassContentColor()
                 )
-                Spacer(modifier = Modifier.height(dimensionResource(id = R.dimen.card_margin)))
+                Spacer(modifier = Modifier.width(6.dp))
+                MiuixText(
+                    text = stringResource(id = R.string.button_save_profile),
+                    fontSize = 14.sp,
+                    color = glassContentColor()
+                )
             }
         }
     }

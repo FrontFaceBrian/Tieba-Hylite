@@ -1338,7 +1338,14 @@ object MixedTiebaApiImpl : ITiebaApi {
                         friend_uid_portrait = "",
                         has_plist = 1,
                         is_from_usercenter = 1,
-                        is_guest = if (isSelf) 0 else 1,
+                        // Phase 200: a logged-in viewer is
+                        // not a guest. With is_guest = 1 the
+                        // server refuses some users' profiles
+                        // (privacy-restricted homepages) and
+                        // its error reads like a ban, while
+                        // the official client -- which sends
+                        // 0 when logged in -- shows them fine.
+                        is_guest = if (selfUid != null) 0 else 1,
                         need_post_count = 1,
                         page = 1,
                         pn = 1,

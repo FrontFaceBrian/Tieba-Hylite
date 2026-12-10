@@ -8,6 +8,16 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -111,6 +121,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.SearchBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.TabClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.TabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarContainer
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
@@ -224,7 +236,7 @@ fun SearchPage(
                             fontSize = 15.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             color = if (selected) {
-                                MiuixTheme.colorScheme.onSurface
+                                MiuixTheme.colorScheme.onPrimary
                             } else {
                                 MiuixTheme.colorScheme.onSurfaceVariantSummary
                             }
@@ -240,7 +252,7 @@ fun SearchPage(
                             fontSize = 15.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             color = if (selected) {
-                                MiuixTheme.colorScheme.onSurface
+                                MiuixTheme.colorScheme.onPrimary
                             } else {
                                 MiuixTheme.colorScheme.onSurfaceVariantSummary
                             }
@@ -270,7 +282,7 @@ fun SearchPage(
                             fontSize = 15.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             color = if (selected) {
-                                MiuixTheme.colorScheme.onSurface
+                                MiuixTheme.colorScheme.onPrimary
                             } else {
                                 MiuixTheme.colorScheme.onSurfaceVariantSummary
                             }
@@ -428,7 +440,7 @@ fun SearchPage(
                     .padding(top = topClearance + 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                SearchTabRow(pagerState = pagerState, pages = pages)
+                SearchTabCapsule(pagerState = pagerState, pages = pages, backdrop = dualBackdrops.miuix)
             }
         }
     }
@@ -492,71 +504,137 @@ private fun SearchSuggestionListPreview() {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ColumnScope.SearchTabRow(
+private fun ColumnScope.SearchTabCapsule(
     pagerState: PagerState,
     pages: ImmutableList<SearchPageItem>,
+    backdrop: top.yukonga.miuix.kmp.blur.LayerBackdrop,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    TabRow(
-        selectedTabIndex = pagerState.currentPage,
-        indicator = { tabPositions ->
-            PagerTabIndicator(
-                pagerState = pagerState,
-                tabPositions = tabPositions
-            )
-        },
-        divider = {},
-        backgroundColor = Color.Transparent,
-        contentColor = MiuixTheme.colorScheme.onSurface,
+    val segmentWidth = 76.dp
+    val segmentWidthPx = with(LocalDensity.current) { segmentWidth.toPx() }
+    // The selector rides the pager (page + swipe offset),
+    // and can also be dragged, like the follow-list
+    // capsule (phase 191).
+    val fraction = pagerState.currentPage + pagerState.currentPageOffsetFraction
+    val dragFraction = remember { Animatable(0f) }
+    val fractionState = rememberUpdatedState(fraction)
+    val effectiveFraction = (fraction + dragFraction.value)
+        .coerceIn(0f, (pages.size - 1).toFloat())
+    Box(
         modifier = Modifier
             .align(Alignment.CenterHorizontally)
-            .width(76.dp * pages.size),
-    ) {
-        pages.fastForEachIndexed { index, item ->
-            val tabTextStyle =
-                MaterialTheme.typography.button.copy(fontSize = 13.sp, letterSpacing = 0.sp)
-
-            if (item.supportSort) {
-                TabClickMenu(
-                    selected = pagerState.currentPage == index,
-                    onClick = {
+            .shadow(6.dp, G2Capsule)
+            .clip(G2Capsule)
+            .miuixRecipeGlass(
+                backdrop = backdrop,
+                shape = G2Capsule,
+            )
+            .pointerInput(pages.size) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        val current = fractionState.value
+                        val target = (current + dragFraction.value)
+                            .roundToInt()
+                            .coerceIn(0, pages.size - 1)
                         coroutineScope.launch {
-                            pagerState.animateScrollToPage(index)
-                        }
-                    },
-                    text = {
-                        ProvideTextStyle(value = tabTextStyle) {
-                            item.text(pagerState.currentPage == index)
-                        }
-                    },
-                    menuContent = {
-                        ListSinglePicker(
-                            itemTitles = item.sortTypes.keys.toImmutableList(),
-                            itemValues = item.sortTypes.values.toImmutableList(),
-                            selectedPosition = item.sortTypes.values.indexOf(item.selectedSortType()),
-                            onItemSelected = { _, _, value, changed ->
-                                if (changed) item.onSelectedSortTypeChange(value)
-                                dismiss()
+                            launch {
+                                dragFraction.animateTo(
+                                    0f,
+                                    spring(
+                                        dampingRatio = Spring.DampingRatioLowBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
+                                )
                             }
-                        )
+                            if (target != pagerState.currentPage) {
+                                pagerState.animateScrollToPage(target)
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        coroutineScope.launch { dragFraction.animateTo(0f) }
+                    },
+                ) { change, dragAmount ->
+                    change.consume()
+                    val current = fractionState.value
+                    val next = (dragFraction.value + dragAmount / segmentWidthPx)
+                        .coerceIn(-current, (pages.size - 1) - current)
+                    coroutineScope.launch { dragFraction.snapTo(next) }
+                }
+            }
+            .padding(2.dp)
+            .height(36.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .offset {
+                    IntOffset((effectiveFraction * segmentWidthPx).roundToInt(), 0)
+                }
+                .width(segmentWidth)
+                .fillMaxHeight()
+                .clip(G2Capsule)
+                .background(MiuixTheme.colorScheme.primary),
+        )
+        Row {
+            pages.fastForEachIndexed { index, item ->
+                val selected = pagerState.currentPage == index
+                val segmentContent: @Composable () -> Unit = {
+                    Box(
+                        modifier = Modifier
+                            .width(segmentWidth)
+                            .fillMaxHeight(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        item.text(selected)
                     }
-                )
-            } else {
-                Tab(
-                    text = {
-                        ProvideTextStyle(value = tabTextStyle) {
-                            item.text(pagerState.currentPage == index)
+                }
+                if (item.supportSort) {
+                    val menuState = rememberMenuState()
+                    ClickMenu(
+                        menuContent = {
+                            ListSinglePicker(
+                                itemTitles = item.sortTypes.keys.toImmutableList(),
+                                itemValues = item.sortTypes.values.toImmutableList(),
+                                selectedPosition = item.sortTypes.values.indexOf(item.selectedSortType()),
+                                onItemSelected = { _, _, value, changed ->
+                                    if (changed) {
+                                        item.onSelectedSortTypeChange(value)
+                                    }
+                                    dismiss()
+                                }
+                            )
+                        },
+                        menuState = menuState,
+                        indication = null,
+                    ) {
+                        Box(
+                            modifier = Modifier.debounceClickable(onClick = {
+                                if (selected) {
+                                    menuState.toggle()
+                                } else {
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(index)
+                                    }
+                                }
+                            }),
+                        ) {
+                            segmentContent()
                         }
-                    },
-                    selected = pagerState.currentPage == index,
-                    onClick = {
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(index)
-                        }
-                    },
-                )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier.debounceClickable(onClick = {
+                            if (!selected) {
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(index)
+                                }
+                            }
+                        }),
+                    ) {
+                        segmentContent()
+                    }
+                }
             }
         }
     }
