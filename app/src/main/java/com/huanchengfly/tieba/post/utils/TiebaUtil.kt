@@ -102,14 +102,24 @@ object TiebaUtil {
     @JvmStatic
     @JvmOverloads
     fun shareText(context: Context, text: String, title: String? = null) {
-        context.startActivity(Intent().apply {
+        // Phase 230: go through the system Sharesheet
+        // (createChooser) instead of firing ACTION_SEND
+        // directly -- the direct intent gets the plain
+        // resolver, the chooser gets the modern sheet with
+        // the link preview and copy button.
+        val sendIntent = Intent().apply {
             action = Intent.ACTION_SEND
             type = "text/plain"
             putExtra(
                 Intent.EXTRA_TEXT,
                 "${if (title != null) "「$title」\n" else ""}$text\n（分享自贴吧 Lite）"
             )
-        })
+            if (title != null) {
+                putExtra(Intent.EXTRA_TITLE, title)
+                putExtra(Intent.EXTRA_SUBJECT, title)
+            }
+        }
+        context.startActivity(Intent.createChooser(sendIntent, title))
     }
 
     suspend fun reportPost(
