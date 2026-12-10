@@ -366,7 +366,20 @@ private fun ForumHeader(
 
                         else -> stringResource(id = R.string.button_sign_in)
                     }
-                    Text(text = text, fontSize = 13.sp)
+                    Text(
+                        text = text,
+                        fontSize = 13.sp,
+                        // Phase 202: the primary pill is
+                        // light-toned in dark mode and deep
+                        // in light mode, so the label flips
+                        // with it -- black in dark mode,
+                        // white in light mode.
+                        color = if (ExtendedTheme.colors.isNightMode) {
+                            Color.Black
+                        } else {
+                            Color.White
+                        }
+                    )
                 }
             }
         }

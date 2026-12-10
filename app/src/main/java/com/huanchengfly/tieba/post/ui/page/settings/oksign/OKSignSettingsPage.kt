@@ -212,28 +212,6 @@ fun OKSignSettingsPage(
                 )
             }
 
-            prefsItem {
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(
-                            style = SpanStyle(
-                                fontWeight = FontWeight.Bold
-                            )
-                        ) {
-                            append(stringResource(id = R.string.tip_start))
-                        }
-                        append(stringResource(id = R.string.tip_auto_sign))
-                    },
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .padding(start = 8.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(color = ExtendedTheme.colors.chip)
-                        .padding(12.dp),
-                    color = ExtendedTheme.colors.onChip,
-                    fontSize = 12.sp
-                )
-            }
         }
     }
         // Phase 102: scroll-linked collapsing bar,

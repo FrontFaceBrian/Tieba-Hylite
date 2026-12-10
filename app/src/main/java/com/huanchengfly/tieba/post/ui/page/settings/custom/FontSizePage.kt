@@ -33,6 +33,7 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
@@ -121,7 +122,7 @@ fun FontSizePage(
                     .verticalScroll(scrollState)
                     .padding(horizontal = 12.dp)
             ) {
-                Spacer(modifier = Modifier.height(glassTopClearance() + 8.dp))
+                Spacer(modifier = Modifier.height(glassTopClearance() + CollapseChromeDefaults.LargeTitleBlockHeight + 8.dp))
                 MiuixCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = hyperCardColors(),
