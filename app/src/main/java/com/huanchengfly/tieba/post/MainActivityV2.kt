@@ -581,9 +581,15 @@ class MainActivityV2 : BaseComposeActivity() {
                     // handlers still outrank it -- pops
                     // instantly, the classic behaviour.
                     // While on, nothing is installed here
-                    // and the system predictive back (the
-                    // manifest's enableOnBackInvokedCallback)
-                    // drives the navigation preview.
+                    // and the system predictive back drives
+                    // the navigation preview. Phase 205: the
+                    // manifest opt-in flag is gone again -- it
+                    // cost the root page its system exit
+                    // animation on HyperOS. Android 16 turns
+                    // predictive back on by default for this
+                    // targetSdk anyway; on 14/15 the toggle's
+                    // on state simply has no system support
+                    // left, which the user accepted.
                     val predictiveBackEnabled by
                         LocalContext.current.dataStore
                             .collectPreferenceAsState(
