@@ -298,7 +298,7 @@ fun ForumThreadListPage(
                 forumName,
                 isGood,
                 it.sortType,
-                goodClassifyId = if (isGood) it.goodClassifyId ?: goodClassifyId else null,
+                goodClassifyId = if (isGood) it.goodClassifyId ?: viewModel.uiState.value.goodClassifyId else null,
                 isHot = isHot
             )
         )
