@@ -164,7 +164,7 @@
 
     <!-- Phase 206: the main activity's own variant. The
          parent theme is translucent, and the system runs
-         no exit animation for translucent windows -- the
+         no exit animation for translucent windows, so the
          app just vanished on back-at-root. The main window
          is opaque; other windows keep the parent. (The
          see-through theme feature that wanted a
