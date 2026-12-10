@@ -706,12 +706,13 @@ fun HomePage(
                                                 historyForums,
                                                 key = { it.data }
                                             ) {
-                                                Row(
+                                                // Phase 226: history forums drop
+                                                // the capsule chips for a round
+                                                // avatar with the name under it,
+                                                // like home-screen icons.
+                                                Column(
                                                     modifier = Modifier
-                                                        .padding(horizontal = 4.dp)
-                                                        .height(IntrinsicSize.Min)
-                                                        .clip(RoundedCornerShape(100))
-                                                        .background(color = ExtendedTheme.colors.chip)
+                                                        .width(68.dp)
                                                         .debounceClickable(onClick = {
                                                             navigator.navigate(
                                                                 ForumPageDestination(
@@ -719,21 +720,23 @@ fun HomePage(
                                                                 )
                                                             )
                                                         })
-                                                        .padding(4.dp),
-                                                    verticalAlignment = CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                        .padding(vertical = 4.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
                                                 ) {
                                                     Avatar(
                                                         data = it.avatar,
                                                         contentDescription = null,
-                                                        size = 24.dp,
+                                                        size = 48.dp,
                                                         shape = CircleShape
                                                     )
+                                                    Spacer(modifier = Modifier.height(6.dp))
                                                     Text(
                                                         text = it.title,
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        modifier = Modifier.padding(end = 4.dp)
+                                                        fontSize = 11.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        textAlign = TextAlign.Center,
+                                                        modifier = Modifier.fillMaxWidth()
                                                     )
                                                 }
                                             }
