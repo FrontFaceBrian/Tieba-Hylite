@@ -270,8 +270,10 @@ fun ProgressiveBlurEdge(
     modifier: Modifier = Modifier,
     height: Dp = 96.dp,
 ) {
-    // Phase 84: on translucent themes use a bigger radius
-    // and no saturation boost (it only muddies photos).
+    val bg = MiuixTheme.colorScheme.background
+    // Phase 84: on translucent themes the melt wash paints a
+    // flat color over the user's photo -- skip it there, use
+    // a bigger radius and no saturation boost instead.
     val translucent = isTranslucentTheme()
     // Phase 80: the blur itself is Miuix's native progressive
     // texture blur now -- its strength ramps along the gradient
@@ -284,9 +286,20 @@ fun ProgressiveBlurEdge(
         endFraction = ProgressiveBlurDefaults.EndFraction,
         curve = ProgressiveBlurDefaults.Curve,
     )
-    // Phase 227: the background melt wash that used to sit
-    // over this blur is gone -- every progressive blur in
-    // the app is transparent now, like the About page.
+    // The melt into the page background is a separate fade
+    // layer (a plain gradient wash), kept apart from the blur
+    // on purpose: fading out and blurring are different jobs.
+    val tintBrush = if (isTop) {
+        Brush.verticalGradient(
+            0f to bg.copy(alpha = ProgressiveBlurDefaults.MeltAlpha),
+            1f to bg.copy(alpha = 0f)
+        )
+    } else {
+        Brush.verticalGradient(
+            0f to bg.copy(alpha = 0f),
+            1f to bg.copy(alpha = ProgressiveBlurDefaults.MeltAlpha)
+        )
+    }
     val edgeHeight = height * ProgressiveBlurDefaults.RangeScale
     Box(
         modifier = modifier
@@ -315,6 +328,14 @@ fun ProgressiveBlurEdge(
                             }
                         ),
                     )
+            )
+        }
+        if (!translucent) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(edgeHeight)
+                    .background(tintBrush)
             )
         }
     }

@@ -763,9 +763,7 @@ fun CollapsingTopBar(
     // Phase 170: true = the bar blur blends no background
     // colour over itself (a purely transparent progressive
     // blur); false keeps the usual background-tinted blend.
-    // Phase 227: transparent is the default everywhere now
-    // (the user asked for the About page look app-wide).
-    transparentBlur: Boolean = true,
+    transparentBlur: Boolean = false,
     leading: @Composable RowScope.() -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
     center: @Composable BoxScope.() -> Unit = {},
