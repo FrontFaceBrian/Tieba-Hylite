@@ -244,12 +244,19 @@ fun WebViewPage(
                 onClick = { navigator.navigateUp() }
             )
             Spacer(modifier = Modifier.width(8.dp))
+            // Phase 213: the capsule gets the row's
+            // flexible slot (fill = false so short titles
+            // stay compact). It used to size to its text:
+            // a long page title then grew it across the
+            // whole row and pushed the overflow menu --
+            // with the open-in-browser action -- off the
+            // right edge as soon as the page loaded.
             HyperGlassTitleCapsule(
                 backdrop = dualBackdrops.miuix,
                 title = displayPageTitle,
                 subtitle = if (isExternalHost) currentHost else null,
+                modifier = Modifier.weight(1f, fill = false),
             )
-            Spacer(modifier = Modifier.weight(1f))
             val menuState = rememberMenuState()
             ClickMenu(
                 menuContent = {

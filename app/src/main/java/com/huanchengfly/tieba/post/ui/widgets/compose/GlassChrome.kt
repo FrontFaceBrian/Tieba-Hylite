@@ -145,6 +145,7 @@ fun HyperGlassTitleCapsule(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp,
                 maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
         } else {
             androidx.compose.foundation.layout.Column {
@@ -154,12 +155,14 @@ fun HyperGlassTitleCapsule(
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
                     maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
                 Text(
                     text = subtitle,
                     color = glassContentColor().copy(alpha = 0.65f),
                     fontSize = 11.sp,
                     maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
         }
