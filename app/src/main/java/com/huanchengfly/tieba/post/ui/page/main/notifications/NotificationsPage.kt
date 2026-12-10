@@ -107,6 +107,13 @@ fun NotificationsPage(
         },
         stringResource(id = R.string.title_agree_me) to @Composable {
             NotificationsListPage(type = NotificationsType.AgreeMe)
+        },
+        // Phase 204: private messages as the fourth tab, so
+        // the tblite://notifications/3 deep link used by PM
+        // notifications lands somewhere real (this variant
+        // used to stop at three tabs).
+        stringResource(id = R.string.title_private_messages) to @Composable {
+            PrivateConversationList(topPadding = 0.dp)
         }
     )
     val pagerState = rememberPagerState(

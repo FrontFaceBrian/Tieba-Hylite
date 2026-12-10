@@ -213,7 +213,8 @@ fun MainPage(
                     icon = { MiuixIcons.Messages },
                     title = { stringResource(id = R.string.title_notifications) },
                     badge = messageCount > 0,
-                    badgeText = "$messageCount",
+                    // Phase 204: a plain dot, not the count.
+                    badgeText = "",
                     onClick = {
                         viewModel.send(MainUiIntent.NewMessage.Clear)
                     },

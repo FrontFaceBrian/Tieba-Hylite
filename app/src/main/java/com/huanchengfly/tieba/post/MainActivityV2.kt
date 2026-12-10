@@ -335,6 +335,48 @@ class MainActivityV2 : BaseComposeActivity() {
             ClientUtils.setActiveTimestamp()
         }
         intent?.let { checkIntent(it) }
+        // Phase 204: badge-store totals feed the same flow
+        // the broadcast receiver writes to, and IM pushes
+        // bump PM unread (plus a system notification while
+        // the app is not in the foreground).
+        lifecycleScope.launch {
+            com.huanchengfly.tieba.post.services.MessageBadgeStore
+                .totalFlow
+                .collect { notificationCountFlow.emit(it) }
+        }
+        lifecycleScope.launch {
+            com.huanchengfly.tieba.post.api.im.ImSession.pushes
+                .collect { (gid, _) ->
+                    if (gid ==
+                        com.huanchengfly.tieba.post.services
+                            .MessageBadgeStore.activeChatGroupId
+                    ) {
+                        return@collect
+                    }
+                    val peer = runCatching {
+                        com.huanchengfly.tieba.post.api.im
+                            .ImStore(this@MainActivityV2)
+                            .peerByGroupId(gid)
+                    }.getOrNull()
+                    com.huanchengfly.tieba.post.services
+                        .MessageBadgeStore.bumpPmUnread(gid)
+                    notificationCountFlow.emit(
+                        com.huanchengfly.tieba.post.services
+                            .MessageBadgeStore.total()
+                    )
+                    if (!lifecycle.currentState.isAtLeast(
+                            androidx.lifecycle.Lifecycle.State.STARTED
+                        )
+                    ) {
+                        com.huanchengfly.tieba.post.services
+                            .MessageNotifier.postPm(
+                                this@MainActivityV2,
+                                gid,
+                                peer?.name,
+                            )
+                    }
+                }
+        }
         launch {
             delay(100)
             requestNotificationPermission()

@@ -266,20 +266,35 @@ fun NavigationDrawerContent(
                                     modifier = Modifier.size(24.dp),
                                 )
                                 if (navigationItem.badge) {
-                                    Text(
-                                        textAlign = TextAlign.Center,
-                                        fontSize = 10.sp,
-                                        color = White,
-                                        text = navigationItem.badgeText ?: "",
-                                        modifier = Modifier
-                                            .size(14.dp)
-                                            .clip(CircleShape)
-                                            .align(Alignment.TopEnd)
-                                            .background(
-                                                color = MaterialTheme.colors.secondary,
-                                                shape = CircleShape
-                                            ),
+                                    if (navigationItem.badgeText.isNullOrEmpty()) {
+                                        // Phase 204: dot in the theme primary,
+                                        // which follows dynamic color.
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .align(Alignment.TopEnd)
+                                                .background(
+                                                    color = MaterialTheme.colors.primary,
+                                                    shape = CircleShape
+                                                ),
                                     )
+                                    } else {
+                                        Text(
+                                            textAlign = TextAlign.Center,
+                                            fontSize = 10.sp,
+                                            color = White,
+                                            text = navigationItem.badgeText ?: "",
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clip(CircleShape)
+                                                .align(Alignment.TopEnd)
+                                                .background(
+                                                    color = MaterialTheme.colors.secondary,
+                                                    shape = CircleShape
+                                                ),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -379,20 +394,35 @@ fun NavigationRail(
                                 modifier = Modifier.size(16.dp),
                             )
                             if (navigationItem.badge) {
-                                Text(
-                                    textAlign = TextAlign.Center,
-                                    fontSize = 10.sp,
-                                    color = White,
-                                    text = navigationItem.badgeText ?: "",
-                                    modifier = Modifier
-                                        .size(14.dp)
-                                        .clip(CircleShape)
-                                        .align(Alignment.TopEnd)
-                                        .background(
-                                            color = MaterialTheme.colors.secondary,
-                                            shape = CircleShape
-                                        ),
+                                if (navigationItem.badgeText.isNullOrEmpty()) {
+                                    // Phase 204: dot in the theme primary,
+                                    // which follows dynamic color.
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .align(Alignment.TopEnd)
+                                            .background(
+                                                color = MaterialTheme.colors.primary,
+                                                shape = CircleShape
+                                            ),
                                 )
+                                } else {
+                                    Text(
+                                        textAlign = TextAlign.Center,
+                                        fontSize = 10.sp,
+                                        color = White,
+                                        text = navigationItem.badgeText ?: "",
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .clip(CircleShape)
+                                            .align(Alignment.TopEnd)
+                                            .background(
+                                                color = MaterialTheme.colors.secondary,
+                                                shape = CircleShape
+                                            ),
+                                    )
+                                }
                             }
                         }
                     }
@@ -697,21 +727,35 @@ fun BottomNavigation(
                                         modifier = Modifier.size(25.dp),
                                     )
                                     if (navigationItem.badge) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .offset(x = 8.dp, y = (-2).dp)
-                                                .clip(CircleShape)
-                                                .background(MiuixTheme.colorScheme.error)
-                                                .padding(horizontal = 4.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(
-                                                text = navigationItem.badgeText ?: "",
-                                                color = MiuixTheme.colorScheme.onError,
-                                                fontSize = 9.sp,
-                                                textAlign = TextAlign.Center,
+                                        if (navigationItem.badgeText.isNullOrEmpty()) {
+                                            // Phase 204: a small dot in
+                                            // the theme primary, which
+                                            // follows dynamic color.
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .offset(x = 6.dp, y = (-2).dp)
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MiuixTheme.colorScheme.primary),
                                             )
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .offset(x = 8.dp, y = (-2).dp)
+                                                    .clip(CircleShape)
+                                                    .background(MiuixTheme.colorScheme.error)
+                                                    .padding(horizontal = 4.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    text = navigationItem.badgeText ?: "",
+                                                    color = MiuixTheme.colorScheme.onError,
+                                                    fontSize = 9.sp,
+                                                    textAlign = TextAlign.Center,
+                                                )
+                                            }
                                         }
                                     }
                                 }

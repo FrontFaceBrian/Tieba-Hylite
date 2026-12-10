@@ -129,6 +129,25 @@ fun PrivateChatPage(
     // the session loop below fills this from the login /
     // store before anything reads it.
     var groupId by remember { mutableStateOf(0L) }
+    // Phase 204: while this chat is on screen its pushes
+    // are not unread, and entering it clears the counter
+    // the bottom-bar dot feeds on.
+    androidx.compose.runtime.DisposableEffect(groupId) {
+        if (groupId != 0L) {
+            com.huanchengfly.tieba.post.services.MessageBadgeStore
+                .activeChatGroupId = groupId
+            com.huanchengfly.tieba.post.services.MessageBadgeStore
+                .clearPmUnread(groupId)
+        }
+        onDispose {
+            if (com.huanchengfly.tieba.post.services.MessageBadgeStore
+                    .activeChatGroupId == groupId
+            ) {
+                com.huanchengfly.tieba.post.services.MessageBadgeStore
+                    .activeChatGroupId = 0L
+            }
+        }
+    }
     var currId by remember { mutableStateOf(0L) }
     var lastId by remember { mutableStateOf(0L) }
     var debugText by remember { mutableStateOf("") }

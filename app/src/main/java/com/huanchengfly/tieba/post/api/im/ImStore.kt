@@ -131,6 +131,14 @@ class ImStore(context: Context) {
         dao.updatePeerInfo(userId, name, portrait)
     }
 
+    /** Phase 204: reverse lookup for IM pushes, which
+     * carry only the group id. */
+    suspend fun peerByGroupId(groupId: Long): ImPeer? {
+        ensureMigrated()
+        if (groupId == 0L) return null
+        return dao.allPeers().firstOrNull { it.groupId == groupId }
+    }
+
     suspend fun peerInfo(userId: Long): Pair<String, String>? {
         ensureMigrated()
         val row = dao.peer(userId) ?: return null

@@ -15,6 +15,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.TiebaApi
+import com.huanchengfly.tieba.post.api.models.MessageListBean
 import com.huanchengfly.tieba.post.api.models.MsgBean
 import com.huanchengfly.tieba.post.pendingIntentFlagImmutable
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
@@ -48,6 +49,8 @@ class NotifyJobService : JobService() {
                 notificationManager!!.createNotificationChannelGroup(channelGroup)
                 createChannel(CHANNEL_REPLY, CHANNEL_REPLY_NAME)
                 createChannel(CHANNEL_AT, CHANNEL_AT_NAME)
+                // Phase 204: like + private-message channels.
+                MessageNotifier.ensureChannels(this@NotifyJobService)
             }
         }
         TiebaApi.getInstance().msg().enqueue(object : Callback<MsgBean> {
@@ -103,14 +106,39 @@ class NotifyJobService : JobService() {
                             Intent(ACTION_VIEW, Uri.parse("tblite://notifications/1"))
                         )
                     }
-                    sendBroadcast(
-                        Intent()
-                            .setAction(ACTION_NEW_MESSAGE)
-                            .putExtra("channel", CHANNEL_TOTAL)
-                            .putExtra("count", total)
-                    )
+                    // Phase 204: likes have no server count,
+                    // so poll page 1 of the agree list and
+                    // diff it against the seen marker before
+                    // broadcasting the grand total.
+                    val replyAt = total
+                    TiebaApi.getInstance().agreeMe()
+                        .enqueue(object : Callback<MessageListBean> {
+                            override fun onFailure(
+                                call: Call<MessageListBean>,
+                                t: Throwable
+                            ) {
+                                finishWithTotal(replyAt, 0, params)
+                            }
+
+                            override fun onResponse(
+                                call: Call<MessageListBean>,
+                                response: Response<MessageListBean>
+                            ) {
+                                val list = response.body()?.agreeList.orEmpty()
+                                val likeNew = MessageBadgeStore.onAgreePolled(list)
+                                if (MessageBadgeStore.shouldNotifyLike(list)) {
+                                    MessageNotifier.postLike(
+                                        this@NotifyJobService,
+                                        likeNew
+                                    )
+                                    MessageBadgeStore.markLikeNotified(list)
+                                }
+                                finishWithTotal(replyAt, likeNew, params)
+                            }
+                        })
+                } else {
+                    jobFinished(params, false)
                 }
-                jobFinished(params, false)
             }
         })
         return true
@@ -118,6 +146,23 @@ class NotifyJobService : JobService() {
 
     override fun onStopJob(params: JobParameters): Boolean {
         return true
+    }
+
+    /**
+     * Phase 204: fold the locally tracked parts (new likes,
+     * private-message unread) into the broadcast total the
+     * main activity feeds to the bottom-bar dot.
+     */
+    private fun finishWithTotal(replyAt: Int, likeNew: Int, params: JobParameters) {
+        MessageBadgeStore.setReplyAt(replyAt)
+        val grand = replyAt + likeNew + MessageBadgeStore.pmUnreadTotal()
+        sendBroadcast(
+            Intent()
+                .setAction(ACTION_NEW_MESSAGE)
+                .putExtra("channel", CHANNEL_TOTAL)
+                .putExtra("count", grand)
+        )
+        jobFinished(params, false)
     }
 
     private fun updateNotification(

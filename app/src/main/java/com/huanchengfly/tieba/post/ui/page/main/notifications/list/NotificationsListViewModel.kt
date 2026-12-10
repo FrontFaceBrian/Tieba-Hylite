@@ -82,6 +82,12 @@ private class NotificationsListPartialChangeProducer(private val type: Notificat
             NotificationsType.AtMe -> TiebaApi.getInstance().atMeFlow()
             NotificationsType.AgreeMe -> TiebaApi.getInstance().agreeMeFlow()
         }).map<MessageListBean, NotificationsListPartialChange.Refresh> { messageListBean ->
+            // Phase 204: opening the agree list is what
+            // "seen" means for the local like marker.
+            if (type == NotificationsType.AgreeMe) {
+                com.huanchengfly.tieba.post.services.MessageBadgeStore
+                    .onAgreeListSeen(messageListBean.agreeList.orEmpty())
+            }
             val data =
                 ((when (type) {
                     NotificationsType.ReplyMe -> messageListBean.replyList
