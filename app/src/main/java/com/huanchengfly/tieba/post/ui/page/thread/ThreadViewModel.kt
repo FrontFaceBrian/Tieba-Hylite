@@ -61,7 +61,16 @@ private fun ThreadInfo.getNextPagePostId(
         .filterNot { it.isBlank() }
         .map { it.toLong() }
     if (sortType == ThreadSortType.SORT_TYPE_DESC) {
-        return fetchedPostIds.firstOrNull() ?: 0
+        // Phase 214: the DESC branch used to take the
+        // first pid unconditionally. When that pid was
+        // a post already on screen (the boundary post
+        // the server includes in the lookahead window),
+        // the next request anchored on it and returned
+        // the same chunk again -- every post got deduped
+        // away and descending threads silently stopped
+        // loading. Mirror the ASC branch: only an id we
+        // have not loaded yet may anchor the next page.
+        return fetchedPostIds.firstOrNull { !postIds.contains(it) } ?: 0
     }
     val nextPostIds = fetchedPostIds.filterNot { pid -> postIds.contains(pid) }
     return if (nextPostIds.isNotEmpty()) nextPostIds.last() else 0
