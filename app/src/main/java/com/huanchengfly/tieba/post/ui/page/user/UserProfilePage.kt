@@ -576,6 +576,7 @@ private fun UserProfileContentNormal(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val navigator = LocalNavigator.current
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
 
@@ -946,6 +947,7 @@ private fun UserProfileContentExpanded(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val navigator = LocalNavigator.current
 
     MyScaffold(
         topBar = {
