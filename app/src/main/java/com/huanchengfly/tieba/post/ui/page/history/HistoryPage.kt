@@ -128,13 +128,21 @@ fun HistoryPage(
         CollapseScrollState(
             offsetPxProvider = {
                 val state = if (pagerState.currentPage == 0) threadListState else forumListState
-                if (state.firstVisibleItemIndex > 0) 100_000f else state.firstVisibleItemScrollOffset.toFloat()
+                state.firstVisibleItemScrollOffset.toFloat()
             },
             pastFirstItemProvider = {
                 val state = if (pagerState.currentPage == 0) threadListState else forumListState
                 state.firstVisibleItemIndex > 0
             },
             collapseRangePx = collapseRangePx,
+            firstIndexProvider = {
+                val state = if (pagerState.currentPage == 0) threadListState else forumListState
+                state.firstVisibleItemIndex
+            },
+            itemsCountProvider = {
+                val state = if (pagerState.currentPage == 0) threadListState else forumListState
+                state.layoutInfo.totalItemsCount
+            },
         )
     }
     val historyContentTop = statusBarTop + CollapseChromeDefaults.TopBarHeight +

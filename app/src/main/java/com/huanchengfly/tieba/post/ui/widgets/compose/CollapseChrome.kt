@@ -203,6 +203,62 @@ fun rememberManualProgress(
 ): Float = rememberManualProgressState(target, durationMs, easing).value
 
 /**
+ * Phase 222: distinguishes "the user scrolled past the
+ * first item" from "items were inserted above the
+ * anchored first item". LazyList keeps the anchored item
+ * visible by key when new items land above it (the forum
+ * rule card / a pinned thread arriving after entry, home
+ * sections filling in), shifting firstVisibleItemIndex
+ * from 0 to k with the offset unchanged -- in the old
+ * binary mapping that read as fully scrolled, so the
+ * header collapsed on entry though the user never
+ * scrolled (phase 220/221 diagnostic logs: forum
+ * (0,0,12)->(1,0,13), home (0,0,45)->(2,0,47)). The
+ * insertion signature is exact -- index rises, offset
+ * unchanged, item count grows by at least the index
+ * rise, while effectively at the first item -- and such
+ * rises accumulate into [insertedAbove], subtracted back
+ * out of later readings. Reaching the true top resets.
+ * Feed every reading through [onReading]; it returns the
+ * effective scrolled px (POSITIVE_INFINITY once past the
+ * first item). Unknown item counts (<= 0) bypass the
+ * compensation and keep the old binary behaviour.
+ */
+internal class InsertionAwareScrolled {
+    private var insertedAbove = 0
+    private var prevIndex = -1
+    private var prevOffset = 0f
+    private var prevItems = -1
+
+    fun onReading(index: Int, offsetPx: Float, items: Int): Float {
+        if (items <= 0) {
+            prevIndex = -1
+            prevItems = -1
+            return scrolled(index, offsetPx)
+        }
+        if (index == 0 && offsetPx == 0f) {
+            insertedAbove = 0
+        } else if (prevItems >= 0 &&
+            offsetPx == prevOffset &&
+            items > prevItems &&
+            index > prevIndex &&
+            index - prevIndex <= items - prevItems &&
+            prevIndex - insertedAbove <= 0
+        ) {
+            insertedAbove += index - prevIndex
+        }
+        prevIndex = index
+        prevOffset = offsetPx
+        prevItems = items
+        return scrolled(index, offsetPx)
+    }
+
+    private fun scrolled(index: Int, offsetPx: Float): Float =
+        if (index - insertedAbove <= 0) offsetPx
+        else Float.POSITIVE_INFINITY
+}
+
+/**
  * The single scroll driver for a page's top chrome.
  *
  * The offset providers read the list's own snapshot state,
@@ -217,10 +273,22 @@ class CollapseScrollState internal constructor(
     private val offsetPxProvider: () -> Float,
     private val pastFirstItemProvider: () -> Boolean,
     val collapseRangePx: Float,
+    private val firstIndexProvider: () -> Int = {
+        if (pastFirstItemProvider()) 1 else 0
+    },
+    private val itemsCountProvider: () -> Int = { -1 },
 ) {
+    private val tracker = InsertionAwareScrolled()
+
     /** Synchronous scroll offset; a large sentinel once the first item is out. */
-    fun currentScrollOffsetPx(): Float =
-        if (pastFirstItemProvider()) OFFSET_BEYOND else offsetPxProvider()
+    fun currentScrollOffsetPx(): Float {
+        val scrolled = tracker.onReading(
+            firstIndexProvider(),
+            offsetPxProvider(),
+            itemsCountProvider(),
+        )
+        return if (scrolled == Float.POSITIVE_INFINITY) OFFSET_BEYOND else scrolled
+    }
 
     /** 0 at rest, 1 once the large-title block has scrolled out. */
     val collapse: Float
@@ -228,7 +296,7 @@ class CollapseScrollState internal constructor(
 
     /** True once scrolled past the large-title block height. */
     val revealed: Boolean
-        get() = pastFirstItemProvider() || offsetPxProvider() > collapseRangePx
+        get() = currentScrollOffsetPx() > collapseRangePx
 
     private companion object {
         const val OFFSET_BEYOND = 100_000f
@@ -246,6 +314,8 @@ fun rememberCollapseScrollState(
             offsetPxProvider = { listState.firstVisibleItemScrollOffset.toFloat() },
             pastFirstItemProvider = { listState.firstVisibleItemIndex > 0 },
             collapseRangePx = rangePx,
+            firstIndexProvider = { listState.firstVisibleItemIndex },
+            itemsCountProvider = { listState.layoutInfo.totalItemsCount },
         )
     }
 }

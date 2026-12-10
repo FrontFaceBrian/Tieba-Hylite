@@ -179,13 +179,21 @@ fun BlockListPage(
         CollapseScrollState(
             offsetPxProvider = {
                 val state = if (pagerState.currentPage == 0) blackListState else whiteListState
-                if (state.firstVisibleItemIndex > 0) 100_000f else state.firstVisibleItemScrollOffset.toFloat()
+                state.firstVisibleItemScrollOffset.toFloat()
             },
             pastFirstItemProvider = {
                 val state = if (pagerState.currentPage == 0) blackListState else whiteListState
                 state.firstVisibleItemIndex > 0
             },
             collapseRangePx = collapseRangePx,
+            firstIndexProvider = {
+                val state = if (pagerState.currentPage == 0) blackListState else whiteListState
+                state.firstVisibleItemIndex
+            },
+            itemsCountProvider = {
+                val state = if (pagerState.currentPage == 0) blackListState else whiteListState
+                state.layoutInfo.totalItemsCount
+            },
         )
     }
     Box(modifier = Modifier.fillMaxSize()) {

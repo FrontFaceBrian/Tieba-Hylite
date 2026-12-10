@@ -130,6 +130,7 @@ import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
 import com.huanchengfly.tieba.post.ui.page.user.likeforum.UserLikeForumPage
 import com.huanchengfly.tieba.post.ui.page.user.post.UserPostPage
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
+import com.huanchengfly.tieba.post.ui.widgets.compose.InsertionAwareScrolled
 import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
@@ -741,13 +742,25 @@ private fun UserProfileContentNormal(
                     )
                     val currentListState =
                         listStatesById[pages[pagerState.currentPage].id] ?: threadsListState
+                    // Phase 222: one insertion tracker per tab
+                    // list (see InsertionAwareScrolled).
+                    val collapseTrackers = remember {
+                        mutableMapOf<LazyListState, InsertionAwareScrolled>()
+                    }
                     LaunchedEffect(currentListState) {
+                        val tracker = collapseTrackers.getOrPut(currentListState) {
+                            InsertionAwareScrolled()
+                        }
                         snapshotFlow {
-                            currentListState.firstVisibleItemIndex to
-                                currentListState.firstVisibleItemScrollOffset
-                        }.collect { (index, offset) ->
+                            Triple(
+                                currentListState.firstVisibleItemIndex,
+                                currentListState.firstVisibleItemScrollOffset,
+                                currentListState.layoutInfo.totalItemsCount,
+                            )
+                        }.collect { (index, offset, itemCount) ->
+                            if (itemCount == 0) return@collect
                             val scrolled =
-                                if (index == 0) offset.toFloat() else Float.POSITIVE_INFINITY
+                                tracker.onReading(index, offset.toFloat(), itemCount)
                             heightOffset = -scrolled.coerceIn(0f, headerHeight)
                         }
                     }

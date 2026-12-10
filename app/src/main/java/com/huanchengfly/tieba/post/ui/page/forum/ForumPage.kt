@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.forum
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
+import com.huanchengfly.tieba.post.ui.widgets.compose.InsertionAwareScrolled
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
@@ -613,15 +614,20 @@ fun ForumPage(
         )
     }
 
-    LaunchedEffect(forumName) {
-        CardDebug.log("ENTER forum=" + forumName)
+    // Phase 222: one insertion tracker per tab list, so
+    // switching tabs keeps each list's compensation for
+    // items inserted above its anchored first item.
+    val collapseTrackers = remember {
+        mutableMapOf<LazyListState, InsertionAwareScrolled>()
     }
 
     // Phase 40: the collapse follows the current list's own scroll
     // offset, so the header, the tab bar and the content move
     // together in one motion instead of two stages.
     LaunchedEffect(currentListState) {
-        var lastLogged: Pair<Int, Int>? = null
+        val tracker = collapseTrackers.getOrPut(currentListState) {
+            InsertionAwareScrolled()
+        }
         // Phase 41.4: back to the original scroll source — the
         // layoutInfo geometry tried in 41.3 reported a large
         // scrolled distance while the list was still at rest,
@@ -640,17 +646,7 @@ fun ForumPage(
             // transient scrolled reading here collapsed
             // the header on entry for good.
             if (itemCount == 0) return@collect
-            val scrolled =
-                if (index == 0) offset.toFloat() else Float.POSITIVE_INFINITY
-            val pair = index to itemCount
-            if (pair != lastLogged) {
-                lastLogged = pair
-                CardDebug.log(
-                    "forum=" + forumName + " page=" + currentPage +
-                        " idx=" + index + " off=" + offset +
-                        " items=" + itemCount
-                )
-            }
+            val scrolled = tracker.onReading(index, offset.toFloat(), itemCount)
             heightOffset = -scrolled.coerceIn(0f, headerHeight)
         }
     }
@@ -1865,20 +1861,5 @@ private fun RowScope.StatCardItem(
             fontSize = 12.sp,
             color = ExtendedTheme.colors.textSecondary
         )
-    }
-}
-// TEMP phase 220 diagnostic: forum info card already
-// collapsed on entry. Logs every collapse-state change
-// with the list reading that produced it. Remove
-// together with every CardDebug call once fixed.
-private object CardDebug {
-    fun log(msg: String) {
-        runCatching {
-            val dir = com.huanchengfly.tieba.post.App.INSTANCE
-                .getExternalFilesDir(null) ?: return
-            java.io.File(dir, "card-debug.txt").appendText(
-                System.currentTimeMillis().toString() + " " + msg + "\n"
-            )
-        }
     }
 }
