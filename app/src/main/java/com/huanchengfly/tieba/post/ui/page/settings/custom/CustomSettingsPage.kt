@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.activities.AppFontSizeActivity
 import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.goToActivity
 import com.huanchengfly.tieba.post.rememberPreferenceAsState
@@ -64,6 +63,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.ramcosta.composedestinations.annotation.Destination
+import com.huanchengfly.tieba.post.ui.page.destinations.FontSizePageDestination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.collections.immutable.persistentListOf
 
@@ -117,7 +117,7 @@ fun CustomSettingsPage(
                         }
                     },
                     onClick = {
-                        context.goToActivity<AppFontSizeActivity>()
+                        navigator.navigate(FontSizePageDestination())
                     }
                 )
             }

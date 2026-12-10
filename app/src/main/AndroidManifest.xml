@@ -72,11 +72,6 @@
         </service>
 
         <activity
-            android:name=".activities.AppFontSizeActivity"
-            android:configChanges="screenSize|screenLayout|orientation|smallestScreenSize|keyboardHidden"
-            android:label="@string/title_custom_font_size"
-            android:windowSoftInputMode="adjustResize" />
-        <activity
             android:name=".ui.page.photoview.PhotoViewActivity"
             android:configChanges="screenSize|screenLayout|orientation|smallestScreenSize|keyboardHidden"
             android:theme="@style/AppTheme.PhotoView"
@@ -205,12 +200,6 @@
             android:name="com.yalantis.ucrop.UCropActivity"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar" />
-
-        <activity
-            android:name=".ui.page.user.edit.EditProfileActivity"
-            android:configChanges="screenSize|screenLayout|orientation|smallestScreenSize|keyboardHidden"
-            android:label="@string/title_activity_edit_profile"
-            android:windowSoftInputMode="adjustResize" />
 
         <receiver android:name=".receivers.AutoSignAlarm" />
 

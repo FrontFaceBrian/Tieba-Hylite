@@ -127,7 +127,6 @@ import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
-import com.huanchengfly.tieba.post.ui.page.user.edit.EditProfileActivity
 import com.huanchengfly.tieba.post.ui.page.user.likeforum.UserLikeForumPage
 import com.huanchengfly.tieba.post.ui.page.user.post.UserPostPage
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
@@ -157,6 +156,7 @@ import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.FansListPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.EditProfilePageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.FollowListPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.PrivateChatPageDestination
 import com.ramcosta.composedestinations.annotation.Destination
@@ -798,7 +798,7 @@ private fun UserProfileContentNormal(
                                             return@UserProfileDetail
                                         }
                                         if (isSelf) {
-                                            context.goToActivity<EditProfileActivity>()
+                                            navigator.navigate(EditProfilePageDestination())
                                         } else if (user.get { has_concerned } == 0) {
                                             onFollow()
                                         } else {
@@ -1038,7 +1038,7 @@ private fun UserProfileContentExpanded(
                                 return@UserProfileDetail
                             }
                             if (isSelf) {
-                                context.goToActivity<EditProfileActivity>()
+                                navigator.navigate(EditProfilePageDestination())
                             } else if (user.get { has_concerned } == 0) {
                                 onFollow()
                             } else {
