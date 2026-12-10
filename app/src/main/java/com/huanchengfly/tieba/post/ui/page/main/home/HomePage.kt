@@ -595,13 +595,9 @@ fun HomePage(
         val homeRevealedState = remember(homeCollapseState) {
             derivedStateOf { homeCollapseState.revealed }
         }
-        val homeBarBlurColors = BlurDefaults.blurColors(
-            blendColors = listOf(
-                BlendColorEntry(
-                    color = homeBackground.copy(alpha = CollapseChromeDefaults.BarTintAlpha)
-                ),
-            ),
-        )
+        // Phase 227: no background blend over the bar blur,
+        // matching the About page's transparent blur.
+        val homeBarBlurColors = BlurDefaults.blurColors()
         Box {
             HyperPullRefreshBox(
                 isRefreshing = isLoading,
