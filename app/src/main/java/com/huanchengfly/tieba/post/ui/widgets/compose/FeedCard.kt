@@ -104,12 +104,20 @@ import kotlin.math.max
 import kotlin.math.min
 
 private val ImmutableHolder<Media>.url: String
+    // Phase 207: this URL feeds only the feed's image
+    // grid (the photo viewer takes the origin from the
+    // media model itself). Put the medium dynamic/src
+    // variants ahead of bigPic: on Wi-Fi the smart-origin
+    // setting used to pick bigPic for tiny grid cells,
+    // which cost download size and cache for nothing.
+    // The reversed (mobile-data) order still lands on
+    // srcPic first, exactly as before.
     get() = ImageUtil.getUrl(
         App.INSTANCE,
         true,
         get { originPic },
-        get { bigPic },
         get { dynamicPic },
+        get { bigPic },
         get { srcPic }
     )
 

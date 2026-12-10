@@ -108,6 +108,7 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassUserBlurMultiplier
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
 import com.huanchengfly.tieba.post.ui.widgets.compose.topGlassBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -397,7 +398,8 @@ fun ReplyComposerHost(
                                         backdrop = backdrop,
                                         isDark = isDark,
                                         userBlurMultiplier = userBlurMultiplier,
-                                        shape = panelShape
+                                        shape = panelShape,
+                                        performanceMode = rememberGlassPerformanceMode()
                                     )
                                     // Phase 142.3: a surface
                                     // wash over the blur keeps

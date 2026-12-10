@@ -1,0 +1,13 @@
+# Phase 207: hand-curated startup baseline profile.
+# Covers the cold-start path only: application init,
+# the main activity and the first composition of the
+# main page with its glass chrome. Rules that match
+# nothing after R8 mapping are dropped silently.
+Lcom/huanchengfly/tieba/post/App;
+HSPLcom/huanchengfly/tieba/post/App;->onCreate()V
+Lcom/huanchengfly/tieba/post/MainActivityV2;
+HSPLcom/huanchengfly/tieba/post/MainActivityV2;->onCreate(Landroid/os/Bundle;)V
+Lcom/huanchengfly/tieba/post/ui/page/main/MainPageKt;
+Lcom/huanchengfly/tieba/post/ui/widgets/compose/GlassRecipeKt;
+Lcom/huanchengfly/tieba/post/ui/widgets/compose/CollapseChromeKt;
+Lcom/huanchengfly/tieba/post/ui/page/main/NavigationComponentsKt;

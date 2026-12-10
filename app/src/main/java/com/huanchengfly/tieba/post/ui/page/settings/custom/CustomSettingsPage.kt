@@ -173,6 +173,25 @@ fun CustomSettingsPage(
                     ),
                 )
             }
+            prefsItem {
+                // Phase 207: performance mode -- halves
+                // the glass blur radius and neutralises
+                // the saturation lift (see GlassDefaults).
+                SwitchPref(
+                    key = "glass_performance_mode",
+                    title = stringResource(id = R.string.title_glass_performance_mode),
+                    summary = { stringResource(id = R.string.summary_glass_performance_mode) },
+                    defaultChecked = false,
+                ) {
+                    LeadingIcon {
+                        AvatarIcon(
+                            icon = Icons.Outlined.Speed,
+                            size = Sizes.Small,
+                            contentDescription = null,
+                        )
+                    }
+                }
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             }
             prefsItem {

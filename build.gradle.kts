@@ -8,6 +8,7 @@ plugins {
     alias(libs.plugins.kotlin.parcelize) apply false
     alias(libs.plugins.hilt.android) apply false
     alias(libs.plugins.wire) apply false
+    alias(libs.plugins.androidx.baselineprofile) apply false
 
     // Dependency Analysis plugin only supports AGP 8.0.0-8.4.0, commented out for AGP 8.13.0
     // alias(libs.plugins.dependency.analysis)

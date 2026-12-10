@@ -307,6 +307,14 @@ class MainActivityV2 : BaseComposeActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Phase 207: starting the notify service and
+        // scheduling its job are binder calls on the
+        // startup path; neither is needed for the first
+        // frame, so run them once the window is posted.
+        window.decorView.post { startNotifyService() }
+    }
+
+    private fun startNotifyService() {
         runCatching {
             ContextCompat.registerReceiver(
                 this,

@@ -25,6 +25,7 @@ plugins {
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.kotlin.ksp)
     alias(libs.plugins.wire)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 val sha: String? = System.getenv("GITHUB_SHA")
@@ -157,6 +158,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(libs.androidx.profileinstaller)
     //Local Files
 //    implementation fileTree(include: ["*.jar"], dir: "libs")
 

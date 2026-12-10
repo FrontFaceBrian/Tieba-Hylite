@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.huanchengfly.tieba.post.collectPreferenceAsState
 import com.huanchengfly.tieba.post.dataStore
@@ -54,6 +55,16 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 object GlassDefaults {
     /** DataStore key (string) for the user blur multiplier. */
     const val UserBlurMultiplierKey = "glass_blur_multiplier"
+
+    /** DataStore key (boolean) for the performance mode. */
+    const val PerformanceModeKey = "glass_performance_mode"
+
+    /** Phase 207: performance mode halves the effective
+     *  blur radius and drops the saturation lift to
+     *  neutral -- the two most expensive parts of the
+     *  backdrop chain -- while keeping the glass look. */
+    const val PerformanceBlurFactor = 0.5f
+    const val PerformanceSaturation = 1.0f
 
     // -- Blur: three factors, never written as one number --
     /** Global base radius (TeakMaterialTuning.DefaultBlurRadius). */
@@ -297,9 +308,28 @@ fun rememberGlassUserBlurMultiplier(): Float {
         key = stringPreferencesKey(GlassDefaults.UserBlurMultiplierKey),
         defaultValue = GlassDefaults.DefaultUserBlurMultiplier.toString(),
     )
-    return raw.toFloatOrNull()
+    val base = raw.toFloatOrNull()
         ?.coerceIn(GlassDefaults.MinUserBlurMultiplier, GlassDefaults.MaxUserBlurMultiplier)
         ?: GlassDefaults.DefaultUserBlurMultiplier
+    // Phase 207: performance mode folds into the
+    // multiplier every glass consumer already reads, so
+    // the whole app cheapens from one switch.
+    return if (rememberGlassPerformanceMode()) {
+        base * GlassDefaults.PerformanceBlurFactor
+    } else {
+        base
+    }
+}
+
+/** Whether the user turned on the glass performance mode. */
+@Composable
+fun rememberGlassPerformanceMode(): Boolean {
+    val context = LocalContext.current
+    val on by context.dataStore.collectPreferenceAsState(
+        key = booleanPreferencesKey(GlassDefaults.PerformanceModeKey),
+        defaultValue = false,
+    )
+    return on
 }
 
 /** Whether the AGSL refraction stack can run on this device. */
@@ -383,6 +413,7 @@ fun Modifier.topGlassBackdrop(
     userBlurMultiplier: Float,
     shape: androidx.compose.ui.graphics.Shape = CircleShape,
     cornerRadius: Dp? = null,
+    performanceMode: Boolean = false,
 ): Modifier {
     val tint = GlassDefaults.topBarTint(isDark)
     val blurRadius = GlassDefaults.effectiveBlurRadius(userBlurMultiplier)
@@ -395,7 +426,11 @@ fun Modifier.topGlassBackdrop(
             colorControls(
                 brightness = GlassDefaults.Brightness,
                 contrast = GlassDefaults.Contrast,
-                saturation = GlassDefaults.Saturation,
+                saturation = if (performanceMode) {
+                    GlassDefaults.PerformanceSaturation
+                } else {
+                    GlassDefaults.Saturation
+                },
             )
             // Phase 118: miuix-blur's own blur() (the
             // shader-ladder Gaussian the progressive edges
@@ -482,6 +517,7 @@ fun Modifier.miuixRecipeGlass(
 ): Modifier {
     val isDark = ExtendedTheme.colors.text.luminance() > 0.5f
     val userBlurMultiplier = rememberGlassUserBlurMultiplier()
+    val performanceMode = rememberGlassPerformanceMode()
     val optical = glassOpticalSupported()
     return this
         .topGlassBackdrop(
@@ -490,6 +526,7 @@ fun Modifier.miuixRecipeGlass(
             userBlurMultiplier = userBlurMultiplier,
             shape = shape,
             cornerRadius = cornerRadius,
+            performanceMode = performanceMode,
         )
         .border(
             width = GlassDefaults.edgeStrokeWidth(isDark),

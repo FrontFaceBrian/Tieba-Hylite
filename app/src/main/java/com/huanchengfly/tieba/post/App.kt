@@ -95,8 +95,12 @@ class App : Application(), SketchFactory {
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
         ThemeUtils.init(ThemeDelegate)
         registerActivityLifecycleCallbacks(ClipBoardLinkDetector)
-        registerActivityLifecycleCallbacks(OAIDGetter)
         thread {
+            // Phase 207: the OAID (ad id) callback is
+            // not needed for the first frame; register
+            // it off the startup path with the other
+            // deferred inits.
+            registerActivityLifecycleCallbacks(OAIDGetter)
             runBlocking { BlockManager.init() }
             EmoticonManager.init(this@App)
         }
