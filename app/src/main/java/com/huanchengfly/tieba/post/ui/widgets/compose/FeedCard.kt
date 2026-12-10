@@ -328,8 +328,14 @@ fun ThreadContent(
 @Composable
 fun FeedCardPlaceholder() {
     // Phase 224: the old text-based placeholder becomes
-    // the shared skeleton card (Skeleton.kt).
-    ThreadCardSkeleton()
+    // the shared skeleton card (Skeleton.kt). Phase 225:
+    // carry the real cards' outer margins here -- the
+    // callers (forum loading state, user posts) stack
+    // these in a plain column, and without the padding
+    // the skeleton cards sat edge-to-edge.
+    ThreadCardSkeleton(
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+    )
 }
 
 @Composable
