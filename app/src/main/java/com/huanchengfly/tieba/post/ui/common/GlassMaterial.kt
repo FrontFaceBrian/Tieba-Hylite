@@ -378,12 +378,39 @@ fun HyperPullRefreshBox(
     var lastRefreshAt by remember { mutableStateOf(0L) }
     val curIsRefreshing by androidx.compose.runtime.rememberUpdatedState(isRefreshing)
     val curOnRefresh by androidx.compose.runtime.rememberUpdatedState(onRefresh)
+    // Phase 216: optimistic local refreshing. Miuix's
+    // PullToRefresh contract requires isRefreshing to
+    // be true promptly -- synchronously -- when
+    // onRefresh fires. Our pages raise it through an
+    // MVI intent pipeline that lands a few frames
+    // later; if the indicator settled first, it read
+    // the still-false flag as "already finished", ran
+    // the completion animation at once, and then
+    // showed the indicator AGAIN when the real true
+    // arrived -- the "complete text, then the refresh
+    // animation pops back" glitch (the phase 215 latch
+    // could not fix it: only one refresh ever fired).
+    // Hold a local flag from the moment of the pull
+    // until the real state has been observed.
+    var localRefreshing by remember { mutableStateOf(false) }
+    LaunchedEffect(isRefreshing) {
+        if (isRefreshing) localRefreshing = false
+    }
+    LaunchedEffect(localRefreshing) {
+        if (localRefreshing) {
+            // Watchdog: if the real refreshing state
+            // never arrives, do not spin forever.
+            kotlinx.coroutines.delay(5000)
+            localRefreshing = false
+        }
+    }
     PullToRefresh(
-        isRefreshing = isRefreshing,
+        isRefreshing = isRefreshing || localRefreshing,
         onRefresh = {
             val now = System.currentTimeMillis()
             if (!curIsRefreshing && now - lastRefreshAt > 1000L) {
                 lastRefreshAt = now
+                localRefreshing = true
                 curOnRefresh()
             }
         },

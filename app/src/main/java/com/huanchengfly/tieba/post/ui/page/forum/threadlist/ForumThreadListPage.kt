@@ -400,6 +400,16 @@ fun ForumThreadListPage(
             modifier = Modifier.fillMaxSize()
         ) {
             if (isGood) {
+                // Phase 216: the classify row is the
+                // Column's first child, outside the list,
+                // so the list's topPadding never applied
+                // to it and the chips rendered right under
+                // the status bar. Give the row the same
+                // clearance as a spacer and let the list
+                // start directly below it.
+                androidx.compose.foundation.layout.Spacer(
+                    modifier = Modifier.height(topPadding)
+                )
                 GoodClassifyTabs(
                     goodClassifyHolders = goodClassifies,
                     selectedItem = goodClassifyId,
@@ -441,7 +451,10 @@ fun ForumThreadListPage(
                 modifier = Modifier.weight(1f)
             ) {
                 ThreadList(
-                    topPadding = topPadding,
+                    // Phase 216: on the essence tab the
+                    // spacer above the classify row already
+                    // provides the clearance.
+                    topPadding = if (isGood) 0.dp else topPadding,
                     state = lazyListState,
                     items = threadList,
                     onItemClicked = {
