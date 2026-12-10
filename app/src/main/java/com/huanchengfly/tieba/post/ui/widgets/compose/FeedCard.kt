@@ -93,6 +93,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.video.OnFullScreenModeChan
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.VideoPlayerSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.rememberVideoPlayerController
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
+import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.EmoticonUtil.emoticonString
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.StringUtil
@@ -739,6 +740,7 @@ fun FeedCard(
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
     dislikeAction: @Composable () -> Unit = {},
 ) {
+    val context = LocalContext.current
     Card(
         header = {
             val author = remember(item) { item.getNullableImmutable { author } }
@@ -786,7 +788,15 @@ fun FeedCard(
             Row(modifier = Modifier.fillMaxWidth()) {
                 ThreadShareBtn(
                     shareNum = item.get { shareNum }.toString(),
-                    onClick = {},
+                    onClick = {
+                        // Phase 229: the share button was an
+                        // empty stub in every FeedCard variant.
+                        TiebaUtil.shareText(
+                            context,
+                            "https://tieba.baidu.com/p/${item.get { id }}",
+                            item.get { title }.takeIf { it.isNotBlank() }
+                        )
+                    },
                     modifier = Modifier.weight(1f)
                 )
 
@@ -822,6 +832,7 @@ fun FeedCard(
     onClickForum: (name: String) -> Unit = {},
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
 ) {
+    val context = LocalContext.current
     Card(
         header = {
             UserHeader(
@@ -857,7 +868,13 @@ fun FeedCard(
             Row(modifier = Modifier.fillMaxWidth()) {
                 ThreadShareBtn(
                     shareNum = item.get { threadInfo.shareNum }.toString(),
-                    onClick = {},
+                    onClick = {
+                        TiebaUtil.shareText(
+                            context,
+                            "https://tieba.baidu.com/p/${item.get { threadInfo.threadId }}",
+                            item.get { threadInfo.title }?.takeIf { it.isNotBlank() }
+                        )
+                    },
                     modifier = Modifier.weight(1f)
                 )
 
@@ -891,6 +908,7 @@ fun FeedCard(
     onClickForum: (name: String) -> Unit = {},
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
 ) {
+    val context = LocalContext.current
     Card(
         header = {
             UserHeader(
@@ -943,7 +961,13 @@ fun FeedCard(
             Row(modifier = Modifier.fillMaxWidth()) {
                 ThreadShareBtn(
                     shareNum = item.get { share_num }.toString(),
-                    onClick = {},
+                    onClick = {
+                        TiebaUtil.shareText(
+                            context,
+                            "https://tieba.baidu.com/p/${item.get { thread_id }}",
+                            item.get { title }.takeIf { it.isNotBlank() }
+                        )
+                    },
                     modifier = Modifier.weight(1f)
                 )
 
