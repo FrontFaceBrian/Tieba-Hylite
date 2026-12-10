@@ -37,6 +37,7 @@ miuix = "0.9.5-rc02"
 kyant-shapes = "1.2.0"
 compose-destinations = "1.11.9"
 androidx-navigation-compose = "2.9.8"
+androidx-navigationevent = "1.2.0"
 
 airbnb-lottie = "6.7.1"
 kotlinx-coroutines = "1.11.0"
@@ -102,6 +103,7 @@ compose-destinations-ksp = { group = "io.github.raamcosta.compose-destinations",
 
 # Navigation
 #androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "androidx-navigation-compose" }
+androidx-navigationevent-compose = { module = "androidx.navigationevent:navigationevent-compose", version.ref = "androidx-navigationevent" }
 
 # Hilt
 hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }

@@ -171,8 +171,10 @@ import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyArgs
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyComposerHost
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyComposerState
-import androidx.activity.compose.BackHandler
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.huanchengfly.tieba.post.collectPreferenceAsState
 import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
@@ -2168,6 +2170,42 @@ fun ThreadPage(
                         backdrop = threadMiuixBackdrop,
                         insideMargin = DpSize(0.dp, 0.dp),
                     ) { _ ->
+                        // Phase 197: the sheet's predictive
+                        // back runs on the NavigationEvent
+                        // dispatcher (Miuix uses
+                        // NavigationBackHandler, composed in
+                        // its popup host after this page), so
+                        // the classic handlers of phases 194
+                        // and 196 never see the gesture. This
+                        // handler lives inside the sheet
+                        // content, which composes after the
+                        // sheet's own handler: while
+                        // predictive back is off it captures
+                        // the gesture, previews nothing (its
+                        // state is never observed) and a
+                        // completed press just dismisses the
+                        // sheet. While on, it is disabled and
+                        // the sheet's predictive back works.
+                        val predictiveBackEnabled by
+                            LocalContext.current.dataStore
+                                .collectPreferenceAsState(
+                                    key = booleanPreferencesKey(
+                                        "predictiveBackAnimation"
+                                    ),
+                                    defaultValue = false,
+                                )
+                        val sheetBackState =
+                            rememberNavigationEventState(
+                                currentInfo = NavigationEventInfo.None
+                            )
+                        NavigationBackHandler(
+                            state = sheetBackState,
+                            isBackEnabled = !predictiveBackEnabled,
+                            onBackCancelled = {},
+                            onBackCompleted = {
+                                subPostsSheetShow = false
+                            },
+                        )
                         subPostsSheetTarget?.let { target ->
                             val sheetViewModel =
                                 pageViewModel<SubPostsViewModel>(
@@ -2189,30 +2227,6 @@ fun ThreadPage(
                 }
                 }
 
-                // Phase 196: the Miuix sheet registers its
-                // own predictive back callback when the
-                // session starts, which outranks the
-                // activity-level gate from phase 194, so
-                // with predictive back off the gesture still
-                // drove the sheet's preview. This plain
-                // handler is composed after the sheet, so
-                // while a session is active it sits above
-                // the sheet's callback: the gesture then
-                // previews nothing and a committed press
-                // just dismisses the sheet.
-                if (subPostsSheetTarget != null) {
-                    val predictiveBackEnabled by
-                        LocalContext.current.dataStore
-                            .collectPreferenceAsState(
-                                key = booleanPreferencesKey(
-                                    "predictiveBackAnimation"
-                                ),
-                                defaultValue = false,
-                            )
-                    BackHandler(enabled = !predictiveBackEnabled) {
-                        subPostsSheetShow = false
-                    }
-                }
 
                 // Phase 143: the comment editor composer,
                 // hosted on the same overlay layer as the

@@ -182,6 +182,7 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.navigationevent.compose)
     ksp(libs.androidx.hilt.compiler)
 
     implementation(libs.accompanist.drawablepainter)
