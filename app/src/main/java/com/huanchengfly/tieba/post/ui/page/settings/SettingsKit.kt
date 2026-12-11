@@ -106,7 +106,6 @@ fun SettingsScaffold(
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val viewportH = maxHeight
             Scaffold(
-                modifier = Modifier.glassRecord(dualBackdrops),
                 backgroundColor = Color.Transparent,
             ) { paddingValues ->
                 // Miuix Scaffold purely as the glass-dropdown
@@ -121,6 +120,7 @@ fun SettingsScaffold(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .glassRecord(dualBackdrops)
                             .verticalScroll(scrollState)
                             .heightIn(min = viewportH + 96.dp)
                             .padding(horizontal = 12.dp, vertical = 12.dp),
@@ -168,17 +168,14 @@ fun SettingsIconChip(
     color: Color,
 ) {
     Box(
-        modifier = Modifier
-            .size(32.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(color),
+        modifier = Modifier.size(32.dp),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(19.dp),
+            tint = color,
+            modifier = Modifier.size(24.dp),
         )
     }
 }
