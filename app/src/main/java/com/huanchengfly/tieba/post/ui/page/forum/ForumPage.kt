@@ -577,10 +577,11 @@ fun ForumPage(
                     runCatching {
                         pagerState.animateScrollToPage(coerced, startFraction)
                     }
-                    val left = pagerState.currentPageOffsetFraction
-                    if (!pagerState.isScrollInProgress &&
-                        (left > 0.02f || left < -0.02f)
-                    ) {
+                    repeat(3) {
+                        val left = pagerState.currentPageOffsetFraction
+                        if (pagerState.isScrollInProgress ||
+                            (left <= 0.02f && left >= -0.02f)
+                        ) return@repeat
                         val retryFraction =
                             left - (coerced - pagerState.currentPage)
                         runCatching {
@@ -967,6 +968,13 @@ fun ForumPage(
                                     .miuixLayerBackdrop(forumMiuixBackdrop),
                                     key = { it },
                                     verticalAlignment = Alignment.Top,
+                                    // Phase 254: pre-compose the
+                                    // neighbouring page so crossing
+                                    // into it does not hitch the
+                                    // snap animation mid-flight
+                                    // (the good/general boundary
+                                    // parked at offset ~0.48).
+                                    beyondViewportPageCount = 1,
                                     userScrollEnabled = true,
                                 ) { pageIndex ->
                                     when (pageIndex) {

@@ -83,6 +83,7 @@ fun LazyLoadHorizontalPager(
     flingBehavior: TargetedFlingBehavior = PagerDefaults.flingBehavior(state = state),
     userScrollEnabled: Boolean = true,
     reverseLayout: Boolean = false,
+    beyondViewportPageCount: Int = 0,
     key: ((index: Int) -> Any)? = null,
     pageNestedScrollConnection: NestedScrollConnection = PagerDefaults.pageNestedScrollConnection(
         state,
@@ -98,6 +99,7 @@ fun LazyLoadHorizontalPager(
         pageSpacing = pageSpacing,
         verticalAlignment = verticalAlignment,
         flingBehavior = flingBehavior,
+        beyondViewportPageCount = beyondViewportPageCount,
         userScrollEnabled = userScrollEnabled,
         reverseLayout = reverseLayout,
         key = key,
