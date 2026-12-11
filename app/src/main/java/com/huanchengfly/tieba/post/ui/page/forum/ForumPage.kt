@@ -586,7 +586,8 @@ fun ForumPage(
                 generalTabs.size,
                 goodClassifies.size,
             ) to pagerState.currentPageOffsetFraction to pagerState.isScrollInProgress
-        }.collect { (ints, offset, scrolling) ->
+        }.collect { (ints, rest) ->
+            val (offset, scrolling) = rest
             val now = System.currentTimeMillis()
             if (now - lastWrite < 50 && scrolling) return@collect
             lastWrite = now

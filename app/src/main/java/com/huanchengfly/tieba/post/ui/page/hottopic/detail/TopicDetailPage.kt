@@ -197,7 +197,7 @@ fun TopicDetailPage(
                     )
                 )
             },
-            loadingScreen = { ThreadListSkeleton() }
+            loadingScreen = { ThreadListSkeleton(topPadding = topClearance) }
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
             MyScaffold(

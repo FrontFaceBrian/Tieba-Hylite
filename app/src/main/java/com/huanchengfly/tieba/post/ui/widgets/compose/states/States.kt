@@ -91,14 +91,38 @@ fun StateScreen(
     // overlay while its alpha animates to zero.
     var skeletonVisible by remember { mutableStateOf(false) }
     val skeletonAlpha = remember { Animatable(1f) }
+    var skeletonShownAt by remember { mutableStateOf(0L) }
     LaunchedEffect(isEmpty, isLoading) {
         if (isEmpty && isLoading) {
-            skeletonVisible = true
-            skeletonAlpha.snapTo(1f)
+            // Phase 250: fast loads must not flash the
+            // skeleton -- only reveal it if loading is
+            // still going after a grace period.
+            kotlinx.coroutines.delay(250)
+            if (isEmpty && isLoading) {
+                skeletonVisible = true
+                skeletonShownAt = System.currentTimeMillis()
+                skeletonAlpha.snapTo(1f)
+            }
         } else if (skeletonVisible) {
-            skeletonAlpha.animateTo(0f, tween(durationMillis = 350))
+            // Shown only briefly: cut it instead of fading,
+            // a fade of a barely-seen skeleton reads as a
+            // flash over the content.
+            if (System.currentTimeMillis() - skeletonShownAt > 400) {
+                skeletonAlpha.animateTo(0f, tween(durationMillis = 350))
+            }
             skeletonVisible = false
             skeletonAlpha.snapTo(1f)
+        }
+    }
+    // Phase 250: content fades in when it first arrives
+    // (cold start goes straight to a fade-in home instead
+    // of a loading animation on fast loads).
+    val contentAlpha = remember { Animatable(0f) }
+    var contentSeen by remember { mutableStateOf(false) }
+    LaunchedEffect(isEmpty) {
+        if (!isEmpty && !contentSeen) {
+            contentSeen = true
+            contentAlpha.animateTo(1f, tween(durationMillis = 300))
         }
     }
     Box(
@@ -107,7 +131,15 @@ fun StateScreen(
         contentAlignment = Alignment.Center
     ) {
         if (!isEmpty) {
-            stateScreenScope.content()
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        alpha = if (contentSeen) contentAlpha.value else 1f
+                    }
+            ) {
+                stateScreenScope.content()
+            }
         } else if (!isLoading) {
             if (isError) {
                 stateScreenScope.errorScreen()

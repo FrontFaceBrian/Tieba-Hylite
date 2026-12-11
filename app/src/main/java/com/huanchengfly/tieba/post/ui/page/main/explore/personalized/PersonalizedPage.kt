@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -155,12 +156,15 @@ fun PersonalizedPage(
     }
 
     if (showRefreshTip) {
-        // Phase 242: scroll to top in the same frame the
-        // refreshed data lands. The old 20ms delay left the
-        // list parked on the pre-refresh anchor item for a
-        // visible beat, then jumped -- the flash on refresh.
+        // Phase 242/250: requestScrollToItem applies before
+        // the next layout, so the refreshed list never
+        // draws a frame parked on the pre-refresh anchor
+        // (scrollToItem in LaunchedEffect landed a frame
+        // late -- the remaining refresh flicker).
+        SideEffect {
+            lazyListState.requestScrollToItem(0, 0)
+        }
         LaunchedEffect(data) {
-            lazyListState.scrollToItem(0, 0)
             delay(2000)
             showRefreshTip = false
         }

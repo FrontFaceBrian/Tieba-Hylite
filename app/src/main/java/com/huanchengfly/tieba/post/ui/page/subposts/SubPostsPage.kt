@@ -383,7 +383,7 @@ internal fun SubPostsContent(
         isEmpty = subPosts.isEmpty(),
         isError = false,
         isLoading = isRefreshing,
-        loadingScreen = { PostListSkeleton() }
+        loadingScreen = { PostListSkeleton(topPadding = topClearance) }
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             HyperPullRefreshBox(

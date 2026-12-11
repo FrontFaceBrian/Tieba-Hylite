@@ -203,7 +203,7 @@ fun ThreadStorePage(
                     ErrorScreen(error = e)
                 }
             },
-            loadingScreen = { RowListSkeleton() }
+            loadingScreen = { RowListSkeleton(topPadding = storeTopClearance + CollapseChromeDefaults.LargeTitleBlockHeight) }
         ) {
 
 
