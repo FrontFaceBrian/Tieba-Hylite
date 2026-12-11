@@ -118,8 +118,20 @@ fun UserLikeForumPage(
         onReload = {
             viewModel.send(UserLikeForumUiIntent.Refresh(uid))
         },
-        errorScreen = { ErrorScreen(error = error.getOrNull()) },
-        loadingScreen = { RowListSkeleton() },
+        // Phase 245: both states sit below the profile
+        // chrome like the list does (topPadding), instead
+        // of starting under the collapsing bar.
+        errorScreen = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = topPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                ErrorScreen(error = error.getOrNull())
+            }
+        },
+        loadingScreen = { RowListSkeleton(topPadding = topPadding) },
     ) {
 
         HyperPullRefreshBox(
