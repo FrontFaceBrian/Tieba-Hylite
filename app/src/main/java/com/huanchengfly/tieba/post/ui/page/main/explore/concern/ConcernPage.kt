@@ -86,7 +86,9 @@ fun ConcernPage(
     // indicator sat at the very top of the screen instead
     // of below the tab chrome.
     HyperPullRefreshBox(
-        isRefreshing = isRefreshing,
+        // Phase 252: first load shows the skeleton, not
+        // the pull-refresh spinner.
+        isRefreshing = isRefreshing && data.isNotEmpty(),
         onRefresh = { viewModel.send(ConcernUiIntent.Refresh) },
         topPadding = topPadding
     ) {

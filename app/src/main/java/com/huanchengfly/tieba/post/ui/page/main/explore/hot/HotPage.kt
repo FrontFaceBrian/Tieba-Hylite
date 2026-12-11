@@ -119,7 +119,9 @@ fun HotPage(
         initial = false
     )
     HyperPullRefreshBox(
-        isRefreshing = isLoading,
+        // Phase 252: first load shows the skeleton, not
+        // the pull-refresh spinner.
+        isRefreshing = isLoading && (topicList.isNotEmpty() || threadList.isNotEmpty()),
         onRefresh = { viewModel.send(HotUiIntent.Load) },
         topPadding = topPadding
     ) {

@@ -559,17 +559,22 @@ fun ForumPage(
                     } else {
                         pagerState.currentPage
                     }
-                    // Phase 251: pager-debug log showed the
-                    // pager reporting settled on the target
-                    // page while parked at offset ~0.48 --
-                    // the snap animation dies exactly at the
+                    // Phase 251/252: pager-debug log showed
+                    // the pager reporting settled on the
+                    // target page while parked at offset
+                    // ~0.48 -- the snap animation dies at the
                     // page-boundary crossing next to the good
-                    // tab, and animateScrollToPage gets
-                    // cancelled the same way. scrollToPage
-                    // (instant) cannot be interrupted.
-                    pagerState.scrollToPage(
-                        target.coerceIn(0, pagerState.pageCount - 1)
-                    )
+                    // tab. Animate (instant scrollToPage read
+                    // as a flash) and retry once if the
+                    // animation gets cancelled mid-way.
+                    val coerced = target.coerceIn(0, pagerState.pageCount - 1)
+                    runCatching { pagerState.animateScrollToPage(coerced) }
+                    val left = pagerState.currentPageOffsetFraction
+                    if (!pagerState.isScrollInProgress &&
+                        (left > 0.02f || left < -0.02f)
+                    ) {
+                        runCatching { pagerState.animateScrollToPage(coerced) }
+                    }
                 }
             }
         }
