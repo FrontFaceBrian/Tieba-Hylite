@@ -124,7 +124,7 @@ fun SearchUserPage(
             }
         }
     ,
-        loadingScreen = { RowListSkeleton() }) {
+        loadingScreen = { RowListSkeleton(topPadding = topPadding) }) {
         HyperPullRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { viewModel.send(SearchUserUiIntent.Refresh(keyword)) },

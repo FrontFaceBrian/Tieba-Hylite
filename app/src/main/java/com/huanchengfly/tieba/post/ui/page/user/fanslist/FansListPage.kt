@@ -170,7 +170,7 @@ fun FansListPage(
                             DefaultEmptyScreen()
                         }
                     },
-                    loadingScreen = { RowListSkeleton() },
+                    loadingScreen = { RowListSkeleton(topPadding = fansContentTop) },
                 ) {
                     HyperPullRefreshBox(
                         isRefreshing = isRefreshing,

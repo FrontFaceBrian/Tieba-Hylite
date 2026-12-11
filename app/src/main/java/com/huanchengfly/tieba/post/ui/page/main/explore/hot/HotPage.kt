@@ -94,7 +94,9 @@ fun HotPage(
     val navigator = LocalNavigator.current
     val isLoading by viewModel.uiState.collectPartialAsState(
         prop1 = HotUiState::isRefreshing,
-        initial = false
+        // Phase 244: match the VM's initial true, else the
+        // skeleton gate never opens on first entry.
+        initial = true
     )
     val topicList by viewModel.uiState.collectPartialAsState(
         prop1 = HotUiState::topicList,

@@ -125,7 +125,7 @@ fun SearchForumPage(
             }
         }
     ,
-        loadingScreen = { RowListSkeleton() }) {
+        loadingScreen = { RowListSkeleton(topPadding = topPadding) }) {
         HyperPullRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { viewModel.send(SearchForumUiIntent.Refresh(keyword)) },

@@ -388,7 +388,7 @@ fun ForumSearchPostPage(
                             }
                         }
                     ,
-                    loadingScreen = { ThreadListSkeleton() }) {
+                    loadingScreen = { ThreadListSkeleton(topPadding = searchTopClearance + 52.dp) }) {
                         HyperPullRefreshBox(
                             isRefreshing = isRefreshing,
                             onRefresh = ::refresh,
