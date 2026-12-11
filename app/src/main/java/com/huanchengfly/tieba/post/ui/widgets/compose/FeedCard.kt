@@ -744,7 +744,6 @@ private fun FeedCardLongPressMenu(
     title: String?,
     firstPostId: Long?,
     onClick: () -> Unit,
-    onDislike: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -775,16 +774,6 @@ private fun FeedCardLongPressMenu(
                 }
             ) {
                 Text(text = stringResource(id = R.string.title_copy_link))
-            }
-            if (onDislike != null) {
-                DropdownMenuItem(
-                    onClick = {
-                        menuState.expanded = false
-                        onDislike()
-                    }
-                ) {
-                    Text(text = stringResource(id = R.string.title_dislike))
-                }
             }
             if (firstPostId != null && firstPostId != 0L) {
                 DropdownMenuItem(
@@ -821,9 +810,6 @@ fun FeedCard(
     onClickUser: (User) -> Unit = {},
     onClickForum: (SimpleForum) -> Unit = {},
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
-    // Phase 231: onDislike must stay before dislikeAction --
-    // call sites pass the dislike slot as a trailing lambda.
-    onDislike: (() -> Unit)? = null,
     dislikeAction: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -832,7 +818,6 @@ fun FeedCard(
         title = item.get { title },
         firstPostId = item.get { firstPostId },
         onClick = { onClick(item.get()) },
-        onDislike = onDislike,
     ) {
     Card(
         header = {

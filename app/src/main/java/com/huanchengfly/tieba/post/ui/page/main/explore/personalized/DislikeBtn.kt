@@ -39,7 +39,6 @@ import com.huanchengfly.tieba.post.api.models.protos.personalized.ThreadPersonal
 import com.huanchengfly.tieba.post.arch.ImmutableHolder
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
-import com.huanchengfly.tieba.post.ui.widgets.compose.MenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalGrid
 import com.huanchengfly.tieba.post.ui.widgets.compose.items
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
@@ -50,16 +49,11 @@ import kotlinx.collections.immutable.toImmutableList
 fun Dislike(
     personalized: ImmutableHolder<ThreadPersonalized>,
     onDislike: (clickTime: Long, reasons: ImmutableList<ImmutableHolder<DislikeReason>>) -> Unit,
-    // Phase 231: hoisted so the card long-press menu can open
-    // the same reasons sheet.
-    menuState: MenuState = rememberMenuState(),
 ) {
     var clickTime by remember { mutableStateOf(0L) }
     val selectedReasons = remember { mutableStateListOf<ImmutableHolder<DislikeReason>>() }
-    // Phase 232: hide the "dislike the recommended user"
-    // reason at the user's request.
+    val menuState = rememberMenuState()
     val dislikeResource = personalized.getImmutableList { dislikeResource }
-        .filterNot { it.get { dislikeReason }.contains("推荐用户") }
     ClickMenu(
         menuContent = {
             DisposableEffect(personalized) {
