@@ -463,7 +463,7 @@ fun ForumThreadListPage(
                 }
             }
             // Cross-fade the breathing skeleton out over the arriving content.
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = !dataDelivered || (threadList.isEmpty() && isRefreshing),
                 enter = fadeIn(tween(durationMillis = 180)),
                 exit = fadeOut(tween(durationMillis = 350)),

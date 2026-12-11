@@ -278,7 +278,18 @@ fun GeneralTabListPage(
                 )
             }
         }
-
+        AnimatedVisibility(
+            visible = !dataDelivered || (threadList.isEmpty() && isRefreshing),
+            enter = fadeIn(tween(durationMillis = 180)),
+            exit = fadeOut(tween(durationMillis = 350)),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            ThreadListSkeleton(
+                topPadding = topPadding,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        }
     }
 }
 
@@ -395,17 +406,6 @@ private fun ThreadList(
                     }
                 }
             }
-        }
-        AnimatedVisibility(
-            visible = !dataDelivered || (threadList.isEmpty() && isRefreshing),
-            enter = fadeIn(tween(durationMillis = 180)),
-            exit = fadeOut(tween(durationMillis = 350)),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            ThreadListSkeleton(
-                topPadding = topPadding,
-                modifier = Modifier.fillMaxSize(),
-            )
         }
         }
     }
