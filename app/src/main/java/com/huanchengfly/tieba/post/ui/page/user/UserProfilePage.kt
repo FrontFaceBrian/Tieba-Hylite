@@ -23,9 +23,16 @@ import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
-import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.Button as MiuixButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -51,19 +58,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Icon
-import androidx.compose.material.LocalContentColor
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.ProvideTextStyle
-import androidx.compose.material.Tab
-import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -90,9 +87,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -114,40 +108,26 @@ import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.arch.getOrNull
 import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
-import com.huanchengfly.tieba.post.goToActivity
 import com.huanchengfly.tieba.post.models.PhotoViewData
 import com.huanchengfly.tieba.post.models.PicItem
 import com.huanchengfly.tieba.post.models.database.Block
 import com.huanchengfly.tieba.post.toastShort
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.TextPref
-import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
-import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
 import com.huanchengfly.tieba.post.ui.page.user.likeforum.UserLikeForumPage
 import com.huanchengfly.tieba.post.ui.page.user.post.UserPostPage
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.InsertionAwareScrolled
-import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.Button
-import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
-import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
+import com.huanchengfly.tieba.post.ui.widgets.compose.MenuScope
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.NetworkImage
-import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
-import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
-import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
-import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProfileSkeleton
@@ -169,9 +149,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import kotlin.math.max
-import kotlin.math.min
 
-@ExperimentalMaterialApi
 @Destination
 @Composable
 fun UserProfilePage(
@@ -269,7 +247,6 @@ fun UserProfilePage(
     }
 }
 
-@ExperimentalMaterialApi
 @Preview(showBackground = true)
 @Composable
 fun PreviewPermissionDialog() {
@@ -285,7 +262,6 @@ fun PreviewPermissionDialog() {
     }
 }
 
-@ExperimentalMaterialApi
 @Composable
 fun PermissionSettingDialogM2(
     dialogState: DialogState,
@@ -296,99 +272,142 @@ fun PermissionSettingDialogM2(
     var currentBean by remember(initialPermissionList) {
         mutableStateOf(initialPermissionList.copy())
     }
-    ConfirmDialog(
-        onConfirm = { onConfirm(currentBean) },
-        dialogState = dialogState,
-        onDismiss = onDismissRequest,
-        title = {
-            Text(
-                stringResource(id = R.string.title_ban_interaction)
-            )
-        }
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // 1. 禁止关注
-            val followChecked = currentBean.follow == 1
-            TextPref(
-                title = stringResource(id = R.string.text_ban_interaction_follow),
-                leadingIcon = {
-                    LeadingIcon {
-                        AvatarIcon(
-                            icon = Icons.Outlined.Block,
-                            size = Sizes.Small,
-                            contentDescription = null,
-                        )
-                    }
-                },
-                textColor = MaterialTheme.colors.onBackground,
-                onClick = {
-                    val next = !followChecked
-                    currentBean = currentBean.copy(follow = if (next) 1 else 0)
-                }
+    // Phase 246: Miuix glass sheet instead of the legacy
+    // ConfirmDialog. The local Miuix Scaffold is only the
+    // popup host (ThreadPage sheet pattern); the sheet stays
+    // composed with show= so its exit animation completes.
+    MiuixScaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    ) { _ ->
+        GlassBottomSheet(
+            show = dialogState.show,
+            onDismissRequest = {
+                dialogState.show = false
+                onDismissRequest?.invoke()
+            },
+            backdrop = null,
+            title = stringResource(id = R.string.title_ban_interaction),
+        ) { _ ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Switch(
+                // 1. 禁止关注
+                val followChecked = currentBean.follow == 1
+                PermissionSwitchRow(
+                    title = stringResource(id = R.string.text_ban_interaction_follow),
+                    summary = null,
                     checked = followChecked,
                     onCheckedChange = { isChecked ->
                         currentBean = currentBean.copy(follow = if (isChecked) 1 else 0)
-                    }
+                    },
                 )
-            }
-
-            // 2. 禁止互动
-            val interactChecked = currentBean.interact == 1
-            TextPref(
-                title = stringResource(id = R.string.text_ban_interaction_interact),
-                leadingIcon = {
-                    LeadingIcon {
-                        AvatarIcon(
-                            icon = Icons.Outlined.Block,
-                            size = Sizes.Small,
-                            contentDescription = null,
-                        )
-                    }
-                },
-                textColor = MaterialTheme.colors.onBackground,
-                summary = stringResource(id = R.string.tip_ban_interaction_interact),
-                onClick = {
-                    val next = !interactChecked
-                    currentBean = currentBean.copy(interact = if (next) 1 else 0)
-                }
-            ) {
-                Switch(
+                // 2. 禁止互动
+                val interactChecked = currentBean.interact == 1
+                PermissionSwitchRow(
+                    title = stringResource(id = R.string.text_ban_interaction_interact),
+                    summary = stringResource(id = R.string.tip_ban_interaction_interact),
                     checked = interactChecked,
                     onCheckedChange = { isChecked ->
                         currentBean = currentBean.copy(interact = if (isChecked) 1 else 0)
-                    }
+                    },
                 )
-            }
-
-            // 3. 禁止私信
-            val chatChecked = currentBean.chat == 1
-            TextPref(
-                title = stringResource(id = R.string.text_ban_interaction_chat),
-                leadingIcon = {
-                    LeadingIcon {
-                        AvatarIcon(
-                            icon = Icons.Outlined.Block,
-                            size = Sizes.Small,
-                            contentDescription = null,
-                        )
-                    }
-                },
-                textColor = MaterialTheme.colors.onBackground,
-                onClick = {
-                    val next = !chatChecked
-                    currentBean = currentBean.copy(chat = if (next) 1 else 0)
-                }
-            ) {
-                Switch(
+                // 3. 禁止私信
+                val chatChecked = currentBean.chat == 1
+                PermissionSwitchRow(
+                    title = stringResource(id = R.string.text_ban_interaction_chat),
+                    summary = null,
                     checked = chatChecked,
                     onCheckedChange = { isChecked ->
                         currentBean = currentBean.copy(chat = if (isChecked) 1 else 0)
+                    },
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    MiuixButton(
+                        onClick = {
+                            dialogState.show = false
+                            onDismissRequest?.invoke()
+                        },
+                        modifier = Modifier.weight(1f),
+                        cornerRadius = 100.dp,
+                        colors = MiuixButtonDefaults.buttonColors(),
+                        insideMargin = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.button_cancel),
+                            fontSize = 15.sp,
+                        )
                     }
+                    MiuixButton(
+                        onClick = {
+                            onConfirm(currentBean)
+                            dialogState.show = false
+                        },
+                        modifier = Modifier.weight(1f),
+                        cornerRadius = 100.dp,
+                        colors = MiuixButtonDefaults.buttonColorsPrimary(),
+                        insideMargin = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.button_sure_default),
+                            fontSize = 15.sp,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionSwitchRow(
+    title: String,
+    summary: String?,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Block,
+            contentDescription = null,
+            modifier = Modifier.size(22.dp),
+            tint = MiuixTheme.colorScheme.primary,
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 15.sp,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            if (summary != null) {
+                Text(
+                    text = summary,
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
         }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+        )
     }
 }
 
@@ -438,13 +457,17 @@ private fun UserProfileContent(
  * (normal layout).
  */
 @Composable
-private fun ProfileBlockMenuItems(
+private fun MenuScope.ProfileBlockMenuItems(
     user: ImmutableHolder<User>,
     onSetUserBlack: () -> Unit,
 ) {
     val context = LocalContext.current
     val account = LocalAccount.current
-    DropdownMenuItem(
+    // Phase 246: Miuix menu rows inside the morph glass
+    // ClickMenu (DropDownPref row pattern) instead of
+    // material DropdownMenuItems.
+    ProfileMenuRow(
+        text = stringResource(id = R.string.menu_add_user_to_black_list),
         onClick = {
             BlockManager.addBlockAsync(
                 Block(
@@ -456,11 +479,11 @@ private fun ProfileBlockMenuItems(
             ) {
                 if (it) context.toastShort(R.string.toast_add_success)
             }
-        }
-    ) {
-        Text(text = stringResource(id = R.string.menu_add_user_to_black_list))
-    }
-    DropdownMenuItem(
+            dismiss()
+        },
+    )
+    ProfileMenuRow(
+        text = stringResource(id = R.string.menu_add_user_to_white_list),
         onClick = {
             BlockManager.addBlockAsync(
                 Block(
@@ -472,16 +495,38 @@ private fun ProfileBlockMenuItems(
             ) {
                 if (it) context.toastShort(R.string.toast_add_success)
             }
-        }
-    ) {
-        Text(text = stringResource(id = R.string.menu_add_user_to_white_list))
-    }
+            dismiss()
+        },
+    )
     if (account != null) {
-        DropdownMenuItem(
-            onClick = onSetUserBlack
-        ) {
-            Text(text = stringResource(id = R.string.ban_interact))
-        }
+        ProfileMenuRow(
+            text = stringResource(id = R.string.ban_interact),
+            onClick = {
+                dismiss()
+                onSetUserBlack()
+            },
+        )
+    }
+}
+
+@Composable
+private fun ProfileMenuRow(
+    text: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            fontSize = 15.sp,
+            color = MiuixTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -528,41 +573,67 @@ private fun UserProfileToolbar(
     onSetUserBlack: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val account = LocalAccount.current
-
-    Toolbar(
-        title = {
-            AnimatedVisibility(
-                visible = showTitle,
-                enter = fadeIn(),
-                exit = fadeOut()
+    // Phase 246: Miuix top row instead of the legacy
+    // Toolbar wrapper (expanded layout only; the normal
+    // layout floats its glass row).
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                top = WindowInsets.statusBars.asPaddingValues()
+                    .calculateTopPadding() + 8.dp,
+                start = 12.dp,
+                end = 12.dp,
+                bottom = 8.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(MiuixTheme.colorScheme.surfaceContainer)
+                .debounceClickable(onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = stringResource(id = R.string.button_back),
+                tint = MiuixTheme.colorScheme.onSurface,
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        AnimatedVisibility(
+            visible = showTitle,
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            ToolbarUserTitle(user = user)
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        if (!isSelf) {
+            ClickMenu(
+                menuContent = {
+                    ProfileBlockMenuItems(user = user, onSetUserBlack = onSetUserBlack)
+                },
+                triggerShape = CircleShape
             ) {
-                ToolbarUserTitle(user = user)
-            }
-        },
-        navigationIcon = {
-            BackNavigationIcon(onBackPressed = onBack)
-        },
-        actions = {
-            user.takeUnless { isSelf }?.let {
-                ClickMenu(
-                    menuContent = { ProfileBlockMenuItems(user = it, onSetUserBlack = onSetUserBlack) },
-                    triggerShape = CircleShape
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MiuixTheme.colorScheme.surfaceContainer),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier.size(48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.NoAccounts,
-                            contentDescription = stringResource(id = R.string.btn_block)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.NoAccounts,
+                        contentDescription = stringResource(id = R.string.btn_block),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
                 }
             }
-        },
-    )
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -613,7 +684,7 @@ private fun UserProfileContentNormal(
 
     // Phase 49: no scaffold top bar — the content runs full-bleed under
     // a floating glass top row, and the profile header is a card.
-    val profileBackground = ExtendedTheme.colors.background
+    val profileBackground = MiuixTheme.colorScheme.background
     val wallpaperSource = rememberWallpaperBackdropSource()
     // Phase 61: Miuix-pipeline twin recording for the morph menu,
     // published to the activity-root overlay.
@@ -646,7 +717,7 @@ private fun UserProfileContentNormal(
             topPadding = profileTopClearance,
         ) {
 
-            ProvideContentColor(color = ExtendedTheme.colors.text) {
+            run {
                 val pages = remember {
                         listOfNotNull(
                             UserProfilePageData(
@@ -967,7 +1038,10 @@ private fun UserProfileContentExpanded(
     val context = LocalContext.current
     val navigator = LocalNavigator.current
 
-    MyScaffold(
+    MiuixScaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MiuixTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             UserProfileToolbar(
                 user = user,
@@ -978,7 +1052,7 @@ private fun UserProfileContentExpanded(
             )
         }
     ) { paddingValues ->
-        ProvideContentColor(color = ExtendedTheme.colors.text) {
+        run {
             Box(
                 modifier = Modifier.fillMaxSize()
             ) {
@@ -1125,8 +1199,8 @@ private fun UserProfileTabRow(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(
-                        if (selected) ExtendedTheme.colors.primary
-                        else ExtendedTheme.colors.chip
+                        if (selected) MiuixTheme.colorScheme.primary
+                        else MiuixTheme.colorScheme.secondaryContainer
                     )
                     .clickable {
                         coroutineScope.launch {
@@ -1140,8 +1214,8 @@ private fun UserProfileTabRow(
                     text = pageData.title(user),
                     fontSize = 13.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (selected) ExtendedTheme.colors.onPrimary
-                    else ExtendedTheme.colors.textSecondary,
+                    color = if (selected) MiuixTheme.colorScheme.onPrimary
+                    else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
         }
@@ -1153,26 +1227,29 @@ private fun ToolbarUserTitle(
     user: ImmutableHolder<User>,
     modifier: Modifier = Modifier,
 ) {
-    UserHeader(
-        avatar = {
-            Avatar(
-                data = StringUtil.getAvatarUrl(user.get { portrait }),
-                size = Sizes.Small,
-                contentDescription = null
-            )
-        },
-        name = {
-            Text(
-                text = StringUtil.getUsernameAnnotatedString(
-                    LocalContext.current,
-                    user.get { name },
-                    user.get { nameShow },
-                    LocalContentColor.current
-                )
-            )
-        },
-        modifier = modifier
-    )
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Avatar(
+            data = StringUtil.getAvatarUrl(user.get { portrait }),
+            size = 36.dp,
+            contentDescription = null
+        )
+        Text(
+            text = StringUtil.getUsernameAnnotatedString(
+                LocalContext.current,
+                user.get { name },
+                user.get { nameShow },
+                MiuixTheme.colorScheme.onSurface
+            ),
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1242,7 +1319,7 @@ private fun UserProfileDetail(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(ExtendedTheme.colors.chip)
+                        .background(MiuixTheme.colorScheme.secondaryContainer)
                         .debounceClickable(onClick = {
                             navigator.navigate(
                                 PrivateChatPageDestination(
@@ -1264,11 +1341,11 @@ private fun UserProfileDetail(
                             imageVector = Icons.Rounded.ChatBubbleOutline,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
-                            tint = ExtendedTheme.colors.text
+                            tint = MiuixTheme.colorScheme.onSurface
                         )
                         Text(
                             text = stringResource(id = R.string.button_private_message),
-                            color = ExtendedTheme.colors.text,
+                            color = MiuixTheme.colorScheme.onSurface,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -1281,8 +1358,8 @@ private fun UserProfileDetail(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(
-                            if (isPrimaryAction) ExtendedTheme.colors.primary
-                            else ExtendedTheme.colors.chip
+                            if (isPrimaryAction) MiuixTheme.colorScheme.primary
+                            else MiuixTheme.colorScheme.secondaryContainer
                         )
                         .debounceClickable(onClick = onBtnClick)
                         .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -1293,8 +1370,8 @@ private fun UserProfileDetail(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         val actionColor =
-                            if (isPrimaryAction) ExtendedTheme.colors.onPrimary
-                            else ExtendedTheme.colors.text
+                            if (isPrimaryAction) MiuixTheme.colorScheme.onPrimary
+                            else MiuixTheme.colorScheme.onSurface
                         if (isSelf) {
                             Icon(
                                 imageVector = Icons.Rounded.Edit,
@@ -1338,14 +1415,14 @@ private fun UserProfileDetail(
                 LocalContext.current,
                 user.get { name },
                 user.get { nameShow },
-                LocalContentColor.current
+                MiuixTheme.colorScheme.onSurface
             ),
-            style = MaterialTheme.typography.h6,
+            fontSize = 20.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             fontWeight = FontWeight.Bold
         )
-        ProvideTextStyle(value = MaterialTheme.typography.body2) {
+        run {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1360,11 +1437,13 @@ private fun UserProfileDetail(
                 ) {
                     Text(
                         text = stringResource(id = R.string.text_stat_follow),
-                        color = ExtendedTheme.colors.textSecondary
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        fontSize = 14.sp
                     )
                     Text(
                         text = user.get { concern_num }.getShortNumString(),
-                        color = ExtendedTheme.colors.text,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1378,11 +1457,13 @@ private fun UserProfileDetail(
                 ) {
                     Text(
                         text = stringResource(id = R.string.text_stat_fans),
-                        color = ExtendedTheme.colors.textSecondary
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        fontSize = 14.sp
                     )
                     Text(
                         text = user.get { fans_num }.getShortNumString(),
-                        color = ExtendedTheme.colors.text,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1393,11 +1474,13 @@ private fun UserProfileDetail(
                 ) {
                     Text(
                         text = stringResource(id = R.string.text_stat_agrees),
-                        color = ExtendedTheme.colors.textSecondary
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        fontSize = 14.sp
                     )
                     Text(
                         text = user.get { total_agree_num }.getShortNumString(),
-                        color = ExtendedTheme.colors.text,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1406,7 +1489,7 @@ private fun UserProfileDetail(
         Text(
             text = user.get { intro }.takeIf { it.isNotEmpty() }
                 ?: stringResource(id = R.string.tip_no_intro),
-            style = MaterialTheme.typography.body2,
+            fontSize = 14.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1421,12 +1504,12 @@ private fun UserProfileDetail(
                         imageVector = Icons.Rounded.Verified,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
-                        tint = ExtendedTheme.colors.primary,
+                        tint = MiuixTheme.colorScheme.primary,
                     )
                     Text(
                         text = it.get { desc },
-                        style = MaterialTheme.typography.body2,
-                        color = ExtendedTheme.colors.primary,
+                        fontSize = 14.sp,
+                        color = MiuixTheme.colorScheme.primary,
                     )
                 }
             } ?: user.getNullableImmutable { new_god_data }
@@ -1440,12 +1523,12 @@ private fun UserProfileDetail(
                         imageVector = Icons.Rounded.Verified,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
-                        tint = ExtendedTheme.colors.primary,
+                        tint = MiuixTheme.colorScheme.primary,
                     )
                     Text(
                         text = stringResource(id = R.string.text_god_verify, it.get { field_name }),
-                        style = MaterialTheme.typography.body2,
-                        color = ExtendedTheme.colors.primary,
+                        fontSize = 14.sp,
+                        color = MiuixTheme.colorScheme.primary,
                     )
                 }
             }
@@ -1458,8 +1541,8 @@ private fun UserProfileDetail(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Chip(text = sexEmoji, invertColor = true)
-            Chip(
+            ProfileChip(text = sexEmoji, invertColor = true)
+            ProfileChip(
                 text = stringResource(
                     id = R.string.text_profile_user_id,
                     user.get { tieba_uid }
@@ -1473,14 +1556,14 @@ private fun UserProfileDetail(
                 onClick = onCopyIdClick
             )
             if (user.get { ip_address }.isNotEmpty()) {
-                Chip(
+                ProfileChip(
                     text = stringResource(
                         id = R.string.text_profile_ip_location,
                         user.get { ip_address }
                     ),
                 )
             }
-            Chip(
+            ProfileChip(
                 text = stringResource(
                     id = R.string.text_profile_tb_age,
                     user.get { tb_age }
@@ -1494,8 +1577,50 @@ private fun UserProfileDetail(
 private fun HorizontalDivider(modifier: Modifier = Modifier) {
     Box(
         modifier = Modifier
-            .background(ExtendedTheme.colors.divider)
+            .background(MiuixTheme.colorScheme.dividerLine)
             .width(1.dp)
             .then(modifier)
     )
+}
+/**
+ * Phase 246: Miuix-token capsule replacing the legacy Chip
+ * wrapper in the profile detail card.
+ */
+@Composable
+private fun ProfileChip(
+    text: String,
+    modifier: Modifier = Modifier,
+    appendIcon: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+    invertColor: Boolean = false,
+) {
+    val contentColor = if (invertColor) {
+        MiuixTheme.colorScheme.onPrimary
+    } else {
+        MiuixTheme.colorScheme.onSecondaryContainer
+    }
+    val backgroundColor = if (invertColor) {
+        MiuixTheme.colorScheme.primary
+    } else {
+        MiuixTheme.colorScheme.secondaryContainer
+    }
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(100))
+            .background(backgroundColor)
+            .then(
+                if (onClick != null) Modifier.clickable(onClick = onClick)
+                else Modifier
+            )
+            .padding(horizontal = 14.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.sp,
+            color = contentColor,
+        )
+        appendIcon?.invoke()
+    }
 }
