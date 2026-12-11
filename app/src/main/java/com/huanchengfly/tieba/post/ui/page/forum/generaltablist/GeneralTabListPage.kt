@@ -1,6 +1,10 @@
 package com.huanchengfly.tieba.post.ui.page.forum.generaltablist
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -180,6 +184,14 @@ fun GeneralTabListPage(
         }
     }
 
+    // Phase 261: content fades in as the skeleton
+    // fades out -- complementary alphas, true crossfade.
+    val skeletonVisible = !dataDelivered || (threadList.isEmpty() && isRefreshing)
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (skeletonVisible) 0f else 1f,
+        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+        label = "skeletonContentAlpha",
+    )
     HyperPullRefreshBox(
         isRefreshing = isRefreshing && threadList.isNotEmpty(),
         onRefresh = {
@@ -198,7 +210,7 @@ fun GeneralTabListPage(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }
         ) {
             if (navTabInfo.sub_tab_list.isNotEmpty()) {
                 LazyRow(
@@ -278,17 +290,10 @@ fun GeneralTabListPage(
                 )
             }
         }
-        AnimatedVisibility(
+        SkeletonFadeOverlay(
             visible = !dataDelivered || (threadList.isEmpty() && isRefreshing),
-            enter = fadeIn(tween(durationMillis = 180)),
-            exit = fadeOut(tween(durationMillis = 350)),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            ThreadListSkeleton(
-                topPadding = topPadding,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+            topPadding = topPadding,
+        )
         }
     }
 }
@@ -409,3 +414,19 @@ private fun ThreadList(
         }
         }
     }
+
+@Composable
+private fun SkeletonFadeOverlay(visible: Boolean, topPadding: Dp) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(durationMillis = 250, easing = FastOutSlowInEasing)),
+        exit = fadeOut(tween(durationMillis = 600, easing = FastOutSlowInEasing)) +
+                scaleOut(targetScale = 0.985f, animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing)),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        ThreadListSkeleton(
+            topPadding = topPadding,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}

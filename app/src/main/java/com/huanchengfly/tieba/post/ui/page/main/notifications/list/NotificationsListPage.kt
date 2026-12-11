@@ -1,6 +1,10 @@
 package com.huanchengfly.tieba.post.ui.page.main.notifications.list
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -95,6 +99,12 @@ fun NotificationsListPage(
         initial = 1
     )
     val lazyListState = rememberLazyListState()
+    val skeletonVisible = data.isEmpty() && isRefreshing
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (skeletonVisible) 0f else 1f,
+        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+        label = "skeletonContentAlpha",
+    )
     HyperPullRefreshBox(
         isRefreshing = isRefreshing && data.isNotEmpty(),
         onRefresh = { viewModel.send(NotificationsListUiIntent.Refresh) },
@@ -102,6 +112,7 @@ fun NotificationsListPage(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
         LoadMoreLayout(
+            modifier = Modifier.graphicsLayer { alpha = contentAlpha },
             isLoading = isLoadingMore,
             onLoadMore = { viewModel.send(NotificationsListUiIntent.LoadMore(currentPage + 1)) },
             loadEnd = !hasMore,
@@ -262,8 +273,9 @@ fun NotificationsListPage(
         }
         AnimatedVisibility(
             visible = data.isEmpty() && isRefreshing,
-            enter = fadeIn(tween(durationMillis = 180)),
-            exit = fadeOut(tween(durationMillis = 350)),
+            enter = fadeIn(tween(durationMillis = 250, easing = FastOutSlowInEasing)),
+            exit = fadeOut(tween(durationMillis = 600, easing = FastOutSlowInEasing)) +
+                scaleOut(targetScale = 0.985f, animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing)),
             modifier = Modifier.fillMaxSize(),
         ) {
             RowListSkeleton(topPadding = topPadding + 4.dp)
