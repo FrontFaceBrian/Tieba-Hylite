@@ -174,7 +174,9 @@ fun SettingsIconChip(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = color,
+            // Phase 240: icons carry the theme colour, not
+            // the per-row palette (user's call).
+            tint = MiuixTheme.colorScheme.primary,
             modifier = Modifier.size(24.dp),
         )
     }
@@ -451,4 +453,26 @@ fun SettingsTimeRow(
             dialogState = dialogState,
         )
     }
+}
+
+/**
+ * Phase 240: row with caller-supplied trailing content
+ * (the Me page's theme row with its night-mode switch).
+ */
+@Composable
+fun SettingsCustomRow(
+    icon: ImageVector?,
+    title: String,
+    summary: String? = null,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable () -> Unit,
+) {
+    SettingsRow(
+        icon = icon,
+        iconColor = SettingsIconColors.Blue,
+        title = title,
+        summary = summary,
+        onClick = onClick,
+        trailing = trailing,
+    )
 }
