@@ -125,9 +125,6 @@ fun HotPage(
         onRefresh = { viewModel.send(HotUiIntent.Load) },
         topPadding = topPadding
     ) {
-        if (topicList.isEmpty() && threadList.isEmpty() && isLoading) {
-            ThreadListSkeleton(topPadding = topPadding)
-        }
         MyLazyColumn(
             modifier = Modifier
                 .fillMaxWidth(),
@@ -432,6 +429,13 @@ private fun ThreadListItemPlaceholder() {
                 )
             }
         }
+        // Phase 253: skeleton overlays the (empty) list --
+        // composed before it, the list's background covered
+        // it and no skeleton was ever visible.
+        if (topicList.isEmpty() && threadList.isEmpty() && isLoading) {
+            ThreadListSkeleton(topPadding = topPadding)
+        }
+
     }
 }
 

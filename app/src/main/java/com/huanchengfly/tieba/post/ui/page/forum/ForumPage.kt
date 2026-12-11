@@ -568,12 +568,24 @@ fun ForumPage(
                     // as a flash) and retry once if the
                     // animation gets cancelled mid-way.
                     val coerced = target.coerceIn(0, pagerState.pageCount - 1)
-                    runCatching { pagerState.animateScrollToPage(coerced) }
+                    // Phase 253: animate from the CURRENT
+                    // visual offset -- a plain
+                    // animateScrollToPage restarts from the
+                    // page origin, flashing back before
+                    // snapping over.
+                    val startFraction = offset - (coerced - pagerState.currentPage)
+                    runCatching {
+                        pagerState.animateScrollToPage(coerced, startFraction)
+                    }
                     val left = pagerState.currentPageOffsetFraction
                     if (!pagerState.isScrollInProgress &&
                         (left > 0.02f || left < -0.02f)
                     ) {
-                        runCatching { pagerState.animateScrollToPage(coerced) }
+                        val retryFraction =
+                            left - (coerced - pagerState.currentPage)
+                        runCatching {
+                            pagerState.animateScrollToPage(coerced, retryFraction)
+                        }
                     }
                 }
             }

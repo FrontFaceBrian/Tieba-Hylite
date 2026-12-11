@@ -344,13 +344,13 @@ private fun AboutLinkRow(
             Text(
                 text = title,
                 color = MiuixTheme.colorScheme.onSurface,
-                fontSize = 15.sp,
+                fontSize = 16.sp,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = summary,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
             )
         }
         Spacer(modifier = Modifier.width(8.dp))
