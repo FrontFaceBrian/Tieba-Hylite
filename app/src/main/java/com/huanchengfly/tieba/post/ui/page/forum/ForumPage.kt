@@ -544,6 +544,7 @@ fun ForumPage(
 
     val account = LocalAccount.current
     val pagerState = rememberPagerState(pageCount = { 3 + generalTabs.size })
+    val scrollDebugContext = LocalContext.current
     // Phase 248: snap assist -- if scrolling stops off-page,
     // settle onto the nearest page (target offset = 0f).
     LaunchedEffect(pagerState) {
@@ -687,6 +688,15 @@ fun ForumPage(
             if (!initialCollapseSettled) {
                 initialCollapseSettled = true
                 collapseAnim.snapTo(newOffset)
+            }
+            // Phase 263 TEMP diagnostic
+            runCatching {
+                java.io.File(
+                    scrollDebugContext.getExternalFilesDir(null),
+                    "scroll-debug.txt"
+                ).appendText(
+                    "${System.currentTimeMillis()} idx=$index off=$offset items=$itemCount ins=${tracker.lastWasInsertion} scrolling=${currentListState.isScrollInProgress}\n"
+                )
             }
             if (tracker.lastWasInsertion) {
                 currentListState.scrollToItem(0)
