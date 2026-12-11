@@ -28,9 +28,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.eygraber.compose.placeholder.PlaceholderHighlight
-import com.eygraber.compose.placeholder.material.fade
-import com.eygraber.compose.placeholder.material.placeholder
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import kotlinx.coroutines.delay
@@ -60,18 +68,48 @@ private fun SkeletonFadeIn(content: @Composable () -> Unit) {
     }
 }
 
+/**
+ * Phase 247: shimmer sweep instead of the placeholder
+ * library's fade pulse -- a soft light band travels
+ * across each block on an infinite loop. One shared
+ * transition per block; progress is read in the draw
+ * phase only, so blocks don't recompose per frame.
+ */
 @Composable
 private fun SkeletonBlock(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(6.dp),
 ) {
+    val base = ExtendedTheme.colors.chip
+    val transition = rememberInfiniteTransition(label = "skeleton_shimmer")
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "skeleton_shimmer_progress",
+    )
     Box(
-        modifier = modifier.placeholder(
-            visible = true,
-            color = ExtendedTheme.colors.chip,
-            highlight = PlaceholderHighlight.fade(),
-            shape = shape,
-        )
+        modifier = modifier
+            .clip(shape)
+            .drawWithContent {
+                drawRect(color = base)
+                val band = size.width * 0.9f
+                val startX = -band + (size.width + band * 2f) * progress
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.45f),
+                            Color.Transparent,
+                        ),
+                        start = Offset(startX, 0f),
+                        end = Offset(startX + band, size.height),
+                    )
+                )
+            }
     )
 }
 
