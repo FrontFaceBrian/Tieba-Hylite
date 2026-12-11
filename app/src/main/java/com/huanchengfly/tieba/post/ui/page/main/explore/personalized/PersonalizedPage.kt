@@ -155,11 +155,12 @@ fun PersonalizedPage(
     }
 
     if (showRefreshTip) {
+        // Phase 242: scroll to top in the same frame the
+        // refreshed data lands. The old 20ms delay left the
+        // list parked on the pre-refresh anchor item for a
+        // visible beat, then jumped -- the flash on refresh.
         LaunchedEffect(data) {
-            launch {
-                delay(20)
-                lazyListState.scrollToItem(0, 0)
-            }
+            lazyListState.scrollToItem(0, 0)
             delay(2000)
             showRefreshTip = false
         }
