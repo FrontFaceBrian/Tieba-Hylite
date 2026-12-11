@@ -67,10 +67,13 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
@@ -340,6 +343,10 @@ private fun FloatingNotificationsTabs(
                 .clip(G2Capsule)
                 .background(sliderColor)
         )
+        // Phase 234: per-category unread badges on the tabs.
+        val counts by com.huanchengfly.tieba.post.services
+            .MessageBadgeStore.countsFlow.collectAsState()
+        val tabCounts = listOf(counts.reply, counts.at, counts.like, counts.pm)
         Row {
             pages.forEachIndexed { index, pair ->
                 val selected = pagerState.currentPage == index
@@ -367,6 +374,28 @@ private fun FloatingNotificationsTabs(
                             glassContentColor().copy(alpha = 0.55f)
                         }
                     )
+                    val tabCount = tabCounts.getOrElse(index) { 0 }
+                    if (tabCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 1.dp, end = 1.dp)
+                                .clip(RoundedCornerShape(100))
+                                .background(MiuixTheme.colorScheme.primary)
+                                .padding(horizontal = 4.dp, vertical = 1.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (tabCount > 99) "99+"
+                                else tabCount.toString(),
+                                color = MiuixTheme.colorScheme.onPrimary,
+                                style = MaterialTheme.typography.caption.copy(
+                                    fontSize = 9.sp,
+                                    lineHeight = 11.sp,
+                                ),
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -110,14 +110,15 @@ class NotifyJobService : JobService() {
                     // so poll page 1 of the agree list and
                     // diff it against the seen marker before
                     // broadcasting the grand total.
-                    val replyAt = total
+                    val replyCount = msgBean.message?.replyMe?.toIntOrNull() ?: 0
+                    val atCount = msgBean.message?.atMe?.toIntOrNull() ?: 0
                     TiebaApi.getInstance().agreeMe()
                         .enqueue(object : Callback<MessageListBean> {
                             override fun onFailure(
                                 call: Call<MessageListBean>,
                                 t: Throwable
                             ) {
-                                finishWithTotal(replyAt, 0, params)
+                                finishWithTotal(replyCount, atCount, 0, params)
                             }
 
                             override fun onResponse(
@@ -133,7 +134,7 @@ class NotifyJobService : JobService() {
                                     )
                                     MessageBadgeStore.markLikeNotified(list)
                                 }
-                                finishWithTotal(replyAt, likeNew, params)
+                                finishWithTotal(replyCount, atCount, likeNew, params)
                             }
                         })
                 } else {
@@ -153,9 +154,9 @@ class NotifyJobService : JobService() {
      * private-message unread) into the broadcast total the
      * main activity feeds to the bottom-bar dot.
      */
-    private fun finishWithTotal(replyAt: Int, likeNew: Int, params: JobParameters) {
-        MessageBadgeStore.setReplyAt(replyAt)
-        val grand = replyAt + likeNew + MessageBadgeStore.pmUnreadTotal()
+    private fun finishWithTotal(reply: Int, at: Int, likeNew: Int, params: JobParameters) {
+        MessageBadgeStore.setReplyAt(reply, at)
+        val grand = reply + at + likeNew + MessageBadgeStore.pmUnreadTotal()
         sendBroadcast(
             Intent()
                 .setAction(ACTION_NEW_MESSAGE)

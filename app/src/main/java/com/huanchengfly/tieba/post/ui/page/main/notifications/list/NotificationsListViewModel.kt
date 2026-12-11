@@ -88,6 +88,15 @@ private class NotificationsListPartialChangeProducer(private val type: Notificat
                 com.huanchengfly.tieba.post.services.MessageBadgeStore
                     .onAgreeListSeen(messageListBean.agreeList.orEmpty())
             }
+            // Phase 234: fetching the list marks it read, so
+            // drop that category's badge right away.
+            when (type) {
+                NotificationsType.ReplyMe ->
+                    com.huanchengfly.tieba.post.services.MessageBadgeStore.clearReply()
+                NotificationsType.AtMe ->
+                    com.huanchengfly.tieba.post.services.MessageBadgeStore.clearAt()
+                NotificationsType.AgreeMe -> Unit
+            }
             val data =
                 ((when (type) {
                     NotificationsType.ReplyMe -> messageListBean.replyList

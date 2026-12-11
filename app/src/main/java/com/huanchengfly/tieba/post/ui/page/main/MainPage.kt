@@ -146,6 +146,11 @@ fun MainPage(
 
     val notificationCountFlow = LocalNotificationCountFlow.current
     LaunchedEffect(null) {
+        viewModel.send(
+            MainUiIntent.NewMessage.Receive(
+                com.huanchengfly.tieba.post.services.MessageBadgeStore.total()
+            )
+        )
         notificationCountFlow.collect {
             viewModel.send(MainUiIntent.NewMessage.Receive(it))
         }
@@ -213,11 +218,11 @@ fun MainPage(
                     icon = { MiuixIcons.Messages },
                     title = { stringResource(id = R.string.title_notifications) },
                     badge = messageCount > 0,
-                    // Phase 204: a plain dot, not the count.
-                    badgeText = "",
-                    onClick = {
-                        viewModel.send(MainUiIntent.NewMessage.Clear)
-                    },
+                    // Phase 234: the badge carries the total
+                    // unread count; it clears per category as
+                    // each message tab is opened, not on tap.
+                    badgeText = if (messageCount > 99) "99+"
+                    else messageCount.toString(),
                     content = {
                         NotificationsPage()
                     }

@@ -41,7 +41,8 @@ object MessageBadgeStore {
     private const val KEY_LIKE_MARKER = "like_marker"
     private const val KEY_LIKE_NOTIFIED = "like_notified_marker"
     private const val KEY_LIKE_NEW = "like_new"
-    private const val KEY_REPLY_AT = "reply_at"
+    private const val KEY_REPLY = "reply_count"
+    private const val KEY_AT = "at_count"
     private const val PM_PREFIX = "pm_unread_"
 
     /** Group id of the chat currently on screen, if any. */
@@ -52,28 +53,60 @@ object MessageBadgeStore {
         App.INSTANCE.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     }
 
+    /** Phase 234: unread counts per message category. */
+    data class Counts(
+        val reply: Int = 0,
+        val at: Int = 0,
+        val like: Int = 0,
+        val pm: Int = 0,
+    ) {
+        val total: Int get() = reply + at + like + pm
+    }
+
+    private val _countsFlow = MutableStateFlow(Counts())
+    val countsFlow: StateFlow<Counts> = _countsFlow
+
     private val _totalFlow = MutableStateFlow(0)
     val totalFlow: StateFlow<Int> = _totalFlow
 
     init {
-        _totalFlow.value = computeTotal()
+        publish()
     }
 
-    private fun computeTotal(): Int =
-        prefs.getInt(KEY_REPLY_AT, 0) +
-            prefs.getInt(KEY_LIKE_NEW, 0) +
-            pmUnreadTotal()
+    private fun computeCounts(): Counts = Counts(
+        reply = prefs.getInt(KEY_REPLY, 0),
+        at = prefs.getInt(KEY_AT, 0),
+        like = prefs.getInt(KEY_LIKE_NEW, 0),
+        pm = pmUnreadTotal(),
+    )
 
-    /** Recompute and publish the dot total. Returns it. */
-    fun total(): Int {
-        val value = computeTotal()
-        _totalFlow.value = value
-        return value
+    private fun publish(): Counts {
+        val counts = computeCounts()
+        _countsFlow.value = counts
+        _totalFlow.value = counts.total
+        return counts
     }
 
-    fun setReplyAt(count: Int) {
-        prefs.edit().putInt(KEY_REPLY_AT, count).apply()
-        total()
+    /** Recompute and publish the badge counts. Returns total. */
+    fun total(): Int = publish().total
+
+    fun setReplyAt(reply: Int, at: Int) {
+        prefs.edit()
+            .putInt(KEY_REPLY, reply)
+            .putInt(KEY_AT, at)
+            .apply()
+        publish()
+    }
+
+    /** Opening the reply list marks it read server-side. */
+    fun clearReply() {
+        prefs.edit().putInt(KEY_REPLY, 0).apply()
+        publish()
+    }
+
+    fun clearAt() {
+        prefs.edit().putInt(KEY_AT, 0).apply()
+        publish()
     }
 
     // ---- likes ----

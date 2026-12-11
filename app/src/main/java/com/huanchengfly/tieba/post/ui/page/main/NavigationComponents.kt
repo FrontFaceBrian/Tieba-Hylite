@@ -290,7 +290,7 @@ fun NavigationDrawerContent(
                                                 .clip(CircleShape)
                                                 .align(Alignment.TopEnd)
                                                 .background(
-                                                    color = MaterialTheme.colors.secondary,
+                                                    color = MaterialTheme.colors.primary,
                                                     shape = CircleShape
                                                 ),
                                         )
@@ -418,7 +418,7 @@ fun NavigationRail(
                                             .clip(CircleShape)
                                             .align(Alignment.TopEnd)
                                             .background(
-                                                color = MaterialTheme.colors.secondary,
+                                                color = MaterialTheme.colors.primary,
                                                 shape = CircleShape
                                             ),
                                     )
@@ -745,13 +745,13 @@ fun BottomNavigation(
                                                     .align(Alignment.TopEnd)
                                                     .offset(x = 8.dp, y = (-2).dp)
                                                     .clip(CircleShape)
-                                                    .background(MiuixTheme.colorScheme.error)
+                                                    .background(MiuixTheme.colorScheme.primary)
                                                     .padding(horizontal = 4.dp),
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 Text(
                                                     text = navigationItem.badgeText ?: "",
-                                                    color = MiuixTheme.colorScheme.onError,
+                                                    color = MiuixTheme.colorScheme.onPrimary,
                                                     fontSize = 9.sp,
                                                     textAlign = TextAlign.Center,
                                                 )
