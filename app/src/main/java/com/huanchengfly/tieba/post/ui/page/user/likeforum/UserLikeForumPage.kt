@@ -45,6 +45,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -118,6 +119,7 @@ fun UserLikeForumPage(
             viewModel.send(UserLikeForumUiIntent.Refresh(uid))
         },
         errorScreen = { ErrorScreen(error = error.getOrNull()) },
+        loadingScreen = { RowListSkeleton() },
     ) {
 
         HyperPullRefreshBox(

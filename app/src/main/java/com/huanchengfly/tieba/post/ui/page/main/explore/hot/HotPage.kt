@@ -59,6 +59,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import androidx.compose.foundation.layout.PaddingValues
 import com.huanchengfly.tieba.post.ui.page.main.FloatingBarClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalGrid
@@ -120,6 +121,9 @@ fun HotPage(
         onRefresh = { viewModel.send(HotUiIntent.Load) },
         topPadding = topPadding
     ) {
+        if (topicList.isEmpty() && threadList.isEmpty() && isLoading) {
+            ThreadListSkeleton(topPadding = topPadding)
+        }
         MyLazyColumn(
             modifier = Modifier
                 .fillMaxWidth(),

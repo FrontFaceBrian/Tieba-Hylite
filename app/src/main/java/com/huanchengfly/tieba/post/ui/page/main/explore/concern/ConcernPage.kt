@@ -28,6 +28,7 @@ import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import androidx.compose.foundation.layout.PaddingValues
@@ -89,6 +90,9 @@ fun ConcernPage(
         onRefresh = { viewModel.send(ConcernUiIntent.Refresh) },
         topPadding = topPadding
     ) {
+        if (data.isEmpty() && isRefreshing) {
+            ThreadListSkeleton(topPadding = topPadding)
+        }
         LoadMoreLayout(
             isLoading = isLoadingMore,
             onLoadMore = { viewModel.send(ConcernUiIntent.LoadMore(nextPageTag)) },

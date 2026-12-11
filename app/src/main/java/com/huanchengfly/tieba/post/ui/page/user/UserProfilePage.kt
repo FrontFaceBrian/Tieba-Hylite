@@ -150,6 +150,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProfileSkeleton
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.BlockManager
 import com.huanchengfly.tieba.post.utils.StringUtil
@@ -235,7 +236,8 @@ fun UserProfilePage(
             isError = isError,
             isLoading = isRefreshing,
             onReload = { viewModel.send(UserProfileUiIntent.Refresh(uid)) },
-            errorScreen = { ErrorScreen(error = error.getOrNull()) }
+            errorScreen = { ErrorScreen(error = error.getOrNull()) },
+            loadingScreen = { ProfileSkeleton() }
         ) {
             user?.let {
                 UserProfileContent(

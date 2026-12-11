@@ -41,6 +41,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.page.main.FloatingBarClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
+import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
@@ -94,6 +95,9 @@ fun NotificationsListPage(
         onRefresh = { viewModel.send(NotificationsListUiIntent.Refresh) },
         topPadding = topPadding
     ) {
+        if (data.isEmpty() && isRefreshing) {
+            RowListSkeleton(topPadding = topPadding + 4.dp)
+        }
         LoadMoreLayout(
             isLoading = isLoadingMore,
             onLoadMore = { viewModel.send(NotificationsListUiIntent.LoadMore(currentPage + 1)) },

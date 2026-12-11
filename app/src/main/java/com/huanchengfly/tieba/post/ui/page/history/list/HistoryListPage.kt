@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListState
 import com.huanchengfly.tieba.post.ui.widgets.compose.ElasticCollapseState
+import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
@@ -76,6 +77,10 @@ fun HistoryListPage(
         prop1 = HistoryListUiState::isLoadingMore,
         initial = false
     )
+    val isRefreshing by viewModel.uiState.collectPartialAsState(
+        prop1 = HistoryListUiState::isRefreshing,
+        initial = false
+    )
     val hasMore by viewModel.uiState.collectPartialAsState(
         prop1 = HistoryListUiState::hasMore,
         initial = true
@@ -105,6 +110,9 @@ fun HistoryListPage(
         modifier = Modifier
             .fillMaxSize()
     ) {
+        if (todayHistoryData.isEmpty() && isRefreshing) {
+            RowListSkeleton(topPadding = topPadding)
+        }
         LoadMoreLayout(
             isLoading = isLoadingMore,
             onLoadMore = { viewModel.send(HistoryListUiIntent.LoadMore(currentPage + 1)) },

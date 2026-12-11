@@ -230,3 +230,134 @@ fun PostListSkeleton(
         }
     }
 }
+
+/**
+ * Phase 241: row-list skeleton for avatar+text rows
+ * (notifications, history, store, like-forum...). One
+ * Miuix card holding repeated rows, mirroring the real
+ * grouped cards.
+ */
+@Composable
+fun RowListSkeleton(
+    topPadding: Dp = 0.dp,
+    modifier: Modifier = Modifier,
+    rows: Int = 8,
+) {
+    SkeletonFadeIn {
+        LazyColumn(
+            modifier = modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = topPadding, bottom = 12.dp),
+            userScrollEnabled = false,
+        ) {
+            item {
+                MiuixCard(
+                    pressFeedbackType = PressFeedbackType.Tilt,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    insideMargin = PaddingValues(0.dp),
+                    colors = hyperCardColors(),
+                ) {
+                    Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                        repeat(rows) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                SkeletonBlock(
+                                    modifier = Modifier.size(40.dp),
+                                    shape = CircleShape,
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    SkeletonBlock(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.55f)
+                                            .height(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(7.dp))
+                                    SkeletonBlock(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.85f)
+                                            .height(12.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Phase 241: profile-page skeleton -- header card with
+ * avatar/name/stats followed by thread cards.
+ */
+@Composable
+fun ProfileSkeleton(
+    topPadding: Dp = 0.dp,
+    modifier: Modifier = Modifier,
+) {
+    SkeletonFadeIn {
+        LazyColumn(
+            modifier = modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = topPadding, bottom = 12.dp),
+            userScrollEnabled = false,
+        ) {
+            item {
+                MiuixCard(
+                    pressFeedbackType = PressFeedbackType.Tilt,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    insideMargin = PaddingValues(0.dp),
+                    colors = hyperCardColors(),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SkeletonBlock(
+                                modifier = Modifier.size(56.dp),
+                                shape = CircleShape,
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column {
+                                SkeletonBlock(
+                                    modifier = Modifier.width(120.dp).height(18.dp)
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                SkeletonBlock(
+                                    modifier = Modifier.width(180.dp).height(12.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(20.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceAround,
+                        ) {
+                            repeat(3) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    SkeletonBlock(
+                                        modifier = Modifier.width(36.dp).height(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    SkeletonBlock(
+                                        modifier = Modifier.width(28.dp).height(11.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            items(3) { index ->
+                ThreadCardSkeleton(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    withImage = index == 1,
+                )
+            }
+        }
+    }
+}

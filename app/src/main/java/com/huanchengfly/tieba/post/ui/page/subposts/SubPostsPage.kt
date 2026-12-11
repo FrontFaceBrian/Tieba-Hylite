@@ -128,6 +128,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.PostListSkeleton
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.StringUtil
@@ -381,7 +382,8 @@ internal fun SubPostsContent(
         modifier = Modifier.fillMaxSize(),
         isEmpty = subPosts.isEmpty(),
         isError = false,
-        isLoading = isRefreshing
+        isLoading = isRefreshing,
+        loadingScreen = { PostListSkeleton() }
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             HyperPullRefreshBox(

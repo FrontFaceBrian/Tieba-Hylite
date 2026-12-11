@@ -85,6 +85,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -195,7 +196,8 @@ fun TopicDetailPage(
                         pageSize
                     )
                 )
-            }
+            },
+            loadingScreen = { ThreadListSkeleton() }
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
             MyScaffold(
