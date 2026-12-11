@@ -46,6 +46,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LocalShouldLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -123,7 +124,8 @@ fun SearchForumPage(
                 ErrorScreen(error = e)
             }
         }
-    ) {
+    ,
+        loadingScreen = { RowListSkeleton() }) {
         HyperPullRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { viewModel.send(SearchForumUiIntent.Refresh(keyword)) },

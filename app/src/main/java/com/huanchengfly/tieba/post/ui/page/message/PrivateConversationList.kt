@@ -42,6 +42,7 @@ import com.huanchengfly.tieba.post.api.im.ImMessage
 import com.huanchengfly.tieba.post.api.im.ImSession
 import com.huanchengfly.tieba.post.api.im.ImStore
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
+import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.PrivateChatPageDestination
@@ -166,16 +167,8 @@ fun PrivateConversationList(topPadding: Dp) {
         when {
             failed != null && conversations.isEmpty() ->
                 CenterHint(text = failed!!)
-            loading -> Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                // Phase 162: Miuix's stock indicator with no
-                // custom size or color -- the phase-139 36dp
-                // resize broke the ring/dot proportions and
-                // made it look hand-rolled.
-                InfiniteProgressIndicator()
-            }
+            // Phase 243: skeleton rows instead of a spinner.
+            loading -> RowListSkeleton(topPadding = topPadding + 8.dp)
             conversations.isEmpty() -> CenterHint(
                 text = stringResource(id = R.string.tip_im_empty),
             )

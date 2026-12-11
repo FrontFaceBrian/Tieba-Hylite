@@ -98,6 +98,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.ramcosta.composedestinations.annotation.Destination
@@ -216,7 +217,8 @@ fun FollowListPage(
                     isLoading = isRefreshing,
                     onReload = ::refresh,
                     errorScreen = { ErrorScreen(error = error.getOrNull()) },
-                ) {
+                ,
+                    loadingScreen = { RowListSkeleton() }) {
                     HyperPullRefreshBox(
                         isRefreshing = isRefreshing,
                         onRefresh = ::refresh,

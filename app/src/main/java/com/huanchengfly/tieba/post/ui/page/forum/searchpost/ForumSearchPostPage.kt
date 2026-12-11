@@ -115,6 +115,7 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBac
 import com.huanchengfly.tieba.post.ui.widgets.compose.picker.ListSinglePicker
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.collections.immutable.ImmutableList
@@ -386,7 +387,8 @@ fun ForumSearchPostPage(
                                 ErrorScreen(error = it)
                             }
                         }
-                    ) {
+                    ,
+                    loadingScreen = { ThreadListSkeleton() }) {
                         HyperPullRefreshBox(
                             isRefreshing = isRefreshing,
                             onRefresh = ::refresh,

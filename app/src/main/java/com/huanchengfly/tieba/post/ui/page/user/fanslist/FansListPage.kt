@@ -53,6 +53,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.DefaultEmptyScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -160,7 +161,8 @@ fun FansListPage(
                         // its words instead of the generic
                         // empty art when it sent any.
                         val tips = tipsText
-                        if (!tips.isNullOrBlank()) {
+                        if (!tips.isNullOrBlank(),
+                    loadingScreen = { RowListSkeleton() }) {
                             TipScreen(
                                 title = { Text(text = tips) },
                                 modifier = Modifier.fillMaxWidth(),

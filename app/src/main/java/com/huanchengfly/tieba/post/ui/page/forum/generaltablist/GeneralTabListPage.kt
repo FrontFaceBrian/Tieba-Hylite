@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.forum.generaltablist
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
+import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -191,6 +192,9 @@ fun GeneralTabListPage(
             .fillMaxSize(),
         topPadding = topPadding
     ) {
+        if (threadList.isEmpty() && isRefreshing) {
+            ThreadListSkeleton(topPadding = topPadding)
+        }
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
