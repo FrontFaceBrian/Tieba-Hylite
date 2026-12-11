@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -744,6 +745,10 @@ fun BottomNavigation(
                                                 modifier = Modifier
                                                     .align(Alignment.TopEnd)
                                                     .offset(x = 8.dp, y = (-2).dp)
+                                                    // Phase 235: true
+                                                    // circle, bdFun style.
+                                                    .height(16.dp)
+                                                    .widthIn(min = 16.dp)
                                                     .clip(CircleShape)
                                                     .background(MiuixTheme.colorScheme.primary)
                                                     .padding(horizontal = 4.dp),

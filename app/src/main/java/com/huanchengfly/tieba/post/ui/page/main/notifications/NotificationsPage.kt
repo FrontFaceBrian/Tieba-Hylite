@@ -54,6 +54,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -380,9 +382,14 @@ private fun FloatingNotificationsTabs(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(top = 1.dp, end = 1.dp)
-                                .clip(RoundedCornerShape(100))
+                                // Phase 235: a true circle like
+                                // bdFun's badge -- fixed height,
+                                // width grows only past two digits.
+                                .height(16.dp)
+                                .widthIn(min = 16.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
                                 .background(MiuixTheme.colorScheme.primary)
-                                .padding(horizontal = 4.dp, vertical = 1.dp),
+                                .padding(horizontal = 4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
