@@ -578,16 +578,19 @@ fun ForumPage(
         )
         var lastWrite = 0L
         snapshotFlow {
-            listOf(
-                pagerState.currentPage,
-                pagerState.settledPage,
-                pagerState.targetPage,
-                pagerState.pageCount,
-                generalTabs.size,
-                goodClassifies.size,
-            ) to pagerState.currentPageOffsetFraction to pagerState.isScrollInProgress
-        }.collect { (ints, rest) ->
-            val (offset, scrolling) = rest
+            Triple(
+                listOf(
+                    pagerState.currentPage,
+                    pagerState.settledPage,
+                    pagerState.targetPage,
+                    pagerState.pageCount,
+                    generalTabs.size,
+                    goodClassifies.size,
+                ),
+                pagerState.currentPageOffsetFraction,
+                pagerState.isScrollInProgress,
+            )
+        }.collect { (ints, offset, scrolling) ->
             val now = System.currentTimeMillis()
             if (now - lastWrite < 50 && scrolling) return@collect
             lastWrite = now
