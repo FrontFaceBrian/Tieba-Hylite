@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
+import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.ProvideTextStyle
@@ -43,6 +44,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -87,6 +89,7 @@ import com.huanchengfly.tieba.post.goToActivity
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
+import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.utils.getPhotoViewData
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.DefaultVideoPlayerController
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.OnFullScreenModeChangedListener
@@ -94,6 +97,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.video.VideoPlayerSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.rememberVideoPlayerController
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.TiebaUtil
+import kotlinx.coroutines.launch
 import com.huanchengfly.tieba.post.utils.EmoticonUtil.emoticonString
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.StringUtil
@@ -727,6 +731,85 @@ fun ThreadShareBtn(
     )
 }
 
+
+/**
+ * Phase 231: long-press menu for thread cards (share / copy
+ * link / dislike / report), same morph glass menu as the
+ * home forum items. The card click moves here so one
+ * combinedClickable owns both gestures.
+ */
+@Composable
+private fun FeedCardLongPressMenu(
+    threadId: Long,
+    title: String?,
+    firstPostId: Long?,
+    onClick: () -> Unit,
+    onDislike: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val navigator = LocalNavigator.current
+    val scope = rememberCoroutineScope()
+    val menuState = rememberMenuState()
+    val url = "https://tieba.baidu.com/p/$threadId"
+    LongClickMenu(
+        indication = null,
+        shape = RoundedCornerShape(16.dp),
+        menuContent = {
+            DropdownMenuItem(
+                onClick = {
+                    menuState.expanded = false
+                    TiebaUtil.shareText(
+                        context,
+                        url,
+                        title?.takeIf { it.isNotBlank() }
+                    )
+                }
+            ) {
+                Text(text = stringResource(id = R.string.title_share))
+            }
+            DropdownMenuItem(
+                onClick = {
+                    menuState.expanded = false
+                    TiebaUtil.copyText(context, url)
+                }
+            ) {
+                Text(text = stringResource(id = R.string.title_copy_link))
+            }
+            if (onDislike != null) {
+                DropdownMenuItem(
+                    onClick = {
+                        menuState.expanded = false
+                        onDislike()
+                    }
+                ) {
+                    Text(text = stringResource(id = R.string.title_dislike))
+                }
+            }
+            if (firstPostId != null && firstPostId != 0L) {
+                DropdownMenuItem(
+                    onClick = {
+                        menuState.expanded = false
+                        scope.launch {
+                            TiebaUtil.reportPost(
+                                context,
+                                navigator,
+                                firstPostId.toString()
+                            )
+                        }
+                    }
+                ) {
+                    Text(text = stringResource(id = R.string.title_report))
+                }
+            }
+        },
+        menuState = menuState,
+        onClick = onClick,
+    ) {
+        content()
+    }
+}
+
 @Composable
 @JvmName("FeedCardForThreadInfo")
 fun FeedCard(
@@ -739,8 +822,16 @@ fun FeedCard(
     onClickForum: (SimpleForum) -> Unit = {},
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
     dislikeAction: @Composable () -> Unit = {},
+    onDislike: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    FeedCardLongPressMenu(
+        threadId = item.get { id },
+        title = item.get { title },
+        firstPostId = item.get { firstPostId },
+        onClick = { onClick(item.get()) },
+        onDislike = onDislike,
+    ) {
     Card(
         header = {
             val author = remember(item) { item.getNullableImmutable { author } }
@@ -814,9 +905,9 @@ fun FeedCard(
                 )
             }
         },
-        onClick = { onClick(item.get()) },
         modifier = modifier,
     )
+    }
 }
 
 
@@ -833,6 +924,12 @@ fun FeedCard(
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
 ) {
     val context = LocalContext.current
+    FeedCardLongPressMenu(
+        threadId = item.get { threadInfo.threadId },
+        title = item.get { threadInfo.title },
+        firstPostId = item.get { threadInfo.firstPostId },
+        onClick = { onClick(item.get()) },
+    ) {
     Card(
         header = {
             UserHeader(
@@ -892,9 +989,9 @@ fun FeedCard(
                 )
             }
         },
-        onClick = { onClick(item.get()) },
         modifier = modifier,
     )
+    }
 }
 
 @Composable
@@ -909,6 +1006,12 @@ fun FeedCard(
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
 ) {
     val context = LocalContext.current
+    FeedCardLongPressMenu(
+        threadId = item.get { thread_id },
+        title = item.get { title },
+        firstPostId = null,
+        onClick = { onClick(item.get()) },
+    ) {
     Card(
         header = {
             UserHeader(
@@ -985,9 +1088,9 @@ fun FeedCard(
                 )
             }
         },
-        onClick = { onClick(item.get()) },
         modifier = modifier,
     )
+    }
 }
 
 @Composable

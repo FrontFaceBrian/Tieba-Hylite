@@ -73,6 +73,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.page.main.FloatingBarClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import kotlinx.collections.immutable.ImmutableList
@@ -356,11 +357,15 @@ private fun FeedList(
                                 colors = hyperCardColors(),
                             ) {
                             Column {
+                                val dislikeMenuState = rememberMenuState()
                                 FeedCard(
                                     item = item,
                                     onClick = onItemClick,
                                     onClickReply = onItemReplyClick,
                                     onAgree = onAgree,
+                                    onDislike = if (personalized != null) {
+                                        { dislikeMenuState.expanded = true }
+                                    } else null,
                                     onClickForum = remember {
                                         {
                                             onOpenForum(it.name)
@@ -373,7 +378,8 @@ private fun FeedList(
                                             personalized = personalized,
                                             onDislike = { clickTime, reasons ->
                                                 onDislike(item.get(), clickTime, reasons)
-                                            }
+                                            },
+                                            menuState = dislikeMenuState,
                                         )
                                     }
                                 }
