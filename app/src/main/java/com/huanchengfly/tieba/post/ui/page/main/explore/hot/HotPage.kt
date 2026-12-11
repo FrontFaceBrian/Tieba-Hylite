@@ -4,6 +4,7 @@ import android.graphics.Typeface
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -118,6 +119,10 @@ fun HotPage(
         prop1 = HotUiState::isLoadingThreadList,
         initial = false
     )
+    // Phase 255: skeleton lives OUTSIDE the pull-refresh
+    // box -- as a second child inside it, it never got
+    // laid out on screen (two seconds of blank page).
+    Box(modifier = Modifier.fillMaxSize()) {
     HyperPullRefreshBox(
         // Phase 252: first load shows the skeleton, not
         // the pull-refresh spinner.
@@ -391,13 +396,10 @@ fun HotPage(
             }
         }
 
-        // Phase 253: skeleton overlays the (empty) list --
-        // composed before it, the list's background covered
-        // it and no skeleton was ever visible.
-        if (topicList.isEmpty() && threadList.isEmpty() && isLoading) {
-            ThreadListSkeleton(topPadding = topPadding)
-        }
-
+    }
+    if (topicList.isEmpty() && threadList.isEmpty() && isLoading) {
+        ThreadListSkeleton(topPadding = topPadding)
+    }
     }
 }
 
