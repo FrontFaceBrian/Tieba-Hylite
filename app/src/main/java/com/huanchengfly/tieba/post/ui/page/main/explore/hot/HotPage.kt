@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,6 +120,14 @@ fun HotPage(
         prop1 = HotUiState::isLoadingThreadList,
         initial = false
     )
+    // Phase 256 TEMP diagnostic
+    val hotDebugContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(isLoading, topicList.size, threadList.size) {
+        runCatching {
+            java.io.File(hotDebugContext.getExternalFilesDir(null), "hot-debug.txt")
+                .appendText("${System.currentTimeMillis()} isLoading=$isLoading topics=${topicList.size} threads=${threadList.size}\n")
+        }
+    }
     // Phase 255: skeleton lives OUTSIDE the pull-refresh
     // box -- as a second child inside it, it never got
     // laid out on screen (two seconds of blank page).

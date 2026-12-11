@@ -543,6 +543,7 @@ fun ForumPage(
 
     val account = LocalAccount.current
     val pagerState = rememberPagerState(pageCount = { 3 + generalTabs.size })
+    val pagerDebugContext = LocalContext.current
     // Phase 248: snap assist -- swiping into the good
     // (精华) tab could leave the pager parked between
     // pages when the fling got interrupted. When scrolling
@@ -574,8 +575,29 @@ fun ForumPage(
                     // page origin, flashing back before
                     // snapping over.
                     val startFraction = offset - (coerced - pagerState.currentPage)
+                    // Phase 256 TEMP diagnostic
+                    val dbg = java.io.File(
+                        pagerDebugContext.getExternalFilesDir(null),
+                        "pager-debug.txt"
+                    )
+                    runCatching {
+                        dbg.appendText(
+                            "${System.currentTimeMillis()} assist page=${pagerState.currentPage} offset=$offset target=$coerced fraction=$startFraction\n"
+                        )
+                    }
                     runCatching {
                         pagerState.animateScrollToPage(coerced, startFraction)
+                    }.onFailure { e ->
+                        runCatching {
+                            dbg.appendText(
+                                "${System.currentTimeMillis()} assist FAILED ${e.javaClass.simpleName}: ${e.message} page=${pagerState.currentPage} offset=${pagerState.currentPageOffsetFraction}\n"
+                            )
+                        }
+                    }
+                    runCatching {
+                        dbg.appendText(
+                            "${System.currentTimeMillis()} assist done page=${pagerState.currentPage} offset=${pagerState.currentPageOffsetFraction} scrolling=${pagerState.isScrollInProgress}\n"
+                        )
                     }
                     repeat(3) {
                         val left = pagerState.currentPageOffsetFraction
