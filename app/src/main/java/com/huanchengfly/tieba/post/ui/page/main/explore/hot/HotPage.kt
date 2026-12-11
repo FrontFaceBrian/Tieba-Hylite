@@ -391,6 +391,13 @@ fun HotPage(
             }
         }
 
+        // Phase 253: skeleton overlays the (empty) list --
+        // composed before it, the list's background covered
+        // it and no skeleton was ever visible.
+        if (topicList.isEmpty() && threadList.isEmpty() && isLoading) {
+            ThreadListSkeleton(topPadding = topPadding)
+        }
+
     }
 }
 
@@ -428,12 +435,6 @@ private fun ThreadListItemPlaceholder() {
                     modifier = Modifier.placeholder(visible = true, color = MaterialTheme.colors.surface)
                 )
             }
-        }
-        // Phase 253: skeleton overlays the (empty) list --
-        // composed before it, the list's background covered
-        // it and no skeleton was ever visible.
-        if (topicList.isEmpty() && threadList.isEmpty() && isLoading) {
-            ThreadListSkeleton(topPadding = topPadding)
         }
 
     }
