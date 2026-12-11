@@ -349,7 +349,7 @@ fun UserPage(
         modifier = Modifier.fillMaxSize()
     ) { contentPaddings ->
         HyperPullRefreshBox(
-            isRefreshing = isLoading,
+            isRefreshing = isLoading && account != null,
             onRefresh = { viewModel.send(UserUiIntent.Refresh) },
             modifier = Modifier
                 .fillMaxSize()

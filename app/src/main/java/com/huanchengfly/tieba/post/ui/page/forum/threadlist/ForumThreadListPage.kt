@@ -35,6 +35,8 @@ import top.yukonga.miuix.kmp.basic.SnackbarResult
 import androidx.compose.material.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -387,7 +389,11 @@ fun ForumThreadListPage(
     )
     // Phase 261: content fades in as the skeleton
     // fades out -- complementary alphas, true crossfade.
-    val skeletonVisible = !dataDelivered || (threadList.isEmpty() && isRefreshing)
+    var hasLoadedOnce by remember { mutableStateOf(false) }
+    LaunchedEffect(threadList.isNotEmpty()) {
+        if (threadList.isNotEmpty()) hasLoadedOnce = true
+    }
+    val skeletonVisible = !dataDelivered || (threadList.isEmpty() && !hasLoadedOnce)
     val contentAlpha by animateFloatAsState(
         targetValue = if (skeletonVisible) 0f else 1f,
         animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
@@ -476,7 +482,7 @@ fun ForumThreadListPage(
             }
             // Cross-fade the breathing skeleton out over the arriving content.
             SkeletonFadeOverlay(
-                visible = !dataDelivered || (threadList.isEmpty() && isRefreshing),
+                visible = skeletonVisible,
                 topPadding = topPadding,
             )
         }
