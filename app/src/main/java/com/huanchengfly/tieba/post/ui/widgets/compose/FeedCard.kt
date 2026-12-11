@@ -821,8 +821,10 @@ fun FeedCard(
     onClickUser: (User) -> Unit = {},
     onClickForum: (SimpleForum) -> Unit = {},
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
-    dislikeAction: @Composable () -> Unit = {},
+    // Phase 231: onDislike must stay before dislikeAction --
+    // call sites pass the dislike slot as a trailing lambda.
     onDislike: (() -> Unit)? = null,
+    dislikeAction: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     FeedCardLongPressMenu(
