@@ -566,6 +566,39 @@ fun ForumPage(
             }
         }
     }
+    // Phase 249 TEMP diagnostic: log pager state to
+    // pager-debug.txt in the app's external files dir to
+    // catch why swipes park between pages at the good
+    // tab. Remove after diagnosis.
+    val pagerDebugContext = LocalContext.current
+    LaunchedEffect(pagerState) {
+        val file = java.io.File(
+            pagerDebugContext.getExternalFilesDir(null),
+            "pager-debug.txt"
+        )
+        var lastWrite = 0L
+        snapshotFlow {
+            listOf(
+                pagerState.currentPage,
+                pagerState.settledPage,
+                pagerState.targetPage,
+                pagerState.pageCount,
+                generalTabs.size,
+                goodClassifies.size,
+            ) to pagerState.currentPageOffsetFraction to pagerState.isScrollInProgress
+        }.collect { (ints, offset, scrolling) ->
+            val now = System.currentTimeMillis()
+            if (now - lastWrite < 50 && scrolling) return@collect
+            lastWrite = now
+            runCatching {
+                file.appendText(
+                    "$now page=${ints[0]} settled=${ints[1]} target=${ints[2]} " +
+                        "count=${ints[3]} general=${ints[4]} goodCls=${ints[5]} " +
+                        "offset=$offset scrolling=$scrolling\n"
+                )
+            }
+        }
+    }
     // Phase 37: record the pager for the bottom progressive blur edge.
     val forumPageBackground = MiuixTheme.colorScheme.background
     val wallpaperSource = rememberWallpaperBackdropSource()
