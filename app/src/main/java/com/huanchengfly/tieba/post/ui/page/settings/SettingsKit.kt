@@ -232,6 +232,7 @@ fun SettingsArrowRow(
     iconColor: Color = SettingsIconColors.Blue,
     title: String,
     summary: String? = null,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     SettingsRow(
@@ -239,6 +240,7 @@ fun SettingsArrowRow(
         iconColor = iconColor,
         title = title,
         summary = summary,
+        enabled = enabled,
         onClick = onClick,
     ) {
         Icon(
@@ -309,5 +311,66 @@ internal fun LeadingIcon(
     ) {
         content()
         Spacer(modifier = Modifier.width(56.dp))
+    }
+}
+
+/**
+ * Phase 238: text-editing row (the little-tail pattern).
+ * Same DataStore string key as the old EditTextPref; the
+ * dialog is the app's PromptDialog with its Miuix field.
+ */
+@Composable
+fun SettingsEditRow(
+    key: String,
+    icon: ImageVector?,
+    iconColor: Color = SettingsIconColors.Blue,
+    title: String,
+    summary: (String?) -> String?,
+    dialogTitle: String,
+    enabled: Boolean = true,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val selectionKey = remember(key) {
+        androidx.datastore.preferences.core.stringPreferencesKey(key)
+    }
+    val prefs by remember { context.dataStore.data }
+        .collectAsState(initial = null)
+    val value = prefs?.get(selectionKey)
+    val dialogState =
+        com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState()
+    SettingsRow(
+        icon = icon,
+        iconColor = iconColor,
+        title = title,
+        summary = summary(value),
+        enabled = enabled,
+        onClick = { dialogState.show() },
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+    if (dialogState.show) {
+        com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog(
+            onConfirm = { text ->
+                scope.launch {
+                    context.dataStore.edit { preferences ->
+                        preferences[selectionKey] = text
+                    }
+                }
+            },
+            dialogState = dialogState,
+            initialValue = value ?: "",
+            title = {
+                Text(
+                    text = dialogTitle,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+            },
+        )
     }
 }

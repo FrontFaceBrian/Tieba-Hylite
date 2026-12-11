@@ -1,13 +1,11 @@
 package com.huanchengfly.tieba.post.ui.page.settings.account
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AddCircleOutline
@@ -15,11 +13,8 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.SupervisedUserCircle
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -31,263 +26,152 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.dataStore
-import com.huanchengfly.tieba.post.ui.common.prefs.PrefsScreen
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.EditTextPref
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.TextPref
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
-import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
-import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
-import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
-import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
-import androidx.compose.foundation.lazy.rememberLazyListState
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsArrowRow
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsEditRow
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconChip
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconColors
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.AllAccounts
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.TiebaUtil
-import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.launchUrl
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 
-@OptIn(ExperimentalMaterialApi::class, ExperimentalComposeUiApi::class)
+/**
+ * Phase 238: rebuilt on the Miuix settings kit. Account
+ * switching keeps the phase-159 glass dropdown; every
+ * action and the little_tail key are unchanged.
+ */
 @Destination
 @Composable
 fun AccountManagePage(
     navigator: DestinationsNavigator,
 ) {
-    // Phase 97: HyperOS chrome -- floating glass title
-    // bar over the recorded content (shared GlassChrome).
-    val dualBackdrops = rememberDualGlassBackdrops()
-    ProvideTeakMorphBackdrop(dualBackdrops.miuix)
-    val topClearance = glassTopClearance()
-    val prefsListState = rememberLazyListState()
-    val collapseState = rememberCollapseScrollState(prefsListState)
-    Box(modifier = Modifier.fillMaxSize()) {
-    Scaffold(
-        backgroundColor = Color.Transparent,
-    ) { paddingValues ->
-        val account = LocalAccount.current
-        val context = LocalContext.current
-        // Phase 159: page-local Miuix Scaffold purely to
-        // host the glass dropdown popup.
-        MiuixScaffold(
-            modifier = Modifier
-                .padding(paddingValues)
-                .fillMaxSize(),
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        ) { _ ->
-        PrefsScreen(
-            dataStore = LocalContext.current.dataStore,
-            dividerThickness = 0.dp,
-            listState = prefsListState,
-            topContentPadding = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
-            modifier = Modifier
-                .fillMaxSize()
-                .glassRecord(dualBackdrops),
-        ) {
-            prefsItem {
-                if (account != null) {
-                    // Phase 159: the bdFun color-style pattern --
-                    // Miuix GlassDropdownPreference; the current
-                    // account stays as the summary, the glass
-                    // menu lists every account.
-                    val allAccounts = AllAccounts.current
-                    GlassDropdownPreference(
-                        onSelectedIndexChange = { index ->
-                            allAccounts.getOrNull(index)?.let { acc ->
-                                if (acc.id != account.id) {
-                                    AccountUtil.switchAccount(
-                                        context,
-                                        acc.id.toInt(),
-                                    )
-                                }
-                            }
-                        },
-                        items = allAccounts.map {
-                            it.nameShow ?: it.name
-                        },
-                        selectedIndex = allAccounts.indexOfFirst {
-                            it.id == account.id
-                        }.coerceAtLeast(0),
-                        title = stringResource(
-                            id = R.string.title_switch_account
-                        ),
-                        backdrop = dualBackdrops.miuix,
-                        summary = stringResource(
-                            id = R.string.summary_now_account,
-                            account.nameShow ?: account.name
-                        ),
-                        showValue = false,
-                        renderInRootScaffold = false,
-                        startAction = {
-                            LeadingIcon {
-                                AvatarIcon(
-                                    icon = Icons.Outlined.AccountCircle,
-                                    size = Sizes.Small,
-                                    contentDescription = null,
+    val account = LocalAccount.current
+    val context = LocalContext.current
+    SettingsScaffold(
+        title = stringResource(id = R.string.title_account_manage),
+        onBack = { navigator.navigateUp() },
+    ) { backdrop ->
+        SettingsGroup {
+            if (account != null) {
+                val allAccounts = AllAccounts.current
+                GlassDropdownPreference(
+                    onSelectedIndexChange = { index ->
+                        allAccounts.getOrNull(index)?.let { acc ->
+                            if (acc.id != account.id) {
+                                AccountUtil.switchAccount(
+                                    context,
+                                    acc.id.toInt(),
                                 )
                             }
-                        },
-                    )
-                } else {
-                    TextPref(
-                        title = stringResource(id = R.string.title_switch_account),
-                        summary = null,
-                        leadingIcon = {
-                            LeadingIcon {
-                                AvatarIcon(
-                                    icon = Icons.Outlined.AccountCircle,
-                                    size = Sizes.Small,
-                                    contentDescription = null,
-                                )
-                            }
-                        },
-                        darkenOnDisable = true,
-                        enabled = false,
-                    )
+                        }
+                    },
+                    items = allAccounts.map {
+                        it.nameShow ?: it.name
+                    },
+                    selectedIndex = allAccounts.indexOfFirst {
+                        it.id == account.id
+                    }.coerceAtLeast(0),
+                    title = stringResource(id = R.string.title_switch_account),
+                    backdrop = backdrop,
+                    summary = stringResource(
+                        id = R.string.summary_now_account,
+                        account.nameShow ?: account.name
+                    ),
+                    showValue = false,
+                    renderInRootScaffold = false,
+                    startAction = {
+                        Row {
+                            SettingsIconChip(
+                                icon = Icons.Outlined.AccountCircle,
+                                color = SettingsIconColors.Blue,
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                        }
+                    },
+                )
+            } else {
+                SettingsArrowRow(
+                    icon = Icons.Outlined.AccountCircle,
+                    iconColor = SettingsIconColors.Blue,
+                    title = stringResource(id = R.string.title_switch_account),
+                    enabled = false,
+                    onClick = {},
+                )
+            }
+            SettingsArrowRow(
+                icon = Icons.Outlined.AddCircleOutline,
+                iconColor = SettingsIconColors.Green,
+                title = stringResource(id = R.string.title_new_account),
+                onClick = { navigator.navigate(LoginPageDestination) },
+            )
+        }
+        Text(
+            text = buildAnnotatedString {
+                withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
+                    append(stringResource(id = R.string.tip_start))
                 }
-            }
-            prefsItem {
-                TextPref(
-                    title = stringResource(id = R.string.title_new_account),
-                    onClick = { navigator.navigate(LoginPageDestination) },
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.AddCircleOutline,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                )
-            }
-            prefsItem {
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(
-                            style = SpanStyle(
-                                fontWeight = FontWeight.Bold
-                            )
-                        ) {
-                            append(stringResource(id = R.string.tip_start))
-                        }
-                        append(stringResource(id = R.string.tip_account_error))
-                    },
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .padding(start = 8.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(color = ExtendedTheme.colors.chip)
-                        .padding(12.dp),
-                    color = ExtendedTheme.colors.onChip,
-                    fontSize = 12.sp
-                )
-            }
-            prefsItem {
-                TextPref(
-                    title = stringResource(id = R.string.title_exit_account),
-                    onClick = { AccountUtil.exit(context) },
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = ImageVector.vectorResource(id = R.drawable.ic_outlined_close_circle_24),
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                )
-            }
-            prefsItem {
-                TextPref(
-                    title = stringResource(id = R.string.title_modify_username),
-                    onClick = {
-                        launchUrl(
-                            context,
-                            navigator,
-                            "https://wappass.baidu.com/static/manage-chunk/change-username.html#/showUsername"
-                        )
-                    },
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.SupervisedUserCircle,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    enabled = account != null
-                )
-            }
-            prefsItem {
-                TextPref(
-                    title = stringResource(id = R.string.title_copy_bduss),
-                    summary = stringResource(id = R.string.summary_copy_bduss),
-                    onClick = { TiebaUtil.copyText(context, account?.bduss, isSensitive = true) },
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.ContentCopy,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    enabled = account != null
-                )
-            }
-            prefsItem {
-                val littleTail = remember { context.appPreferences.littleTail }
-                EditTextPref(
-                    key = "little_tail",
-                    title = stringResource(id = R.string.title_my_tail),
-                    summary = if (littleTail.isNullOrEmpty())
-                        stringResource(id = R.string.tip_no_little_tail)
-                    else
-                        littleTail,
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.Edit,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    enabled = true,
-                    dialogTitle = stringResource(id = R.string.title_dialog_modify_little_tail),
-                )
-            }
-        }
-        }
-    }
-        CollapsingTopBar(
-            backdrop = dualBackdrops.miuix,
-            title = stringResource(id = R.string.title_account_manage),
-            scrollState = collapseState,
-            onBack = { navigator.navigateUp() },
-            modifier = Modifier.align(Alignment.TopCenter),
+                append(stringResource(id = R.string.tip_account_error))
+            },
+            modifier = Modifier
+                .padding(horizontal = 4.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(color = ExtendedTheme.colors.chip)
+                .padding(12.dp),
+            color = ExtendedTheme.colors.onChip,
+            fontSize = 12.sp,
         )
+        SettingsGroup {
+            SettingsArrowRow(
+                icon = ImageVector.vectorResource(id = R.drawable.ic_outlined_close_circle_24),
+                iconColor = SettingsIconColors.Red,
+                title = stringResource(id = R.string.title_exit_account),
+                onClick = { AccountUtil.exit(context) },
+            )
+            SettingsArrowRow(
+                icon = Icons.Outlined.SupervisedUserCircle,
+                iconColor = SettingsIconColors.Purple,
+                title = stringResource(id = R.string.title_modify_username),
+                enabled = account != null,
+                onClick = {
+                    launchUrl(
+                        context,
+                        navigator,
+                        "https://wappass.baidu.com/static/manage-chunk/change-username.html#/showUsername"
+                    )
+                },
+            )
+            SettingsArrowRow(
+                icon = Icons.Outlined.ContentCopy,
+                iconColor = SettingsIconColors.Orange,
+                title = stringResource(id = R.string.title_copy_bduss),
+                summary = stringResource(id = R.string.summary_copy_bduss),
+                enabled = account != null,
+                onClick = {
+                    TiebaUtil.copyText(context, account?.bduss, isSensitive = true)
+                },
+            )
+            val noLittleTail = stringResource(id = R.string.tip_no_little_tail)
+            SettingsEditRow(
+                key = "little_tail",
+                icon = Icons.Outlined.Edit,
+                iconColor = SettingsIconColors.Teal,
+                title = stringResource(id = R.string.title_my_tail),
+                summary = { value ->
+                    if (value.isNullOrEmpty()) noLittleTail else value
+                },
+                dialogTitle = stringResource(
+                    id = R.string.title_dialog_modify_little_tail
+                ),
+            )
+        }
     }
 }
