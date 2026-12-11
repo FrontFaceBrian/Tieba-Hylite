@@ -1,255 +1,130 @@
 package com.huanchengfly.tieba.post.ui.page.settings.custom
 
-import android.os.Build
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.BrightnessAuto
-import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.BlurOn
-import androidx.compose.material.icons.outlined.FormatColorFill
-import androidx.compose.material.icons.outlined.Upcoming
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.datastore.preferences.core.stringPreferencesKey
-import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.dataStore
-import com.huanchengfly.tieba.post.goToActivity
-import com.huanchengfly.tieba.post.rememberPreferenceAsState
-import com.huanchengfly.tieba.post.ui.common.prefs.PrefsScreen
 import com.huanchengfly.tieba.post.ui.common.prefs.widgets.GlassDropDownPref
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.SwitchPref
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.TextPref
-import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
-import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
-import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
-import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.lazy.rememberLazyListState
-import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
-import com.ramcosta.composedestinations.annotation.Destination
 import com.huanchengfly.tieba.post.ui.page.destinations.FontSizePageDestination
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsArrowRow
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconChip
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconColors
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsSwitchRow
+import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
-import kotlinx.collections.immutable.persistentListOf
 
-@OptIn(ExperimentalMaterialApi::class, ExperimentalComposeUiApi::class)
+/**
+ * Phase 236: rebuilt on the Miuix settings kit. Every key,
+ * default and entry set is carried over unchanged.
+ */
 @Destination
 @Composable
 fun CustomSettingsPage(
     navigator: DestinationsNavigator
 ) {
-    val context = LocalContext.current
-    // Phase 97: HyperOS chrome -- floating glass title
-    // bar over the recorded content (shared GlassChrome).
-    val dualBackdrops = rememberDualGlassBackdrops()
-    ProvideTeakMorphBackdrop(dualBackdrops.miuix)
-    val topClearance = glassTopClearance()
-    val prefsListState = rememberLazyListState()
-    val collapseState = rememberCollapseScrollState(prefsListState)
-    Box(modifier = Modifier.fillMaxSize()) {
-    MyScaffold(
-        backgroundColor = Color.Transparent,
-    ) { paddingValues ->
-        // Phase 159: page-local Miuix Scaffold purely to
-        // host the glass dropdown popups (the thread page's
-        // sheet-host pattern).
-        MiuixScaffold(
-            modifier = Modifier
-                .padding(paddingValues)
-                .fillMaxSize(),
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        ) { _ ->
-        PrefsScreen(
-            dataStore = context.dataStore,
-            listState = prefsListState,
-            topContentPadding = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
-            dividerThickness = 0.dp,
-            modifier = Modifier
-                .fillMaxSize()
-                .glassRecord(dualBackdrops),
-        ) {
-            prefsItem {
-                TextPref(
-                    title = stringResource(id = R.string.title_custom_font_size),
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.FontDownload,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    onClick = {
-                        navigator.navigate(FontSizePageDestination())
-                    }
-                )
-            }
-            prefsItem {
-                GlassDropDownPref(
-                    key = "frame_rate",
-                    backdrop = dualBackdrops.miuix,
-                    title = stringResource(id = R.string.title_frame_rate),
-                    defaultValue = "system",
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.Speed,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    entries = mapOf(
-                        "system" to stringResource(id = R.string.frame_rate_system),
-                        "60" to "60 Hz",
-                        "90" to "90 Hz",
-                        "120" to "120 Hz",
-                        "max" to stringResource(id = R.string.frame_rate_max),
-                    ),
-                )
-            }
-            prefsItem {
-                // Phase 101: user factor of the glass
-                // recipe's three-factor blur radius
-                // (92 x 1.36 x this); the top-bar button
-                // group reads it live via GlassDefaults.
-                GlassDropDownPref(
-                    key = "glass_blur_multiplier",
-                    backdrop = dualBackdrops.miuix,
-                    title = stringResource(id = R.string.title_glass_blur),
-                    defaultValue = "0.25",
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.BlurOn,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    entries = mapOf(
-                        "0.10" to "10%",
-                        "0.25" to "25%",
-                        "0.50" to "50%",
-                        "0.75" to "75%",
-                        "1.00" to "100%",
-                    ),
-                )
-            }
-            prefsItem {
-                // Phase 207/208: performance mode --
-                // drops the glass blur everywhere the
-                // app's own recipe is used (see
-                // GlassDefaults).
-                SwitchPref(
-                    key = "glass_performance_mode",
-                    title = stringResource(id = R.string.title_glass_performance_mode),
-                    defaultChecked = false,
-                ) {
-                    LeadingIcon {
-                        AvatarIcon(
+    SettingsScaffold(
+        title = stringResource(id = R.string.title_settings_custom),
+        onBack = { navigator.navigateUp() },
+    ) { backdrop ->
+        SettingsGroup {
+            SettingsArrowRow(
+                icon = Icons.Outlined.FontDownload,
+                iconColor = SettingsIconColors.Blue,
+                title = stringResource(id = R.string.title_custom_font_size),
+                onClick = { navigator.navigate(FontSizePageDestination()) },
+            )
+            GlassDropDownPref(
+                key = "frame_rate",
+                backdrop = backdrop,
+                title = stringResource(id = R.string.title_frame_rate),
+                defaultValue = "system",
+                leadingIcon = {
+                    Row {
+                        SettingsIconChip(
                             icon = Icons.Outlined.Speed,
-                            size = Sizes.Small,
-                            contentDescription = null,
+                            color = SettingsIconColors.Orange,
                         )
+                        Spacer(modifier = Modifier.width(14.dp))
                     }
-                }
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            }
-            prefsItem {
-                SwitchPref(
-                    key = "follow_system_night",
-                    title = stringResource(id = R.string.title_settings_follow_system_night),
-                    defaultChecked = true,
-                ) {
-                    LeadingIcon {
-                        AvatarIcon(
-                            icon = Icons.Outlined.BrightnessAuto,
-                            size = Sizes.Small,
-                            contentDescription = null,
+                },
+                entries = mapOf(
+                    "system" to stringResource(id = R.string.frame_rate_system),
+                    "60" to "60 Hz",
+                    "90" to "90 Hz",
+                    "120" to "120 Hz",
+                    "max" to stringResource(id = R.string.frame_rate_max),
+                ),
+            )
+            // Phase 101: user factor of the glass recipe's
+            // three-factor blur radius.
+            GlassDropDownPref(
+                key = "glass_blur_multiplier",
+                backdrop = backdrop,
+                title = stringResource(id = R.string.title_glass_blur),
+                defaultValue = "0.25",
+                leadingIcon = {
+                    Row {
+                        SettingsIconChip(
+                            icon = Icons.Outlined.BlurOn,
+                            color = SettingsIconColors.Teal,
                         )
+                        Spacer(modifier = Modifier.width(14.dp))
                     }
-                }
-            }
-            prefsItem {
-                SwitchPref(
-                    key = "listSingle",
-                    title = stringResource(id = R.string.settings_forum_single),
-                    defaultChecked = false,
-                ) {
-                    LeadingIcon {
-                        AvatarIcon(
-                            icon = Icons.Outlined.ViewAgenda,
-                            size = Sizes.Small,
-                            contentDescription = null,
-                        )
-                    }
-                }
-            }
-            prefsItem {
-                SwitchPref(
-                    key = "hideExplore",
-                    title = stringResource(id = R.string.title_hide_explore),
-                    defaultChecked = false,
-                ) {
-                    LeadingIcon {
-                        AvatarIcon(
-                            icon = Icons.Outlined.Explore,
-                            size = Sizes.Small,
-                            contentDescription = null,
-                        )
-                    }
-                }
-            }
+                },
+                entries = mapOf(
+                    "0.10" to "10%",
+                    "0.25" to "25%",
+                    "0.50" to "50%",
+                    "0.75" to "75%",
+                    "1.00" to "100%",
+                ),
+            )
+            // Phase 207/208: performance mode -- drops the
+            // glass blur everywhere the app's own recipe is
+            // used. No summary, per the user's naming call.
+            SettingsSwitchRow(
+                key = "glass_performance_mode",
+                icon = Icons.Outlined.Speed,
+                iconColor = SettingsIconColors.Green,
+                title = stringResource(id = R.string.title_glass_performance_mode),
+                defaultChecked = false,
+            )
         }
+        SettingsGroup {
+            SettingsSwitchRow(
+                key = "follow_system_night",
+                icon = Icons.Outlined.BrightnessAuto,
+                iconColor = SettingsIconColors.Indigo,
+                title = stringResource(id = R.string.title_settings_follow_system_night),
+                defaultChecked = true,
+            )
+            SettingsSwitchRow(
+                key = "listSingle",
+                icon = Icons.Outlined.ViewAgenda,
+                iconColor = SettingsIconColors.Purple,
+                title = stringResource(id = R.string.settings_forum_single),
+                defaultChecked = false,
+            )
+            SettingsSwitchRow(
+                key = "hideExplore",
+                icon = Icons.Outlined.Explore,
+                iconColor = SettingsIconColors.Pink,
+                title = stringResource(id = R.string.title_hide_explore),
+                defaultChecked = false,
+            )
         }
-    }
-        // Phase 102: scroll-linked collapsing bar,
-        // same as the thread store page.
-        CollapsingTopBar(
-            backdrop = dualBackdrops.miuix,
-            title = stringResource(id = R.string.title_settings_custom),
-            scrollState = collapseState,
-            onBack = { navigator.navigateUp() },
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
     }
 }

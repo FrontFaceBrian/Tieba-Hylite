@@ -1,0 +1,316 @@
+package com.huanchengfly.tieba.post.ui.page.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.Icon
+import androidx.compose.material.Scaffold
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import com.huanchengfly.tieba.post.dataStore
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.common.prefs.LocalPrefsDataStore
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.LargeTitleSpacer
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
+
+/**
+ * Phase 236: the rebuilt settings kit. Every settings page
+ * is composed from these pieces only -- Miuix scaffold host,
+ * collapsing large-title glass bar, grouped Miuix cards and
+ * HyperOS-style rows (coloured icon chip, title, summary).
+ * Preference keys and stored values are untouched; only the
+ * rendering layer is new.
+ */
+
+/** HyperOS settings icon-chip palette. */
+object SettingsIconColors {
+    val Blue = Color(0xFF3B82F6)
+    val Green = Color(0xFF34C759)
+    val Orange = Color(0xFFFF9500)
+    val Purple = Color(0xFFAF52DE)
+    val Pink = Color(0xFFFF2D55)
+    val Teal = Color(0xFF32ADE6)
+    val Indigo = Color(0xFF5856D6)
+    val Gray = Color(0xFF8E8E93)
+    val Red = Color(0xFFFF3B30)
+    val Yellow = Color(0xFFFFCC00)
+}
+
+@Composable
+fun SettingsScaffold(
+    title: String,
+    onBack: () -> Unit,
+    content: @Composable ColumnScope.(Backdrop?) -> Unit,
+) {
+    val context = LocalContext.current
+    val dualBackdrops = rememberDualGlassBackdrops()
+    ProvideTeakMorphBackdrop(dualBackdrops.miuix)
+    val topClearance = glassTopClearance()
+    val scrollState = rememberScrollState()
+    val collapseState = rememberCollapseScrollState(scrollState)
+    // GlassDropdownPreference rows read the store through
+    // this local (same contract PrefsScreen provided).
+    LocalPrefsDataStore = staticCompositionLocalOf { context.dataStore }
+    CompositionLocalProvider(LocalPrefsDataStore provides context.dataStore) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val viewportH = maxHeight
+            Scaffold(
+                modifier = Modifier.glassRecord(dualBackdrops),
+                backgroundColor = Color.Transparent,
+            ) { paddingValues ->
+                // Miuix Scaffold purely as the glass-dropdown
+                // popup host.
+                MiuixScaffold(
+                    modifier = Modifier
+                        .padding(paddingValues)
+                        .fillMaxSize(),
+                    containerColor = Color.Transparent,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                ) { _ ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scrollState)
+                            .heightIn(min = viewportH + 96.dp)
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Spacer(modifier = Modifier.height(topClearance))
+                        LargeTitleSpacer()
+                        content(dualBackdrops.miuix)
+                    }
+                }
+            }
+            CollapsingTopBar(
+                backdrop = dualBackdrops.miuix,
+                title = title,
+                scrollState = collapseState,
+                onBack = onBack,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        }
+    }
+}
+
+@Composable
+fun SettingsGroup(
+    title: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column {
+        if (title != null) {
+            SmallTitle(text = title)
+        }
+        Card(
+            pressFeedbackType = PressFeedbackType.Tilt,
+            insideMargin = PaddingValues(0.dp),
+            colors = hyperCardColors(),
+        ) {
+            Column(content = content)
+        }
+    }
+}
+
+@Composable
+fun SettingsIconChip(
+    icon: ImageVector,
+    color: Color,
+) {
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(color),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(19.dp),
+        )
+    }
+}
+
+@Composable
+private fun SettingsRow(
+    icon: ImageVector?,
+    iconColor: Color,
+    title: String,
+    summary: String?,
+    enabled: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null && enabled) {
+                    Modifier.clickable { onClick() }
+                } else Modifier
+            )
+            .alpha(if (enabled) 1f else 0.45f)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            SettingsIconChip(icon = icon, color = iconColor)
+            Spacer(modifier = Modifier.width(14.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            if (!summary.isNullOrBlank()) {
+                Text(
+                    text = summary,
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        trailing()
+    }
+}
+
+@Composable
+fun SettingsArrowRow(
+    icon: ImageVector?,
+    iconColor: Color = SettingsIconColors.Blue,
+    title: String,
+    summary: String? = null,
+    onClick: () -> Unit,
+) {
+    SettingsRow(
+        icon = icon,
+        iconColor = iconColor,
+        title = title,
+        summary = summary,
+        onClick = onClick,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+fun SettingsSwitchRow(
+    key: String,
+    icon: ImageVector?,
+    iconColor: Color = SettingsIconColors.Green,
+    title: String,
+    summary: (Boolean) -> String? = { null },
+    defaultChecked: Boolean = false,
+    enabled: Boolean = true,
+    onCheckedChange: ((Boolean) -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val selectionKey = remember(key) { booleanPreferencesKey(key) }
+    val prefs by remember { context.dataStore.data }
+        .collectAsState(initial = null)
+    val checked = prefs?.get(selectionKey) ?: defaultChecked
+
+    fun edit(newState: Boolean) {
+        onCheckedChange?.invoke(newState)
+        scope.launch {
+            context.dataStore.edit { preferences ->
+                preferences[selectionKey] = newState
+            }
+        }
+    }
+
+    SettingsRow(
+        icon = icon,
+        iconColor = iconColor,
+        title = title,
+        summary = summary(checked),
+        enabled = enabled,
+        onClick = { edit(!checked) },
+    ) {
+        Switch(
+            checked = checked,
+            enabled = enabled,
+            onCheckedChange = { edit(it) },
+        )
+    }
+}
+
+/**
+ * Legacy leading-icon wrapper, kept for the settings pages
+ * not yet rebuilt (account / block / oksign / more) and the
+ * user profile page. Phase 236 moved it here from
+ * SettingsPage.kt; delete once every page is on the kit.
+ */
+@Composable
+internal fun LeadingIcon(
+    content: @Composable () -> Unit
+) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.material.LocalContentColor provides
+            com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme.colors.primary
+    ) {
+        content()
+        Spacer(modifier = Modifier.width(56.dp))
+    }
+}
