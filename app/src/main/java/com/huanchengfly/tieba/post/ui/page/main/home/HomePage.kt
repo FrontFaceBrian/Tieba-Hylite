@@ -604,7 +604,10 @@ fun HomePage(
         )
         Box {
             HyperPullRefreshBox(
-                isRefreshing = isLoading,
+                // Phase 251: no pull-refresh spinner on the
+                // first load -- the skeleton/fade-in covers
+                // it; the spinner is for manual refresh.
+                isRefreshing = isLoading && !isEmpty,
                 onRefresh = { if (isLoggedIn) viewModel.send(HomeUiIntent.Refresh) },
                 modifier = Modifier.padding(bottom = contentPaddings.calculateBottomPadding()),
                 topPadding = topClearance

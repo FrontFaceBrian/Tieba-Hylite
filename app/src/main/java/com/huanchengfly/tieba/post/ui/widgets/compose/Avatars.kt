@@ -27,7 +27,7 @@ import com.github.panpf.sketch.fetch.newResourceUri
 import com.github.panpf.sketch.request.DisplayRequest
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.eygraber.compose.placeholder.PlaceholderHighlight
-import com.eygraber.compose.placeholder.material.shimmer
+import com.eygraber.compose.placeholder.material.fade
 import com.eygraber.compose.placeholder.material.placeholder
 import com.huanchengfly.tieba.post.utils.ImageUtil
 
@@ -97,7 +97,7 @@ fun AvatarPlaceholder(
         modifier = modifier.placeholder(
             visible = true,
             color = MaterialTheme.colors.surface,
-            highlight = PlaceholderHighlight.shimmer(),
+            highlight = PlaceholderHighlight.fade(),
             shape = CircleShape
         )
     )

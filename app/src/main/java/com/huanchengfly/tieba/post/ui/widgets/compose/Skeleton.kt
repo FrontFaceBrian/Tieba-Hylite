@@ -28,7 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -80,36 +80,24 @@ private fun SkeletonBlock(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(6.dp),
 ) {
+    // Phase 251: breathing fade (Oolong-style) instead of
+    // the shimmer band -- the whole block's alpha eases
+    // down and back up.
     val base = ExtendedTheme.colors.chip
-    val transition = rememberInfiniteTransition(label = "skeleton_shimmer")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
+    val transition = rememberInfiniteTransition(label = "skeleton_breathe")
+    val alpha by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.35f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
+            animation = tween(durationMillis = 800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
         ),
-        label = "skeleton_shimmer_progress",
+        label = "skeleton_breathe_alpha",
     )
     Box(
         modifier = modifier
             .clip(shape)
-            .drawWithContent {
-                drawRect(color = base)
-                val band = size.width * 0.9f
-                val startX = -band + (size.width + band * 2f) * progress
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = 0.45f),
-                            Color.Transparent,
-                        ),
-                        start = Offset(startX, 0f),
-                        end = Offset(startX + band, size.height),
-                    )
-                )
-            }
+            .background(base.copy(alpha = alpha))
     )
 }
 

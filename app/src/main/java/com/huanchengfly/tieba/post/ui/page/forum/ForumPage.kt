@@ -117,7 +117,7 @@ import androidx.compose.ui.util.fastForEach
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import com.eygraber.compose.placeholder.PlaceholderHighlight
-import com.eygraber.compose.placeholder.material.shimmer
+import com.eygraber.compose.placeholder.material.fade
 import com.eygraber.compose.placeholder.material.placeholder
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.protos.frsPage.ForumInfo
@@ -261,7 +261,7 @@ private fun ForumHeaderPlaceholder(
                         .placeholder(
                             visible = true,
                             color = MaterialTheme.colors.surface,
-                            highlight = PlaceholderHighlight.shimmer(),
+                            highlight = PlaceholderHighlight.fade(),
                         )
                         .padding(horizontal = 18.dp, vertical = 6.dp)
                 ) {
@@ -559,47 +559,18 @@ fun ForumPage(
                     } else {
                         pagerState.currentPage
                     }
-                    pagerState.animateScrollToPage(
+                    // Phase 251: pager-debug log showed the
+                    // pager reporting settled on the target
+                    // page while parked at offset ~0.48 --
+                    // the snap animation dies exactly at the
+                    // page-boundary crossing next to the good
+                    // tab, and animateScrollToPage gets
+                    // cancelled the same way. scrollToPage
+                    // (instant) cannot be interrupted.
+                    pagerState.scrollToPage(
                         target.coerceIn(0, pagerState.pageCount - 1)
                     )
                 }
-            }
-        }
-    }
-    // Phase 249 TEMP diagnostic: log pager state to
-    // pager-debug.txt in the app's external files dir to
-    // catch why swipes park between pages at the good
-    // tab. Remove after diagnosis.
-    val pagerDebugContext = LocalContext.current
-    LaunchedEffect(pagerState) {
-        val file = java.io.File(
-            pagerDebugContext.getExternalFilesDir(null),
-            "pager-debug.txt"
-        )
-        var lastWrite = 0L
-        snapshotFlow {
-            Triple(
-                listOf(
-                    pagerState.currentPage,
-                    pagerState.settledPage,
-                    pagerState.targetPage,
-                    pagerState.pageCount,
-                    generalTabs.size,
-                    goodClassifies.size,
-                ),
-                pagerState.currentPageOffsetFraction,
-                pagerState.isScrollInProgress,
-            )
-        }.collect { (ints, offset, scrolling) ->
-            val now = System.currentTimeMillis()
-            if (now - lastWrite < 50 && scrolling) return@collect
-            lastWrite = now
-            runCatching {
-                file.appendText(
-                    "$now page=${ints[0]} settled=${ints[1]} target=${ints[2]} " +
-                        "count=${ints[3]} general=${ints[4]} goodCls=${ints[5]} " +
-                        "offset=$offset scrolling=$scrolling\n"
-                )
             }
         }
     }

@@ -122,7 +122,15 @@ fun StateScreen(
     LaunchedEffect(isEmpty) {
         if (!isEmpty && !contentSeen) {
             contentSeen = true
-            contentAlpha.animateTo(1f, tween(durationMillis = 300))
+            // If the skeleton was up, it cross-fades out
+            // over the content; fading the content in too
+            // double-fades and flickers. Only fade in when
+            // no skeleton showed (fast load / cold start).
+            if (skeletonVisible || skeletonShownAt != 0L) {
+                contentAlpha.snapTo(1f)
+            } else {
+                contentAlpha.animateTo(1f, tween(durationMillis = 300))
+            }
         }
     }
     Box(
