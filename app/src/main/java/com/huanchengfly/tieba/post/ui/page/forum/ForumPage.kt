@@ -543,7 +543,6 @@ fun ForumPage(
 
     val account = LocalAccount.current
     val pagerState = rememberPagerState(pageCount = { 3 + generalTabs.size })
-    val pagerDebugContext = LocalContext.current
     // Phase 248: snap assist -- swiping into the good
     // (精华) tab could leave the pager parked between
     // pages when the fling got interrupted. When scrolling
@@ -569,45 +568,19 @@ fun ForumPage(
                     // as a flash) and retry once if the
                     // animation gets cancelled mid-way.
                     val coerced = target.coerceIn(0, pagerState.pageCount - 1)
-                    // Phase 253: animate from the CURRENT
-                    // visual offset -- a plain
-                    // animateScrollToPage restarts from the
-                    // page origin, flashing back before
-                    // snapping over.
-                    val startFraction = offset - (coerced - pagerState.currentPage)
-                    // Phase 256 TEMP diagnostic
-                    val dbg = java.io.File(
-                        pagerDebugContext.getExternalFilesDir(null),
-                        "pager-debug.txt"
-                    )
-                    runCatching {
-                        dbg.appendText(
-                            "${System.currentTimeMillis()} assist page=${pagerState.currentPage} offset=$offset target=$coerced fraction=$startFraction\n"
-                        )
-                    }
-                    runCatching {
-                        pagerState.animateScrollToPage(coerced, startFraction)
-                    }.onFailure { e ->
-                        runCatching {
-                            dbg.appendText(
-                                "${System.currentTimeMillis()} assist FAILED ${e.javaClass.simpleName}: ${e.message} page=${pagerState.currentPage} offset=${pagerState.currentPageOffsetFraction}\n"
-                            )
-                        }
-                    }
-                    runCatching {
-                        dbg.appendText(
-                            "${System.currentTimeMillis()} assist done page=${pagerState.currentPage} offset=${pagerState.currentPageOffsetFraction} scrolling=${pagerState.isScrollInProgress}\n"
-                        )
-                    }
+                    // Phase 258: diagnostic log proved
+                    // animateScrollToPage(page, fraction =
+                    // current offset) is a no-op -- it
+                    // animates TO page+fraction, which is
+                    // where the pager already sits. Animate
+                    // to fraction 0, retry if interrupted.
                     repeat(3) {
                         val left = pagerState.currentPageOffsetFraction
                         if (pagerState.isScrollInProgress ||
                             (left <= 0.02f && left >= -0.02f)
                         ) return@repeat
-                        val retryFraction =
-                            left - (coerced - pagerState.currentPage)
                         runCatching {
-                            pagerState.animateScrollToPage(coerced, retryFraction)
+                            pagerState.animateScrollToPage(coerced, 0f)
                         }
                     }
                 }
