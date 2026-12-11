@@ -102,7 +102,7 @@ fun NotificationsListPage(
     val skeletonVisible = data.isEmpty() && isRefreshing
     val contentAlpha by animateFloatAsState(
         targetValue = if (skeletonVisible) 0f else 1f,
-        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
         label = "skeletonContentAlpha",
     )
     HyperPullRefreshBox(
@@ -273,9 +273,9 @@ fun NotificationsListPage(
         }
         AnimatedVisibility(
             visible = data.isEmpty() && isRefreshing,
-            enter = fadeIn(tween(durationMillis = 250, easing = FastOutSlowInEasing)),
-            exit = fadeOut(tween(durationMillis = 600, easing = FastOutSlowInEasing)) +
-                scaleOut(targetScale = 0.985f, animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing)),
+            enter = fadeIn(tween(durationMillis = 200, easing = FastOutSlowInEasing)),
+            exit = fadeOut(tween(durationMillis = 350, easing = FastOutSlowInEasing)) +
+                scaleOut(targetScale = 0.985f, animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing)),
             modifier = Modifier.fillMaxSize(),
         ) {
             RowListSkeleton(topPadding = topPadding + 4.dp)
