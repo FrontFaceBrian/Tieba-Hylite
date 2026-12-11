@@ -31,6 +31,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -323,6 +327,10 @@ fun UserPage(
         prop1 = UserUiState::isLoading,
         initial = false
     )
+    var hasLoadedOnce by remember { mutableStateOf(false) }
+    LaunchedEffect(isLoading) {
+        if (!isLoading) hasLoadedOnce = true
+    }
     val account by viewModel.uiState.collectPartialAsState(
         prop1 = UserUiState::account,
         initial = null
@@ -349,7 +357,7 @@ fun UserPage(
         modifier = Modifier.fillMaxSize()
     ) { contentPaddings ->
         HyperPullRefreshBox(
-            isRefreshing = isLoading && account != null,
+            isRefreshing = isLoading && hasLoadedOnce,
             onRefresh = { viewModel.send(UserUiIntent.Refresh) },
             modifier = Modifier
                 .fillMaxSize()
