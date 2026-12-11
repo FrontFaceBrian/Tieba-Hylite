@@ -217,8 +217,8 @@ fun FollowListPage(
                     isLoading = isRefreshing,
                     onReload = ::refresh,
                     errorScreen = { ErrorScreen(error = error.getOrNull()) },
-                ,
-                    loadingScreen = { RowListSkeleton() }) {
+                    loadingScreen = { RowListSkeleton() },
+                ) {
                     HyperPullRefreshBox(
                         isRefreshing = isRefreshing,
                         onRefresh = ::refresh,

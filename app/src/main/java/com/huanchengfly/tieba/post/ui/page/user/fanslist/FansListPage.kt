@@ -161,8 +161,7 @@ fun FansListPage(
                         // its words instead of the generic
                         // empty art when it sent any.
                         val tips = tipsText
-                        if (!tips.isNullOrBlank(),
-                    loadingScreen = { RowListSkeleton() }) {
+                        if (!tips.isNullOrBlank()) {
                             TipScreen(
                                 title = { Text(text = tips) },
                                 modifier = Modifier.fillMaxWidth(),
@@ -171,6 +170,7 @@ fun FansListPage(
                             DefaultEmptyScreen()
                         }
                     },
+                    loadingScreen = { RowListSkeleton() },
                 ) {
                     HyperPullRefreshBox(
                         isRefreshing = isRefreshing,
