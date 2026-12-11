@@ -56,7 +56,10 @@ fun Dislike(
 ) {
     var clickTime by remember { mutableStateOf(0L) }
     val selectedReasons = remember { mutableStateListOf<ImmutableHolder<DislikeReason>>() }
+    // Phase 232: hide the "dislike the recommended user"
+    // reason at the user's request.
     val dislikeResource = personalized.getImmutableList { dislikeResource }
+        .filterNot { it.get { dislikeReason }.contains("推荐用户") }
     ClickMenu(
         menuContent = {
             DisposableEffect(personalized) {
