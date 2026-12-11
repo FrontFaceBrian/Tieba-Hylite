@@ -1,5 +1,9 @@
 package com.huanchengfly.tieba.post.ui.page.forum.generaltablist
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import androidx.compose.foundation.layout.Arrangement
@@ -177,7 +181,7 @@ fun GeneralTabListPage(
     }
 
     HyperPullRefreshBox(
-        isRefreshing = isRefreshing,
+        isRefreshing = isRefreshing && threadList.isNotEmpty(),
         onRefresh = {
             viewModel.send(
                 GeneralTabListUiIntent.Refresh(
@@ -192,9 +196,7 @@ fun GeneralTabListPage(
             .fillMaxSize(),
         topPadding = topPadding
     ) {
-        if (threadList.isEmpty() && isRefreshing) {
-            ThreadListSkeleton(topPadding = topPadding)
-        }
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
@@ -393,6 +395,18 @@ private fun ThreadList(
                     }
                 }
             }
+        }
+        AnimatedVisibility(
+            visible = !dataDelivered || (threadList.isEmpty() && isRefreshing),
+            enter = fadeIn(tween(durationMillis = 180)),
+            exit = fadeOut(tween(durationMillis = 350)),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            ThreadListSkeleton(
+                topPadding = topPadding,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         }
     }
 }

@@ -1,10 +1,15 @@
 package com.huanchengfly.tieba.post.ui.page.main.notifications.list
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
@@ -91,13 +96,11 @@ fun NotificationsListPage(
     )
     val lazyListState = rememberLazyListState()
     HyperPullRefreshBox(
-        isRefreshing = isRefreshing,
+        isRefreshing = isRefreshing && data.isNotEmpty(),
         onRefresh = { viewModel.send(NotificationsListUiIntent.Refresh) },
         topPadding = topPadding
     ) {
-        if (data.isEmpty() && isRefreshing) {
-            RowListSkeleton(topPadding = topPadding + 4.dp)
-        }
+        Box(modifier = Modifier.fillMaxSize()) {
         LoadMoreLayout(
             isLoading = isLoadingMore,
             onLoadMore = { viewModel.send(NotificationsListUiIntent.LoadMore(currentPage + 1)) },
@@ -256,6 +259,15 @@ fun NotificationsListPage(
                     }
                 }
             }
+        }
+        AnimatedVisibility(
+            visible = data.isEmpty() && isRefreshing,
+            enter = fadeIn(tween(durationMillis = 180)),
+            exit = fadeOut(tween(durationMillis = 350)),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            RowListSkeleton(topPadding = topPadding + 4.dp)
+        }
         }
 
     }

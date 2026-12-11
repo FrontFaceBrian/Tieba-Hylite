@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -543,10 +544,8 @@ fun ForumPage(
 
     val account = LocalAccount.current
     val pagerState = rememberPagerState(pageCount = { 3 + generalTabs.size })
-    // Phase 248: snap assist -- swiping into the good
-    // (精华) tab could leave the pager parked between
-    // pages when the fling got interrupted. When scrolling
-    // stops off-page, settle onto the nearest page.
+    // Phase 248: snap assist -- if scrolling stops off-page,
+    // settle onto the nearest page (target offset = 0f).
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.isScrollInProgress }.collect { scrolling ->
             if (!scrolling) {
@@ -559,28 +558,17 @@ fun ForumPage(
                     } else {
                         pagerState.currentPage
                     }
-                    // Phase 251/252: pager-debug log showed
-                    // the pager reporting settled on the
-                    // target page while parked at offset
-                    // ~0.48 -- the snap animation dies at the
-                    // page-boundary crossing next to the good
-                    // tab. Animate (instant scrollToPage read
-                    // as a flash) and retry once if the
-                    // animation gets cancelled mid-way.
                     val coerced = target.coerceIn(0, pagerState.pageCount - 1)
-                    // Phase 258: diagnostic log proved
-                    // animateScrollToPage(page, fraction =
-                    // current offset) is a no-op -- it
-                    // animates TO page+fraction, which is
-                    // where the pager already sits. Animate
-                    // to fraction 0, retry if interrupted.
+                    runCatching {
+                        pagerState.animateScrollToPage(coerced)
+                    }
                     repeat(3) {
                         val left = pagerState.currentPageOffsetFraction
                         if (pagerState.isScrollInProgress ||
                             (left <= 0.02f && left >= -0.02f)
                         ) return@repeat
                         runCatching {
-                            pagerState.animateScrollToPage(coerced, 0f)
+                            pagerState.animateScrollToPage(coerced)
                         }
                     }
                 }
@@ -665,6 +653,9 @@ fun ForumPage(
         mutableMapOf<LazyListState, InsertionAwareScrolled>()
     }
 
+    var initialCollapseSettled by remember { mutableStateOf(false) }
+    val collapseAnim = remember { Animatable(0f) }
+
     // Phase 40: the collapse follows the current list's own scroll
     // offset, so the header, the tab bar and the content move
     // together in one motion instead of two stages.
@@ -691,25 +682,27 @@ fun ForumPage(
             // the header on entry for good.
             if (itemCount == 0) return@collect
             val scrolled = tracker.onReading(index, offset.toFloat(), itemCount)
-            heightOffset = -scrolled.coerceIn(0f, headerHeight)
+            val newOffset = -scrolled.coerceIn(0f, headerHeight)
+            heightOffset = newOffset
+            if (!initialCollapseSettled) {
+                initialCollapseSettled = true
+                collapseAnim.snapTo(newOffset)
+            }
             if (tracker.lastWasInsertion) {
                 currentListState.scrollToItem(0)
             }
         }
     }
 
-    // Phase 41.6/41.8: the visuals read this spring-animated copy
-    // of heightOffset instead of the raw scroll-driven value (which
-    // arrives in steps), so the header fade and the tab strip glide
-    // continuously. 41.6 used a hand-rolled Animatable follower
-    // whose collect{} blocked on each animateTo and queued stale
-    // targets — seconds of lag. animateFloatAsState retargets
-    // internally, which is the correct primitive here.
-    val collapseAnimValue by animateFloatAsState(
-        targetValue = heightOffset,
-        animationSpec = spring(dampingRatio = 1f, stiffness = 1000f),
-        label = "forumCollapse",
-    )
+    LaunchedEffect(heightOffset) {
+        if (initialCollapseSettled) {
+            collapseAnim.animateTo(
+                targetValue = heightOffset,
+                animationSpec = spring(dampingRatio = 1f, stiffness = 1000f),
+            )
+        }
+    }
+    val collapseAnimValue by collapseAnim.asState()
 
     // Phase 115.2: the old layout's refresh gate (page < 2 &&
     // list at top && header expanded) is NOT reused for the
@@ -937,19 +930,22 @@ fun ForumPage(
                 // sampling the recordings as before.
                 HyperPullRefreshBox(
                     isRefreshing = isFakeLoading,
-                    enabled = currentPage < 3,
                     topPadding = forumTopClearance,
                     onRefresh = {
-                        coroutineScope.emitGlobalEvent(
-                            ForumThreadListUiEvent.Refresh(
-                                currentPage == 2,
-                                getSortType(
-                                    context,
-                                    forumName
-                                ),
-                                isHot = currentPage == 1
+                        if (currentPage >= 3) {
+                            coroutineScope.emitGlobalEvent(GeneralTabListUiEvent.Refresh())
+                        } else {
+                            coroutineScope.emitGlobalEvent(
+                                ForumThreadListUiEvent.Refresh(
+                                    currentPage == 2,
+                                    getSortType(
+                                        context,
+                                        forumName
+                                    ),
+                                    isHot = currentPage == 1
+                                )
                             )
-                        )
+                        }
                         isFakeLoading = true
                     }
                 ) {
@@ -963,13 +959,7 @@ fun ForumPage(
                                     .miuixLayerBackdrop(forumMiuixBackdrop),
                                     key = { it },
                                     verticalAlignment = Alignment.Top,
-                                    // Phase 254: pre-compose the
-                                    // neighbouring page so crossing
-                                    // into it does not hitch the
-                                    // snap animation mid-flight
-                                    // (the good/general boundary
-                                    // parked at offset ~0.48).
-                                    beyondViewportPageCount = 1,
+                                    beyondViewportPageCount = 0,
                                     userScrollEnabled = true,
                                 ) { pageIndex ->
                                     when (pageIndex) {
@@ -1029,16 +1019,15 @@ fun ForumPage(
                                     0f
                                 }
                             }
-                            // Phase 42: the card shadow lives outside
-                            // the alpha layer (inside it, it flickered
-                            // for a frame whenever the card reappeared)
-                            // and fades through its own colors instead.
-                            val fadeShadowAlpha = if (headerHeight > 0f) {
-                                (1f + collapseAnimValue / headerHeight)
-                                    .coerceIn(0f, 1f)
-                            } else {
-                                1f
+                            // Phase 42: keep shadow outside the alpha layer;
+                            // track visibility with derivedStateOf so scrolling
+                            // does not recompose ForumPage on every frame.
+                            val showHeaderShadow by remember {
+                                derivedStateOf {
+                                    headerHeight <= 0f || (1f + collapseAnimValue / headerHeight) > 0.05f
+                                }
                             }
+                            val fadeShadowAlpha = if (showHeaderShadow) 1f else 0f
                             val fadeTint = glassTintColor(0.65f)
                             val fadeBlurPx = with(density) { 20.dp.toPx() }
                             val fadeLensHeightPx = with(density) { 20.dp.toPx() }
@@ -1139,24 +1128,29 @@ fun ForumPage(
                     val forumLensHeightPx = with(forumDensity) { 16.dp.toPx() }
                     val forumLensAmountPx = with(forumDensity) { 28.dp.toPx() }
                     val forumGlassTint = glassTintColor(0.65f)
-                    val collapseProgress = if (headerHeight > 0f) {
-                        (-collapseAnimValue / headerHeight)
-                            .coerceIn(0f, 1f)
-                    } else {
-                        0f
+                    val collapseProgress = {
+                        if (headerHeight > 0f) {
+                            (-collapseAnimValue / headerHeight)
+                                .coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                    }
+                    val showBlurEdge by remember {
+                        derivedStateOf { collapseProgress() > 0.01f }
                     }
                     // Phase 39.3: the progressive blur behind the top
                     // row fades in only as the header collapses, so it
                     // is not a permanent band; the list now scrolls
                     // all the way up underneath it.
-                    if (collapseProgress > 0.01f) {
+                    if (showBlurEdge) {
                         ProgressiveBlurEdge(
                             backdrop = forumTopMiuixBackdrop,
                             isTop = true,
                             height = forumTopClearance,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .graphicsLayer { alpha = collapseProgress },
+                                .graphicsLayer { alpha = collapseProgress() },
                         )
                     }
                     Row(
@@ -1179,21 +1173,24 @@ fun ForumPage(
                         }
                         // Phase 41.5: the name capsule simply fades
                         // in as the header card fades out — no morph.
-                        val capsuleAlpha =
-                            ((collapseProgress - 0.35f) / 0.65f)
-                                .coerceIn(0f, 1f)
+                        val capsuleClickable by remember {
+                            derivedStateOf { collapseProgress() > 0.5f }
+                        }
                         Box(
                             modifier = Modifier
                                 .padding(start = 8.dp)
                                 .height(40.dp)
                                 .widthIn(max = 180.dp)
-                                .graphicsLayer { alpha = capsuleAlpha }
+                                .graphicsLayer {
+                                    alpha = ((collapseProgress() - 0.35f) / 0.65f)
+                                        .coerceIn(0f, 1f)
+                                }
                                 .clip(G2Capsule)
                                 .miuixRecipeGlass(
                                     backdrop = forumTopMiuixBackdrop,
                                     shape = G2Capsule,
                                 )
-                                .clickable(enabled = capsuleAlpha > 0.5f) {
+                                .clickable(enabled = capsuleClickable) {
                                     forumInfo?.let { holder ->
                                         forumNavigator.navigate(
                                             ForumDetailPageDestination(

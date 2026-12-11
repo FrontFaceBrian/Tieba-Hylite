@@ -261,7 +261,7 @@ sealed interface ForumThreadListPartialChange : PartialChange<ForumThreadListUiS
     sealed class FirstLoad : ForumThreadListPartialChange {
         override fun reduce(oldState: ForumThreadListUiState): ForumThreadListUiState =
             when (this) {
-                Start -> oldState
+                Start -> oldState.copy(isRefreshing = true)
                 is Success -> oldState.copy(
                     isRefreshing = false,
                     forumRuleTitle = forumRuleTitle,
@@ -295,7 +295,7 @@ sealed interface ForumThreadListPartialChange : PartialChange<ForumThreadListUiS
     sealed class Refresh : ForumThreadListPartialChange {
         override fun reduce(oldState: ForumThreadListUiState): ForumThreadListUiState =
             when (this) {
-                Start -> oldState.copy(isRefreshing = true)
+                Start -> oldState.copy(isRefreshing = true).copy(isRefreshing = true)
                 is Success -> oldState.copy(
                     isRefreshing = false,
                     threadList = threadList.distinctById(),
@@ -327,7 +327,7 @@ sealed interface ForumThreadListPartialChange : PartialChange<ForumThreadListUiS
     sealed class LoadMore : ForumThreadListPartialChange {
         override fun reduce(oldState: ForumThreadListUiState): ForumThreadListUiState =
             when (this) {
-                Start -> oldState.copy(isLoadingMore = true)
+                Start -> oldState.copy(isRefreshing = true).copy(isLoadingMore = true)
                 is Success -> oldState.copy(
                     isLoadingMore = false,
                     threadList = (oldState.threadList + threadList).distinctById(),

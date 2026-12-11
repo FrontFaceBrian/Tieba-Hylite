@@ -1,5 +1,9 @@
 package com.huanchengfly.tieba.post.ui.page.forum.threadlist
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import android.content.Context
@@ -27,10 +31,6 @@ import top.yukonga.miuix.kmp.basic.SnackbarResult
 import androidx.compose.material.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -374,10 +374,6 @@ fun ForumThreadListPage(
             .distinctUntilChanged()
             .collect { value = it }
     }
-    var hasLoadedOnce by remember { mutableStateOf(false) }
-    LaunchedEffect(threadListSnapshot.second.isNotEmpty()) {
-        if (threadListSnapshot.second.isNotEmpty()) hasLoadedOnce = true
-    }
     val dataDelivered = threadListSnapshot.first
     val threadList = threadListSnapshot.second
     val threadListIds = threadListSnapshot.third
@@ -386,7 +382,7 @@ fun ForumThreadListPage(
         initial = null
     )
     HyperPullRefreshBox(
-        isRefreshing = isRefreshing,
+        isRefreshing = isRefreshing && threadList.isNotEmpty(),
         onRefresh = { viewModel.send(getRefreshIntent(context, forumName, isGood, isHot = isHot)) },
         modifier = Modifier.fillMaxSize(),
         topPadding = topPadding
@@ -394,86 +390,91 @@ fun ForumThreadListPage(
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
-            // Phase 257: VM isRefreshing starts false and
-            // only rises when the lazy load fires, so the
-            // hot tab sat blank until data arrived. Empty
-            // + never loaded = skeleton, regardless.
-            if (!dataDelivered || (threadList.isEmpty() && !hasLoadedOnce)) {
-                // Phase 96: hold the list's slot until the retained
-                // state arrives (see threadListSnapshot above).
-                // Phase 224: that slot (and any empty first load)
-                // shows the skeleton list instead of a blank page;
-                // the real list still is not composed, so the
-                // restored scroll position stays untouched.
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            if (dataDelivered && !(threadList.isEmpty() && isRefreshing)) {
+                LoadMoreLayout(
+                    isLoading = isLoadingMore,
+                    onLoadMore = {
+                        viewModel.send(
+                            getLoadMoreIntent(
+                                context,
+                                forumId,
+                                forumName,
+                                currentPage,
+                                threadListIds,
+                                isGood,
+                                isHot
+                            )
+                        )
+                    },
+                    loadEnd = !hasMore,
+                    lazyListState = lazyListState,
+                    isEmpty = threadList.isEmpty(),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    ThreadList(
+                        topPadding = topPadding,
+                        state = lazyListState,
+                        items = threadList,
+                        onItemClicked = {
+                            navigator.navigate(
+                                ThreadPageDestination(
+                                    it.threadId,
+                                    forumId = it.forumId,
+                                    threadInfo = it
+                                )
+                            )
+                        },
+                        onItemReplyClicked = {
+                            navigator.navigate(
+                                ThreadPageDestination(
+                                    it.threadId,
+                                    forumId = it.forumId,
+                                    scrollToReply = true
+                                )
+                            )
+                        },
+                        onAgree = {
+                            viewModel.send(
+                                ForumThreadListUiIntent.Agree(
+                                    it.threadId,
+                                    it.firstPostId,
+                                    it.agree?.hasAgree ?: 0
+                                )
+                            )
+                        },
+                        forumRuleTitle = forumRuleTitle,
+                        onOpenForumRule = {
+                            navigator.navigate(ForumRuleDetailPageDestination(forumId))
+                        },
+                        onOriginThreadClicked = {
+                            navigator.navigate(
+                                ThreadPageDestination(
+                                    threadId = it.tid.toLong(),
+                                    forumId = it.fid,
+                                )
+                            )
+                        }
+                    ) { navigator.navigate(UserProfilePageDestination(it.id)) }
+                }
+            }
+            // Cross-fade the breathing skeleton out over the arriving content.
+            AnimatedVisibility(
+                visible = !dataDelivered || (threadList.isEmpty() && isRefreshing),
+                enter = fadeIn(tween(durationMillis = 180)),
+                exit = fadeOut(tween(durationMillis = 350)),
+                modifier = Modifier.fillMaxSize(),
+            ) {
                 ThreadListSkeleton(
                     topPadding = topPadding,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxSize(),
                 )
-            } else LoadMoreLayout(
-                isLoading = isLoadingMore,
-                onLoadMore = {
-                    viewModel.send(
-                        getLoadMoreIntent(
-                            context,
-                            forumId,
-                            forumName,
-                            currentPage,
-                            threadListIds,
-                            isGood,
-                            isHot
-                        )
-                    )
-                },
-                loadEnd = !hasMore,
-                lazyListState = lazyListState,
-                isEmpty = threadList.isEmpty(),
-                modifier = Modifier.weight(1f)
-            ) {
-                ThreadList(
-                    topPadding = topPadding,
-                    state = lazyListState,
-                    items = threadList,
-                    onItemClicked = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                it.threadId,
-                                forumId = it.forumId,
-                                threadInfo = it
-                            )
-                        )
-                    },
-                    onItemReplyClicked = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                it.threadId,
-                                forumId = it.forumId,
-                                scrollToReply = true
-                            )
-                        )
-                    },
-                    onAgree = {
-                        viewModel.send(
-                            ForumThreadListUiIntent.Agree(
-                                it.threadId,
-                                it.firstPostId,
-                                it.agree?.hasAgree ?: 0
-                            )
-                        )
-                    },
-                    forumRuleTitle = forumRuleTitle,
-                    onOpenForumRule = {
-                        navigator.navigate(ForumRuleDetailPageDestination(forumId))
-                    },
-                    onOriginThreadClicked = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                threadId = it.tid.toLong(),
-                                forumId = it.fid,
-                            )
-                        )
-                    }
-                ) { navigator.navigate(UserProfilePageDestination(it.id)) }
             }
+        }
         }
 
     }
