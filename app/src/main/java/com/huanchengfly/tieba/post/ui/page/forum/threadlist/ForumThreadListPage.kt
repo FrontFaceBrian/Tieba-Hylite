@@ -27,6 +27,10 @@ import top.yukonga.miuix.kmp.basic.SnackbarResult
 import androidx.compose.material.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -370,6 +374,10 @@ fun ForumThreadListPage(
             .distinctUntilChanged()
             .collect { value = it }
     }
+    var hasLoadedOnce by remember { mutableStateOf(false) }
+    LaunchedEffect(threadListSnapshot.second.isNotEmpty()) {
+        if (threadListSnapshot.second.isNotEmpty()) hasLoadedOnce = true
+    }
     val dataDelivered = threadListSnapshot.first
     val threadList = threadListSnapshot.second
     val threadListIds = threadListSnapshot.third
@@ -386,7 +394,11 @@ fun ForumThreadListPage(
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
-            if (!dataDelivered || (threadList.isEmpty() && isRefreshing)) {
+            // Phase 257: VM isRefreshing starts false and
+            // only rises when the lazy load fires, so the
+            // hot tab sat blank until data arrived. Empty
+            // + never loaded = skeleton, regardless.
+            if (!dataDelivered || (threadList.isEmpty() && !hasLoadedOnce)) {
                 // Phase 96: hold the list's slot until the retained
                 // state arrives (see threadListSnapshot above).
                 // Phase 224: that slot (and any empty first load)
