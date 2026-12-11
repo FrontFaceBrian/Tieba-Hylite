@@ -543,6 +543,29 @@ fun ForumPage(
 
     val account = LocalAccount.current
     val pagerState = rememberPagerState(pageCount = { 3 + generalTabs.size })
+    // Phase 248: snap assist -- swiping into the good
+    // (精华) tab could leave the pager parked between
+    // pages when the fling got interrupted. When scrolling
+    // stops off-page, settle onto the nearest page.
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.isScrollInProgress }.collect { scrolling ->
+            if (!scrolling) {
+                val offset = pagerState.currentPageOffsetFraction
+                if (offset > 0.02f || offset < -0.02f) {
+                    val target = if (offset > 0.5f) {
+                        pagerState.currentPage + 1
+                    } else if (offset < -0.5f) {
+                        pagerState.currentPage - 1
+                    } else {
+                        pagerState.currentPage
+                    }
+                    pagerState.animateScrollToPage(
+                        target.coerceIn(0, pagerState.pageCount - 1)
+                    )
+                }
+            }
+        }
+    }
     // Phase 37: record the pager for the bottom progressive blur edge.
     val forumPageBackground = MiuixTheme.colorScheme.background
     val wallpaperSource = rememberWallpaperBackdropSource()

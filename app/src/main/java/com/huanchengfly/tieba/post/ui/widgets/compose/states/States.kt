@@ -1,6 +1,12 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose.states
 
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -79,6 +85,22 @@ fun StateScreen(
         enabled = isEmpty && !isLoading,
         onClick = onReload
     ) else Modifier
+    // Phase 248: cross-fade the skeleton out over the
+    // arriving content (Oolong-style) instead of a hard
+    // switch. The loading screen stays composed as an
+    // overlay while its alpha animates to zero.
+    var skeletonVisible by remember { mutableStateOf(false) }
+    val skeletonAlpha = remember { Animatable(1f) }
+    LaunchedEffect(isEmpty, isLoading) {
+        if (isEmpty && isLoading) {
+            skeletonVisible = true
+            skeletonAlpha.snapTo(1f)
+        } else if (skeletonVisible) {
+            skeletonAlpha.animateTo(0f, tween(durationMillis = 350))
+            skeletonVisible = false
+            skeletonAlpha.snapTo(1f)
+        }
+    }
     Box(
         modifier = modifier
                 then clickableModifier,
@@ -86,13 +108,21 @@ fun StateScreen(
     ) {
         if (!isEmpty) {
             stateScreenScope.content()
-        } else {
-            if (isLoading) {
-                stateScreenScope.loadingScreen()
-            } else if (isError) {
+        } else if (!isLoading) {
+            if (isError) {
                 stateScreenScope.errorScreen()
             } else {
                 stateScreenScope.emptyScreen()
+            }
+        }
+        if (skeletonVisible) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = skeletonAlpha.value },
+                contentAlignment = Alignment.Center,
+            ) {
+                stateScreenScope.loadingScreen()
             }
         }
     }
