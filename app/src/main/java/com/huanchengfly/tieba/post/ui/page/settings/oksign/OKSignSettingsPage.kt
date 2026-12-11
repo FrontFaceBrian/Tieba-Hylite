@@ -1,13 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.settings.oksign
 
-import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import android.os.Build
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.BrowseGallery
@@ -17,44 +10,17 @@ import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.dataStore
-import com.huanchengfly.tieba.post.ui.common.prefs.PrefsScreen
-import com.huanchengfly.tieba.post.ui.common.prefs.depend
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.SwitchPref
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.TextPref
-import com.huanchengfly.tieba.post.ui.common.prefs.widgets.TimePickerPerf
-import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.page.settings.LeadingIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
-import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
-import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
-import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.lazy.rememberLazyListState
-import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsArrowRow
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconColors
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsSwitchRow
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsTimeRow
+import com.huanchengfly.tieba.post.ui.page.settings.rememberPrefBoolean
+import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import com.huanchengfly.tieba.post.utils.isIgnoringBatteryOptimizations
 import com.huanchengfly.tieba.post.utils.powerManager
 import com.huanchengfly.tieba.post.utils.requestIgnoreBatteryOptimizations
@@ -62,166 +28,126 @@ import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterialApi::class, ExperimentalComposeUiApi::class)
+/**
+ * Phase 239: rebuilt on the Miuix settings kit. Keys,
+ * defaults, summaries and the auto_sign dependency
+ * (including its default-true quirk) are unchanged.
+ */
 @Destination
 @Composable
 fun OKSignSettingsPage(
     navigator: DestinationsNavigator,
 ) {
+    val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    // Phase 97: HyperOS chrome -- floating glass title
-    // bar over the recorded content (shared GlassChrome).
-    val dualBackdrops = rememberDualGlassBackdrops()
-    ProvideTeakMorphBackdrop(dualBackdrops.miuix)
-    val topClearance = glassTopClearance()
-    val prefsListState = rememberLazyListState()
-    val collapseState = rememberCollapseScrollState(prefsListState)
-    Box(modifier = Modifier.fillMaxSize()) {
-    MyScaffold(
-        backgroundColor = Color.Transparent,
-    ) { paddingValues ->
-        val context = LocalContext.current
-        val dataStore = context.dataStore
-        PrefsScreen(
-            listState = prefsListState,
-            topContentPadding = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
-            dataStore = dataStore,
-            dividerThickness = 0.dp,
-            modifier = Modifier
-                .padding(paddingValues)
-                .fillMaxSize()
-                .glassRecord(dualBackdrops),
-        ) {
-            prefsItem {
-                SwitchPref(
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.BrowseGallery,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    key = "oksign_slow_mode",
-                    title = stringResource(id = R.string.title_oksign_slow_mode),
-                    defaultChecked = true,
-                    summaryOn = stringResource(id = R.string.summary_oksign_slow_mode_on),
-                    summaryOff = stringResource(id = R.string.summary_oksign_slow_mode),
-                )
-            }
-            prefsItem {
-                SwitchPref(
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.Speed,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    key = "oksign_use_official_oksign",
-                    title = stringResource(id = R.string.title_oksign_use_official_oksign),
-                    defaultChecked = true,
-                    summary = stringResource(id = R.string.summary_oksign_use_official_oksign),
-                )
-            }
-            prefsItem {
-                SwitchPref(
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.Cancel,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    key = "oksign_fail_auto_stop",
-                    title = stringResource(id = R.string.title_oksign_fail_auto_stop),
-                    defaultChecked = true,
-                    summary = stringResource(id = R.string.summary_oksign_fail_auto_stop),
-                )
-            }
-            prefsItem {
-                SwitchPref(
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.OfflinePin,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
+    SettingsScaffold(
+        title = stringResource(id = R.string.title_oksign),
+        onBack = { navigator.navigateUp() },
+    ) {
+        val slowOn = stringResource(id = R.string.summary_oksign_slow_mode_on)
+        val slowOff = stringResource(id = R.string.summary_oksign_slow_mode)
+        val officialSummary =
+            stringResource(id = R.string.summary_oksign_use_official_oksign)
+        val failStopSummary =
+            stringResource(id = R.string.summary_oksign_fail_auto_stop)
+        val autoOn = stringResource(id = R.string.summary_auto_sign_on)
+        val autoOff = stringResource(id = R.string.summary_auto_sign)
+        SettingsGroup {
+            SettingsSwitchRow(
+                key = "oksign_slow_mode",
+                icon = Icons.Outlined.BrowseGallery,
+                iconColor = SettingsIconColors.Blue,
+                title = stringResource(id = R.string.title_oksign_slow_mode),
+                summary = { checked -> if (checked) slowOn else slowOff },
+                defaultChecked = true,
+            )
+            SettingsSwitchRow(
+                key = "oksign_use_official_oksign",
+                icon = Icons.Outlined.Speed,
+                iconColor = SettingsIconColors.Orange,
+                title = stringResource(
+                    id = R.string.title_oksign_use_official_oksign
+                ),
+                summary = { officialSummary },
+                defaultChecked = true,
+            )
+            SettingsSwitchRow(
+                key = "oksign_fail_auto_stop",
+                icon = Icons.Outlined.Cancel,
+                iconColor = SettingsIconColors.Red,
+                title = stringResource(id = R.string.title_oksign_fail_auto_stop),
+                summary = { failStopSummary },
+                defaultChecked = true,
+            )
+        }
+        SettingsGroup {
+            SettingsSwitchRow(
+                key = "auto_sign",
+                icon = Icons.Outlined.OfflinePin,
+                iconColor = SettingsIconColors.Green,
+                title = stringResource(id = R.string.title_auto_sign),
+                summary = { checked -> if (checked) autoOn else autoOff },
+                defaultChecked = false,
+            )
+            val autoSignTimeSummaryFormat =
+                stringResource(id = R.string.summary_auto_sign_time, "%s")
+            SettingsTimeRow(
+                key = "auto_sign_time",
+                icon = Icons.Outlined.WatchLater,
+                iconColor = SettingsIconColors.Purple,
+                title = stringResource(id = R.string.title_auto_sign_time),
+                summary = { time ->
+                    autoSignTimeSummaryFormat.replace("%s", time)
+                },
+                defaultValue = "09:00",
+                dialogTitle = stringResource(id = R.string.title_auto_sign_time),
+                // Old depend() default was true; preserved.
+                enabled = rememberPrefBoolean(
                     key = "auto_sign",
-                    title = stringResource(id = R.string.title_auto_sign),
-                    defaultChecked = false,
-                    summaryOn = stringResource(id = R.string.summary_auto_sign_on),
-                    summaryOff = stringResource(id = R.string.summary_auto_sign),
-                )
-            }
-            prefsItem {
-                TimePickerPerf(
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.WatchLater,
-                                size = Sizes.Small,
-                                contentDescription = null,
+                    defaultValue = true,
+                ),
+            )
+            SettingsArrowRow(
+                icon = Icons.Outlined.BatteryAlert,
+                iconColor = SettingsIconColors.Yellow,
+                title = stringResource(
+                    id = R.string.title_ignore_battery_optimization
+                ),
+                summary = when {
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.M ->
+                        stringResource(
+                            id = R.string.summary_battery_optimization_old_android_version
+                        )
+                    context.isIgnoringBatteryOptimizations() ->
+                        stringResource(
+                            id = R.string.summary_battery_optimization_ignored
+                        )
+                    else ->
+                        stringResource(
+                            id = R.string.summary_ignore_battery_optimization
+                        )
+                },
+                enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+                    !context.isIgnoringBatteryOptimizations(),
+                onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        if (!context.powerManager.isIgnoringBatteryOptimizations(
+                                context.packageName
                             )
-                        }
-                    },
-                    key = "auto_sign_time",
-                    title = stringResource(id = R.string.title_auto_sign_time),
-                    defaultValue = "09:00",
-                    summary = { stringResource(id = R.string.summary_auto_sign_time, it) },
-                    dialogTitle = stringResource(id = R.string.title_auto_sign_time),
-                    enabled = depend(key = "auto_sign")
-                )
-            }
-            prefsItem {
-                TextPref(
-                    leadingIcon = {
-                        LeadingIcon {
-                            AvatarIcon(
-                                icon = Icons.Outlined.BatteryAlert,
-                                size = Sizes.Small,
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    title = stringResource(id = R.string.title_ignore_battery_optimization),
-                    enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !context.isIgnoringBatteryOptimizations(),
-                    summary =
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) stringResource(id = R.string.summary_battery_optimization_old_android_version)
-                    else if (context.isIgnoringBatteryOptimizations()) stringResource(id = R.string.summary_battery_optimization_ignored)
-                    else stringResource(id = R.string.summary_ignore_battery_optimization),
-                    onClick = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                            if (!context.powerManager.isIgnoringBatteryOptimizations(context.packageName)) {
-                                context.requestIgnoreBatteryOptimizations()
-                            } else {
-                                coroutineScope.launch {
-                                    AppToast.showSnackbar(context.getString(R.string.toast_ignore_battery_optimization_already))
-                                }
+                        ) {
+                            context.requestIgnoreBatteryOptimizations()
+                        } else {
+                            coroutineScope.launch {
+                                AppToast.showSnackbar(
+                                    context.getString(
+                                        R.string.toast_ignore_battery_optimization_already
+                                    )
+                                )
                             }
                         }
                     }
-                )
-            }
-
+                },
+            )
         }
-    }
-        // Phase 102: scroll-linked collapsing bar,
-        // same as the thread store page.
-        CollapsingTopBar(
-            backdrop = dualBackdrops.miuix,
-            title = stringResource(id = R.string.title_oksign),
-            scrollState = collapseState,
-            onBack = { navigator.navigateUp() },
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
     }
 }

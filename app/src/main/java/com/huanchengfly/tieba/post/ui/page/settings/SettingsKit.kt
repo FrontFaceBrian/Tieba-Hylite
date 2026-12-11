@@ -374,3 +374,81 @@ fun SettingsEditRow(
         )
     }
 }
+
+/**
+ * Phase 239: read another boolean pref for row dependency
+ * (the old depend/dependNot, defaults preserved by caller).
+ */
+@Composable
+fun rememberPrefBoolean(
+    key: String,
+    defaultValue: Boolean,
+): Boolean {
+    val context = LocalContext.current
+    val selectionKey = remember(key) { booleanPreferencesKey(key) }
+    val prefs by remember { context.dataStore.data }
+        .collectAsState(initial = null)
+    return prefs?.get(selectionKey) ?: defaultValue
+}
+
+/**
+ * Phase 239: time-picker row (auto-sign time). Same
+ * DataStore string key and TimePickerDialog as the old
+ * TimePickerPerf.
+ */
+@Composable
+fun SettingsTimeRow(
+    key: String,
+    icon: ImageVector?,
+    iconColor: Color = SettingsIconColors.Blue,
+    title: String,
+    summary: (String) -> String?,
+    defaultValue: String,
+    dialogTitle: String,
+    enabled: Boolean = true,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val selectionKey = remember(key) {
+        androidx.datastore.preferences.core.stringPreferencesKey(key)
+    }
+    val prefs by remember { context.dataStore.data }
+        .collectAsState(initial = null)
+    val value = prefs?.get(selectionKey) ?: defaultValue
+    val dialogState =
+        com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState()
+    SettingsRow(
+        icon = icon,
+        iconColor = iconColor,
+        title = title,
+        summary = summary(value),
+        enabled = enabled,
+        onClick = { dialogState.show() },
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+    if (dialogState.show) {
+        com.huanchengfly.tieba.post.ui.widgets.compose.TimePickerDialog(
+            title = {
+                Text(
+                    text = dialogTitle,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+            },
+            currentTime = value,
+            onConfirm = { time ->
+                scope.launch {
+                    context.dataStore.edit { preferences ->
+                        preferences[selectionKey] = time
+                    }
+                }
+            },
+            dialogState = dialogState,
+        )
+    }
+}
