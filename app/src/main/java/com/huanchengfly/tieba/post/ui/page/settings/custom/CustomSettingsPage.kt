@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BlurOn
-import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.Speed
@@ -113,13 +112,6 @@ fun CustomSettingsPage(
             )
         }
         SettingsGroup {
-            SettingsSwitchRow(
-                key = "follow_system_night",
-                icon = Icons.Outlined.BrightnessAuto,
-                iconColor = SettingsIconColors.Indigo,
-                title = stringResource(id = R.string.title_settings_follow_system_night),
-                defaultChecked = true,
-            )
             SettingsSwitchRow(
                 key = "listSingle",
                 icon = Icons.Outlined.ViewAgenda,
