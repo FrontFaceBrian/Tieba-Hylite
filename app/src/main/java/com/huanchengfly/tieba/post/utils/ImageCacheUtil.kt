@@ -1,10 +1,8 @@
 package com.huanchengfly.tieba.post.utils
 
 import android.content.Context
-import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
-import android.webkit.WebView
 import com.github.panpf.sketch.sketch
 import java.io.File
 import java.math.BigDecimal
@@ -96,7 +94,6 @@ object ImageCacheUtil {
     fun clearAppCache(context: Context) {
         clearImageAllCache(context)
         deleteFolderFile(getEmoticonCacheDir(context).path, true)
-        clearWebViewCache()
     }
 
     fun trimExpiredTemporaryFiles(
@@ -168,15 +165,6 @@ object ImageCacheUtil {
     private fun clearTemporaryCache(context: Context) {
         deleteFolderFile(File(context.cacheDir, ".shareTemp").path, true)
         getTemporaryRootFiles(context).forEach { it.delete() }
-    }
-
-    private fun clearWebViewCache() {
-        val clear = { WebView.clearCache(true) }
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            clear()
-        } else {
-            Handler(Looper.getMainLooper()).post(clear)
-        }
     }
 
     private fun deleteFilesOlderThan(directory: File, cutoff: Long) {
