@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.toArgb
 import com.github.gzuliyujiang.oaid.DeviceID
 import com.github.panpf.sketch.Sketch
 import com.github.panpf.sketch.SketchFactory
+import com.github.panpf.sketch.cache.internal.LruDiskCache
 import com.github.panpf.sketch.datasource.AssetDataSource
 import com.github.panpf.sketch.datasource.BasedFileDataSource
 import com.github.panpf.sketch.datasource.ByteArrayDataSource
@@ -46,6 +47,7 @@ import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.BlockManager
 import com.huanchengfly.tieba.post.utils.ClientUtils
 import com.huanchengfly.tieba.post.utils.EmoticonManager
+import com.huanchengfly.tieba.post.utils.ImageCacheUtil
 import com.huanchengfly.tieba.post.utils.SharedPreferencesUtil
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.huanchengfly.tieba.post.utils.Util
@@ -100,6 +102,7 @@ class App : Application(), SketchFactory {
             // not needed for the first frame; register
             // it off the startup path with the other
             // deferred inits.
+            ImageCacheUtil.trimExpiredTemporaryFiles(this@App)
             registerActivityLifecycleCallbacks(OAIDGetter)
             runBlocking { BlockManager.init() }
             EmoticonManager.init(this@App)
@@ -203,6 +206,8 @@ class App : Application(), SketchFactory {
 
     companion object {
         const val TAG = "App"
+        private const val IMAGE_DOWNLOAD_CACHE_MAX_BYTES = 128L * 1024 * 1024
+        private const val IMAGE_RESULT_CACHE_MAX_BYTES = 64L * 1024 * 1024
 
         @JvmStatic
         var translucentBackground: Drawable? = null
@@ -777,6 +782,16 @@ class App : Application(), SketchFactory {
 
     @SuppressLint("NewApi")
     override fun createSketch(): Sketch = Sketch.Builder(this).apply {
+        downloadCache(
+            LruDiskCache.ForDownloadBuilder(this@App)
+                .maxSize(IMAGE_DOWNLOAD_CACHE_MAX_BYTES)
+                .build()
+        )
+        resultCache(
+            LruDiskCache.ForResultBuilder(this@App)
+                .maxSize(IMAGE_RESULT_CACHE_MAX_BYTES)
+                .build()
+        )
         httpStack(OkHttpStack.Builder().apply {
             userAgent(System.getProperty("http.agent"))
         }.build())

@@ -125,6 +125,9 @@
     <string name="title_clear_picture_cache">清除图片缓存</string>
     <string name="toast_clear_picture_cache_success">成功清除图片缓存</string>
     <string name="tip_cache">当前共有缓存 %1$s</string>
+    <string name="title_clear_app_cache">清除应用缓存</string>
+    <string name="toast_clear_app_cache_success">成功清除应用缓存</string>
+    <string name="tip_cache_breakdown">共 %1$s · 图片 %2$s · 临时 %3$s · 表情 %4$s · 其他 %5$s</string>
     <string name="tip_no_little_tail">你还没有设置小尾巴</string>
     <string name="button_next_time">下次再说</string>
     <string name="title_dialog_update">发现新版本 %1$s</string>
