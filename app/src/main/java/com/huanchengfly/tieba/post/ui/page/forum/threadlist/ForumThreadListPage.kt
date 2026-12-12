@@ -408,10 +408,10 @@ fun ForumThreadListPage(
         topPadding = topPadding
     ) {
         Box(
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }
+            modifier = Modifier.fillMaxSize()
         ) {
         Box(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }
         ) {
             if (dataDelivered && !(threadList.isEmpty() && isRefreshing)) {
                 LoadMoreLayout(

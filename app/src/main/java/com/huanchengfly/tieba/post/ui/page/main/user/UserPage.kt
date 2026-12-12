@@ -328,8 +328,10 @@ fun UserPage(
         initial = false
     )
     var hasLoadedOnce by remember { mutableStateOf(false) }
+    var sawLoading by remember { mutableStateOf(false) }
     LaunchedEffect(isLoading) {
-        if (!isLoading) hasLoadedOnce = true
+        if (isLoading) sawLoading = true
+        else if (sawLoading) hasLoadedOnce = true
     }
     val account by viewModel.uiState.collectPartialAsState(
         prop1 = UserUiState::account,
