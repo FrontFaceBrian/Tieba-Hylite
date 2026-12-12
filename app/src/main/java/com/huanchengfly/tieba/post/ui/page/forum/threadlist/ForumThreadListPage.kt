@@ -401,93 +401,92 @@ fun ForumThreadListPage(
         animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
         label = "skeletonContentAlpha",
     )
-    HyperPullRefreshBox(
-        isRefreshing = isRefreshing && threadList.isNotEmpty(),
-        onRefresh = { viewModel.send(getRefreshIntent(context, forumName, isGood, isHot = isHot)) },
-        modifier = Modifier.fillMaxSize(),
-        topPadding = topPadding
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize()
+    Box(modifier = Modifier.fillMaxSize()) {
+        HyperPullRefreshBox(
+            isRefreshing = isRefreshing && threadList.isNotEmpty(),
+            onRefresh = { viewModel.send(getRefreshIntent(context, forumName, isGood, isHot = isHot)) },
+            modifier = Modifier.fillMaxSize(),
+            topPadding = topPadding
         ) {
-        Box(
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }
-        ) {
-            if (dataDelivered && !(threadList.isEmpty() && isRefreshing)) {
-                LoadMoreLayout(
-                    isLoading = isLoadingMore,
-                    onLoadMore = {
-                        viewModel.send(
-                            getLoadMoreIntent(
-                                context,
-                                forumId,
-                                forumName,
-                                currentPage,
-                                threadListIds,
-                                isGood,
-                                isHot
-                            )
-                        )
-                    },
-                    loadEnd = !hasMore,
-                    lazyListState = lazyListState,
-                    isEmpty = threadList.isEmpty(),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    ThreadList(
-                        topPadding = topPadding,
-                        state = lazyListState,
-                        items = threadList,
-                        onItemClicked = {
-                            navigator.navigate(
-                                ThreadPageDestination(
-                                    it.threadId,
-                                    forumId = it.forumId,
-                                    threadInfo = it
-                                )
-                            )
-                        },
-                        onItemReplyClicked = {
-                            navigator.navigate(
-                                ThreadPageDestination(
-                                    it.threadId,
-                                    forumId = it.forumId,
-                                    scrollToReply = true
-                                )
-                            )
-                        },
-                        onAgree = {
+            Box(
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }
+            ) {
+                if (dataDelivered && !(threadList.isEmpty() && isRefreshing)) {
+                    LoadMoreLayout(
+                        isLoading = isLoadingMore,
+                        onLoadMore = {
                             viewModel.send(
-                                ForumThreadListUiIntent.Agree(
-                                    it.threadId,
-                                    it.firstPostId,
-                                    it.agree?.hasAgree ?: 0
+                                getLoadMoreIntent(
+                                    context,
+                                    forumId,
+                                    forumName,
+                                    currentPage,
+                                    threadListIds,
+                                    isGood,
+                                    isHot
                                 )
                             )
                         },
-                        forumRuleTitle = forumRuleTitle,
-                        onOpenForumRule = {
-                            navigator.navigate(ForumRuleDetailPageDestination(forumId))
-                        },
-                        onOriginThreadClicked = {
-                            navigator.navigate(
-                                ThreadPageDestination(
-                                    threadId = it.tid.toLong(),
-                                    forumId = it.fid,
+                        loadEnd = !hasMore,
+                        lazyListState = lazyListState,
+                        isEmpty = threadList.isEmpty(),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        ThreadList(
+                            topPadding = topPadding,
+                            state = lazyListState,
+                            items = threadList,
+                            onItemClicked = {
+                                navigator.navigate(
+                                    ThreadPageDestination(
+                                        it.threadId,
+                                        forumId = it.forumId,
+                                        threadInfo = it
+                                    )
                                 )
-                            )
-                        }
-                    ) { navigator.navigate(UserProfilePageDestination(it.id)) }
+                            },
+                            onItemReplyClicked = {
+                                navigator.navigate(
+                                    ThreadPageDestination(
+                                        it.threadId,
+                                        forumId = it.forumId,
+                                        scrollToReply = true
+                                    )
+                                )
+                            },
+                            onAgree = {
+                                viewModel.send(
+                                    ForumThreadListUiIntent.Agree(
+                                        it.threadId,
+                                        it.firstPostId,
+                                        it.agree?.hasAgree ?: 0
+                                    )
+                                )
+                            },
+                            forumRuleTitle = forumRuleTitle,
+                            onOpenForumRule = {
+                                navigator.navigate(ForumRuleDetailPageDestination(forumId))
+                            },
+                            onOriginThreadClicked = {
+                                navigator.navigate(
+                                    ThreadPageDestination(
+                                        threadId = it.tid.toLong(),
+                                        forumId = it.fid,
+                                    )
+                                )
+                            }
+                        ) { navigator.navigate(UserProfilePageDestination(it.id)) }
+                    }
                 }
             }
-            // Cross-fade the breathing skeleton out over the arriving content.
-            SkeletonFadeOverlay(
-                visible = skeletonVisible,
-                topPadding = topPadding,
-            )
-        }
         }
 
+        // Keep the skeleton outside PullToRefresh. Its content layout can
+        // otherwise hide an overlay while the first page is being measured.
+        SkeletonFadeOverlay(
+            visible = skeletonVisible,
+            topPadding = topPadding,
+        )
     }
 }
 
