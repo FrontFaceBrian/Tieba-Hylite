@@ -57,7 +57,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -962,11 +961,6 @@ fun ForumPage(
                                     key = { it },
                                     verticalAlignment = Alignment.Top,
                                     beyondViewportPageCount = 0,
-                                    touchSlopMultiplier = 1.8f,
-                                    flingBehavior = PagerDefaults.flingBehavior(
-                                        state = pagerState,
-                                        snapPositionalThreshold = 0.65f
-                                    ),
                                     userScrollEnabled = true,
                                 ) { pageIndex ->
                                     when (pageIndex) {
