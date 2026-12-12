@@ -3,6 +3,9 @@ name: Build, Deploy
 # on: [ push, pull_request ]
 on:
   workflow_dispatch:
+  push:
+    tags:
+    - "v*"
 
 jobs:
   build:
@@ -67,6 +70,8 @@ jobs:
         uses: softprops/action-gh-release@v3
         if: startsWith(github.ref, 'refs/tags/')
         with:
+        name: ${{ github.ref_name }}
+        body_path: CHANGELOG.md
           files: ./app/build/outputs/apk/release/*.apk
 
       - name: Upload Mapping to public
