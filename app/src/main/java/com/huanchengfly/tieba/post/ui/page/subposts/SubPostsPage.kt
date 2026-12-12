@@ -193,6 +193,7 @@ internal fun SubPostsContent(
                 subPostId.takeIf { loadFromSubPost } ?: 0L
             )
         )
+        viewModel.initialized = true
     }
 
     val isRefreshing by viewModel.uiState.collectPartialAsState(
