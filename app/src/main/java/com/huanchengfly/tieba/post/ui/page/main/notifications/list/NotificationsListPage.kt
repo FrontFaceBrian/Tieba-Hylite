@@ -1,13 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.main.notifications.list
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +43,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.page.main.FloatingBarClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
+import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
@@ -100,33 +93,32 @@ fun NotificationsListPage(
     )
     val lazyListState = rememberLazyListState()
     val skeletonVisible = data.isEmpty() && isRefreshing
-    val contentAlpha by animateFloatAsState(
-        targetValue = if (skeletonVisible) 0f else 1f,
-        animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
-        label = "skeletonContentAlpha",
-    )
-    HyperPullRefreshBox(
-        isRefreshing = isRefreshing && data.isNotEmpty(),
-        onRefresh = { viewModel.send(NotificationsListUiIntent.Refresh) },
-        topPadding = topPadding
+    SkeletonCrossfade(
+        visible = skeletonVisible,
+        modifier = Modifier.fillMaxSize(),
+        skeleton = { RowListSkeleton(topPadding = topPadding + 4.dp) },
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-        LoadMoreLayout(
-            modifier = Modifier.graphicsLayer { alpha = contentAlpha },
-            isLoading = isLoadingMore,
-            onLoadMore = { viewModel.send(NotificationsListUiIntent.LoadMore(currentPage + 1)) },
-            loadEnd = !hasMore,
-            lazyListState = lazyListState,
+        HyperPullRefreshBox(
+            isRefreshing = isRefreshing && data.isNotEmpty(),
+            onRefresh = { viewModel.send(NotificationsListUiIntent.Refresh) },
+            topPadding = topPadding
         ) {
-            MyLazyColumn(
-                contentPadding = PaddingValues(top = 4.dp + topPadding, bottom = FloatingBarClearance),
-                state = lazyListState,
-            ) {
-                items(
-                    items = data,
-                    key = { "${it.info.postId}_${it.info.replyer?.id}_${it.info.time}" },
-                ) { (info, blocked) ->
-                    Container {
+            Box(modifier = Modifier.fillMaxSize()) {
+                LoadMoreLayout(
+                    isLoading = isLoadingMore,
+                    onLoadMore = { viewModel.send(NotificationsListUiIntent.LoadMore(currentPage + 1)) },
+                    loadEnd = !hasMore,
+                    lazyListState = lazyListState,
+                ) {
+                    MyLazyColumn(
+                        contentPadding = PaddingValues(top = 4.dp + topPadding, bottom = FloatingBarClearance),
+                        state = lazyListState,
+                    ) {
+                        items(
+                            items = data,
+                            key = { "${it.info.postId}_${it.info.replyer?.id}_${it.info.time}" },
+                        ) { (info, blocked) ->
+                            Container {
                       // Phase 31: notification rows become Miuix cards, same
                       // recipe as the feed cards (phases 20/21/28/30).
                       MiuixCard(pressFeedbackType = PressFeedbackType.Tilt,
@@ -267,20 +259,11 @@ fun NotificationsListPage(
                             }
                         }
                       }
+                            }
+                        }
                     }
                 }
             }
         }
-        AnimatedVisibility(
-            visible = data.isEmpty() && isRefreshing,
-            enter = fadeIn(tween(durationMillis = 200, easing = FastOutSlowInEasing)),
-            exit = fadeOut(tween(durationMillis = 350, easing = FastOutSlowInEasing)) +
-                scaleOut(targetScale = 0.985f, animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing)),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            RowListSkeleton(topPadding = topPadding + 4.dp)
-        }
-        }
-
     }
 }

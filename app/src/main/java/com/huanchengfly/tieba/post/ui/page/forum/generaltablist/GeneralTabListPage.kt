@@ -1,14 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.forum.generaltablist
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
+import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -188,124 +181,123 @@ fun GeneralTabListPage(
         }
     }
 
-    // Phase 261: content fades in as the skeleton
-    // fades out -- complementary alphas, true crossfade.
+    // Phase 261: all skeleton-backed screens use the same
+    // shared reveal transition.
     var hasLoadedOnce by remember { mutableStateOf(false) }
     LaunchedEffect(threadList.isNotEmpty()) {
         if (threadList.isNotEmpty()) hasLoadedOnce = true
     }
     val skeletonVisible = !dataDelivered || (threadList.isEmpty() && !hasLoadedOnce)
-    val contentAlpha by animateFloatAsState(
-        targetValue = if (skeletonVisible) 0f else 1f,
-        animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
-        label = "skeletonContentAlpha",
-    )
-    HyperPullRefreshBox(
-        isRefreshing = isRefreshing && threadList.isNotEmpty(),
-        onRefresh = {
-            viewModel.send(
-                GeneralTabListUiIntent.Refresh(
-                    forumId = forumId,
-                    forumName = forumName,
-                    navTabInfo = navTabInfo,
-                    sortType = sortType,
-                )
+    SkeletonCrossfade(
+        visible = skeletonVisible,
+        modifier = Modifier.fillMaxSize(),
+        skeleton = {
+            ThreadListSkeleton(
+                topPadding = topPadding,
+                modifier = Modifier.fillMaxSize(),
             )
         },
-        modifier = Modifier
-            .fillMaxSize(),
-        topPadding = topPadding
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }
+        HyperPullRefreshBox(
+            isRefreshing = isRefreshing && threadList.isNotEmpty(),
+            onRefresh = {
+                viewModel.send(
+                    GeneralTabListUiIntent.Refresh(
+                        forumId = forumId,
+                        forumName = forumName,
+                        navTabInfo = navTabInfo,
+                        sortType = sortType,
+                    )
+                )
+            },
+            modifier = Modifier
+                .fillMaxSize(),
+            topPadding = topPadding
         ) {
-            if (navTabInfo.sub_tab_list.isNotEmpty()) {
-                LazyRow(
-                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(
-                        items = navTabInfo.sub_tab_list,
-                        key = { it.class_id }
-                    ) { menu ->
-                        Chip(
-                            text = menu.class_name,
-                            invertColor = false,
-                            onClick = { }
+            Box(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    if (navTabInfo.sub_tab_list.isNotEmpty()) {
+                        LazyRow(
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(
+                                items = navTabInfo.sub_tab_list,
+                                key = { it.class_id }
+                            ) { menu ->
+                                Chip(
+                                    text = menu.class_name,
+                                    invertColor = false,
+                                    onClick = { }
+                                )
+                            }
+                        }
+                    }
+
+                    if (!dataDelivered) {
+                        // Phase 96: hold the list's slot until the retained
+                        // state arrives (see threadListSnapshot above).
+                        Box(modifier = Modifier.weight(1f))
+                    } else LoadMoreLayout(
+                        isLoading = isLoadingMore,
+                        onLoadMore = {
+                            viewModel.send(
+                                GeneralTabListUiIntent.LoadMore(
+                                    forumId = forumId,
+                                    forumName = forumName,
+                                    navTabInfo = navTabInfo,
+                                    currentPage = currentPage,
+                                    lastThreadId = threadList.lastOrNull()?.thread?.get { id } ?: 0,
+                                    sortType = sortType,
+                                )
+                            )
+                        },
+                        loadEnd = !hasMore,
+                        lazyListState = lazyListState,
+                        isEmpty = threadList.isEmpty(),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        ThreadList(
+                            topPadding = topPadding,
+                            state = lazyListState,
+                            items = threadList,
+                            onItemClicked = {
+                                navigator.navigate(
+                                    ThreadPageDestination(
+                                        it.threadId,
+                                        forumId = it.forumId,
+                                        threadInfo = it
+                                    )
+                                )
+                            },
+                            onItemReplyClicked = {
+                                navigator.navigate(
+                                    ThreadPageDestination(
+                                        it.threadId,
+                                        forumId = it.forumId,
+                                        scrollToReply = true
+                                    )
+                                )
+                            },
+                            onAgree = { threadInfo ->
+                                viewModel.send(
+                                    GeneralTabListUiIntent.Agree(
+                                        threadId = threadInfo.id,
+                                        postId = threadInfo.firstPostId,
+                                        hasAgree = threadInfo.agree?.hasAgree ?: 0,
+                                    )
+                                )
+                            },
+                            onUserClicked = {
+                                navigator.navigate(UserProfilePageDestination(it.id))
+                            }
                         )
                     }
                 }
             }
-
-            if (!dataDelivered) {
-                // Phase 96: hold the list's slot until the retained
-                // state arrives (see threadListSnapshot above).
-                Box(modifier = Modifier.weight(1f))
-            } else LoadMoreLayout(
-                isLoading = isLoadingMore,
-                onLoadMore = {
-                    viewModel.send(
-                        GeneralTabListUiIntent.LoadMore(
-                            forumId = forumId,
-                            forumName = forumName,
-                            navTabInfo = navTabInfo,
-                            currentPage = currentPage,
-                            lastThreadId = threadList.lastOrNull()?.thread?.get { id } ?: 0,
-                            sortType = sortType,
-                        )
-                    )
-                },
-                loadEnd = !hasMore,
-                lazyListState = lazyListState,
-                isEmpty = threadList.isEmpty(),
-                modifier = Modifier.weight(1f)
-            ) {
-                ThreadList(
-                    topPadding = topPadding,
-                    state = lazyListState,
-                    items = threadList,
-                    onItemClicked = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                it.threadId,
-                                forumId = it.forumId,
-                                threadInfo = it
-                            )
-                        )
-                    },
-                    onItemReplyClicked = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                it.threadId,
-                                forumId = it.forumId,
-                                scrollToReply = true
-                            )
-                        )
-                    },
-                    onAgree = { threadInfo ->
-                        viewModel.send(
-                            GeneralTabListUiIntent.Agree(
-                                threadId = threadInfo.id,
-                                postId = threadInfo.firstPostId,
-                                hasAgree = threadInfo.agree?.hasAgree ?: 0,
-                            )
-                        )
-                    },
-                    onUserClicked = {
-                        navigator.navigate(UserProfilePageDestination(it.id))
-                    }
-                )
-            }
-        }
-        SkeletonFadeOverlay(
-            visible = skeletonVisible,
-            topPadding = topPadding,
-        )
         }
     }
 }
-
 private enum class ItemType { Top, PlainText, SingleMedia, MultiMedia, Video }
 
 @Composable
@@ -420,21 +412,5 @@ private fun ThreadList(
                 }
             }
         }
-        }
-    }
-
-@Composable
-private fun SkeletonFadeOverlay(visible: Boolean, topPadding: Dp) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(durationMillis = 200, easing = FastOutSlowInEasing)),
-        exit = fadeOut(tween(durationMillis = 350, easing = FastOutSlowInEasing)) +
-                scaleOut(targetScale = 0.985f, animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing)),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        ThreadListSkeleton(
-            topPadding = topPadding,
-            modifier = Modifier.fillMaxSize(),
-        )
     }
 }

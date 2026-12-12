@@ -35,16 +35,21 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+
+private const val SKELETON_CROSSFADE_DURATION_MILLIS = 450
+private val CONTENT_REVEAL_OFFSET = 6.dp
 
 /**
  * Phase 224: skeleton loading screens. The home page had
@@ -56,6 +61,54 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
  *
  * Skeletons appear after a short delay: fast loads and
  * one-frame state deliveries never flash them.
+ */
+@Composable
+fun SkeletonCrossfade(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    skeleton: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val skeletonTransition = updateTransition(
+        targetState = visible,
+        label = "skeletonToContentTransition",
+    )
+    val revealProgress = skeletonTransition.animateFloat(
+        transitionSpec = {
+            tween(
+                durationMillis = SKELETON_CROSSFADE_DURATION_MILLIS,
+                easing = FastOutSlowInEasing,
+            )
+        },
+        label = "skeletonRevealProgress",
+    ) { loading -> if (loading) 0f else 1f }
+
+    Box(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val progress = revealProgress.value
+                    alpha = progress
+                    translationY = (1f - progress) * CONTENT_REVEAL_OFFSET.toPx()
+                }
+        ) {
+            content()
+        }
+        if (visible || skeletonTransition.isRunning) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = 1f - revealProgress.value }
+            ) {
+                skeleton()
+            }
+        }
+    }
+}
+
+/**
+ * Delays the first skeleton frame so very fast loads do not flash it.
  */
 @Composable
 private fun SkeletonFadeIn(content: @Composable () -> Unit) {

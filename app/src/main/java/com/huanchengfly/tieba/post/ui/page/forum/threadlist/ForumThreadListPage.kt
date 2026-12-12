@@ -1,14 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.forum.threadlist
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
+import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -389,28 +382,30 @@ fun ForumThreadListPage(
         prop1 = ForumThreadListUiState::goodClassifyId,
         initial = null
     )
-    // Phase 261: content fades in as the skeleton
-    // fades out -- complementary alphas, true crossfade.
+    // Phase 261: all skeleton-backed screens use the same
+    // shared reveal transition.
     var hasLoadedOnce by remember { mutableStateOf(false) }
     LaunchedEffect(threadList.isNotEmpty()) {
         if (threadList.isNotEmpty()) hasLoadedOnce = true
     }
     val skeletonVisible = !dataDelivered || (threadList.isEmpty() && !hasLoadedOnce)
-    val contentAlpha by animateFloatAsState(
-        targetValue = if (skeletonVisible) 0f else 1f,
-        animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
-        label = "skeletonContentAlpha",
-    )
-    Box(modifier = Modifier.fillMaxSize()) {
+    SkeletonCrossfade(
+        visible = skeletonVisible,
+        modifier = Modifier.fillMaxSize(),
+        skeleton = {
+            ThreadListSkeleton(
+                topPadding = topPadding,
+                modifier = Modifier.fillMaxSize(),
+            )
+        },
+    ) {
         HyperPullRefreshBox(
             isRefreshing = isRefreshing && threadList.isNotEmpty(),
             onRefresh = { viewModel.send(getRefreshIntent(context, forumName, isGood, isHot = isHot)) },
             modifier = Modifier.fillMaxSize(),
             topPadding = topPadding
         ) {
-            Box(
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 if (dataDelivered && !(threadList.isEmpty() && isRefreshing)) {
                     LoadMoreLayout(
                         isLoading = isLoadingMore,
@@ -480,28 +475,5 @@ fun ForumThreadListPage(
                 }
             }
         }
-
-        // Keep the skeleton outside PullToRefresh. Its content layout can
-        // otherwise hide an overlay while the first page is being measured.
-        SkeletonFadeOverlay(
-            visible = skeletonVisible,
-            topPadding = topPadding,
-        )
-    }
-}
-
-@Composable
-private fun SkeletonFadeOverlay(visible: Boolean, topPadding: Dp) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(durationMillis = 200, easing = FastOutSlowInEasing)),
-        exit = fadeOut(tween(durationMillis = 350, easing = FastOutSlowInEasing)) +
-                scaleOut(targetScale = 0.985f, animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing)),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        ThreadListSkeleton(
-            topPadding = topPadding,
-            modifier = Modifier.fillMaxSize(),
-        )
     }
 }

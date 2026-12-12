@@ -2,6 +2,7 @@ package com.huanchengfly.tieba.post.ui.page.main.explore.concern
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -29,6 +30,7 @@ import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestinati
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
+import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import androidx.compose.foundation.layout.PaddingValues
@@ -85,79 +87,82 @@ fun ConcernPage(
     // (recommended) tab does -- without it the refresh
     // indicator sat at the very top of the screen instead
     // of below the tab chrome.
-    HyperPullRefreshBox(
-        // Phase 252: first load shows the skeleton, not
-        // the pull-refresh spinner.
-        isRefreshing = isRefreshing && data.isNotEmpty(),
-        onRefresh = { viewModel.send(ConcernUiIntent.Refresh) },
-        topPadding = topPadding
+    SkeletonCrossfade(
+        visible = data.isEmpty() && isRefreshing,
+        modifier = Modifier.fillMaxSize(),
+        skeleton = { ThreadListSkeleton(topPadding = topPadding) },
     ) {
-        if (data.isEmpty() && isRefreshing) {
-            ThreadListSkeleton(topPadding = topPadding)
-        }
-        LoadMoreLayout(
-            isLoading = isLoadingMore,
-            onLoadMore = { viewModel.send(ConcernUiIntent.LoadMore(nextPageTag)) },
-            lazyListState = lazyListState,
+        HyperPullRefreshBox(
+            // Phase 252: first load shows the skeleton, not
+            // the pull-refresh spinner.
+            isRefreshing = isRefreshing && data.isNotEmpty(),
+            onRefresh = { viewModel.send(ConcernUiIntent.Refresh) },
+            topPadding = topPadding,
+            modifier = Modifier.fillMaxSize(),
         ) {
-            MyLazyColumn(
-                state = lazyListState,
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(top = topPadding, bottom = FloatingBarClearance),
+            LoadMoreLayout(
+                isLoading = isLoadingMore,
+                onLoadMore = { viewModel.send(ConcernUiIntent.LoadMore(nextPageTag)) },
+                lazyListState = lazyListState,
             ) {
-                itemsIndexed(
-                    items = data,
-                    key = { _, item -> "${item.recommendType}_${item.threadList?.id}" },
-                    contentType = { _, item -> item.recommendType }
-                ) { index, item ->
-                    Container {
-                        if (item.recommendType == 1) {
-                            MiuixCard(pressFeedbackType = PressFeedbackType.Tilt, 
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                insideMargin = PaddingValues(0.dp),
-                                colors = hyperCardColors(),
-                            ) {
-                                FeedCard(
-                                    item = wrapImmutable(item.threadList!!),
-                                    onClick = {
-                                        navigator.navigate(
-                                            ThreadPageDestination(
-                                                it.threadId,
-                                                it.forumId,
-                                                threadInfo = it
+                MyLazyColumn(
+                    state = lazyListState,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(top = topPadding, bottom = FloatingBarClearance),
+                ) {
+                    itemsIndexed(
+                        items = data,
+                        key = { _, item -> "${item.recommendType}_${item.threadList?.id}" },
+                        contentType = { _, item -> item.recommendType }
+                    ) { index, item ->
+                        Container {
+                            if (item.recommendType == 1) {
+                                MiuixCard(pressFeedbackType = PressFeedbackType.Tilt,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                    insideMargin = PaddingValues(0.dp),
+                                    colors = hyperCardColors(),
+                                ) {
+                                    FeedCard(
+                                        item = wrapImmutable(item.threadList!!),
+                                        onClick = {
+                                            navigator.navigate(
+                                                ThreadPageDestination(
+                                                    it.threadId,
+                                                    it.forumId,
+                                                    threadInfo = it
+                                                )
                                             )
-                                        )
-                                    },
-                                    onClickReply = {
-                                        navigator.navigate(
-                                            ThreadPageDestination(
-                                                it.threadId,
-                                                it.forumId,
-                                                scrollToReply = true
+                                        },
+                                        onClickReply = {
+                                            navigator.navigate(
+                                                ThreadPageDestination(
+                                                    it.threadId,
+                                                    it.forumId,
+                                                    scrollToReply = true
+                                                )
                                             )
-                                        )
-                                    },
-                                    onAgree = {
-                                        viewModel.send(
-                                            ConcernUiIntent.Agree(
-                                                it.threadId,
-                                                it.firstPostId,
-                                                it.hasAgree
+                                        },
+                                        onAgree = {
+                                            viewModel.send(
+                                                ConcernUiIntent.Agree(
+                                                    it.threadId,
+                                                    it.firstPostId,
+                                                    it.hasAgree
+                                                )
                                             )
-                                        )
-                                    },
-                                    onClickForum = { navigator.navigate(ForumPageDestination(it.name)) },
-                                    onClickUser = { navigator.navigate(UserProfilePageDestination(it.id)) },
-                                )
+                                        },
+                                        onClickForum = { navigator.navigate(ForumPageDestination(it.name)) },
+                                        onClickUser = { navigator.navigate(UserProfilePageDestination(it.id)) },
+                                    )
+                                }
+                            } else {
+                                Box {}
                             }
-                        } else {
-                            Box {}
                         }
                     }
                 }
             }
         }
-
     }
 }
