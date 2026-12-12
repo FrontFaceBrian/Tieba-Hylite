@@ -961,6 +961,7 @@ fun ForumPage(
                                     key = { it },
                                     verticalAlignment = Alignment.Top,
                                     beyondViewportPageCount = 0,
+                                    touchSlopMultiplier = 2.2f,
                                     userScrollEnabled = true,
                                 ) { pageIndex ->
                                     when (pageIndex) {
