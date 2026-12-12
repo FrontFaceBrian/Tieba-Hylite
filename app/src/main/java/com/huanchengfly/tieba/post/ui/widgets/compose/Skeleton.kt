@@ -47,6 +47,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 private const val SKELETON_CROSSFADE_DURATION_MILLIS = 450
 private val CONTENT_REVEAL_OFFSET = 6.dp
@@ -193,7 +194,7 @@ fun ThreadCardSkeleton(
     withImage: Boolean = false,
 ) {
     MiuixCard(
-        pressFeedbackType = PressFeedbackType.Tilt,
+        pressFeedbackType = rememberCardPressFeedbackType(),
         modifier = modifier,
         insideMargin = PaddingValues(0.dp),
         colors = hyperCardColors(),
@@ -249,7 +250,7 @@ private fun PostCardSkeleton(
     isOriginalPost: Boolean = false,
 ) {
     MiuixCard(
-        pressFeedbackType = PressFeedbackType.Tilt,
+        pressFeedbackType = rememberCardPressFeedbackType(),
         modifier = modifier,
         insideMargin = PaddingValues(0.dp),
         colors = hyperCardColors(),
@@ -331,7 +332,7 @@ fun RowListSkeleton(
         ) {
             item {
                 MiuixCard(
-                    pressFeedbackType = PressFeedbackType.Tilt,
+                    pressFeedbackType = rememberCardPressFeedbackType(),
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                     insideMargin = PaddingValues(0.dp),
                     colors = hyperCardColors(),
@@ -388,7 +389,7 @@ fun ProfileSkeleton(
         ) {
             item {
                 MiuixCard(
-                    pressFeedbackType = PressFeedbackType.Tilt,
+                    pressFeedbackType = rememberCardPressFeedbackType(),
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                     insideMargin = PaddingValues(0.dp),
                     colors = hyperCardColors(),

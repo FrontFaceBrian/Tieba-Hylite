@@ -63,6 +63,7 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 /**
  * Phase 236: the rebuilt settings kit. Every settings page
@@ -153,7 +154,7 @@ fun SettingsGroup(
             SmallTitle(text = title)
         }
         Card(
-            pressFeedbackType = PressFeedbackType.Tilt,
+            pressFeedbackType = rememberCardPressFeedbackType(),
             insideMargin = PaddingValues(0.dp),
             colors = hyperCardColors(),
         ) {

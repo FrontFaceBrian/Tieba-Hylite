@@ -55,6 +55,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.HistoryUtil
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -173,7 +174,7 @@ private fun HistoryItem(
     val menuState = rememberMenuState()
     // Phase 78: same real Miuix card as the thread floors.
     MiuixCard(
-        pressFeedbackType = PressFeedbackType.Tilt,
+        pressFeedbackType = rememberCardPressFeedbackType(),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp),

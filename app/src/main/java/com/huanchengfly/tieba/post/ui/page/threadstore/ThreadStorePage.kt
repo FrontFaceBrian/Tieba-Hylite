@@ -103,6 +103,7 @@ import com.huanchengfly.tieba.post.utils.appPreferences
 import com.ramcosta.composedestinations.annotation.DeepLink
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 private val UpdateTipTextStyle = TextStyle(fontWeight = FontWeight.Bold, fontSize = 10.sp)
 
@@ -295,7 +296,7 @@ private fun StoreItem(
     val textMeasurer = rememberTextMeasurer()
     // Phase 78: same real Miuix card as the thread floors.
     MiuixCard(
-        pressFeedbackType = PressFeedbackType.Tilt,
+        pressFeedbackType = rememberCardPressFeedbackType(),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp),

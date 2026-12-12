@@ -119,6 +119,7 @@ import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.extension.toHexString
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 @Destination
 @Composable
@@ -565,7 +566,7 @@ private fun ThemeItem(
     // Phase 78: theme entries ride in Miuix cards like the
     // rest of the app.
     MiuixCard(
-        pressFeedbackType = PressFeedbackType.Tilt,
+        pressFeedbackType = rememberCardPressFeedbackType(),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp),

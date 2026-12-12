@@ -96,6 +96,13 @@ fun CustomSettingsPage(
             // glass blur everywhere the app's own recipe is
             // used. No summary, per the user's naming call.
             SettingsSwitchRow(
+                key = "disable_card_press",
+                icon = Icons.Outlined.Speed,
+                iconColor = SettingsIconColors.Green,
+                title = stringResource(id = R.string.title_disable_card_press),
+                defaultChecked = false,
+            )
+            SettingsSwitchRow(
                 key = "glass_performance_mode",
                 icon = Icons.Outlined.Speed,
                 iconColor = SettingsIconColors.Green,

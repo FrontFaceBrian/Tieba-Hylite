@@ -154,6 +154,7 @@ import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import androidx.compose.material.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 private fun getGridCells(
     context: Context,
@@ -450,7 +451,7 @@ private fun ForumItem(
         }
     ) {
         // HyperOS 4 shell (phase 13): every forum entry is a Miuix card.
-        MiuixCard(pressFeedbackType = PressFeedbackType.Tilt, 
+        MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(), 
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
             insideMargin = PaddingValues(0.dp),
             colors = hyperCardColors(),

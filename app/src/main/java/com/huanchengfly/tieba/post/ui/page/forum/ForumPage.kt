@@ -208,6 +208,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 
 private val LoadDistance = 70.dp
@@ -282,7 +283,7 @@ private fun ForumHeader(
 ) {
     val (forum) = forumInfoImmutableHolder
     // HyperOS 4 shell (phase 8): the forum header becomes a Miuix card.
-    MiuixCard(pressFeedbackType = PressFeedbackType.Tilt, 
+    MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(), 
         modifier = modifier,
         insideMargin = PaddingValues(16.dp),
         colors = CardDefaults.defaultColors(color = Color.Transparent),

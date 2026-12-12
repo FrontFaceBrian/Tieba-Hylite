@@ -49,6 +49,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.states.DefaultEmptyScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -193,7 +194,7 @@ private fun UserLikeForumList(
                 // same pattern as the feed lists (12/5
                 // margins, Tilt press feedback).
                 MiuixCard(
-                    pressFeedbackType = PressFeedbackType.Tilt,
+                    pressFeedbackType = rememberCardPressFeedbackType(),
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                     insideMargin = PaddingValues(0.dp),
                     colors = hyperCardColors(),

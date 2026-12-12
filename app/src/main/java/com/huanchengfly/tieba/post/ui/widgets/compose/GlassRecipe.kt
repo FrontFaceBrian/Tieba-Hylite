@@ -60,6 +60,9 @@ object GlassDefaults {
     /** DataStore key (boolean) for the performance mode. */
     const val PerformanceModeKey = "glass_performance_mode"
 
+    /** DataStore key (boolean) for disabling card press tilt. */
+    const val DisableCardPressKey = "disable_card_press"
+
     /** Phase 208 (user redefinition of 207's mode):
      *  performance mode removes the backdrop glass
      *  entirely; glass surfaces fall back to these
@@ -327,6 +330,18 @@ fun rememberGlassPerformanceMode(): Boolean {
         defaultValue = false,
     )
     return on
+}
+
+/** Card press feedback honoring the user's disable switch. */
+@Composable
+fun rememberCardPressFeedbackType(): top.yukonga.miuix.kmp.utils.PressFeedbackType {
+    val context = LocalContext.current
+    val off by context.dataStore.collectPreferenceAsState(
+        key = booleanPreferencesKey(GlassDefaults.DisableCardPressKey),
+        defaultValue = false,
+    )
+    return if (off) top.yukonga.miuix.kmp.utils.PressFeedbackType.None
+    else top.yukonga.miuix.kmp.utils.PressFeedbackType.Tilt
 }
 
 /** Whether the AGSL refraction stack can run on this device. */

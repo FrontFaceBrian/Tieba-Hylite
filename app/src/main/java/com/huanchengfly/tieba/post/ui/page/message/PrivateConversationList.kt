@@ -61,6 +61,7 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 private data class ImConversation(
     val peerId: Long,
@@ -374,7 +375,7 @@ private fun ConversationItem(
             cornerRadius = 20.dp,
             insideMargin = PaddingValues(12.dp),
             colors = hyperCardColors(),
-            pressFeedbackType = PressFeedbackType.Tilt,
+            pressFeedbackType = rememberCardPressFeedbackType(),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

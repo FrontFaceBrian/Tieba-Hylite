@@ -246,6 +246,7 @@ import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.isTranslucentTheme
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 private fun getDescText(
     time: Long?,
@@ -2767,7 +2768,7 @@ fun PostCard(
             }
         } else {
             MiuixCard(
-                pressFeedbackType = PressFeedbackType.Tilt,
+                pressFeedbackType = rememberCardPressFeedbackType(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 6.dp),

@@ -79,6 +79,7 @@ import androidx.compose.foundation.border
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -383,7 +384,7 @@ private fun ThreadList(
                 ) {
                     if (item.isTop == 1) {
                         val title = item.title.takeUnless { it.isBlank() } ?: item.abstractText
-                        MiuixCard(pressFeedbackType = PressFeedbackType.Tilt, 
+                        MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(), 
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                             insideMargin = PaddingValues(0.dp),
                             colors = hyperCardColors(),
@@ -395,7 +396,7 @@ private fun ThreadList(
                             )
                         }
                     } else {
-                        MiuixCard(pressFeedbackType = PressFeedbackType.Tilt, 
+                        MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(), 
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                             insideMargin = PaddingValues(0.dp),
                             colors = hyperCardColors(),

@@ -53,6 +53,7 @@ import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import kotlinx.collections.immutable.persistentListOf
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -121,7 +122,7 @@ fun NotificationsListPage(
                             Container {
                       // Phase 31: notification rows become Miuix cards, same
                       // recipe as the feed cards (phases 20/21/28/30).
-                      MiuixCard(pressFeedbackType = PressFeedbackType.Tilt,
+                      MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                         insideMargin = PaddingValues(0.dp),
                         colors = hyperCardColors(),

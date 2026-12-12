@@ -70,6 +70,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 @Composable
 private fun TopicImage(
@@ -218,7 +219,7 @@ fun HotTopicListPage(
                 ) { index, item ->
                     // Phase 97: topic rows become HyperOS cards.
                     MiuixCard(
-                        pressFeedbackType = PressFeedbackType.Tilt,
+                        pressFeedbackType = rememberCardPressFeedbackType(),
                         modifier = Modifier.fillMaxWidth(),
                         insideMargin = PaddingValues(0.dp),
                         colors = hyperCardColors(),

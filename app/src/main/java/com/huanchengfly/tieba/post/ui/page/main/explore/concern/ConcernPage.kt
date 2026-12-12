@@ -45,6 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -118,7 +119,7 @@ fun ConcernPage(
                     ) { index, item ->
                         Container {
                             if (item.recommendType == 1) {
-                                MiuixCard(pressFeedbackType = PressFeedbackType.Tilt,
+                                MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                     insideMargin = PaddingValues(0.dp),
                                     colors = hyperCardColors(),
