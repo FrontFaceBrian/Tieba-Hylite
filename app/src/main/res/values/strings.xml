@@ -26,6 +26,7 @@
     <string name="title_frame_rate">帧率</string>
     <string name="title_glass_blur">玻璃模糊强度</string>
     <string name="title_glass_performance_mode">关闭模糊效果</string>
+    <string name="title_disable_card_press">关闭卡片按压效果</string>
     <string name="frame_rate_system">跟随系统</string>
     <string name="frame_rate_max">最高刷新率</string>
     <string name="tip_signed">已签</string>
@@ -124,6 +125,9 @@
     <string name="title_clear_picture_cache">清除图片缓存</string>
     <string name="toast_clear_picture_cache_success">成功清除图片缓存</string>
     <string name="tip_cache">当前共有缓存 %1$s</string>
+    <string name="title_clear_app_cache">清除应用缓存</string>
+    <string name="toast_clear_app_cache_success">成功清除应用缓存</string>
+    <string name="tip_cache_breakdown">共 %1$s · 图片 %2$s · 临时 %3$s · 表情 %4$s · 其他 %5$s</string>
     <string name="tip_no_little_tail">你还没有设置小尾巴</string>
     <string name="button_next_time">下次再说</string>
     <string name="title_dialog_update">发现新版本 %1$s</string>

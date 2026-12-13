@@ -51,6 +51,7 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import com.huanchengfly.tieba.post.utils.StringUtil
 import kotlinx.collections.immutable.persistentListOf
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 
 @OptIn(ExperimentalMaterialApi::class, ExperimentalFoundationApi::class)
@@ -205,7 +206,7 @@ private fun SearchUserItem(
     // Phase 111: Miuix card row, same metrics as the
     // other search result lists.
     MiuixCard(
-        pressFeedbackType = PressFeedbackType.Tilt,
+        pressFeedbackType = rememberCardPressFeedbackType(),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 5.dp),

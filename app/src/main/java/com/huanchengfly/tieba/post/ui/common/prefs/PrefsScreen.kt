@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 lateinit var LocalPrefsDataStore: ProvidableCompositionLocal<DataStore<Preferences>>
 
@@ -71,7 +72,7 @@ fun PrefsScreen(
                                 prefsScope.getPrefsItem(headerIndex)()
                             }
                             if (itemIndexes.isNotEmpty()) {
-                                MiuixCard(pressFeedbackType = PressFeedbackType.Tilt,
+                                MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                     insideMargin = PaddingValues(0.dp),
                                     colors = hyperCardColors(),

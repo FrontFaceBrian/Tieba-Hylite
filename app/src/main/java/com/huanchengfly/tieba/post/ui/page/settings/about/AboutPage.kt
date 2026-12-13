@@ -97,6 +97,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import kotlin.math.PI
 import kotlin.math.cos
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 @Destination
 @Composable
@@ -260,7 +261,7 @@ private fun AboutLinkCard(
         cornerRadius = 20.dp,
         insideMargin = androidx.compose.foundation.layout.PaddingValues(0.dp),
         colors = hyperCardColors(),
-        pressFeedbackType = PressFeedbackType.Tilt,
+        pressFeedbackType = rememberCardPressFeedbackType(),
         modifier = modifier.fillMaxWidth(),
     ) {
         val updateScope = rememberCoroutineScope()

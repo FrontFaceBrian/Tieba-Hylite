@@ -149,6 +149,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import kotlin.math.max
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 @Destination
 @Composable
@@ -1267,7 +1268,7 @@ private fun UserProfileDetail(
         modifier = modifier,
         insideMargin = PaddingValues(16.dp),
         colors = hyperCardColors(),
-        pressFeedbackType = PressFeedbackType.Tilt,
+        pressFeedbackType = rememberCardPressFeedbackType(),
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp)

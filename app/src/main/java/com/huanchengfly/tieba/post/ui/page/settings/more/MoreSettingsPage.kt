@@ -47,10 +47,10 @@ fun MoreSettingsPage(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    var cacheSize by remember { mutableStateOf("0.0B") }
+    var cacheUsage by remember { mutableStateOf(ImageCacheUtil.CacheUsage()) }
     LaunchedEffect(Unit) {
         thread {
-            cacheSize = ImageCacheUtil.getCacheSize(context)
+            cacheUsage = ImageCacheUtil.getCacheUsage(context)
         }
     }
     SettingsScaffold(
@@ -98,18 +98,26 @@ fun MoreSettingsPage(
             )
         }
         SettingsGroup {
+            val cacheSummary = stringResource(
+                id = R.string.tip_cache_breakdown,
+                ImageCacheUtil.getFormatSize(cacheUsage.totalBytes.toDouble()),
+                ImageCacheUtil.getFormatSize(cacheUsage.imageBytes.toDouble()),
+                ImageCacheUtil.getFormatSize(cacheUsage.temporaryBytes.toDouble()),
+                ImageCacheUtil.getFormatSize(cacheUsage.emoticonBytes.toDouble()),
+                ImageCacheUtil.getFormatSize(cacheUsage.otherBytes.toDouble()),
+            )
             SettingsArrowRow(
                 icon = Icons.Outlined.OfflineBolt,
                 iconColor = SettingsIconColors.Orange,
-                title = stringResource(id = R.string.title_clear_picture_cache),
-                summary = stringResource(id = R.string.tip_cache, cacheSize),
+                title = stringResource(id = R.string.title_clear_app_cache),
+                summary = cacheSummary,
                 onClick = {
                     coroutineScope.launch {
-                        ImageCacheUtil.clearImageAllCache(context)
-                        cacheSize = "0.0B"
+                        ImageCacheUtil.clearAppCache(context)
+                        cacheUsage = ImageCacheUtil.CacheUsage()
                         AppToast.showSnackbar(
                             context.getString(
-                                R.string.toast_clear_picture_cache_success
+                                R.string.toast_clear_app_cache_success
                             )
                         )
                     }

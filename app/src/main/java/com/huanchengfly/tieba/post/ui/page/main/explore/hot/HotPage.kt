@@ -62,6 +62,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import com.huanchengfly.tieba.post.ui.page.main.FloatingBarClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
+import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalGrid
@@ -76,6 +77,7 @@ import androidx.compose.foundation.border
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 @OptIn(ExperimentalMaterialApi::class)
 @Destination
@@ -120,10 +122,11 @@ fun HotPage(
         prop1 = HotUiState::isLoadingThreadList,
         initial = false
     )
-    // Phase 255: skeleton lives OUTSIDE the pull-refresh
-    // box -- as a second child inside it, it never got
-    // laid out on screen (two seconds of blank page).
-    Box(modifier = Modifier.fillMaxSize()) {
+    SkeletonCrossfade(
+        visible = topicList.isEmpty() && threadList.isEmpty() && isLoading,
+        modifier = Modifier.fillMaxSize(),
+        skeleton = { ThreadListSkeleton(topPadding = topPadding) },
+    ) {
     HyperPullRefreshBox(
         // Phase 252: first load shows the skeleton, not
         // the pull-refresh spinner.
@@ -307,15 +310,20 @@ fun HotPage(
                         )
                     }
                 }
-                if (isLoadingThreadList) {
-                    items(10) { ThreadListItemPlaceholder() }
-                } else {
-                    itemsIndexed(
-                        items = threadList,
-                        key = { _, item -> "Thread_${item.get { threadId }}" }
-                    ) { index, item ->
+                val threadSlotCount =
+                    if (isLoadingThreadList) 10 else threadList.size
+                items(
+                    count = threadSlotCount,
+                    key = { index -> "ThreadSlot_$index" },
+                ) { index ->
+                    SkeletonCrossfade(
+                        visible = isLoadingThreadList,
+                        modifier = Modifier.fillMaxWidth(),
+                        skeleton = { ThreadListItemPlaceholder() },
+                    ) {
+                        val item = threadList.getOrNull(index) ?: return@SkeletonCrossfade
                         Container {
-                            MiuixCard(pressFeedbackType = PressFeedbackType.Tilt, 
+                            MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(), 
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                 insideMargin = PaddingValues(0.dp),
                                 colors = hyperCardColors(),
@@ -397,9 +405,6 @@ fun HotPage(
             }
         }
 
-    }
-    if (topicList.isEmpty() && threadList.isEmpty() && isLoading) {
-        ThreadListSkeleton(topPadding = topPadding)
     }
     }
 }

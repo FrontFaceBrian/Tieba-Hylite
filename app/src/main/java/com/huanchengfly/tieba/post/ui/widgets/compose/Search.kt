@@ -70,6 +70,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlin.math.min
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 @Composable
 fun QuotePostCard(
@@ -179,7 +180,7 @@ fun SearchThreadList(
             // HyperOS list card (same metrics as the thread
             // lists); the flat divider rows are gone.
             MiuixCard(
-                pressFeedbackType = PressFeedbackType.Tilt,
+                pressFeedbackType = rememberCardPressFeedbackType(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 5.dp),

@@ -1,13 +1,11 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose.states
 
 import androidx.compose.foundation.clickable
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.MaterialTheme
@@ -26,6 +24,7 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
+import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
 import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 
@@ -85,13 +84,9 @@ fun StateScreen(
         enabled = isEmpty && !isLoading,
         onClick = onReload
     ) else Modifier
-    // Phase 248: cross-fade the skeleton out over the
-    // arriving content (Oolong-style) instead of a hard
-    // switch. The loading screen stays composed as an
-    // overlay while its alpha animates to zero.
+    // Skeleton-backed screens share one crossfade, so every
+    // loading state has the same reveal rhythm.
     var skeletonVisible by remember { mutableStateOf(false) }
-    val skeletonAlpha = remember { Animatable(1f) }
-    var skeletonShownAt by remember { mutableStateOf(0L) }
     LaunchedEffect(isEmpty, isLoading) {
         if (isEmpty && isLoading) {
             // Phase 250: fast loads must not flash the
@@ -100,69 +95,36 @@ fun StateScreen(
             kotlinx.coroutines.delay(250)
             if (isEmpty && isLoading) {
                 skeletonVisible = true
-                skeletonShownAt = System.currentTimeMillis()
-                skeletonAlpha.snapTo(1f)
             }
-        } else if (skeletonVisible) {
-            // Shown only briefly: cut it instead of fading,
-            // a fade of a barely-seen skeleton reads as a
-            // flash over the content.
-            if (System.currentTimeMillis() - skeletonShownAt > 400) {
-                skeletonAlpha.animateTo(0f, tween(durationMillis = 350))
-            }
+        } else {
             skeletonVisible = false
-            skeletonAlpha.snapTo(1f)
         }
     }
-    // Phase 250: content fades in when it first arrives
-    // (cold start goes straight to a fade-in home instead
-    // of a loading animation on fast loads).
-    val contentAlpha = remember { Animatable(0f) }
-    var contentSeen by remember { mutableStateOf(false) }
-    LaunchedEffect(isEmpty) {
-        if (!isEmpty && !contentSeen) {
-            contentSeen = true
-            // If the skeleton was up, it cross-fades out
-            // over the content; fading the content in too
-            // double-fades and flickers. Only fade in when
-            // no skeleton showed (fast load / cold start).
-            if (skeletonVisible || skeletonShownAt != 0L) {
-                contentAlpha.snapTo(1f)
-            } else {
-                contentAlpha.animateTo(1f, tween(durationMillis = 300))
-            }
-        }
-    }
-    Box(
+    SkeletonCrossfade(
+        visible = skeletonVisible,
         modifier = modifier
-                then clickableModifier,
-        contentAlignment = Alignment.Center
-    ) {
-        if (!isEmpty) {
+            .then(clickableModifier),
+        skeleton = {
             Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer {
-                        alpha = if (contentSeen) contentAlpha.value else 1f
-                    }
-            ) {
-                stateScreenScope.content()
-            }
-        } else if (!isLoading) {
-            if (isError) {
-                stateScreenScope.errorScreen()
-            } else {
-                stateScreenScope.emptyScreen()
-            }
-        }
-        if (skeletonVisible) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer { alpha = skeletonAlpha.value },
+                modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
                 stateScreenScope.loadingScreen()
+            }
+        },
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (!isEmpty) {
+                stateScreenScope.content()
+            } else if (!isLoading) {
+                if (isError) {
+                    stateScreenScope.errorScreen()
+                } else {
+                    stateScreenScope.emptyScreen()
+                }
             }
         }
     }

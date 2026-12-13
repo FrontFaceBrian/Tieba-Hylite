@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListState
 import com.huanchengfly.tieba.post.ui.widgets.compose.ElasticCollapseState
 import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
+import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
@@ -54,6 +55,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.HistoryUtil
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -106,13 +108,11 @@ fun HistoryListPage(
     viewModel.onEvent<HistoryListUiEvent.Delete.Success> {
         AppToast.showSnackbar(context.getString(R.string.delete_history_success))
     }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
+    SkeletonCrossfade(
+        visible = todayHistoryData.isEmpty() && isRefreshing,
+        modifier = Modifier.fillMaxSize(),
+        skeleton = { RowListSkeleton(topPadding = topPadding) },
     ) {
-        if (todayHistoryData.isEmpty() && isRefreshing) {
-            RowListSkeleton(topPadding = topPadding)
-        }
         LoadMoreLayout(
             isLoading = isLoadingMore,
             onLoadMore = { viewModel.send(HistoryListUiIntent.LoadMore(currentPage + 1)) },
@@ -174,7 +174,7 @@ private fun HistoryItem(
     val menuState = rememberMenuState()
     // Phase 78: same real Miuix card as the thread floors.
     MiuixCard(
-        pressFeedbackType = PressFeedbackType.Tilt,
+        pressFeedbackType = rememberCardPressFeedbackType(),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp),

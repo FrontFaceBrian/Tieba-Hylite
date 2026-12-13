@@ -41,6 +41,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 /**
  * Phase 236: settings hub rebuilt on the Miuix settings kit
@@ -59,7 +60,7 @@ fun SettingsPage(
         ) {
             val account = LocalAccount.current
             Card(
-                pressFeedbackType = PressFeedbackType.Tilt,
+                pressFeedbackType = rememberCardPressFeedbackType(),
                 insideMargin = PaddingValues(0.dp),
                 colors = hyperCardColors(),
             ) {

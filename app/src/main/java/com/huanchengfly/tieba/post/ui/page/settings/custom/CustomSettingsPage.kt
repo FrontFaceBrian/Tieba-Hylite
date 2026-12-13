@@ -5,10 +5,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BlurOn
-import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material.icons.outlined.BlurOff
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -96,21 +97,21 @@ fun CustomSettingsPage(
             // glass blur everywhere the app's own recipe is
             // used. No summary, per the user's naming call.
             SettingsSwitchRow(
+                key = "disable_card_press",
+                icon = Icons.Outlined.TouchApp,
+                iconColor = SettingsIconColors.Green,
+                title = stringResource(id = R.string.title_disable_card_press),
+                defaultChecked = false,
+            )
+            SettingsSwitchRow(
                 key = "glass_performance_mode",
-                icon = Icons.Outlined.Speed,
+                icon = Icons.Outlined.BlurOff,
                 iconColor = SettingsIconColors.Green,
                 title = stringResource(id = R.string.title_glass_performance_mode),
                 defaultChecked = false,
             )
         }
         SettingsGroup {
-            SettingsSwitchRow(
-                key = "follow_system_night",
-                icon = Icons.Outlined.BrightnessAuto,
-                iconColor = SettingsIconColors.Indigo,
-                title = stringResource(id = R.string.title_settings_follow_system_night),
-                defaultChecked = true,
-            )
             SettingsSwitchRow(
                 key = "listSingle",
                 icon = Icons.Outlined.ViewAgenda,

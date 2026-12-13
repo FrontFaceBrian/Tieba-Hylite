@@ -71,6 +71,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 @Destination
 @Composable
@@ -178,7 +179,7 @@ private fun ForumDetailContent(
         // Phase 122: full-height viewport -- the bar-zone
         // inset is in-flow (see the rules page).
         Spacer(modifier = Modifier.height(topInset + CollapseChromeDefaults.LargeTitleBlockHeight))
-        Card(pressFeedbackType = PressFeedbackType.Tilt) {
+        Card(pressFeedbackType = rememberCardPressFeedbackType()) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -215,7 +216,7 @@ private fun ForumDetailContent(
         }
         Column {
             SmallTitle(text = stringResource(id = R.string.title_forum_intro))
-            Card(pressFeedbackType = PressFeedbackType.Tilt) {
+            Card(pressFeedbackType = rememberCardPressFeedbackType()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)

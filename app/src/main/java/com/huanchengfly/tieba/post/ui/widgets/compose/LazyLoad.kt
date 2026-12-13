@@ -18,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -84,6 +86,7 @@ fun LazyLoadHorizontalPager(
     userScrollEnabled: Boolean = true,
     reverseLayout: Boolean = false,
     beyondViewportPageCount: Int = 0,
+    touchSlopMultiplier: Float = 1f,
     key: ((index: Int) -> Any)? = null,
     pageNestedScrollConnection: NestedScrollConnection = PagerDefaults.pageNestedScrollConnection(
         state,
@@ -91,6 +94,15 @@ fun LazyLoadHorizontalPager(
     ),
     pageContent: @Composable PagerScope.(page: Int) -> Unit,
 ) {
+    val baseViewConfiguration = LocalViewConfiguration.current
+    val pagerViewConfiguration = remember(baseViewConfiguration, touchSlopMultiplier) {
+        if (touchSlopMultiplier == 1f) baseViewConfiguration
+        else object : ViewConfiguration by baseViewConfiguration {
+            override val touchSlop: Float =
+                baseViewConfiguration.touchSlop * touchSlopMultiplier
+        }
+    }
+    CompositionLocalProvider(LocalViewConfiguration provides pagerViewConfiguration) {
     HorizontalPager(
         state = state,
         modifier = modifier,
@@ -105,10 +117,13 @@ fun LazyLoadHorizontalPager(
         key = key,
         pageNestedScrollConnection = pageNestedScrollConnection
     ) {
-        ProvideShouldLoad(
-            shouldLoad = it == state.currentPage
-        ) {
-            pageContent(it)
+        CompositionLocalProvider(LocalViewConfiguration provides baseViewConfiguration) {
+            ProvideShouldLoad(
+                shouldLoad = it == state.currentPage
+            ) {
+                pageContent(it)
+            }
         }
+    }
     }
 }
