@@ -1,3 +1,59 @@
-// Removed in phase 136: the app ships with a single launcher icon (the bear).
-// The icon-switching machinery (LauncherIcons / AppIconUtil) was deleted along
-// with the themed / invert / old icon aliases and their settings entries.
+package com.huanchengfly.tieba.post.utils
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+import com.huanchengfly.tieba.post.App
+import kotlinx.collections.immutable.persistentListOf
+
+/**
+ * Phase 275: launcher icon picker restored (removed in 136).
+ * The bear stays the default on MainActivityV2 itself; the
+ * other choices are activity-aliases targeting it.
+ */
+object LauncherIcons {
+    const val BEAR_ICON = "com.huanchengfly.tieba.post.MainActivityV2"
+    const val NEW_ICON = "com.huanchengfly.tieba.post.MainActivityIconNew"
+    const val NEW_ICON_INVERT = "com.huanchengfly.tieba.post.MainActivityIconInvert"
+    const val OLD_ICON = "com.huanchengfly.tieba.post.MainActivityIconOld"
+
+    const val DEFAULT_ICON = BEAR_ICON
+
+    val ICONS = persistentListOf(BEAR_ICON, NEW_ICON, NEW_ICON_INVERT, OLD_ICON)
+}
+
+object AppIconUtil {
+    const val PREF_KEY_APP_ICON = "app_icon"
+
+    private val context: Context
+        get() = App.INSTANCE
+
+    fun setIcon(icon: String) {
+        val newIcon = if (LauncherIcons.ICONS.contains(icon)) {
+            icon
+        } else LauncherIcons.DEFAULT_ICON
+        LauncherIcons.ICONS.forEach {
+            if (it == newIcon) {
+                context.packageManager.enableComponent(ComponentName(context, it))
+            } else {
+                context.packageManager.disableComponent(ComponentName(context, it))
+            }
+        }
+    }
+
+    fun PackageManager.enableComponent(componentName: ComponentName) {
+        setComponentEnabledSetting(
+            componentName,
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            PackageManager.DONT_KILL_APP
+        )
+    }
+
+    fun PackageManager.disableComponent(componentName: ComponentName) {
+        setComponentEnabledSetting(
+            componentName,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP
+        )
+    }
+}

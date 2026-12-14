@@ -163,8 +163,47 @@
             </intent-filter>
         </activity>
 
+        <activity-alias
+            android:name=".MainActivityIconNew"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_icon_new"
+            android:roundIcon="@mipmap/ic_launcher_icon_new"
+            android:targetActivity=".MainActivityV2">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
 
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
+        <activity-alias
+            android:name=".MainActivityIconInvert"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_icon_invert"
+            android:roundIcon="@mipmap/ic_launcher_icon_invert"
+            android:targetActivity=".MainActivityV2">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityIconOld"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_icon_old"
+            android:roundIcon="@mipmap/ic_launcher_icon_old"
+            android:targetActivity=".MainActivityV2">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <activity
             android:name=".activities.OKSignActivity"

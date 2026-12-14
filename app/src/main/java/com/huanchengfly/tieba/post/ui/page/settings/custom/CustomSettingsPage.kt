@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FontDownload
@@ -24,6 +25,8 @@ import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconChip
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconColors
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsSwitchRow
+import com.huanchengfly.tieba.post.utils.AppIconUtil
+import com.huanchengfly.tieba.post.utils.LauncherIcons
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 
@@ -46,6 +49,30 @@ fun CustomSettingsPage(
                 iconColor = SettingsIconColors.Blue,
                 title = stringResource(id = R.string.title_custom_font_size),
                 onClick = { navigator.navigate(FontSizePageDestination()) },
+            )
+            // Phase 275: launcher icon picker restored as a
+            // Miuix glass dropdown.
+            GlassDropDownPref(
+                key = AppIconUtil.PREF_KEY_APP_ICON,
+                backdrop = backdrop,
+                title = stringResource(id = R.string.settings_app_icon),
+                defaultValue = LauncherIcons.DEFAULT_ICON,
+                onValueChange = { AppIconUtil.setIcon(it) },
+                leadingIcon = {
+                    Row {
+                        SettingsIconChip(
+                            icon = Icons.Outlined.Apps,
+                            color = SettingsIconColors.Pink,
+                        )
+                        Spacer(modifier = Modifier.width(14.dp))
+                    }
+                },
+                entries = mapOf(
+                    LauncherIcons.BEAR_ICON to "小熊图标",
+                    LauncherIcons.NEW_ICON to "新图标",
+                    LauncherIcons.NEW_ICON_INVERT to "新图标（反色）",
+                    LauncherIcons.OLD_ICON to "旧图标",
+                ),
             )
             GlassDropDownPref(
                 key = "frame_rate",
