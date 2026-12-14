@@ -1,11 +1,22 @@
 package com.huanchengfly.tieba.post.ui.page.settings.custom
 
+import android.os.Build
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.BlurOn
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.Speed
@@ -13,10 +24,25 @@ import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.BlurOff
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.common.prefs.widgets.GlassDropDownPref
 import com.huanchengfly.tieba.post.ui.page.destinations.FontSizePageDestination
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsArrowRow
@@ -29,6 +55,10 @@ import com.huanchengfly.tieba.post.utils.AppIconUtil
 import com.huanchengfly.tieba.post.utils.LauncherIcons
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Phase 236: rebuilt on the Miuix settings kit. Every key,
@@ -50,30 +80,107 @@ fun CustomSettingsPage(
                 title = stringResource(id = R.string.title_custom_font_size),
                 onClick = { navigator.navigate(FontSizePageDestination()) },
             )
-            // Phase 275: launcher icon picker restored as a
-            // Miuix glass dropdown.
-            GlassDropDownPref(
-                key = AppIconUtil.PREF_KEY_APP_ICON,
+            // Phase 275/276: launcher icon picker as a Miuix
+            // glass bottom sheet with previews, plus the
+            // dynamic-colour (themed icon) switch.
+            val context = LocalContext.current
+            val scope = rememberCoroutineScope()
+            val prefs by remember { context.dataStore.data }
+                .collectAsState(initial = null)
+            val currentIcon = prefs?.get(
+                stringPreferencesKey(AppIconUtil.PREF_KEY_APP_ICON)
+            ) ?: LauncherIcons.DEFAULT_ICON
+            val useThemedIcon = prefs?.get(
+                booleanPreferencesKey("useThemedIcon")
+            ) ?: false
+            val iconOptions = listOf(
+                Triple(LauncherIcons.BEAR_ICON, "默认图标", R.mipmap.ic_launcher_new_round),
+                Triple(LauncherIcons.NEW_ICON, "新图标", R.mipmap.ic_launcher_icon_new),
+                Triple(LauncherIcons.NEW_ICON_INVERT, "新图标（反色）", R.mipmap.ic_launcher_icon_invert),
+                Triple(LauncherIcons.OLD_ICON, "旧图标", R.mipmap.ic_launcher_icon_old),
+            )
+            var showIconSheet by remember { mutableStateOf(false) }
+            SettingsArrowRow(
+                icon = Icons.Outlined.Apps,
+                iconColor = SettingsIconColors.Pink,
+                title = stringResource(id = R.string.settings_app_icon),
+                summary = iconOptions.firstOrNull { it.first == currentIcon }?.second,
+                onClick = { showIconSheet = true },
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val supportThemed = LauncherIcons.SUPPORT_THEMED_ICON.contains(currentIcon)
+                SettingsSwitchRow(
+                    key = "useThemedIcon",
+                    icon = Icons.Outlined.ColorLens,
+                    iconColor = SettingsIconColors.Pink,
+                    title = stringResource(id = R.string.title_settings_use_themed_icon),
+                    summary = {
+                        if (supportThemed) null
+                        else context.getString(R.string.tip_settings_use_themed_icon_summary_not_supported)
+                    },
+                    defaultChecked = false,
+                    enabled = supportThemed,
+                    onCheckedChange = { AppIconUtil.setIcon(currentIcon, it) },
+                )
+            }
+            GlassBottomSheet(
+                show = showIconSheet,
+                onDismissRequest = { showIconSheet = false },
                 backdrop = backdrop,
                 title = stringResource(id = R.string.settings_app_icon),
-                defaultValue = LauncherIcons.DEFAULT_ICON,
-                onValueChange = { AppIconUtil.setIcon(it) },
-                leadingIcon = {
-                    Row {
-                        SettingsIconChip(
-                            icon = Icons.Outlined.Apps,
-                            color = SettingsIconColors.Pink,
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
+            ) { _ ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    iconOptions.forEach { (icon, label, previewRes) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable {
+                                    AppIconUtil.setIcon(icon, useThemedIcon)
+                                    scope.launch {
+                                        context.dataStore.edit { preferences ->
+                                            preferences[stringPreferencesKey(AppIconUtil.PREF_KEY_APP_ICON)] = icon
+                                        }
+                                    }
+                                    showIconSheet = false
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Image(
+                                painter = rememberDrawablePainter(
+                                    drawable = context.getDrawable(previewRes)
+                                ),
+                                contentDescription = label,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(12.dp)),
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Text(
+                                text = label,
+                                fontSize = 16.sp,
+                                color = MiuixTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (icon == currentIcon) {
+                                androidx.compose.material.Icon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
                     }
-                },
-                entries = mapOf(
-                    LauncherIcons.BEAR_ICON to "小熊图标",
-                    LauncherIcons.NEW_ICON to "新图标",
-                    LauncherIcons.NEW_ICON_INVERT to "新图标（反色）",
-                    LauncherIcons.OLD_ICON to "旧图标",
-                ),
-            )
+                    Spacer(modifier = Modifier.size(12.dp))
+                }
+            }
             GlassDropDownPref(
                 key = "frame_rate",
                 backdrop = backdrop,

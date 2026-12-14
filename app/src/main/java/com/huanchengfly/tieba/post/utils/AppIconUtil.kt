@@ -16,10 +16,18 @@ object LauncherIcons {
     const val NEW_ICON = "com.huanchengfly.tieba.post.MainActivityIconNew"
     const val NEW_ICON_INVERT = "com.huanchengfly.tieba.post.MainActivityIconInvert"
     const val OLD_ICON = "com.huanchengfly.tieba.post.MainActivityIconOld"
+    const val BEAR_ICON_THEMED = "com.huanchengfly.tieba.post.MainActivityIconBearThemed"
+    const val NEW_ICON_THEMED = "com.huanchengfly.tieba.post.MainActivityIconThemed"
+
+    val SUPPORT_THEMED_ICON = persistentListOf(BEAR_ICON, NEW_ICON)
+    val THEMED_ICON_MAPPING = mapOf(
+        BEAR_ICON to BEAR_ICON_THEMED,
+        NEW_ICON to NEW_ICON_THEMED,
+    )
 
     const val DEFAULT_ICON = BEAR_ICON
 
-    val ICONS = persistentListOf(BEAR_ICON, NEW_ICON, NEW_ICON_INVERT, OLD_ICON)
+    val ICONS = persistentListOf(BEAR_ICON, NEW_ICON, NEW_ICON_INVERT, OLD_ICON, BEAR_ICON_THEMED, NEW_ICON_THEMED)
 }
 
 object AppIconUtil {
@@ -28,10 +36,13 @@ object AppIconUtil {
     private val context: Context
         get() = App.INSTANCE
 
-    fun setIcon(icon: String) {
-        val newIcon = if (LauncherIcons.ICONS.contains(icon)) {
+    fun setIcon(icon: String, isThemed: Boolean = false) {
+        var newIcon = if (LauncherIcons.ICONS.contains(icon)) {
             icon
         } else LauncherIcons.DEFAULT_ICON
+        if (isThemed && LauncherIcons.SUPPORT_THEMED_ICON.contains(newIcon)) {
+            newIcon = LauncherIcons.THEMED_ICON_MAPPING[newIcon] ?: newIcon
+        }
         LauncherIcons.ICONS.forEach {
             if (it == newIcon) {
                 context.packageManager.enableComponent(ComponentName(context, it))
