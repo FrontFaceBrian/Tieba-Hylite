@@ -5,24 +5,26 @@ import android.net.Uri
 import android.os.Build
 import android.view.MotionEvent
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.runtime.Composable
@@ -30,11 +32,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -47,11 +51,13 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.BaseComposeActivityWithParcelable
 import com.huanchengfly.tieba.post.models.PhotoViewData
 import com.huanchengfly.tieba.post.toastShort
-import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
-import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.download
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.Text
 import kotlin.math.roundToInt
 
 @Composable
@@ -84,25 +90,38 @@ private fun ViewPhoto(
             imageState = state,
         )
         if (showProgress) {
+            // Phase 280: Miuix stock spinner, same as the
+            // rest of the app, with the percent under it.
             Box(
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
             ) {
-                CircularProgressIndicator(
-                    progress = progress,
-                    color = ExtendedTheme.colors.accent,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(48.dp)
-                )
-                Text(
-                    text = "${(progress * 100).roundToInt()}%",
-                    color = ExtendedTheme.colors.accent,
-                    fontSize = 12.sp
-                )
+                androidx.compose.foundation.layout.Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    InfiniteProgressIndicator()
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(
+                        text = "${(progress * 100).roundToInt()}%",
+                        color = Color.White,
+                        fontSize = 13.sp
+                    )
+                }
             }
         }
     }
 }
 
+/**
+ * Phase 280: image viewer rebuilt with Miuix components --
+ * floating translucent capsules for close (top start) and
+ * index/share/download (bottom center), tap toggles the
+ * chrome. Pager, zoom, paging loads and share/download
+ * behaviour are unchanged.
+ */
 class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
     private val viewModel: PhotoViewViewModel by viewModels()
 
@@ -123,8 +142,13 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
         val hasNext by remember { derivedStateOf { uiState.hasNext } }
         val loadPicPageData by remember { derivedStateOf { uiState.loadPicPageData } }
         val loaded by remember { derivedStateOf { uiState.data.isNotEmpty() } }
+        var chromeVisible by remember { mutableStateOf(true) }
 
-        Surface(color = Color.Black) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+        ) {
             if (loaded) {
                 val pageCount by remember { derivedStateOf { items.size } }
 
@@ -156,95 +180,113 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                         }
                     }
                 }
-                Box(modifier = Modifier.fillMaxSize()) {
-                    HorizontalPager(
-                        state = pagerState,
-                        key = { "${items[it].picId}_${items[it].postId}" }
-                    ) {
-                        val item = items[it]
-                        ViewPhoto(
-                            imageUri = item.originUrl,
-                            modifier = Modifier.fillMaxSize(),
-                            onTap = {
-                                finish()
-                            },
-                        )
-                    }
+                HorizontalPager(
+                    state = pagerState,
+                    key = { "${items[it].picId}_${items[it].postId}" },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    val item = items[it]
+                    ViewPhoto(
+                        imageUri = item.originUrl,
+                        modifier = Modifier.fillMaxSize(),
+                        onTap = {
+                            chromeVisible = !chromeVisible
+                        },
+                    )
+                }
+                AnimatedVisibility(
+                    visible = chromeVisible,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .statusBarsPadding()
+                        .padding(16.dp),
+                ) {
                     Box(
-                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.BottomCenter)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.14f)),
                     ) {
-                        ProvideContentColor(color = Color.White) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                Color.Black.copy(alpha = 0.0f),
-                                                Color.Black.copy(alpha = 0.5f)
-                                            )
-                                        )
-                                    )
-                                    .padding(horizontal = 16.dp)
-                                    .navigationBarsPadding(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                val index = pagerState.currentPage
-                                if (totalAmount > 1) {
-                                    val picIndex = items[index].overallIndex
-                                    Text(
-                                        text = "$picIndex / $totalAmount",
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                } else {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-                                IconButton(onClick = {
-                                    toastShort(R.string.toast_preparing_share_pic)
-                                    ImageUtil.download(
-                                        this@PhotoViewActivity,
-                                        items[index].originUrl,
-                                        true
-                                    ) { uri: Uri ->
-                                        val chooser = Intent(Intent.ACTION_SEND).apply {
-                                            type = Intent.normalizeMimeType("image/jpeg")
-                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                                                putExtra(Intent.EXTRA_STREAM, uri)
-                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                            } else {
-                                                putExtra(Intent.EXTRA_STREAM, uri)
-                                            }
-                                        }.let {
-                                            Intent.createChooser(
-                                                it,
-                                                getString(R.string.title_share_pic)
-                                            )
-                                        }
-                                        runCatching {
-                                            startActivity(chooser)
-                                        }
+                        IconButton(onClick = { finish() }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(id = R.string.button_cancel),
+                                tint = Color.White,
+                            )
+                        }
+                    }
+                }
+                AnimatedVisibility(
+                    visible = chromeVisible,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 20.dp),
+                ) {
+                    val index = pagerState.currentPage
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(100))
+                            .background(Color.White.copy(alpha = 0.14f))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (totalAmount > 1) {
+                            val picIndex = items[index].overallIndex
+                            Text(
+                                text = "$picIndex / $totalAmount",
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                        }
+                        IconButton(onClick = {
+                            toastShort(R.string.toast_preparing_share_pic)
+                            ImageUtil.download(
+                                this@PhotoViewActivity,
+                                items[index].originUrl,
+                                true
+                            ) { uri: Uri ->
+                                val chooser = Intent(Intent.ACTION_SEND).apply {
+                                    type = Intent.normalizeMimeType("image/jpeg")
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    } else {
+                                        putExtra(Intent.EXTRA_STREAM, uri)
                                     }
-                                }) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Share,
-                                        contentDescription = stringResource(id = R.string.title_share_pic)
+                                }.let {
+                                    Intent.createChooser(
+                                        it,
+                                        getString(R.string.title_share_pic)
                                     )
                                 }
-                                IconButton(onClick = {
-                                    ImageUtil.download(
-                                        this@PhotoViewActivity,
-                                        items[index].originUrl
-                                    )
-                                }) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Download,
-                                        contentDescription = stringResource(id = R.string.desc_download_pic)
-                                    )
+                                runCatching {
+                                    startActivity(chooser)
                                 }
                             }
+                        }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = stringResource(id = R.string.title_share_pic),
+                                tint = Color.White,
+                            )
+                        }
+                        IconButton(onClick = {
+                            ImageUtil.download(
+                                this@PhotoViewActivity,
+                                items[index].originUrl
+                            )
+                        }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = stringResource(id = R.string.desc_download_pic),
+                                tint = Color.White,
+                            )
                         }
                     }
                 }

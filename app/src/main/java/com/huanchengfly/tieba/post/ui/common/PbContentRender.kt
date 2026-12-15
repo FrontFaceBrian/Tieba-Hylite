@@ -46,6 +46,8 @@ import com.github.panpf.sketch.compose.AsyncImage
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
 import com.huanchengfly.tieba.post.models.PhotoViewData
+import com.huanchengfly.tieba.post.models.PicItem
+import kotlinx.collections.immutable.persistentListOf
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
@@ -135,6 +137,26 @@ data class PicContentRender(
     val picId: String,
     val photoViewData: PhotoViewData? = null,
 ) : PbContentRender {
+    // Phase 280: sub-post items build renders without
+    // photoViewData (only Post.contentRenders attaches it),
+    // which left their images unclickable. Fall back to a
+    // single-picture viewer payload so every rendered
+    // picture opens the preview.
+    val effectivePhotoViewData: PhotoViewData
+        get() = photoViewData ?: PhotoViewData(
+            data = null,
+            picItems = persistentListOf(
+                PicItem(
+                    picId = picId,
+                    picIndex = 1,
+                    url = picUrl,
+                    originUrl = originUrl,
+                    showOriginBtn = showOriginBtn,
+                    originSize = originSize,
+                )
+            ),
+        )
+
     @Composable
     override fun Render() {
         val widthFraction =
@@ -149,7 +171,7 @@ data class PicContentRender(
                 .clip(RoundedCornerShape(context.appPreferences.radius.dp))
                 .fillMaxWidth(widthFraction)
                 .aspectRatio(width * 1f / height),
-            photoViewData = photoViewData,
+            photoViewData = effectivePhotoViewData,
             contentScale = ContentScale.Crop
         )
     }
@@ -168,7 +190,7 @@ data class PicContentRender(
                     if (width > 0 && height > 0) width * 1f / height
                     else 1f
                 ),
-            photoViewData = photoViewData,
+            photoViewData = effectivePhotoViewData,
             contentScale = ContentScale.Crop
         )
     }
