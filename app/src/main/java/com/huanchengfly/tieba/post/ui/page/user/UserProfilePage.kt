@@ -875,6 +875,27 @@ private fun UserProfileContentNormal(
 
                             Box(
                                 modifier = Modifier
+                                    // Phase 282: the column offset
+                                    // stops at -headerHeight (tab
+                                    // row parked at the clearance),
+                                    // which left the card's bottom
+                                    // strip parked inside the top
+                                    // bar. The card itself travels
+                                    // the extra clearance distance
+                                    // so it fully exits under the
+                                    // blur edge.
+                                    .offset {
+                                        val clearancePx = with(density) {
+                                            profileTopClearance.toPx()
+                                        }
+                                        val extra = if (headerHeight > 0f) {
+                                            collapseAnimValue *
+                                                clearancePx / headerHeight
+                                        } else {
+                                            0f
+                                        }
+                                        IntOffset(0, extra.roundToInt())
+                                    }
                                     .onSizeChanged {
                                         headerHeight = it.height.toFloat()
                                     }
