@@ -54,6 +54,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -84,7 +87,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
@@ -797,14 +799,6 @@ private fun UserProfileContentNormal(
                         label = "profileCollapseAnim",
                     )
 
-                    val containerHeight by remember {
-                        derivedStateOf {
-                            with(density) {
-                                (headerHeight + collapseAnimValue).toDp()
-                            }
-                        }
-                    }
-
                     // Phase 95: collapse follows the visible list's
                     // own scroll offset -- the list and the header
                     // now move together in one motion, and switching
@@ -860,20 +854,27 @@ private fun UserProfileContentNormal(
                             pages[it].content(user, false)
                         }
 
-                        Column(modifier = Modifier.fillMaxWidth()) {
+                        // Phase 281: slide the whole header
+                        // overlay up instead of clipping it in
+                        // a shrinking container. The clip cut
+                        // the card off sharply at the clearance
+                        // line, below the progressive blur
+                        // edge, so it never blurred. Sliding
+                        // lets the card pass under the edge.
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .offset {
+                                    IntOffset(
+                                        0,
+                                        collapseAnimValue.roundToInt()
+                                    )
+                                }
+                        ) {
                             Spacer(modifier = Modifier.height(profileTopClearance))
 
-                        Box(
-                            modifier = Modifier
-                                .height(containerHeight)
-                                .clipToBounds()
-                        ) {
                             Box(
                                 modifier = Modifier
-                                    .wrapContentHeight(
-                                        align = Alignment.Bottom,
-                                        unbounded = true
-                                    )
                                     .onSizeChanged {
                                         headerHeight = it.height.toFloat()
                                     }
@@ -904,7 +905,6 @@ private fun UserProfileContentNormal(
                                     }
                                 )
                             }
-                        }
 
                         UserProfileTabRow(
                             user = user,
