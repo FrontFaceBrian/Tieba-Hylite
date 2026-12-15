@@ -26,10 +26,8 @@ import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,11 +51,13 @@ import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsSwitchRow
 import com.huanchengfly.tieba.post.utils.AppIconUtil
 import com.huanchengfly.tieba.post.utils.LauncherIcons
+import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
+import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -80,9 +80,12 @@ fun CustomSettingsPage(
                 title = stringResource(id = R.string.title_custom_font_size),
                 onClick = { navigator.navigate(FontSizePageDestination()) },
             )
-            // Phase 275/276: launcher icon picker as a Miuix
-            // glass bottom sheet with previews, plus the
-            // dynamic-colour (themed icon) switch.
+            // Phase 275/276: launcher icon picker with
+            // previews, plus the dynamic-colour (themed
+            // icon) switch. Phase 279: the picker uses the
+            // same floating-card dialog as "我的小尾巴"
+            // (widgets.compose.Dialog) instead of the Miuix
+            // glass bottom sheet.
             val context = LocalContext.current
             val scope = rememberCoroutineScope()
             val prefs by remember { context.dataStore.data }
@@ -99,13 +102,13 @@ fun CustomSettingsPage(
                 Triple(LauncherIcons.NEW_ICON_INVERT, "新图标（反色）", R.mipmap.ic_launcher_icon_invert),
                 Triple(LauncherIcons.OLD_ICON, "旧图标", R.mipmap.ic_launcher_icon_old),
             )
-            var showIconSheet by remember { mutableStateOf(false) }
+            val iconDialogState = rememberDialogState()
             SettingsArrowRow(
                 icon = Icons.Outlined.Apps,
                 iconColor = SettingsIconColors.Pink,
                 title = stringResource(id = R.string.settings_app_icon),
                 summary = iconOptions.firstOrNull { it.first == currentIcon }?.second,
-                onClick = { showIconSheet = true },
+                onClick = { iconDialogState.show() },
             )
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val supportThemed = LauncherIcons.SUPPORT_THEMED_ICON.contains(currentIcon)
@@ -123,16 +126,25 @@ fun CustomSettingsPage(
                     onCheckedChange = { AppIconUtil.setIcon(currentIcon, it) },
                 )
             }
-            GlassBottomSheet(
-                show = showIconSheet,
-                onDismissRequest = { showIconSheet = false },
-                backdrop = backdrop,
-                title = stringResource(id = R.string.settings_app_icon),
-            ) { _ ->
+            if (iconDialogState.show) {
+            Dialog(
+                dialogState = iconDialogState,
+                title = {
+                    Text(
+                        text = stringResource(id = R.string.settings_app_icon),
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
+                },
+                buttons = {
+                    DialogNegativeButton(
+                        text = stringResource(id = R.string.button_cancel),
+                    )
+                },
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     iconOptions.forEach { (icon, label, previewRes) ->
@@ -147,7 +159,7 @@ fun CustomSettingsPage(
                                             preferences[stringPreferencesKey(AppIconUtil.PREF_KEY_APP_ICON)] = icon
                                         }
                                     }
-                                    showIconSheet = false
+                                    iconDialogState.show = false
                                 }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -178,8 +190,8 @@ fun CustomSettingsPage(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.size(12.dp))
                 }
+            }
             }
             GlassDropDownPref(
                 key = "frame_rate",
