@@ -21,6 +21,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -406,10 +409,10 @@ fun ChatroomPage(
             // Phase 292: only follow new messages when
             // already near the bottom; don't yank the list
             // while reading history.
-            val lastVisible = listState.layoutInfo
-                .visibleItemsInfo.lastOrNull()?.index
-            if (lastVisible == null || lastVisible >= size - 3) {
-                listState.scrollToItem(size - 1)
+            val firstVisible = listState.layoutInfo
+                .visibleItemsInfo.firstOrNull()?.index
+            if (firstVisible == null || firstVisible <= 2) {
+                listState.animateScrollToItem(0)
             }
         }
     }
@@ -456,16 +459,30 @@ fun ChatroomPage(
                 )
                 else -> LazyColumn(
                     state = listState,
+                    reverseLayout = true,
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(
                         start = 12.dp,
                         end = 12.dp,
-                        top = topClearance + 8.dp,
-                        bottom = 96.dp,
+                        top = 96.dp,
+                        bottom = topClearance + 8.dp,
                     ),
                 ) {
-                    items(messages!!, key = { it.msgId }) { msg ->
+                    items(
+                        messages!!.asReversed(),
+                        key = { it.msgId },
+                    ) { msg ->
+                        var shown by remember(msg.msgId) {
+                            mutableStateOf(false)
+                        }
+                        LaunchedEffect(msg.msgId) { shown = true }
+                        AnimatedVisibility(
+                            visible = shown,
+                            enter = fadeIn() + slideInVertically {
+                                it / 2
+                            },
+                        ) {
                         ChatroomMsgCard(
                             msg,
                             isSelf = msg.userId.toString() ==
@@ -478,6 +495,7 @@ fun ChatroomPage(
                                 }
                             },
                         )
+                        }
                     }
                 }
             }
@@ -591,18 +609,15 @@ fun ChatroomPage(
                                 .onSurfaceVariantSummary,
                         )
                     }
-                    BasicTextField(
-                        state = inputState,
-                        readOnly = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        textStyle = TextStyle(
+                    if (inputState.text.isNotEmpty()) {
+                        Text(
+                            text = inputState.text.toString(),
                             fontSize = 15.sp,
                             color = MiuixTheme.colorScheme.onSurface,
-                        ),
-                        cursorBrush = SolidColor(
-                            MiuixTheme.colorScheme.primary
-                        ),
-                    )
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 Box(
                     modifier = Modifier
@@ -672,7 +687,8 @@ fun ChatroomPage(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .imePadding(),
+                            .imePadding()
+                            .padding(bottom = 12.dp),
                     ) {
                         Row(
                             verticalAlignment =
@@ -705,11 +721,43 @@ fun ChatroomPage(
                                         .onSurface,
                                 )
                             }
-                            TextField(
-                                state = inputState,
-                                label = "输入消息…",
-                                modifier = Modifier.weight(1f),
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clip(G2Capsule)
+                                    .background(
+                                        MiuixTheme.colorScheme
+                                            .surfaceContainer
+                                    )
+                                    .padding(
+                                        horizontal = 18.dp,
+                                        vertical = 14.dp,
+                                    ),
+                                contentAlignment =
+                                    Alignment.CenterStart,
+                            ) {
+                                if (inputState.text.isEmpty()) {
+                                    Text(
+                                        text = "输入消息…",
+                                        fontSize = 15.sp,
+                                        color = MiuixTheme.colorScheme
+                                            .onSurfaceVariantSummary,
+                                    )
+                                }
+                                BasicTextField(
+                                    state = inputState,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textStyle = TextStyle(
+                                        fontSize = 15.sp,
+                                        color = MiuixTheme.colorScheme
+                                            .onSurface,
+                                    ),
+                                    cursorBrush = SolidColor(
+                                        MiuixTheme.colorScheme.primary
+                                    ),
+                                )
+                            }
                             Button(
                                 cornerRadius = 100.dp,
                                 colors = ButtonDefaults
@@ -742,7 +790,7 @@ fun ChatroomPage(
                                     .filter { it.name.isNotEmpty() }
                             }
                             LazyVerticalGrid(
-                                columns = GridCells.Adaptive(56.dp),
+                                columns = GridCells.Adaptive(44.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(272.dp)
@@ -765,8 +813,8 @@ fun ChatroomPage(
                                         contentScale =
                                             ContentScale.Fit,
                                         modifier = Modifier
-                                            .size(56.dp)
-                                            .padding(8.dp)
+                                            .size(44.dp)
+                                            .padding(6.dp)
                                             .clickable {
                                                 inputState.edit {
                                                     replace(
