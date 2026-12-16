@@ -279,6 +279,16 @@ object ChatroomApi {
                 if (name.isEmpty()) {
                     name = findNested(content, "user_name")
                 }
+                if (name.isEmpty()) {
+                    name = findNested(content, "name_show")
+                }
+                // Phase 316: recall notices also arrive as
+                // show_content text; hide them entirely.
+                if (body.contains("撤回了") &&
+                    body.contains("消息")
+                ) {
+                    isSystem = true
+                }
             }
             if (isSystem) continue
             out += ChatMsg(
