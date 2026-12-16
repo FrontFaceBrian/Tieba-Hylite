@@ -217,7 +217,10 @@ object ChatroomApi {
                         textObj.optString("content_body")
                 }
                 if (body.isEmpty() && imageUrl.isEmpty()) {
-                    body = findNested(content, "text")
+                    body = findNested(content, "show_content")
+                    if (body.isEmpty()) {
+                        body = findNested(content, "text")
+                    }
                     if (body == textObj.toString()) body = ""
                     imageUrl = findNested(content, "url")
                 }

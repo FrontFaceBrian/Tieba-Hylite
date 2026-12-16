@@ -740,7 +740,7 @@ fun ChatroomPage(
                     Text(
                         text = when {
                             sending -> "发送中"
-                            !blcpReady -> "连接中"
+                            !blcpReady -> "发送"
                             else -> "发送"
                         }
                     )
@@ -896,7 +896,7 @@ fun ChatroomPage(
                                 Text(
                                     text = when {
                                         sending -> "发送中"
-                                        !blcpReady -> "连接中"
+                                        !blcpReady -> "发送"
                                         else -> "发送"
                                     }
                                 )
@@ -1005,7 +1005,13 @@ private fun ChatroomMsgCard(
             Box(
                 modifier = Modifier
                     .widthIn(max = 280.dp)
-                    .background(
+                    .then(
+                        if (msg.imageUrl.isNotEmpty() &&
+                            msg.voiceUrl.isEmpty()
+                        ) {
+                            Modifier
+                        } else {
+                            Modifier.background(
                         color = if (isSelf) {
                             MiuixTheme.colorScheme.primary
                         } else {
@@ -1016,9 +1022,21 @@ private fun ChatroomMsgCard(
                             topEnd = if (isSelf) 4.dp else 18.dp,
                             bottomStart = 18.dp,
                             bottomEnd = 18.dp,
-                        ),
+                            )
+                        }
                     )
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .then(
+                        if (msg.imageUrl.isNotEmpty() &&
+                            msg.voiceUrl.isEmpty()
+                        ) {
+                            Modifier
+                        } else {
+                            Modifier.padding(
+                                horizontal = 14.dp,
+                                vertical = 10.dp,
+                            )
+                        }
+                    ),
             ) {
                 if (msg.voiceUrl.isNotEmpty()) {
                     val playing = playingVoiceId == msg.msgId
