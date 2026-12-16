@@ -21,7 +21,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
-import java.io.InputStream
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.GZIPInputStream
@@ -46,6 +45,11 @@ import kotlin.random.Random
 class BlcpClient {
     data class Notify(val serviceId: Long, val methodId: Long, val payload: String)
 
+    // Phase 292: per-instance flow (was a companion
+    // static, so a previous room's client could refresh
+    // the current room).
+    private val _notifies =
+        MutableSharedFlow<Notify>(extraBufferCapacity = 64)
     val notifies: SharedFlow<Notify> = _notifies
 
     var uk: Long = 0L
@@ -71,11 +75,18 @@ class BlcpClient {
     )
 
     suspend fun connectAndLogin() = withContext(Dispatchers.IO) {
+        // Phase 292: allow a retry after a failed attempt
+        // without the old reader/heartbeat leaking into
+        // the new connection.
+        closed = false
+        heartbeatJob?.cancel()
+        readerJob?.cancel()
+        runCatching { socket?.close() }
         val token = fetchLcmToken()
         val sock = SSLSocketFactory.getDefault()
             .createSocket("common.lcs.baidu.com", 443)
         socket = sock
-        readerJob = scope.launch { readLoop(sock.getInputStream()) }
+        readerJob = scope.launch { readLoop(sock) }
         // LCM login
         val corr = Random.nextLong(0, Long.MAX_VALUE)
         val lcmReq = protoMsg {
@@ -160,6 +171,7 @@ class BlcpClient {
     }
 
     suspend fun joinRoom(roomId: Long) {
+        check(uk != 0L) { "实时连接未就绪" }
         val body = JSONObject()
             .put("method", 201)
             .put("mcast_id", roomId)
@@ -178,6 +190,7 @@ class BlcpClient {
         userName: String,
         portrait: String,
     ) {
+        check(uk != 0L && bdUid != 0L) { "实时连接未就绪" }
         val bduk = userId2Bduk(bdUid)
         val nowSec = System.currentTimeMillis() / 1000
         val ext = JSONObject()
@@ -261,6 +274,7 @@ class BlcpClient {
             it.completeExceptionally(IllegalStateException("连接已关闭"))
         }
         pending.clear()
+        socket = null
     }
 
     private suspend fun fetchLcmToken(): String = withContext(Dispatchers.IO) {
@@ -322,6 +336,7 @@ class BlcpClient {
         body: ByteArray,
         correlationId: Long = Random.nextLong(0, Long.MAX_VALUE),
     ): Response {
+        check(!closed) { "连接已关闭" }
         val deferred = CompletableDeferred<Response>()
         pending[correlationId] = deferred
         try {
@@ -369,24 +384,40 @@ class BlcpClient {
         }
     }
 
-    private suspend fun readLoop(input: InputStream) {
+    private suspend fun readLoop(sock: java.net.Socket) {
+        val input = sock.getInputStream()
         try {
             val prefix = ByteArray(4)
-            while (!closed) {
+            while (!closed && socket === sock) {
                 readFully(input, prefix)
-                if (prefix[0] != 'l'.code.toByte()) continue
+                if (prefix[0] != 'l'.code.toByte()) {
+                    throw IllegalStateException("BLCP 帧头异常")
+                }
                 val lens = ByteArray(8)
                 readFully(input, lens)
                 val total = intFromBE(lens, 0)
                 val headerLen = intFromBE(lens, 4)
+                // Phase 292: never trust wire lengths --
+                // a bad frame used to allocate a negative /
+                // huge array and kill the reader silently.
+                if (headerLen < 0 || total < headerLen ||
+                    total > MAX_FRAME_BYTES
+                ) {
+                    throw IllegalStateException(
+                        "BLCP 帧长度异常 total=$total header=$headerLen"
+                    )
+                }
                 val header = ByteArray(headerLen)
                 readFully(input, header)
                 val body = ByteArray(total - headerLen)
                 readFully(input, body)
-                handleFrame(header, body)
+                // One malformed frame must not kill realtime.
+                runCatching { handleFrame(header, body) }
             }
         } catch (e: Exception) {
-            if (!closed) {
+            if (!closed && socket === sock) {
+                closed = true
+                heartbeatJob?.cancel()
                 pending.values.forEach { it.completeExceptionally(e) }
             }
         }
@@ -499,13 +530,14 @@ class BlcpClient {
                 0 -> out[field] = ProtoField(varint = readVarint())
                 2 -> {
                     val len = readVarint().toInt()
+                    if (len < 0 || pos + len > data.size) return out
                     out[field] = ProtoField(
                         bytes = data.copyOfRange(pos, pos + len)
                     )
                     pos += len
                 }
-                5 -> pos += 4
-                1 -> pos += 8
+                5 -> if (pos + 4 > data.size) return out else pos += 4
+                1 -> if (pos + 8 > data.size) return out else pos += 8
                 else -> return out
             }
         }
@@ -554,6 +586,6 @@ class BlcpClient {
         private const val BLCP_SDK_VERSION = "3460016"
         // aiotieba BlcpMethodID.LOGIN_BY_TOKEN.
         private const val LOGIN_BY_TOKEN_METHOD = 50
-        private val _notifies = MutableSharedFlow<Notify>(extraBufferCapacity = 64)
+        private const val MAX_FRAME_BYTES = 10 * 1024 * 1024
     }
 }

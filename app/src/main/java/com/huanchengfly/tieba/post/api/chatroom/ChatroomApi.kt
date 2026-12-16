@@ -176,6 +176,10 @@ object ChatroomApi {
                 createTime = msg.optLong("create_time"),
             )
         }
-        out.sortedBy { it.msgId }
+        // Phase 292: duplicate msgids would crash the
+        // LazyColumn key check; keep the first copy.
+        out.distinctBy {
+            if (it.msgId != 0L) it.msgId else it.hashCode()
+        }.sortedBy { it.msgId }
     }
 }
