@@ -666,21 +666,31 @@ fun ChatroomPage(
                 // Phase 295: panel occupies the keyboard's
                 // place -- solid background, progressive blur
                 // melting into the input row above it.
+                // Blur strip above the panel, over the list:
+                // inside the solid panel it had nothing to
+                // sample and was invisible (phase 296).
+                ProgressiveBlurEdge(
+                    backdrop = dualBackdrops.miuix,
+                    isTop = false,
+                    height = 32.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MiuixTheme.colorScheme.background),
+                        .background(MiuixTheme.colorScheme.background)
+                        .navigationBarsPadding(),
                 ) {
                     val emoticons = remember {
                         EmoticonManager.getAllEmoticon()
                             .filter { it.name.isNotEmpty() }
                     }
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(48.dp),
+                        columns = GridCells.Adaptive(56.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(260.dp)
-                            .padding(top = 28.dp),
+                            .height(272.dp)
+                            .padding(horizontal = 8.dp),
                     ) {
                         gridItems(emoticons) { emoticon ->
                             Image(
@@ -694,7 +704,7 @@ fun ChatroomPage(
                                 contentDescription = emoticon.name,
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size(56.dp)
                                     .padding(8.dp)
                                     .clickable {
                                         inputState.edit {
@@ -708,12 +718,6 @@ fun ChatroomPage(
                             )
                         }
                     }
-                    ProgressiveBlurEdge(
-                        backdrop = dualBackdrops.miuix,
-                        isTop = false,
-                        height = 36.dp,
-                        modifier = Modifier.align(Alignment.TopCenter),
-                    )
                 }
             }
         }
