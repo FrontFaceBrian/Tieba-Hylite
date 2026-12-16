@@ -50,6 +50,7 @@ object ChatroomApi {
         // Phase 294: raw content for non-text messages
         // (image/emoji structure not yet modelled).
         val rawContent: String = "",
+        val imageUrl: String = "",
     )
 
     private fun sign(params: List<Pair<String, String>>, salt: String): String {
@@ -154,6 +155,7 @@ object ChatroomApi {
             var name = ""
             var portrait = ""
             var body = ""
+            var imageUrl = ""
             runCatching {
                 val content = JSONObject(msg.optString("content", "{}"))
                 val textObj = JSONObject(content.optString("text", "{}"))
@@ -168,6 +170,9 @@ object ChatroomApi {
                     JSONObject(textObj.optString("content_body", "{}"))
                 }.getOrNull()
                 body = bodyObj?.optString("text", "") ?: ""
+                if (textObj.optString("content_type") == "1") {
+                    imageUrl = bodyObj?.optString("url", "") ?: ""
+                }
             }
             out += ChatMsg(
                 msgId = msg.optLong("msgid"),
@@ -175,7 +180,8 @@ object ChatroomApi {
                 userName = name,
                 portrait = portrait.substringBefore("?"),
                 text = body,
-                rawContent = if (body.isEmpty()) {
+                imageUrl = imageUrl,
+                rawContent = if (body.isEmpty() && imageUrl.isEmpty()) {
                     msg.optString("content", "")
                 } else {
                     ""

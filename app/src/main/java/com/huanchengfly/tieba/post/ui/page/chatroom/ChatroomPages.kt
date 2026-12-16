@@ -26,7 +26,19 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.material.icons.outlined.Forum
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.SentimentSatisfiedAlt
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import com.github.panpf.sketch.compose.AsyncImage
+import com.huanchengfly.tieba.post.components.ImageUploader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.withContext
+import java.io.File
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
@@ -132,7 +144,13 @@ fun ChatroomListPage(
                                     append(": ")
                                 }
                                 append(
-                                    last.text.ifEmpty { "[图片/表情]" }
+                                    last.text.ifEmpty {
+                                        if (last.imageUrl.isNotEmpty()) {
+                                            "[图片]"
+                                        } else {
+                                            "[表情]"
+                                        }
+                                    }
                                 )
                             }
                             previews = previews + (room.roomId to preview)
@@ -258,6 +276,12 @@ fun ChatroomPage(
     // uk/bdUid = 0 and failed; gate the button on ready.
     var blcpReady by remember { mutableStateOf(false) }
     var showEmoticons by remember { mutableStateOf(false) }
+    var pendingImageUri by remember { mutableStateOf<Uri?>(null) }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+    val pickImageLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri -> if (uri != null) pendingImageUri = uri }
     val blcp = remember { BlcpClient() }
     val refreshMutex = remember { Mutex() }
     suspend fun refresh() {
@@ -398,11 +422,12 @@ fun ChatroomPage(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                // Phase 294: without imePadding the keyboard
-                // covers the glass input capsule (private
-                // chat page has it, this page missed it).
-                .imePadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                // Phase 295: emoticon panel sits where the
+                // keyboard was; imePadding only applies while
+                // the keyboard is the thing below the input.
+                .then(
+                    if (showEmoticons) Modifier else Modifier.imePadding()
+                ),
         ) {
             if (blcpError != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -424,48 +449,40 @@ fun ChatroomPage(
                 }
                 Spacer(modifier = Modifier.height(6.dp))
             }
-            if (showEmoticons) {
-                val emoticons = remember {
-                    EmoticonManager.getAllEmoticon()
-                        .filter { it.name.isNotEmpty() }
-                }
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(48.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(220.dp),
+            pendingImageUri?.let { staged ->
+                Row(
+                    modifier = Modifier.padding(
+                        start = 12.dp, end = 12.dp, bottom = 8.dp,
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    gridItems(emoticons) { emoticon ->
-                        Image(
-                            painter = rememberDrawablePainter(
-                                drawable = EmoticonManager
-                                    .getEmoticonDrawable(
-                                        LocalContext.current,
-                                        emoticon.id,
-                                    )
+                    AsyncImage(
+                        imageUri = staged.toString(),
+                        contentDescription = "待发送图片",
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                MiuixTheme.colorScheme.surfaceContainer
                             ),
-                            contentDescription = emoticon.name,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .padding(8.dp)
-                                .clickable {
-                                    inputState.edit {
-                                        replace(
-                                            selection.start,
-                                            selection.end,
-                                            "#(${emoticon.name})",
-                                        )
-                                    }
-                                },
-                        )
-                    }
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "取消",
+                        fontSize = 13.sp,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.clickable {
+                            pendingImageUri = null
+                        },
+                    )
                 }
-                Spacer(modifier = Modifier.height(6.dp))
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(
+                    horizontal = 12.dp, vertical = 10.dp,
+                ),
             ) {
                 Box(
                     modifier = Modifier
@@ -476,7 +493,12 @@ fun ChatroomPage(
                             backdrop = dualBackdrops.miuix,
                             shape = G2Capsule,
                         )
-                        .clickable { showEmoticons = !showEmoticons },
+                        .clickable {
+                            showEmoticons = !showEmoticons
+                            if (showEmoticons) {
+                                keyboardController?.hide()
+                            }
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     top.yukonga.miuix.kmp.basic.Icon(
@@ -519,6 +541,33 @@ fun ChatroomPage(
                         ),
                     )
                 }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .shadow(6.dp, G2Capsule, clip = false)
+                        .clip(G2Capsule)
+                        .miuixRecipeGlass(
+                            backdrop = dualBackdrops.miuix,
+                            shape = G2Capsule,
+                        )
+                        .clickable {
+                            if (blcpReady && !sending) {
+                                pickImageLauncher.launch(
+                                    PickVisualMediaRequest(
+                                        ActivityResultContracts
+                                            .PickVisualMedia.ImageOnly
+                                    )
+                                )
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    top.yukonga.miuix.kmp.basic.Icon(
+                        imageVector = Icons.Outlined.Image,
+                        contentDescription = "图片",
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
                 Button(
                     cornerRadius = 100.dp,
                     colors = ButtonDefaults.buttonColorsPrimary(),
@@ -527,14 +576,66 @@ fun ChatroomPage(
                         vertical = 10.dp,
                     ),
                     enabled = blcpReady && !sending &&
-                        inputState.text.isNotBlank(),
+                        (inputState.text.isNotBlank() ||
+                            pendingImageUri != null),
                     onClick = {
                         val text = inputState.text.toString().trim()
-                        if (text.isEmpty()) return@Button
+                        val staged = pendingImageUri
+                        if (text.isEmpty() && staged == null) {
+                            return@Button
+                        }
                         sending = true
                         scope.launch {
                             runCatching {
-                                blcp.sendText(
+                                if (staged != null) {
+                                    val file = withContext(
+                                        Dispatchers.IO
+                                    ) {
+                                        val tmp = File.createTempFile(
+                                            "chat_img_", ".jpg",
+                                            context.cacheDir,
+                                        )
+                                        val input = context
+                                            .contentResolver
+                                            .openInputStream(staged)
+                                            ?: throw IllegalStateException(
+                                                "无法读取所选图片"
+                                            )
+                                        input.use { ins ->
+                                            tmp.outputStream().use {
+                                                ins.copyTo(it)
+                                            }
+                                        }
+                                        tmp
+                                    }
+                                    val bean = ImageUploader("")
+                                        .uploadImages(
+                                            listOf(file.absolutePath)
+                                        )
+                                        .last()
+                                        .firstOrNull()
+                                        ?: throw IllegalStateException(
+                                            "图片上传失败"
+                                        )
+                                    val info = bean.picInfo
+                                        ?: throw IllegalStateException(
+                                            "图片上传失败"
+                                        )
+                                    blcp.sendImage(
+                                        roomId = roomId,
+                                        fid = forumId,
+                                        url = info.originPic.picUrl
+                                            .ifEmpty {
+                                                info.bigPic.picUrl
+                                            },
+                                        userName = account?.nameShow
+                                            ?: account?.name ?: "",
+                                        portrait = account?.portrait
+                                            ?: "",
+                                    )
+                                    pendingImageUri = null
+                                }
+                                if (text.isNotEmpty()) blcp.sendText(
                                     roomId = roomId,
                                     fid = forumId,
                                     text = text,
@@ -558,6 +659,60 @@ fun ChatroomPage(
                             !blcpReady -> "连接中"
                             else -> "发送"
                         }
+                    )
+                }
+            }
+            if (showEmoticons) {
+                // Phase 295: panel occupies the keyboard's
+                // place -- solid background, progressive blur
+                // melting into the input row above it.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MiuixTheme.colorScheme.background),
+                ) {
+                    val emoticons = remember {
+                        EmoticonManager.getAllEmoticon()
+                            .filter { it.name.isNotEmpty() }
+                    }
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(48.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(260.dp)
+                            .padding(top = 28.dp),
+                    ) {
+                        gridItems(emoticons) { emoticon ->
+                            Image(
+                                painter = rememberDrawablePainter(
+                                    drawable = EmoticonManager
+                                        .getEmoticonDrawable(
+                                            LocalContext.current,
+                                            emoticon.id,
+                                        )
+                                ),
+                                contentDescription = emoticon.name,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .padding(8.dp)
+                                    .clickable {
+                                        inputState.edit {
+                                            replace(
+                                                selection.start,
+                                                selection.end,
+                                                "#(${emoticon.name})",
+                                            )
+                                        }
+                                    },
+                            )
+                        }
+                    }
+                    ProgressiveBlurEdge(
+                        backdrop = dualBackdrops.miuix,
+                        isTop = false,
+                        height = 36.dp,
+                        modifier = Modifier.align(Alignment.TopCenter),
                     )
                 }
             }
@@ -657,7 +812,16 @@ private fun ChatroomMsgCard(
                     )
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                EmoticonText(
+                if (msg.imageUrl.isNotEmpty()) {
+                    AsyncImage(
+                        imageUri = msg.imageUrl,
+                        contentDescription = "图片",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .widthIn(max = 220.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                    )
+                } else EmoticonText(
                     text = msg.text.ifEmpty {
                         "[非文本消息] " + msg.rawContent.take(300)
                     },

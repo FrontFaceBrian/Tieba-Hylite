@@ -190,6 +190,34 @@ class BlcpClient {
         text: String,
         userName: String,
         portrait: String,
+    ) = sendContent(
+        roomId, fid, "0",
+        JSONObject().put("text", text).toString(),
+        userName, portrait,
+    )
+
+    // Phase 295: image messages are content_type "1" with
+    // content_body {"url": ...} (confirmed from a real
+    // official-client message, 2026-12-16).
+    suspend fun sendImage(
+        roomId: Long,
+        fid: Long,
+        url: String,
+        userName: String,
+        portrait: String,
+    ) = sendContent(
+        roomId, fid, "1",
+        JSONObject().put("url", url).toString(),
+        userName, portrait,
+    )
+
+    private suspend fun sendContent(
+        roomId: Long,
+        fid: Long,
+        contentType: String,
+        contentBody: String,
+        userName: String,
+        portrait: String,
     ) {
         check(uk != 0L && bdUid != 0L) { "实时连接未就绪" }
         val bduk = userId2Bduk(bdUid)
@@ -231,8 +259,8 @@ class BlcpClient {
             .put("vip", "0")
             .put("name", userName)
             .put("portrait", "$portrait?t=$nowSec")
-            .put("content_type", "0")
-            .put("content_body", JSONObject().put("text", text).toString())
+            .put("content_type", contentType)
+            .put("content_body", contentBody)
             .put("src", "")
             .put("baidu_uk", bduk)
             .put("ext", ext.toString())
