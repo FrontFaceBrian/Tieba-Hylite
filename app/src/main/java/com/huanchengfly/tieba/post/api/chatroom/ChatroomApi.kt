@@ -54,6 +54,8 @@ object ChatroomApi {
         val voiceUrl: String = "",
         val voiceDuration: Int = 0,
         val forwardedText: String = "",
+        val forwardedTid: Long = 0L,
+        val forwardedKeys: String = "",
     )
 
     private fun sign(params: List<Pair<String, String>>, salt: String): String {
@@ -135,6 +137,30 @@ object ChatroomApi {
         return ""
     }
 
+    private fun findNestedObj(obj: JSONObject, key: String): JSONObject? {
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val v = obj.opt(k)
+            if (k == key) {
+                when (v) {
+                    is JSONObject -> return v
+                    is String -> runCatching { JSONObject(v) }
+                        .getOrNull()?.let { return it }
+                }
+            }
+            val nested = when (v) {
+                is JSONObject -> v
+                is String -> runCatching { JSONObject(v) }.getOrNull()
+                else -> null
+            }
+            if (nested != null) {
+                findNestedObj(nested, key)?.let { return it }
+            }
+        }
+        return null
+    }
+
     suspend fun messages(roomId: Long): List<ChatMsg> = withContext(Dispatchers.IO) {
         val params = listOf(
             "appid" to CHAT_APPID.toString(),
@@ -186,6 +212,8 @@ object ChatroomApi {
             var voiceDuration = 0
             var isSystem = false
             var forwardedText = ""
+            var forwardedTid = 0L
+            var forwardedKeys = ""
             runCatching {
                 val content = JSONObject(msg.optString("content", "{}"))
                 val textObj = JSONObject(content.optString("text", "{}"))
@@ -229,6 +257,17 @@ object ChatroomApi {
                         findNested(content, "show_content")
                     if (showContent.contains("[贴子]")) {
                         forwardedText = showContent
+                        val info = findNestedObj(content, "thread_info")
+                        if (info != null) {
+                            forwardedKeys = info.keys().asSequence()
+                                .joinToString(",")
+                            forwardedTid = listOf(
+                                "tid", "thread_id", "id", "threadId",
+                            ).firstNotNullOfOrNull { k ->
+                                info.optString(k).toLongOrNull()
+                                    ?.takeIf { it > 0 }
+                            } ?: 0L
+                        }
                     }
                     body = showContent
                     if (body.isEmpty()) {
@@ -252,6 +291,8 @@ object ChatroomApi {
                 voiceUrl = voiceUrl,
                 voiceDuration = voiceDuration,
                 forwardedText = forwardedText,
+                forwardedTid = forwardedTid,
+                forwardedKeys = forwardedKeys,
                 rawContent = if (forwardedText.isNotEmpty() ||
                     (body.isEmpty() && imageUrl.isEmpty() &&
                         voiceUrl.isEmpty())

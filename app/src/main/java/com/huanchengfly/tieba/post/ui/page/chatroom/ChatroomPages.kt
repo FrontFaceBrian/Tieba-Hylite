@@ -1061,9 +1061,8 @@ private fun ChatroomMsgCard(
                             },
                         )
                         Text(
-                            text = msg.rawContent
-                                .substringAfter("thread_info", "")
-                                .take(400),
+                            text = "tid=" + msg.forwardedTid +
+                                " keys=" + msg.forwardedKeys,
                             fontSize = 10.sp,
                             color = MiuixTheme.colorScheme
                                 .onSurfaceVariantSummary,
