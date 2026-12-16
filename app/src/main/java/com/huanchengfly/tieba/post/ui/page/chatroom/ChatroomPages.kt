@@ -51,7 +51,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseScrollState
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.text.font.FontWeight
+import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
+import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
@@ -193,24 +196,6 @@ fun ChatroomPage(
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
-    val collapseRangePx = with(LocalDensity.current) {
-        CollapseChromeDefaults.LargeTitleBlockHeight.toPx()
-    }
-    val collapseState = remember {
-        CollapseScrollState(
-            offsetPxProvider = {
-                listState.firstVisibleItemScrollOffset.toFloat()
-            },
-            pastFirstItemProvider = {
-                listState.firstVisibleItemIndex > 0
-            },
-            collapseRangePx = collapseRangePx,
-            firstIndexProvider = { listState.firstVisibleItemIndex },
-            itemsCountProvider = {
-                listState.layoutInfo.totalItemsCount
-            },
-        )
-    }
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -225,16 +210,14 @@ fun ChatroomPage(
                     modifier = Modifier.padding(
                         start = 16.dp,
                         end = 16.dp,
-                        top = topClearance +
-                            CollapseChromeDefaults.LargeTitleBlockHeight,
+                        top = topClearance + 8.dp,
                     ),
                 )
                 messages == null -> Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
-                            top = topClearance +
-                                CollapseChromeDefaults.LargeTitleBlockHeight,
+                            top = topClearance + 8.dp,
                         ),
                     horizontalArrangement = Arrangement.Center,
                 ) { InfiniteProgressIndicator() }
@@ -245,8 +228,7 @@ fun ChatroomPage(
                     modifier = Modifier.padding(
                         start = 16.dp,
                         end = 16.dp,
-                        top = topClearance +
-                            CollapseChromeDefaults.LargeTitleBlockHeight,
+                        top = topClearance + 8.dp,
                     ),
                 )
                 else -> LazyColumn(
@@ -256,8 +238,7 @@ fun ChatroomPage(
                     contentPadding = PaddingValues(
                         start = 12.dp,
                         end = 12.dp,
-                        top = topClearance +
-                            CollapseChromeDefaults.LargeTitleBlockHeight,
+                        top = topClearance + 8.dp,
                         bottom = 96.dp,
                     ),
                 ) {
@@ -331,13 +312,35 @@ fun ChatroomPage(
                 }
             }
         }
-        CollapsingTopBar(
+        // Phase 290: no large title -- private-chat style
+        // floating header (progressive blur + glass back).
+        ProgressiveBlurEdge(
             backdrop = dualBackdrops.miuix,
-            title = roomName,
-            scrollState = collapseState,
-            onBack = { navigator.navigateUp() },
+            isTop = true,
+            height = topClearance,
             modifier = Modifier.align(Alignment.TopCenter),
         )
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HyperGlassBackButton(
+                backdrop = dualBackdrops.miuix,
+                onClick = { navigator.navigateUp() },
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = roomName,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.onBackground,
+                maxLines = 1,
+            )
+        }
     }
 }
 

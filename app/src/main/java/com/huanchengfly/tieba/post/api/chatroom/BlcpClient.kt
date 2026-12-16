@@ -325,7 +325,11 @@ class BlcpClient {
         val deferred = CompletableDeferred<Response>()
         pending[correlationId] = deferred
         try {
-            writeFrame(serviceId, methodId, body, correlationId)
+            // Phase 290: socket writes off the main thread
+            // (join/send are called from composition scope).
+            withContext(Dispatchers.IO) {
+                writeFrame(serviceId, methodId, body, correlationId)
+            }
             return withTimeout(20_000) { deferred.await() }
         } finally {
             pending.remove(correlationId)
