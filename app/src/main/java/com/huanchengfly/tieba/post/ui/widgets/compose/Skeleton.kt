@@ -461,13 +461,12 @@ fun ChatroomListSkeleton(
                 MiuixCard(
                     pressFeedbackType = rememberCardPressFeedbackType(),
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                    insideMargin = PaddingValues(0.dp),
+                    cornerRadius = 20.dp,
+                    insideMargin = PaddingValues(12.dp),
                     colors = hyperCardColors(),
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         SkeletonBlock(

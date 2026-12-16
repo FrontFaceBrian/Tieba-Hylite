@@ -196,10 +196,11 @@ fun ChatroomListPage(
             else -> Column {
                 rooms!!.forEach { room ->
                     Card(
+                        cornerRadius = 20.dp,
                         colors = hyperCardColors(),
                         pressFeedbackType =
                             rememberCardPressFeedbackType(),
-                        insideMargin = PaddingValues(0.dp),
+                        insideMargin = PaddingValues(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 5.dp)
@@ -214,12 +215,7 @@ fun ChatroomListPage(
                             },
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    horizontal = 16.dp,
-                                    vertical = 14.dp,
-                                ),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(
@@ -244,13 +240,12 @@ fun ChatroomListPage(
                                     text = room.name.ifEmpty {
                                         "聊天频道 ${room.roomId}"
                                     },
-                                    fontSize = 16.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MiuixTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = previews[room.roomId]
                                         ?: if (room.memberCount.isNotEmpty()) {
