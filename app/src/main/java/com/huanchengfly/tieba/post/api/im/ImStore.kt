@@ -6,6 +6,7 @@ import com.huanchengfly.tieba.post.database.AppDatabaseEntryPoint
 import com.huanchengfly.tieba.post.database.ImMessageDao
 import com.huanchengfly.tieba.post.models.database.ImOwnMessage
 import com.huanchengfly.tieba.post.models.database.ImPeer
+import com.huanchengfly.tieba.post.models.database.ImPeerMessage
 import dagger.hilt.android.EntryPointAccessors
 
 /**
@@ -189,6 +190,31 @@ class ImStore(context: Context) {
         )
     }
 
+    /** Phase 284: cache counterpart messages as they land. */
+    suspend fun savePeerMessages(userId: Long, messages: List<ImMessage>) {
+        if (userId == 0L || messages.isEmpty()) return
+        ensureMigrated()
+        dao.insertPeerMessages(
+            messages.map {
+                ImPeerMessage(
+                    peerId = userId,
+                    msgId = it.msgId,
+                    msgType = it.msgType,
+                    content = it.content,
+                    createTime = it.createTime,
+                )
+            }
+        )
+    }
+
+    /** Phase 284: cached counterpart messages, oldest first. */
+    suspend fun peerMessages(userId: Long): List<OwnMessage> {
+        ensureMigrated()
+        return dao.peerMessages(userId).map {
+            OwnMessage(it.msgId, it.msgType, it.content, it.createTime)
+        }
+    }
+
     suspend fun ownMessages(userId: Long): List<OwnMessage> {
         ensureMigrated()
         return dao.ownMessages(userId).map {
@@ -222,6 +248,7 @@ class ImStore(context: Context) {
         ensureMigrated()
         dao.ensurePeer(ImPeer(peerId = userId))
         dao.deleteOwnMessages(userId)
+        dao.deletePeerMessages(userId)
         dao.updatePeerHiddenUntil(userId, untilMsgId)
     }
 

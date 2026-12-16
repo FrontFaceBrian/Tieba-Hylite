@@ -69,6 +69,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
@@ -245,7 +249,12 @@ fun BlockListPage(
                 MyLazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     state = pageListState,
-                    contentPadding = PaddingValues(bottom = pageBottomPadding),
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        bottom = pageBottomPadding,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(items, key = { it.id }) { item ->
                         LongClickMenu(menuContent = {
@@ -381,8 +390,16 @@ private fun BlockItemPlaceholder() {
 private fun BlockItem(
     item: Block,
 ) {
+    // Phase 284: settings-style Miuix card row, matching
+    // the rebuilt settings pages (theme-colour icon, no
+    // border, colour-separated layers).
+    Card(
+        pressFeedbackType = rememberCardPressFeedbackType(),
+        insideMargin = PaddingValues(0.dp),
+        colors = hyperCardColors(),
+    ) {
     Row(
-        modifier = Modifier.padding(16.dp),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -395,9 +412,9 @@ private fun BlockItem(
                 id = R.string.block_type_keywords
             ),
             tint = if (item.isRegex)
-                MaterialTheme.colors.secondary
+                MiuixTheme.colorScheme.primary
             else
-                MaterialTheme.colors.onSurface
+                MiuixTheme.colorScheme.primary
         )
         Spacer(modifier = Modifier.width(16.dp))
         Column(
@@ -430,20 +447,20 @@ private fun BlockItem(
                         text = keywordsList.joinToString(" "),
                         style = MaterialTheme.typography.subtitle1,
                         color = if (item.isRegex)
-                            MaterialTheme.colors.secondary
+                            MiuixTheme.colorScheme.primary
                         else
-                            MaterialTheme.colors.onSurface,
+                            MiuixTheme.colorScheme.onSurface,
                         maxLines = Int.MAX_VALUE, // 支持多行
                         overflow = TextOverflow.Visible
                     )
                     if (item.isRegex) {
                         Text(
                             text = "正则",
-                            color = MaterialTheme.colors.secondary,
+                            color = MiuixTheme.colorScheme.primary,
                             fontSize = 12.sp,
                             modifier = Modifier
                                 .background(
-                                    color = MaterialTheme.colors.secondary.copy(alpha = 0.13f),
+                                    color = MiuixTheme.colorScheme.primary.copy(alpha = 0.13f),
                                     shape = RoundedCornerShape(8.dp)
                                 )
                                 .padding(horizontal = 8.dp, vertical = 2.dp)
@@ -452,6 +469,7 @@ private fun BlockItem(
                 }
             }
         }
+    }
     }
 }
 

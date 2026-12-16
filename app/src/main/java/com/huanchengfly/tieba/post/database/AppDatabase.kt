@@ -7,6 +7,7 @@ import com.huanchengfly.tieba.post.models.database.Block
 import com.huanchengfly.tieba.post.models.database.Draft
 import com.huanchengfly.tieba.post.models.database.History
 import com.huanchengfly.tieba.post.models.database.ImOwnMessage
+import com.huanchengfly.tieba.post.models.database.ImPeerMessage
 import com.huanchengfly.tieba.post.models.database.ImPeer
 import com.huanchengfly.tieba.post.models.database.SearchHistory
 import com.huanchengfly.tieba.post.models.database.SearchPostHistory
@@ -25,9 +26,10 @@ import dagger.hilt.components.SingletonComponent
         SearchHistory::class,
         SearchPostHistory::class,
         ImOwnMessage::class,
+        ImPeerMessage::class,
         ImPeer::class,
     ],
-    version = 42,
+    version = 43,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

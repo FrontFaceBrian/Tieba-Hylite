@@ -49,7 +49,9 @@ import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
-private const val SKELETON_CROSSFADE_DURATION_MILLIS = 450
+// Phase 284: one rhythm everywhere -- the 350ms the
+// forum pages settled on in phase 262.
+private const val SKELETON_CROSSFADE_DURATION_MILLIS = 350
 private val CONTENT_REVEAL_OFFSET = 6.dp
 
 /**

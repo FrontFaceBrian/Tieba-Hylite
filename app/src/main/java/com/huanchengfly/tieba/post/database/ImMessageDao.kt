@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.huanchengfly.tieba.post.models.database.ImOwnMessage
 import com.huanchengfly.tieba.post.models.database.ImPeer
+import com.huanchengfly.tieba.post.models.database.ImPeerMessage
 
 @Dao
 interface ImMessageDao {
@@ -50,4 +51,13 @@ interface ImMessageDao {
 
     @Query("DELETE FROM im_own_message WHERE peerId = :peerId")
     suspend fun deleteOwnMessages(peerId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertPeerMessages(messages: List<ImPeerMessage>)
+
+    @Query("SELECT * FROM im_peer_message WHERE peerId = :peerId ORDER BY msgId ASC")
+    suspend fun peerMessages(peerId: Long): List<ImPeerMessage>
+
+    @Query("DELETE FROM im_peer_message WHERE peerId = :peerId")
+    suspend fun deletePeerMessages(peerId: Long)
 }

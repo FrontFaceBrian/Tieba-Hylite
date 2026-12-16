@@ -160,6 +160,12 @@ fun PrivateChatPage(
     val listState = rememberLazyListState()
 
     fun appendMessages(incoming: List<ImMessage>) {
+        // Phase 284: persist counterpart arrivals so the
+        // next entry renders from Room instantly.
+        val peerIncoming = incoming.filter { it.user.userId == userId }
+        if (peerIncoming.isNotEmpty()) {
+            scope.launch { runCatching { store.savePeerMessages(userId, peerIncoming) } }
+        }
         // Only text and the plain-text follow notice render as
         // bubbles. The stream also carries type-22 read receipts
         // and type-11 system notices whose content is raw JSON --
@@ -196,6 +202,25 @@ fun PrivateChatPage(
         if (account == null || bduss.isNullOrEmpty()) {
             status = ImStatus.Failed(context.getString(R.string.tip_im_not_login))
             return@LaunchedEffect
+        }
+        // Phase 284: cached counterpart messages first --
+        // the page is readable before the socket syncs.
+        runCatching {
+            val peerUser = ImUser(userId, userName, portrait)
+            for (cached in store.peerMessages(userId)) {
+                if (seenIds.add(cached.msgId)) {
+                    messages.add(
+                        ImMessage(
+                            msgId = cached.msgId,
+                            msgType = cached.msgType,
+                            content = cached.content,
+                            createTime = cached.createTime,
+                            user = peerUser,
+                        )
+                    )
+                }
+            }
+            messages.sortBy { it.msgId }
         }
         // Session loop: take the shared ImSession connection
         // (phase 132 -- it logs in once for the whole app),

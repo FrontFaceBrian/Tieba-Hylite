@@ -11,6 +11,11 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
+private val MIGRATION_42_43 = Migration(42, 43) { db ->
+    // Phase 284: cached counterpart private messages.
+    db.execSQL("CREATE TABLE IF NOT EXISTS `im_peer_message` (`peerId` INTEGER NOT NULL, `msgId` INTEGER NOT NULL, `msgType` INTEGER NOT NULL, `content` TEXT NOT NULL, `createTime` INTEGER NOT NULL, PRIMARY KEY(`peerId`, `msgId`))")
+}
+
 private val MIGRATION_41_42 = Migration(41, 42) { db ->
     // Phase 157: conversation pinning + delete watermark
     // on the per-peer private-message bookkeeping.
@@ -84,7 +89,7 @@ object DatabaseModule {
     @Singleton
     fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase {
         return Room.databaseBuilder(context, AppDatabase::class.java, "tblite.db")
-            .addMigrations(MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42)
+            .addMigrations(MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43)
             .build()
     }
 
