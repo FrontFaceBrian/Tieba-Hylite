@@ -1039,7 +1039,35 @@ private fun ChatroomMsgCard(
                         }
                     ),
             ) {
-                if (msg.voiceUrl.isNotEmpty()) {
+                if (msg.forwardedText.isNotEmpty()) {
+                    Column(modifier = Modifier.widthIn(min = 200.dp)) {
+                        Text(
+                            text = msg.forwardedText
+                                .substringBefore("[贴子]")
+                                .trimEnd(':', '：', ' '),
+                            fontSize = 12.sp,
+                            color = MiuixTheme.colorScheme
+                                .onSurfaceVariantSummary,
+                        )
+                        Text(
+                            text = msg.forwardedText
+                                .substringAfter("[贴子]"),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isSelf) {
+                                MiuixTheme.colorScheme.onPrimary
+                            } else {
+                                MiuixTheme.colorScheme.onSurface
+                            },
+                        )
+                        Text(
+                            text = msg.rawContent.take(400),
+                            fontSize = 10.sp,
+                            color = MiuixTheme.colorScheme
+                                .onSurfaceVariantSummary,
+                        )
+                    }
+                } else if (msg.voiceUrl.isNotEmpty()) {
                     val playing = playingVoiceId == msg.msgId
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

@@ -53,6 +53,7 @@ object ChatroomApi {
         val imageUrl: String = "",
         val voiceUrl: String = "",
         val voiceDuration: Int = 0,
+        val forwardedText: String = "",
     )
 
     private fun sign(params: List<Pair<String, String>>, salt: String): String {
@@ -183,9 +184,16 @@ object ChatroomApi {
             var imageUrl = ""
             var voiceUrl = ""
             var voiceDuration = 0
+            var isSystem = false
+            var forwardedText = ""
             runCatching {
                 val content = JSONObject(msg.optString("content", "{}"))
                 val textObj = JSONObject(content.optString("text", "{}"))
+                // Phase 311: type 106 is a recall/delete
+                // system notice (data.msgids), not a message.
+                if (textObj.optString("type") == "106") {
+                    isSystem = true
+                }
                 name = textObj.optString("name", "")
                 portrait = textObj.optString("portrait", "")
                 val ext = runCatching {
@@ -217,7 +225,12 @@ object ChatroomApi {
                         textObj.optString("content_body")
                 }
                 if (body.isEmpty() && imageUrl.isEmpty()) {
-                    body = findNested(content, "show_content")
+                    val showContent =
+                        findNested(content, "show_content")
+                    if (showContent.contains("[贴子]")) {
+                        forwardedText = showContent
+                    }
+                    body = showContent
                     if (body.isEmpty()) {
                         body = findNested(content, "text")
                     }
@@ -228,6 +241,7 @@ object ChatroomApi {
                     name = findNested(content, "user_name")
                 }
             }
+            if (isSystem) continue
             out += ChatMsg(
                 msgId = msg.optLong("msgid"),
                 userId = msg.optLong("from_user"),
@@ -237,7 +251,11 @@ object ChatroomApi {
                 imageUrl = imageUrl,
                 voiceUrl = voiceUrl,
                 voiceDuration = voiceDuration,
-                rawContent = if (body.isEmpty() && imageUrl.isEmpty() && voiceUrl.isEmpty()) {
+                forwardedText = forwardedText,
+                rawContent = if (forwardedText.isNotEmpty() ||
+                    (body.isEmpty() && imageUrl.isEmpty() &&
+                        voiceUrl.isEmpty())
+                ) {
                     msg.optString("content", "")
                 } else {
                     ""
