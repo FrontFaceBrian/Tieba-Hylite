@@ -35,6 +35,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.SentimentSatisfiedAlt
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.github.panpf.sketch.compose.AsyncImage
 import com.huanchengfly.tieba.post.components.ImageUploader
@@ -284,9 +286,14 @@ fun ChatroomPage(
     // uk/bdUid = 0 and failed; gate the button on ready.
     var blcpReady by remember { mutableStateOf(false) }
     var sheetShow by remember { mutableStateOf(false) }
+    // Phase 299: only messages arriving after first load
+    // animate in; history renders plain.
+    val seenMsgIds = remember { mutableSetOf<Long>() }
+    var firstLoadDone by remember { mutableStateOf(false) }
     var sheetEmoticons by remember { mutableStateOf(false) }
     var pendingImageUri by remember { mutableStateOf<Uri?>(null) }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val sheetFocus = remember { FocusRequester() }
     val context = LocalContext.current
     val pickImageLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
@@ -299,6 +306,10 @@ fun ChatroomPage(
         refreshMutex.withLock {
             runCatching { ChatroomApi.messages(roomId) }
                 .onSuccess {
+                    if (!firstLoadDone) {
+                        seenMsgIds += it.map { m -> m.msgId }
+                        firstLoadDone = true
+                    }
                     messages = it
                     error = null
                 }
@@ -473,10 +484,15 @@ fun ChatroomPage(
                         messages!!.asReversed(),
                         key = { it.msgId },
                     ) { msg ->
+                        val animateIn = firstLoadDone &&
+                            msg.msgId !in seenMsgIds
                         var shown by remember(msg.msgId) {
-                            mutableStateOf(false)
+                            mutableStateOf(!animateIn)
                         }
-                        LaunchedEffect(msg.msgId) { shown = true }
+                        LaunchedEffect(msg.msgId) {
+                            shown = true
+                            seenMsgIds += msg.msgId
+                        }
                         AnimatedVisibility(
                             visible = shown,
                             enter = fadeIn() + slideInVertically {
@@ -668,6 +684,36 @@ fun ChatroomPage(
                 }
             }
         }
+        // Phase 293: progressive-blur header (no solid bar).
+        ProgressiveBlurEdge(
+            backdrop = dualBackdrops.miuix,
+            isTop = true,
+            height = topClearance,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HyperGlassBackButton(
+                backdrop = dualBackdrops.miuix,
+                onClick = { navigator.navigateUp() },
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = roomName,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
         // Phase 297: tapping the capsule or the emoticon
         // button opens a Miuix GlassBottomSheet for text /
         // emoticon input (replaces the inline panel).
@@ -683,6 +729,13 @@ fun ChatroomPage(
                     backdrop = dualBackdrops.miuix,
                     insideMargin = DpSize(16.dp, 12.dp),
                 ) { _ ->
+                    LaunchedEffect(sheetEmoticons) {
+                        if (!sheetEmoticons) {
+                            delay(120)
+                            runCatching { sheetFocus.requestFocus() }
+                            keyboardController?.show()
+                        }
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -747,7 +800,9 @@ fun ChatroomPage(
                                 }
                                 BasicTextField(
                                     state = inputState,
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(sheetFocus),
                                     textStyle = TextStyle(
                                         fontSize = 15.sp,
                                         color = MiuixTheme.colorScheme
@@ -831,36 +886,6 @@ fun ChatroomPage(
                     }
                 }
             }
-        }
-        // Phase 293: progressive-blur header (no solid bar).
-        ProgressiveBlurEdge(
-            backdrop = dualBackdrops.miuix,
-            isTop = true,
-            height = topClearance,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 4.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            HyperGlassBackButton(
-                backdrop = dualBackdrops.miuix,
-                onClick = { navigator.navigateUp() },
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = roomName,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                color = MiuixTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
         }
     }
 }

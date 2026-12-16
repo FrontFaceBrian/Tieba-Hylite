@@ -109,6 +109,29 @@ object ChatroomApi {
         rooms
     }
 
+    private fun findNested(obj: JSONObject, key: String): String {
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val v = obj.opt(k)
+            if (k == key && v is String && v.isNotEmpty() &&
+                !v.startsWith("{")
+            ) {
+                return v
+            }
+            val nested = when (v) {
+                is JSONObject -> v
+                is String -> runCatching { JSONObject(v) }.getOrNull()
+                else -> null
+            }
+            if (nested != null) {
+                val found = findNested(nested, key)
+                if (found.isNotEmpty()) return found
+            }
+        }
+        return ""
+    }
+
     suspend fun messages(roomId: Long): List<ChatMsg> = withContext(Dispatchers.IO) {
         val params = listOf(
             "appid" to CHAT_APPID.toString(),
@@ -172,6 +195,17 @@ object ChatroomApi {
                 body = bodyObj?.optString("text", "") ?: ""
                 if (textObj.optString("content_type") == "1") {
                     imageUrl = bodyObj?.optString("url", "") ?: ""
+                }
+                // Phase 299: iOS senders nest fields
+                // differently; fall back to a recursive
+                // search for text/url in nested JSON.
+                if (body.isEmpty() && imageUrl.isEmpty()) {
+                    body = findNested(content, "text")
+                    if (body == textObj.toString()) body = ""
+                    imageUrl = findNested(content, "url")
+                }
+                if (name.isEmpty()) {
+                    name = findNested(content, "user_name")
                 }
             }
             out += ChatMsg(
