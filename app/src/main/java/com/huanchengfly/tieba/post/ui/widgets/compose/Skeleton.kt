@@ -460,7 +460,7 @@ fun ChatroomListSkeleton(
             repeat(rows) {
                 MiuixCard(
                     pressFeedbackType = rememberCardPressFeedbackType(),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(vertical = 4.dp),
                     cornerRadius = 20.dp,
                     insideMargin = PaddingValues(12.dp),
                     colors = hyperCardColors(),

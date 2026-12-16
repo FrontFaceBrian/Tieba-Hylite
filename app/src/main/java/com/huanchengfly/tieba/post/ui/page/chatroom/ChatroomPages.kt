@@ -2,6 +2,7 @@ package com.huanchengfly.tieba.post.ui.page.chatroom
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -203,8 +204,14 @@ fun ChatroomListPage(
                         insideMargin = PaddingValues(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
-                            .clickable {
+                            .padding(vertical = 4.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable(
+                                interactionSource = remember {
+                                    MutableInteractionSource()
+                                },
+                                indication = null,
+                            ) {
                                 navigator.navigate(
                                     ChatroomPageDestination(
                                         room.roomId,
