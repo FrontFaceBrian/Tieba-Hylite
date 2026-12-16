@@ -259,10 +259,13 @@ object ChatroomApi {
                         forwardedText = showContent
                         val info = findNestedObj(content, "thread_info")
                         if (info != null) {
-                            forwardedKeys = "text:" +
-                                textObj.keys().asSequence()
-                                    .joinToString(",") +
-                                " ext:" + (ext?.keys()?.asSequence()
+                            val dataObj = runCatching {
+                                JSONObject(
+                                    textObj.optString("data", "{}")
+                                )
+                            }.getOrNull()
+                            forwardedKeys = "data:" +
+                                (dataObj?.keys()?.asSequence()
                                     ?.joinToString(",") ?: "")
                             forwardedTid = listOf(
                                 "tid", "thread_id", "id", "threadId",
