@@ -199,6 +199,15 @@ object ChatroomApi {
                 // Phase 299: iOS senders nest fields
                 // differently; fall back to a recursive
                 // search for text/url in nested JSON.
+                val ctype = textObj.optString("content_type")
+                if (ctype.isNotEmpty() && ctype != "0" &&
+                    ctype != "1" && body.isEmpty()
+                ) {
+                    // Phase 300: voice etc. -- show type and
+                    // body raw so the real format is visible.
+                    body = "[content_type=$ctype] " +
+                        textObj.optString("content_body")
+                }
                 if (body.isEmpty() && imageUrl.isEmpty()) {
                     body = findNested(content, "text")
                     if (body == textObj.toString()) body = ""
