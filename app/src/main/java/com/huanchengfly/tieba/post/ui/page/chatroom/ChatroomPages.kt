@@ -295,9 +295,7 @@ fun ChatroomPage(
                             onUserClick = {
                                 if (msg.userId > 0) {
                                     navigator.navigate(
-                                        UserProfilePageDestination(
-                                            msg.userId.toString()
-                                        )
+                                        UserProfilePageDestination(msg.userId)
                                     )
                                 }
                             },
