@@ -1065,6 +1065,12 @@ private fun ChatroomMsgCard(
                                 .onSurfaceVariantSummary,
                         )
                         Text(
+                            text = msg.forwardedKeys,
+                            fontSize = 10.sp,
+                            color = MiuixTheme.colorScheme
+                                .onSurfaceVariantSummary,
+                        )
+                        Text(
                             text = msg.forwardedText
                                 .substringAfter("[贴子]"),
                             fontSize = 15.sp,
