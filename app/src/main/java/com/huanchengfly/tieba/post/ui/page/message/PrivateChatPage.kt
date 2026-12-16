@@ -45,6 +45,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -514,6 +516,8 @@ fun PrivateChatPage(
     // sampling the Miuix recording of the list), HyperOS
     // style. The list extends under the header; its top
     // content padding keeps the first message clear of it.
+    var inputHeightPx by remember { mutableIntStateOf(0) }
+    val chatDensity = LocalDensity.current
     val chatBackdrops = rememberDualGlassBackdrops()
     val chatTopClearance = glassTopClearance()
     Box(
@@ -532,7 +536,7 @@ fun PrivateChatPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = chatTopClearance + 8.dp,
-                        bottom = 96.dp,
+                        bottom = with(chatDensity) { inputHeightPx.toDp() } + 8.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -643,10 +647,13 @@ fun PrivateChatPage(
                 backdrop = chatBackdrops.miuix,
                 isTop = false,
                 height = 96.dp,
-                modifier = Modifier.align(Alignment.BottomCenter),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .imePadding(),
             )
             Column(
                 modifier = Modifier
+                    .onSizeChanged { inputHeightPx = it.height }
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .navigationBarsPadding()

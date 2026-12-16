@@ -438,6 +438,11 @@ fun ChatroomPage(
     // inside SettingsScaffold's scrolling Column crashed
     // on entry (infinite height constraint).
     val dualBackdrops = rememberDualGlassBackdrops()
+    val voicePlayer = remember { MediaPlayer() }
+    var playingVoiceId by remember { mutableStateOf(0L) }
+    DisposableEffect(Unit) {
+        onDispose { voicePlayer.release() }
+    }
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
     Box(modifier = Modifier.fillMaxSize()) {
@@ -960,43 +965,35 @@ private fun ChatroomMsgCard(
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
                 if (msg.voiceUrl.isNotEmpty()) {
-                    var playing by remember(msg.msgId) {
-                        mutableStateOf(false)
-                    }
-                    val player = remember(msg.msgId) {
-                        MediaPlayer()
-                    }
-                    DisposableEffect(msg.msgId) {
-                        onDispose { player.release() }
-                    }
+                    val playing = playingVoiceId == msg.msgId
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .widthIn(min = 110.dp)
                             .clickable {
                                 if (playing) {
-                                    player.pause()
-                                    playing = false
+                                    runCatching { voicePlayer.pause() }
+                                    onPlayingVoiceChange(0L)
                                 } else {
                                     runCatching {
-                                        if (player.currentPosition > 0 &&
-                                            !player.isPlaying
-                                        ) {
-                                            player.start()
-                                        } else {
-                                            player.reset()
-                                            player.setDataSource(
-                                                msg.voiceUrl
-                                            )
-                                            player.setOnPreparedListener {
-                                                it.start()
-                                            }
-                                            player.setOnCompletionListener {
-                                                playing = false
-                                            }
-                                            player.prepareAsync()
+                                        voicePlayer.reset()
+                                        voicePlayer.setDataSource(
+                                            msg.voiceUrl
+                                        )
+                                        voicePlayer.setOnPreparedListener {
+                                            it.start()
+                                            onPlayingVoiceChange(msg.msgId)
                                         }
-                                        playing = true
+                                        voicePlayer.setOnCompletionListener {
+                                            onPlayingVoiceChange(0L)
+                                        }
+                                        voicePlayer.setOnErrorListener { _, _, _ ->
+                                            onPlayingVoiceChange(0L)
+                                            true
+                                        }
+                                        voicePlayer.prepareAsync()
+                                    }.onFailure {
+                                        onPlayingVoiceChange(0L)
                                     }
                                 }
                             },
@@ -1016,7 +1013,11 @@ private fun ChatroomMsgCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "${msg.voiceDuration}″",
+                            text = if (msg.voiceDuration > 0) {
+                                "${msg.voiceDuration}″"
+                            } else {
+                                "--"
+                            },
                             fontSize = 15.sp,
                             color = if (isSelf) {
                                 MiuixTheme.colorScheme.onPrimary
