@@ -324,6 +324,29 @@ fun ChatroomPage(
     navigator: DestinationsNavigator,
 ) {
     var messages by remember { mutableStateOf<List<ChatroomApi.ChatMsg>?>(null) }
+    var resolvedNames by remember {
+        mutableStateOf<Map<Long, Pair<String, String>>>(emptyMap())
+    }
+    LaunchedEffect(messages) {
+        val missing = messages.orEmpty()
+            .filter { it.userName.isEmpty() && it.userId > 0 }
+            .map { it.userId }.distinct()
+            .filter { it !in resolvedNames }
+        missing.forEach { uid ->
+            runCatching {
+                com.huanchengfly.tieba.post.api.TiebaApi
+                    .getInstance()
+                    .getUserInfoFlow(uid, null, null)
+                    .collect { resp ->
+                        val user = resp.data_?.user
+                        if (user != null) {
+                            resolvedNames = resolvedNames + (uid to
+                                (user.nameShow to user.portrait))
+                        }
+                    }
+            }
+        }
+    }
     var error by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -564,7 +587,18 @@ fun ChatroomPage(
                             onPausedVoiceChange = {
                                 pausedVoiceId = it
                             },
-                            msg = msg,
+                            msg = if (msg.userName.isEmpty() &&
+                                resolvedNames.containsKey(msg.userId)
+                            ) {
+                                msg.copy(
+                                    userName = resolvedNames
+                                        .getValue(msg.userId).first,
+                                    portrait = resolvedNames
+                                        .getValue(msg.userId).second,
+                                )
+                            } else {
+                                msg
+                            },
                             isSelf = msg.userId.toString() ==
                                 LocalAccount.current?.uid,
                             onUserClick = {
@@ -1056,20 +1090,6 @@ private fun ChatroomMsgCard(
                             .widthIn(min = 200.dp)
                             .clickable { onThreadClick() },
                     ) {
-                        Text(
-                            text = msg.forwardedText
-                                .substringBefore("[贴子]")
-                                .trimEnd(':', '：', ' '),
-                            fontSize = 12.sp,
-                            color = MiuixTheme.colorScheme
-                                .onSurfaceVariantSummary,
-                        )
-                        Text(
-                            text = msg.forwardedKeys,
-                            fontSize = 10.sp,
-                            color = MiuixTheme.colorScheme
-                                .onSurfaceVariantSummary,
-                        )
                         Text(
                             text = msg.forwardedText
                                 .substringAfter("[贴子]"),

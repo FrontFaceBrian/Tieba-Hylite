@@ -55,7 +55,8 @@ object ChatroomApi {
         val voiceDuration: Int = 0,
         val forwardedText: String = "",
         val forwardedTid: Long = 0L,
-        val forwardedKeys: String = "",
+        val forwardedForum: String = "",
+        val forwardedAuthor: String = "",
     )
 
     private fun sign(params: List<Pair<String, String>>, salt: String): String {
@@ -213,7 +214,8 @@ object ChatroomApi {
             var isSystem = false
             var forwardedText = ""
             var forwardedTid = 0L
-            var forwardedKeys = ""
+            var forwardedForum = ""
+            var forwardedAuthor = ""
             runCatching {
                 val content = JSONObject(msg.optString("content", "{}"))
                 val textObj = JSONObject(content.optString("text", "{}"))
@@ -257,16 +259,20 @@ object ChatroomApi {
                         findNested(content, "show_content")
                     if (showContent.contains("[贴子]")) {
                         forwardedText = showContent
+                        // show_content prefix is the sender name.
+                        if (name.isEmpty()) {
+                            name = showContent
+                                .substringBefore("[贴子]")
+                                .trimEnd(':', '：', ' ')
+                        }
                         val info = findNestedObj(content, "thread_info")
                         if (info != null) {
-                            val dataObj = runCatching {
-                                JSONObject(
-                                    textObj.optString("data", "{}")
-                                )
-                            }.getOrNull()
-                            forwardedKeys = "data:" +
-                                (dataObj?.keys()?.asSequence()
-                                    ?.joinToString(",") ?: "")
+                            forwardedForum = info
+                                .optJSONObject("forumInfo")
+                                ?.optString("name", "") ?: ""
+                            forwardedAuthor = info
+                                .optJSONObject("author")
+                                ?.optString("nameShow", "") ?: ""
                             forwardedTid = listOf(
                                 "tid", "thread_id", "id", "threadId",
                             ).firstNotNullOfOrNull { k ->
@@ -308,7 +314,8 @@ object ChatroomApi {
                 voiceDuration = voiceDuration,
                 forwardedText = forwardedText,
                 forwardedTid = forwardedTid,
-                forwardedKeys = forwardedKeys,
+                forwardedForum = forwardedForum,
+                forwardedAuthor = forwardedAuthor,
                 rawContent = if (forwardedText.isNotEmpty() ||
                     (body.isEmpty() && imageUrl.isEmpty() &&
                         voiceUrl.isEmpty())
