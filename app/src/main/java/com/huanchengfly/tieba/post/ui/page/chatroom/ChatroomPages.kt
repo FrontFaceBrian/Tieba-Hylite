@@ -904,6 +904,9 @@ fun ChatroomPage(
 
 @Composable
 private fun ChatroomMsgCard(
+    voicePlayer: MediaPlayer,
+    playingVoiceId: Long,
+    onPlayingVoiceChange: (Long) -> Unit,
     msg: ChatroomApi.ChatMsg,
     isSelf: Boolean,
     onUserClick: () -> Unit,
