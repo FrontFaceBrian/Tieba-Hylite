@@ -75,6 +75,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.rememberScaffoldState
@@ -139,6 +140,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumDetailPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.ChatroomListPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyArgs
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyComposerHost
@@ -1246,6 +1248,28 @@ fun ForumPage(
                                     contentDescription = stringResource(
                                         id = R.string.btn_search_in_forum
                                     ),
+                                    tint = glassContentColor(),
+                                )
+                            }
+                        }
+                        // Phase 286: chatroom entry between
+                        // search and the more menu.
+                        if (overlayForumId != null) {
+                            ForumGlassButton(
+                                backdrop = forumTopMiuixBackdrop,
+                                onClick = {
+                                    forumNavigator.navigate(
+                                        ChatroomListPageDestination(
+                                            overlayForumId,
+                                            forumName,
+                                        )
+                                    )
+                                },
+                                modifier = Modifier.padding(start = 8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Forum,
+                                    contentDescription = "群聊",
                                     tint = glassContentColor(),
                                 )
                             }

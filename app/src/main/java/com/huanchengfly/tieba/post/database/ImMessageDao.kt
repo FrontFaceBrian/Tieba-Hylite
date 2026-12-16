@@ -60,4 +60,10 @@ interface ImMessageDao {
 
     @Query("DELETE FROM im_peer_message WHERE peerId = :peerId")
     suspend fun deletePeerMessages(peerId: Long)
+
+    // Phase 285: phase 284 cached every counterpart row,
+    // including type-22 read receipts whose JSON then
+    // rendered as bubbles. Purge anything not renderable.
+    @Query("DELETE FROM im_peer_message WHERE msgType NOT IN (1, 2, 30)")
+    suspend fun purgeNonRenderablePeerMessages()
 }

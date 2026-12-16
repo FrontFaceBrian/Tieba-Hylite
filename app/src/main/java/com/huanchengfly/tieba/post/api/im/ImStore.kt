@@ -195,7 +195,13 @@ class ImStore(context: Context) {
         if (userId == 0L || messages.isEmpty()) return
         ensureMigrated()
         dao.insertPeerMessages(
-            messages.map {
+            // Phase 285: only renderable types enter the
+            // cache (read receipts are state, not bubbles).
+            messages.filter {
+                it.msgType == ImClient.MSG_TYPE_TEXT ||
+                    it.msgType == ImClient.MSG_TYPE_IMAGE ||
+                    it.msgType == ImClient.MSG_TYPE_FOLLOW_NOTICE
+            }.map {
                 ImPeerMessage(
                     peerId = userId,
                     msgId = it.msgId,
@@ -210,6 +216,7 @@ class ImStore(context: Context) {
     /** Phase 284: cached counterpart messages, oldest first. */
     suspend fun peerMessages(userId: Long): List<OwnMessage> {
         ensureMigrated()
+        dao.purgeNonRenderablePeerMessages()
         return dao.peerMessages(userId).map {
             OwnMessage(it.msgId, it.msgType, it.content, it.createTime)
         }

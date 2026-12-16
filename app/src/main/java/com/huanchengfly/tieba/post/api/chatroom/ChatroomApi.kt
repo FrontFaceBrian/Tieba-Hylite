@@ -1,0 +1,176 @@
+package com.huanchengfly.tieba.post.api.chatroom
+
+import com.huanchengfly.tieba.post.utils.AccountUtil
+import com.huanchengfly.tieba.post.utils.CuidUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.MessageDigest
+
+/**
+ * Phase 286: forum chatroom (吧群聊) read-only access.
+ *
+ * Two official channels, both plain HTTP:
+ * - room list: POST /c/f/chat/getRoomListByFid on
+ *   c.tieba.baidu.com, web-signed form (PC salt);
+ * - history: POST pim.baidu.com/rest/3.0/im/
+ *   fetch_mcast_msg_client, JSON body signed with an
+ *   empty salt, BDUSS cookie.
+ * Sending / joining / realtime need the BLCP long
+ * connection -- a later phase.
+ */
+object ChatroomApi {
+    private const val PC_SALT = "36770b1f34c9bbf2e7d1a99d2b82fa9e"
+    private const val CHAT_APPID = 10773430L
+    private const val CHAT_SDK_VERSION = 11250036L
+    private const val CHAT_VERSION = "22.15.1.0"
+
+    private val client = OkHttpClient()
+
+    data class Room(
+        val roomId: Long,
+        val name: String,
+        val memberCount: String,
+        val rawKeys: String,
+    )
+
+    data class ChatMsg(
+        val msgId: Long,
+        val userId: Long,
+        val userName: String,
+        val portrait: String,
+        val text: String,
+        val createTime: Long,
+    )
+
+    private fun sign(params: List<Pair<String, String>>, salt: String): String {
+        val md5 = MessageDigest.getInstance("MD5")
+        for ((k, v) in params.sortedBy { it.first }) {
+            md5.update("$k=$v".toByteArray(Charsets.UTF_8))
+        }
+        md5.update(salt.toByteArray(Charsets.UTF_8))
+        return md5.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    suspend fun roomList(fid: Long): List<Room> = withContext(Dispatchers.IO) {
+        val params = listOf(
+            "fid" to fid.toString(),
+            "_client_type" to "20",
+        )
+        val body = FormBody.Builder().apply {
+            params.forEach { (k, v) -> add(k, v) }
+            add("sign", sign(params, PC_SALT))
+        }.build()
+        val request = Request.Builder()
+            .url("https://c.tieba.baidu.com/c/f/chat/getRoomListByFid")
+            .header("Cookie", AccountUtil.getBdussCookie() ?: "")
+            .post(body)
+            .build()
+        val text = client.newCall(request).execute().use { it.body?.string() ?: "" }
+        val json = JSONObject(text)
+        val code = json.optInt("error_code", -1)
+        if (code != 0) {
+            throw IllegalStateException(
+                "error_code=$code ${json.optString("error_msg")}"
+            )
+        }
+        val rooms = mutableListOf<Room>()
+        val list = json.optJSONObject("data")?.optJSONArray("list") ?: JSONArray()
+        for (i in 0 until list.length()) {
+            val roomList = list.optJSONObject(i)?.optJSONArray("room_list") ?: continue
+            for (j in 0 until roomList.length()) {
+                val room = roomList.optJSONObject(j) ?: continue
+                rooms += Room(
+                    roomId = room.optLong("room_id", room.optLong("id", 0L)),
+                    name = room.optString("room_name", room.optString("name", "")),
+                    memberCount = room.optString(
+                        "member_num",
+                        room.optString("member_count", ""),
+                    ),
+                    rawKeys = room.keys().asSequence().joinToString(","),
+                )
+            }
+        }
+        rooms
+    }
+
+    suspend fun messages(roomId: Long): List<ChatMsg> = withContext(Dispatchers.IO) {
+        val params = listOf(
+            "appid" to CHAT_APPID.toString(),
+            "mcast_id" to roomId.toString(),
+            "msgid_end" to Long.MAX_VALUE.toString(),
+            "count" to "-60",
+            "category" to "4",
+            "app_version" to CHAT_VERSION,
+            "sdk_version" to CHAT_SDK_VERSION.toString(),
+            "device_id" to CuidUtils.getNewCuid(),
+            "timestamp" to (System.currentTimeMillis() / 1000).toString(),
+        )
+        val jsonBody = JSONObject().apply {
+            params.forEach { (k, v) ->
+                val num = v.toLongOrNull()
+                if (num != null && k != "app_version" && k != "device_id") {
+                    put(k, num)
+                } else {
+                    put(k, v)
+                }
+            }
+            put("sign", sign(params, ""))
+        }
+        val request = Request.Builder()
+            .url("https://pim.baidu.com/rest/3.0/im/fetch_mcast_msg_client")
+            .header("Cookie", "BDUSS=${AccountUtil.getBduss() ?: ""}")
+            .post(
+                jsonBody.toString()
+                    .toRequestBody("application/json".toMediaType())
+            )
+            .build()
+        val text = client.newCall(request).execute().use { it.body?.string() ?: "" }
+        val json = JSONObject(text)
+        val code = json.optInt("err_code", -1)
+        if (code != 0) {
+            throw IllegalStateException(
+                "err_code=$code ${json.optString("err_msg")}"
+            )
+        }
+        val out = mutableListOf<ChatMsg>()
+        val arr = json.optJSONArray("messages") ?: JSONArray()
+        for (i in 0 until arr.length()) {
+            val msg = arr.optJSONObject(i) ?: continue
+            var name = ""
+            var portrait = ""
+            var body = ""
+            runCatching {
+                val content = JSONObject(msg.optString("content", "{}"))
+                val textObj = JSONObject(content.optString("text", "{}"))
+                name = textObj.optString("name", "")
+                portrait = textObj.optString("portrait", "")
+                val ext = runCatching {
+                    JSONObject(textObj.optString("ext", "{}"))
+                }.getOrNull()
+                if (name.isEmpty()) name = ext?.optString("user_name", "") ?: ""
+                if (portrait.isEmpty()) portrait = ext?.optString("portrait", "") ?: ""
+                val bodyObj = runCatching {
+                    JSONObject(textObj.optString("content_body", "{}"))
+                }.getOrNull()
+                body = bodyObj?.optString("text", "") ?: ""
+            }
+            if (body.isEmpty()) continue
+            out += ChatMsg(
+                msgId = msg.optLong("msgid"),
+                userId = msg.optLong("from_user"),
+                userName = name,
+                portrait = portrait.substringBefore("?"),
+                text = body,
+                createTime = msg.optLong("create_time"),
+            )
+        }
+        out.sortedBy { it.msgId }
+    }
+}
