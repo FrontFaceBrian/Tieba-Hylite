@@ -131,6 +131,7 @@ private fun ProfileCard(
     onProfileClick: () -> Unit,
     onFollowClick: () -> Unit,
     onFansClick: () -> Unit,
+    onPostsClick: () -> Unit,
 ) {
     Card(
         pressFeedbackType = rememberCardPressFeedbackType(),
@@ -211,6 +212,7 @@ private fun ProfileCard(
                             statText = stringResource(
                                 id = R.string.title_stat_posts_num
                             ),
+                            modifier = Modifier.clickable { onPostsClick() },
                         )
                     }
                 }
@@ -397,6 +399,18 @@ fun UserPage(
                         },
                         onFansClick = {
                             navigator.navigate(FansListPageDestination())
+                        },
+                        onPostsClick = {
+                            // Phase 283: 回贴 stat opens the
+                            // profile page on its replies tab.
+                            account?.let {
+                                navigator.navigate(
+                                    UserProfilePageDestination(
+                                        it.uid.toLong(),
+                                        initialTab = 1,
+                                    )
+                                )
+                            }
                         },
                     )
                     SettingsGroup {

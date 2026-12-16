@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface HistoryDao {
-    @Query("SELECT * FROM history ORDER BY timestamp DESC, count DESC LIMIT 100")
+    // Phase 283: no cap -- browsing history is never auto-trimmed.
+    @Query("SELECT * FROM history ORDER BY timestamp DESC, count DESC")
     suspend fun getAll(): List<History>
 
     @Query("SELECT * FROM history WHERE type = :type ORDER BY timestamp DESC, count DESC LIMIT :pageSize OFFSET :offset")

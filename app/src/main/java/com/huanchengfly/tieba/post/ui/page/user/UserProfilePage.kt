@@ -157,6 +157,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackT
 @Composable
 fun UserProfilePage(
     uid: Long,
+    initialTab: Int = 0,
     navigator: DestinationsNavigator,
     viewModel: UserProfileViewModel = pageViewModel(),
 ) {
@@ -223,6 +224,7 @@ fun UserProfilePage(
             user?.let {
                 UserProfileContent(
                     user = it,
+                    initialTab = initialTab,
                     showActionBtn = account != null,
                     disableButton = disableButton,
                     isSelf = isSelf,
@@ -417,6 +419,7 @@ private fun PermissionSwitchRow(
 @Composable
 private fun UserProfileContent(
     user: ImmutableHolder<User>,
+    initialTab: Int = 0,
     showActionBtn: Boolean,
     disableButton: Boolean,
     isSelf: Boolean,
@@ -429,6 +432,7 @@ private fun UserProfileContent(
         WindowWidthSizeClass.Expanded -> {
             UserProfileContentExpanded(
                 user = user,
+                initialTab = initialTab,
                 showActionBtn = showActionBtn,
                 disableButton = disableButton,
                 isSelf = isSelf,
@@ -442,6 +446,7 @@ private fun UserProfileContent(
         else -> {
             UserProfileContentNormal(
                 user = user,
+                initialTab = initialTab,
                 showActionBtn = showActionBtn,
                 disableButton = disableButton,
                 isSelf = isSelf,
@@ -643,6 +648,7 @@ private fun UserProfileToolbar(
 @Composable
 private fun UserProfileContentNormal(
     user: ImmutableHolder<User>,
+    initialTab: Int = 0,
     showActionBtn: Boolean,
     disableButton: Boolean,
     isSelf: Boolean,
@@ -787,7 +793,9 @@ private fun UserProfileContentNormal(
                             ),
                         ).toImmutableList()
                     }
-                    val pagerState = rememberPagerState { pages.size }
+                    val pagerState = rememberPagerState(
+                        initialPage = initialTab.coerceIn(0, pages.size - 1)
+                    ) { pages.size }
 
                     // Phase 95: visuals read this spring-smoothed copy
                     // of heightOffset (ForumPage 41.8 pattern) so the
@@ -1048,6 +1056,7 @@ private fun UserProfileContentNormal(
 @Composable
 private fun UserProfileContentExpanded(
     user: ImmutableHolder<User>,
+    initialTab: Int = 0,
     showActionBtn: Boolean,
     disableButton: Boolean,
     isSelf: Boolean,
@@ -1140,7 +1149,9 @@ private fun UserProfileContentExpanded(
                             ),
                         ).toImmutableList()
                     }
-                    val pagerState = rememberPagerState { pages.size }
+                    val pagerState = rememberPagerState(
+                        initialPage = initialTab.coerceIn(0, pages.size - 1)
+                    ) { pages.size }
 
                     UserProfileDetail(
                         user = user,
