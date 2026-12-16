@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -129,6 +130,14 @@ import java.util.Locale
  * per forum, then a polling message view (sending and
  * realtime need the BLCP connection, a later phase).
  */
+// Phase 308: in-memory cache so re-entering the channel
+// list shows instantly and refreshes silently.
+private object ChatroomListCache {
+    val rooms = mutableMapOf<Long, List<ChatroomApi.Room>>()
+    val previews = mutableMapOf<Long, Map<Long, String>>()
+    val fetchedAt = mutableMapOf<Long, Long>()
+}
+
 @Destination
 @Composable
 fun ChatroomListPage(
@@ -136,16 +145,36 @@ fun ChatroomListPage(
     forumName: String,
     navigator: DestinationsNavigator,
 ) {
-    var rooms by remember { mutableStateOf<List<ChatroomApi.Room>?>(null) }
+    var rooms by remember {
+        mutableStateOf(ChatroomListCache.rooms[forumId])
+    }
     var error by remember { mutableStateOf<String?>(null) }
     // Phase 294: latest-message preview per channel.
     var previews by remember {
-        mutableStateOf<Map<Long, String>>(emptyMap())
+        mutableStateOf(
+            ChatroomListCache.previews[forumId] ?: emptyMap()
+        )
     }
     LaunchedEffect(forumId) {
+        // Fresh cache (<30s): skip the network entirely so
+        // bouncing in and out does not refetch every preview.
+        val cachedAt = ChatroomListCache.fetchedAt[forumId] ?: 0L
+        if (rooms != null &&
+            System.currentTimeMillis() - cachedAt < 30_000L
+        ) {
+            return@LaunchedEffect
+        }
         runCatching { ChatroomApi.roomList(forumId) }
             .onSuccess { list ->
                 rooms = list
+                error = null
+                ChatroomListCache.rooms[forumId] = list
+                ChatroomListCache.fetchedAt[forumId] =
+                    System.currentTimeMillis()
+                // Drop previews of channels that no longer exist.
+                val roomIds = list.map { it.roomId }.toSet()
+                previews = previews.filterKeys { it in roomIds }
+                ChatroomListCache.previews[forumId] = previews
                 list.forEach { room ->
                     launch {
                         runCatching {
@@ -172,11 +201,17 @@ fun ChatroomListPage(
                                 )
                             }
                             previews = previews + (room.roomId to preview)
+                            ChatroomListCache.previews[forumId] =
+                                previews
                         }
                     }
                 }
             }
-            .onFailure { error = it.message ?: it.toString() }
+            .onFailure {
+                if (rooms == null) {
+                    error = it.message ?: it.toString()
+                }
+            }
     }
     SettingsScaffold(
         title = "聊天频道",
@@ -188,13 +223,17 @@ fun ChatroomListPage(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 fontSize = 14.sp,
             )
-            rooms == null -> ChatroomListSkeleton()
+            rooms == null -> ChatroomListSkeleton(
+                modifier = Modifier.offset(y = (-20).dp)
+            )
             rooms!!.isEmpty() -> Text(
                 text = "${forumName}吧暂时没有聊天频道",
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 fontSize = 14.sp,
             )
-            else -> Column {
+            else -> Column(
+                modifier = Modifier.offset(y = (-20).dp)
+            ) {
                 rooms!!.forEach { room ->
                     Card(
                         cornerRadius = 20.dp,
@@ -442,6 +481,7 @@ fun ChatroomPage(
     val dualBackdrops = rememberDualGlassBackdrops()
     val voicePlayer = remember { MediaPlayer() }
     var playingVoiceId by remember { mutableStateOf(0L) }
+    var pausedVoiceId by remember { mutableStateOf(0L) }
     DisposableEffect(Unit) {
         onDispose { voicePlayer.release() }
     }
@@ -518,6 +558,10 @@ fun ChatroomPage(
                             playingVoiceId = playingVoiceId,
                             onPlayingVoiceChange = {
                                 playingVoiceId = it
+                            },
+                            pausedVoiceId = pausedVoiceId,
+                            onPausedVoiceChange = {
+                                pausedVoiceId = it
                             },
                             msg = msg,
                             isSelf = msg.userId.toString() ==
@@ -914,6 +958,8 @@ private fun ChatroomMsgCard(
     voicePlayer: MediaPlayer,
     playingVoiceId: Long,
     onPlayingVoiceChange: (Long) -> Unit,
+    pausedVoiceId: Long,
+    onPausedVoiceChange: (Long) -> Unit,
     msg: ChatroomApi.ChatMsg,
     isSelf: Boolean,
     onUserClick: () -> Unit,
@@ -984,7 +1030,16 @@ private fun ChatroomMsgCard(
                                 if (playing) {
                                     runCatching { voicePlayer.pause() }
                                     onPlayingVoiceChange(0L)
+                                    onPausedVoiceChange(msg.msgId)
+                                } else if (pausedVoiceId == msg.msgId) {
+                                    // Resume instead of restarting.
+                                    runCatching { voicePlayer.start() }
+                                        .onSuccess {
+                                            onPausedVoiceChange(0L)
+                                            onPlayingVoiceChange(msg.msgId)
+                                        }
                                 } else {
+                                    onPausedVoiceChange(0L)
                                     runCatching {
                                         voicePlayer.reset()
                                         voicePlayer.setDataSource(
@@ -996,9 +1051,11 @@ private fun ChatroomMsgCard(
                                         }
                                         voicePlayer.setOnCompletionListener {
                                             onPlayingVoiceChange(0L)
+                                            onPausedVoiceChange(0L)
                                         }
                                         voicePlayer.setOnErrorListener { _, _, _ ->
                                             onPlayingVoiceChange(0L)
+                                            onPausedVoiceChange(0L)
                                             true
                                         }
                                         voicePlayer.prepareAsync()
