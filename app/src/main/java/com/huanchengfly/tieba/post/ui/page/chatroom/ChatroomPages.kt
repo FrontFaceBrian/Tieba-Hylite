@@ -1022,6 +1022,7 @@ private fun ChatroomMsgCard(
                             topEnd = if (isSelf) 4.dp else 18.dp,
                             bottomStart = 18.dp,
                             bottomEnd = 18.dp,
+                            ),
                             )
                         }
                     )
