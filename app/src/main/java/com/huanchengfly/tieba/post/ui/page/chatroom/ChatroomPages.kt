@@ -1,6 +1,9 @@
 package com.huanchengfly.tieba.post.ui.page.chatroom
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Column
@@ -29,7 +32,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import com.huanchengfly.tieba.post.api.chatroom.BlcpClient
 import com.huanchengfly.tieba.post.api.chatroom.ChatroomApi
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.TextField
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.page.destinations.ChatroomPageDestination
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsArrowRow
@@ -45,6 +57,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
+import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -111,6 +124,7 @@ fun ChatroomListPage(
                                 ChatroomPageDestination(
                                     room.roomId,
                                     room.name.ifEmpty { "群聊" },
+                                    forumId,
                                 )
                             )
                         },
@@ -126,23 +140,48 @@ fun ChatroomListPage(
 fun ChatroomPage(
     roomId: Long,
     roomName: String,
+    forumId: Long,
     navigator: DestinationsNavigator,
 ) {
     var messages by remember { mutableStateOf<List<ChatroomApi.ChatMsg>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val account = LocalAccount.current
+    val inputState = rememberTextFieldState()
+    var sending by remember { mutableStateOf(false) }
+    var blcpError by remember { mutableStateOf<String?>(null) }
+    val blcp = remember { BlcpClient() }
+    suspend fun refresh() {
+        runCatching { ChatroomApi.messages(roomId) }
+            .onSuccess {
+                messages = it
+                error = null
+            }
+            .onFailure {
+                if (messages == null) error = it.message ?: it.toString()
+            }
+    }
     LaunchedEffect(roomId) {
-        while (true) {
-            runCatching { ChatroomApi.messages(roomId) }
-                .onSuccess {
-                    messages = it
-                    error = null
-                }
-                .onFailure {
-                    if (messages == null) error = it.message ?: it.toString()
-                }
-            delay(10_000)
+        refresh()
+        // Phase 289: BLCP realtime -- join the room and
+        // refetch on any push; slow poll stays as backup.
+        scope.launch {
+            runCatching {
+                blcp.connectAndLogin()
+                blcp.joinRoom(roomId)
+            }.onFailure { blcpError = it.message ?: it.toString() }
         }
+        scope.launch {
+            blcp.notifies.collect { refresh() }
+        }
+        while (true) {
+            delay(30_000)
+            refresh()
+        }
+    }
+    DisposableEffect(roomId) {
+        onDispose { blcp.close() }
     }
     LaunchedEffect(messages?.size) {
         val size = messages?.size ?: 0
@@ -219,12 +258,76 @@ fun ChatroomPage(
                         end = 12.dp,
                         top = topClearance +
                             CollapseChromeDefaults.LargeTitleBlockHeight,
-                        bottom = 24.dp,
+                        bottom = 96.dp,
                     ),
                 ) {
                     items(messages!!, key = { it.msgId }) { msg ->
-                        ChatroomMsgCard(msg)
+                        ChatroomMsgCard(
+                            msg,
+                            isSelf = msg.userId.toString() ==
+                                LocalAccount.current?.uid,
+                        )
                     }
+                }
+            }
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            if (blcpError != null) {
+                Text(
+                    text = "实时连接失败：$blcpError",
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextField(
+                    state = inputState,
+                    modifier = Modifier.weight(1f),
+                    label = "输入消息…",
+                )
+                Button(
+                    cornerRadius = 100.dp,
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    insideMargin = PaddingValues(
+                        horizontal = 18.dp,
+                        vertical = 10.dp,
+                    ),
+                    enabled = !sending && inputState.text.isNotBlank(),
+                    onClick = {
+                        val text = inputState.text.toString().trim()
+                        if (text.isEmpty()) return@Button
+                        sending = true
+                        scope.launch {
+                            runCatching {
+                                blcp.sendText(
+                                    roomId = roomId,
+                                    fid = forumId,
+                                    text = text,
+                                    userName = account?.nameShow
+                                        ?: account?.name ?: "",
+                                    portrait = account?.portrait ?: "",
+                                )
+                            }.onSuccess {
+                                inputState.edit { replace(0, length, "") }
+                                refresh()
+                            }.onFailure {
+                                blcpError = it.message ?: it.toString()
+                            }
+                            sending = false
+                        }
+                    },
+                ) {
+                    Text(text = if (sending) "发送中" else "发送")
                 }
             }
         }
@@ -239,47 +342,85 @@ fun ChatroomPage(
 }
 
 @Composable
-private fun ChatroomMsgCard(msg: ChatroomApi.ChatMsg) {
-    Card(
-        pressFeedbackType = rememberCardPressFeedbackType(),
-        insideMargin = PaddingValues(0.dp),
-        colors = hyperCardColors(),
+private fun ChatroomMsgCard(msg: ChatroomApi.ChatMsg, isSelf: Boolean) {
+    // Phase 288: avatar + bubble, own messages mirrored
+    // to the right in the primary colour (private-chat
+    // style).
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (isSelf) {
+            Arrangement.End
+        } else {
+            Arrangement.Start
+        },
+        verticalAlignment = Alignment.Top,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
+        if (!isSelf) {
             Avatar(
                 data = StringUtil.getAvatarUrl(msg.portrait),
-                size = Sizes.Medium,
+                size = Sizes.Small,
                 contentDescription = null,
             )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = msg.userName.ifEmpty { "贴吧用户_${msg.userId}" },
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MiuixTheme.colorScheme.onSurface,
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
-                            .format(Date(msg.createTime * 1000)),
-                        fontSize = 11.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+        Column(
+            horizontalAlignment = if (isSelf) {
+                Alignment.End
+            } else {
+                Alignment.Start
+            },
+        ) {
+            if (!isSelf) {
+                Text(
+                    text = msg.userName.ifEmpty { "贴吧用户_${msg.userId}" },
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
                 Spacer(modifier = Modifier.height(3.dp))
+            }
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 280.dp)
+                    .background(
+                        color = if (isSelf) {
+                            MiuixTheme.colorScheme.primary
+                        } else {
+                            MiuixTheme.colorScheme.surfaceContainer
+                        },
+                        shape = RoundedCornerShape(
+                            topStart = if (isSelf) 18.dp else 4.dp,
+                            topEnd = if (isSelf) 4.dp else 18.dp,
+                            bottomStart = 18.dp,
+                            bottomEnd = 18.dp,
+                        ),
+                    )
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
                 Text(
                     text = msg.text,
                     fontSize = 15.sp,
-                    color = MiuixTheme.colorScheme.onSurface,
+                    color = if (isSelf) {
+                        MiuixTheme.colorScheme.onPrimary
+                    } else {
+                        MiuixTheme.colorScheme.onSurface
+                    },
                 )
             }
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+                    .format(Date(msg.createTime * 1000)),
+                fontSize = 11.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        if (isSelf) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Avatar(
+                data = StringUtil.getAvatarUrl(msg.portrait),
+                size = Sizes.Small,
+                contentDescription = null,
+            )
         }
     }
 }
