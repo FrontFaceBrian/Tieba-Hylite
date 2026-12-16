@@ -102,6 +102,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
+import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
@@ -573,6 +574,15 @@ fun ChatroomPage(
                                     )
                                 }
                             },
+                            onThreadClick = {
+                                if (msg.forwardedTid > 0) {
+                                    navigator.navigate(
+                                        ThreadPageDestination(
+                                            msg.forwardedTid,
+                                        )
+                                    )
+                                }
+                            },
                         )
                         }
                     }
@@ -963,6 +973,7 @@ private fun ChatroomMsgCard(
     msg: ChatroomApi.ChatMsg,
     isSelf: Boolean,
     onUserClick: () -> Unit,
+    onThreadClick: () -> Unit = {},
 ) {
     // Phase 288: avatar + bubble, own messages mirrored
     // to the right in the primary colour (private-chat
@@ -1040,7 +1051,11 @@ private fun ChatroomMsgCard(
                     ),
             ) {
                 if (msg.forwardedText.isNotEmpty()) {
-                    Column(modifier = Modifier.widthIn(min = 200.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(min = 200.dp)
+                            .clickable { onThreadClick() },
+                    ) {
                         Text(
                             text = msg.forwardedText
                                 .substringBefore("[贴子]")
@@ -1059,13 +1074,6 @@ private fun ChatroomMsgCard(
                             } else {
                                 MiuixTheme.colorScheme.onSurface
                             },
-                        )
-                        Text(
-                            text = "tid=" + msg.forwardedTid +
-                                " keys=" + msg.forwardedKeys,
-                            fontSize = 10.sp,
-                            color = MiuixTheme.colorScheme
-                                .onSurfaceVariantSummary,
                         )
                     }
                 } else if (msg.voiceUrl.isNotEmpty()) {
