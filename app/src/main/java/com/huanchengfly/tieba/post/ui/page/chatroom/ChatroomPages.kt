@@ -958,9 +958,14 @@ private fun ChatroomMsgCard(
                         } else {
                             MiuixTheme.colorScheme.surfaceContainer
                         },
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(
+                            topStart = if (isSelf) 18.dp else 4.dp,
+                            topEnd = if (isSelf) 4.dp else 18.dp,
+                            bottomStart = 18.dp,
+                            bottomEnd = 18.dp,
+                        ),
                     )
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
                 if (msg.voiceUrl.isNotEmpty()) {
                     val playing = playingVoiceId == msg.msgId
