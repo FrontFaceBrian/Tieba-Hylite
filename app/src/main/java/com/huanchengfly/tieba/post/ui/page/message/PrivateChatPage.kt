@@ -67,7 +67,14 @@ import com.huanchengfly.tieba.post.models.PicItem
 import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
@@ -687,11 +694,43 @@ fun PrivateChatPage(
                         },
                     )
                 }
-                TextField(
-                    state = inputState,
-                    label = stringResource(id = R.string.hint_im_input),
-                    modifier = Modifier.weight(1f),
-                )
+                // Phase 294: Miuix glass capsule input,
+                // same as the chatroom page.
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .shadow(6.dp, G2Capsule, clip = false)
+                        .clip(G2Capsule)
+                        .miuixRecipeGlass(
+                            backdrop = chatBackdrops.miuix,
+                            shape = G2Capsule,
+                        )
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (inputState.text.isEmpty()) {
+                        Text(
+                            text = stringResource(
+                                id = R.string.hint_im_input
+                            ),
+                            fontSize = 15.sp,
+                            color = MiuixTheme.colorScheme
+                                .onSurfaceVariantSummary,
+                        )
+                    }
+                    BasicTextField(
+                        state = inputState,
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = TextStyle(
+                            fontSize = 15.sp,
+                            color = MiuixTheme.colorScheme.onSurface,
+                        ),
+                        cursorBrush = SolidColor(
+                            MiuixTheme.colorScheme.primary
+                        ),
+                    )
+                }
                 Spacer(modifier = Modifier.width(8.dp))
                 val canSend = status == ImStatus.Ready && !sending &&
                     !sendingImage &&

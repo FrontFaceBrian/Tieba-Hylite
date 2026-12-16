@@ -444,3 +444,53 @@ fun ProfileSkeleton(
         }
     }
 }
+
+/**
+ * Phase 294: chat-channel list skeleton -- one card per
+ * channel (icon + name + latest-message preview), matching
+ * ChatroomListPage's cards.
+ */
+@Composable
+fun ChatroomListSkeleton(
+    modifier: Modifier = Modifier,
+    rows: Int = 5,
+) {
+    SkeletonFadeIn {
+        Column(modifier = modifier.fillMaxWidth()) {
+            repeat(rows) {
+                MiuixCard(
+                    pressFeedbackType = rememberCardPressFeedbackType(),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    insideMargin = PaddingValues(0.dp),
+                    colors = hyperCardColors(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SkeletonBlock(
+                            modifier = Modifier.size(44.dp),
+                            shape = CircleShape,
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            SkeletonBlock(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.5f)
+                                    .height(15.dp)
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            SkeletonBlock(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.85f)
+                                    .height(12.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

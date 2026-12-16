@@ -47,6 +47,9 @@ object ChatroomApi {
         val portrait: String,
         val text: String,
         val createTime: Long,
+        // Phase 294: raw content for non-text messages
+        // (image/emoji structure not yet modelled).
+        val rawContent: String = "",
     )
 
     private fun sign(params: List<Pair<String, String>>, salt: String): String {
@@ -166,13 +169,17 @@ object ChatroomApi {
                 }.getOrNull()
                 body = bodyObj?.optString("text", "") ?: ""
             }
-            if (body.isEmpty()) continue
             out += ChatMsg(
                 msgId = msg.optLong("msgid"),
                 userId = msg.optLong("from_user"),
                 userName = name,
                 portrait = portrait.substringBefore("?"),
                 text = body,
+                rawContent = if (body.isEmpty()) {
+                    msg.optString("content", "")
+                } else {
+                    ""
+                },
                 createTime = msg.optLong("create_time"),
             )
         }

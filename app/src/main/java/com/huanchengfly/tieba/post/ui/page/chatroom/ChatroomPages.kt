@@ -21,7 +21,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.SentimentSatisfiedAlt
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import com.google.accompanist.drawablepainter.rememberDrawablePainter
+import com.huanchengfly.tieba.post.ui.widgets.compose.EmoticonText
+import com.huanchengfly.tieba.post.utils.EmoticonManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +44,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import com.huanchengfly.tieba.post.api.chatroom.BlcpClient
@@ -53,6 +65,7 @@ import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
+import com.huanchengfly.tieba.post.ui.widgets.compose.ChatroomListSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseScrollState
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -99,13 +112,38 @@ fun ChatroomListPage(
 ) {
     var rooms by remember { mutableStateOf<List<ChatroomApi.Room>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    // Phase 294: latest-message preview per channel.
+    var previews by remember {
+        mutableStateOf<Map<Long, String>>(emptyMap())
+    }
     LaunchedEffect(forumId) {
         runCatching { ChatroomApi.roomList(forumId) }
-            .onSuccess { rooms = it }
+            .onSuccess { list ->
+                rooms = list
+                list.forEach { room ->
+                    launch {
+                        runCatching {
+                            ChatroomApi.messages(room.roomId)
+                                .lastOrNull()
+                        }.getOrNull()?.let { last ->
+                            val preview = buildString {
+                                if (last.userName.isNotEmpty()) {
+                                    append(last.userName)
+                                    append(": ")
+                                }
+                                append(
+                                    last.text.ifEmpty { "[图片/表情]" }
+                                )
+                            }
+                            previews = previews + (room.roomId to preview)
+                        }
+                    }
+                }
+            }
             .onFailure { error = it.message ?: it.toString() }
     }
     SettingsScaffold(
-        title = "群聊",
+        title = "聊天频道",
         onBack = { navigator.navigateUp() },
     ) {
         when {
@@ -114,36 +152,86 @@ fun ChatroomListPage(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 fontSize = 14.sp,
             )
-            rooms == null -> Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-            ) { InfiniteProgressIndicator() }
+            rooms == null -> ChatroomListSkeleton()
             rooms!!.isEmpty() -> Text(
-                text = "${forumName}吧暂时没有群聊",
+                text = "${forumName}吧暂时没有聊天频道",
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 fontSize = 14.sp,
             )
-            else -> SettingsGroup {
+            else -> Column {
                 rooms!!.forEach { room ->
-                    SettingsArrowRow(
-                        icon = Icons.Outlined.Forum,
-                        title = room.name.ifEmpty { "群聊 ${room.roomId}" },
-                        summary = when {
-                            room.memberCount.isNotEmpty() ->
-                                "${room.memberCount} 人"
-                            room.name.isEmpty() -> room.rawKeys
-                            else -> null
-                        },
-                        onClick = {
-                            navigator.navigate(
-                                ChatroomPageDestination(
-                                    room.roomId,
-                                    room.name.ifEmpty { "群聊" },
-                                    forumId,
+                    Card(
+                        colors = hyperCardColors(),
+                        pressFeedbackType =
+                            rememberCardPressFeedbackType(),
+                        insideMargin = PaddingValues(0.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                            .clickable {
+                                navigator.navigate(
+                                    ChatroomPageDestination(
+                                        room.roomId,
+                                        room.name.ifEmpty { "聊天频道" },
+                                        forumId,
+                                    )
                                 )
-                            )
-                        },
-                    )
+                            },
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    horizontal = 16.dp,
+                                    vertical = 14.dp,
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .background(
+                                        MiuixTheme.colorScheme
+                                            .surfaceContainer,
+                                        RoundedCornerShape(50),
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                top.yukonga.miuix.kmp.basic.Icon(
+                                    imageVector = Icons.Outlined.Forum,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.primary,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = room.name.ifEmpty {
+                                        "聊天频道 ${room.roomId}"
+                                    },
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = previews[room.roomId]
+                                        ?: if (room.memberCount.isNotEmpty()) {
+                                            "${room.memberCount} 人"
+                                        } else {
+                                            " "
+                                        },
+                                    fontSize = 13.sp,
+                                    color = MiuixTheme.colorScheme
+                                        .onSurfaceVariantSummary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -169,6 +257,7 @@ fun ChatroomPage(
     // Phase 292: sending before login+join finished used
     // uk/bdUid = 0 and failed; gate the button on ready.
     var blcpReady by remember { mutableStateOf(false) }
+    var showEmoticons by remember { mutableStateOf(false) }
     val blcp = remember { BlcpClient() }
     val refreshMutex = remember { Mutex() }
     suspend fun refresh() {
@@ -309,6 +398,10 @@ fun ChatroomPage(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                // Phase 294: without imePadding the keyboard
+                // covers the glass input capsule (private
+                // chat page has it, this page missed it).
+                .imePadding()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             if (blcpError != null) {
@@ -331,10 +424,67 @@ fun ChatroomPage(
                 }
                 Spacer(modifier = Modifier.height(6.dp))
             }
+            if (showEmoticons) {
+                val emoticons = remember {
+                    EmoticonManager.getAllEmoticon()
+                        .filter { it.name.isNotEmpty() }
+                }
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(48.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp),
+                ) {
+                    gridItems(emoticons) { emoticon ->
+                        Image(
+                            painter = rememberDrawablePainter(
+                                drawable = EmoticonManager
+                                    .getEmoticonDrawable(
+                                        LocalContext.current,
+                                        emoticon.id,
+                                    )
+                            ),
+                            contentDescription = emoticon.name,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .padding(8.dp)
+                                .clickable {
+                                    inputState.edit {
+                                        replace(
+                                            selection.start,
+                                            selection.end,
+                                            "#(${emoticon.name})",
+                                        )
+                                    }
+                                },
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .shadow(6.dp, G2Capsule, clip = false)
+                        .clip(G2Capsule)
+                        .miuixRecipeGlass(
+                            backdrop = dualBackdrops.miuix,
+                            shape = G2Capsule,
+                        )
+                        .clickable { showEmoticons = !showEmoticons },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    top.yukonga.miuix.kmp.basic.Icon(
+                        imageVector = Icons.Outlined.SentimentSatisfiedAlt,
+                        contentDescription = "表情",
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
                 // Phase 293: Miuix glass capsule input.
                 Box(
                     modifier = Modifier
@@ -438,6 +588,8 @@ fun ChatroomPage(
                 fontWeight = FontWeight.Medium,
                 color = MiuixTheme.colorScheme.onBackground,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -505,8 +657,10 @@ private fun ChatroomMsgCard(
                     )
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                Text(
-                    text = msg.text,
+                EmoticonText(
+                    text = msg.text.ifEmpty {
+                        "[非文本消息] " + msg.rawContent.take(300)
+                    },
                     fontSize = 15.sp,
                     color = if (isSelf) {
                         MiuixTheme.colorScheme.onPrimary
