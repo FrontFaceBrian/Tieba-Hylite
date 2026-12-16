@@ -1,6 +1,8 @@
 package com.huanchengfly.tieba.post.ui.page.chatroom
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,7 +37,14 @@ import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -139,36 +148,93 @@ fun ChatroomPage(
         val size = messages?.size ?: 0
         if (size > 0) listState.scrollToItem(size - 1)
     }
-    SettingsScaffold(
-        title = roomName,
-        onBack = { navigator.navigateUp() },
-    ) {
-        when {
-            error != null -> Text(
-                text = "加载失败：$error",
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 14.sp,
-            )
-            messages == null -> Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-            ) { InfiniteProgressIndicator() }
-            messages!!.isEmpty() -> Text(
-                text = "暂无消息",
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 14.sp,
-            )
-            else -> LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 24.dp),
-            ) {
-                items(messages!!, key = { it.msgId }) { msg ->
-                    ChatroomMsgCard(msg)
+    // Phase 287: own full-height layout -- a LazyColumn
+    // inside SettingsScaffold's scrolling Column crashed
+    // on entry (infinite height constraint).
+    val dualBackdrops = rememberDualGlassBackdrops()
+    ProvideTeakMorphBackdrop(dualBackdrops.miuix)
+    val topClearance = glassTopClearance()
+    val collapseRangePx = with(LocalDensity.current) {
+        CollapseChromeDefaults.LargeTitleBlockHeight.toPx()
+    }
+    val collapseState = remember {
+        CollapseScrollState(
+            offsetPxProvider = {
+                listState.firstVisibleItemScrollOffset.toFloat()
+            },
+            pastFirstItemProvider = {
+                listState.firstVisibleItemIndex > 0
+            },
+            collapseRangePx = collapseRangePx,
+            firstIndexProvider = { listState.firstVisibleItemIndex },
+            itemsCountProvider = {
+                listState.layoutInfo.totalItemsCount
+            },
+        )
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .glassRecord(dualBackdrops),
+        ) {
+            when {
+                error != null -> Text(
+                    text = "加载失败：$error",
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = topClearance +
+                            CollapseChromeDefaults.LargeTitleBlockHeight,
+                    ),
+                )
+                messages == null -> Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            top = topClearance +
+                                CollapseChromeDefaults.LargeTitleBlockHeight,
+                        ),
+                    horizontalArrangement = Arrangement.Center,
+                ) { InfiniteProgressIndicator() }
+                messages!!.isEmpty() -> Text(
+                    text = "暂无消息",
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = topClearance +
+                            CollapseChromeDefaults.LargeTitleBlockHeight,
+                    ),
+                )
+                else -> LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = topClearance +
+                            CollapseChromeDefaults.LargeTitleBlockHeight,
+                        bottom = 24.dp,
+                    ),
+                ) {
+                    items(messages!!, key = { it.msgId }) { msg ->
+                        ChatroomMsgCard(msg)
+                    }
                 }
             }
         }
+        CollapsingTopBar(
+            backdrop = dualBackdrops.miuix,
+            title = roomName,
+            scrollState = collapseState,
+            onBack = { navigator.navigateUp() },
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
 }
 

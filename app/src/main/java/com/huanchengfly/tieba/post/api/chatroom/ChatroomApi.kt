@@ -86,14 +86,19 @@ object ChatroomApi {
             val roomList = list.optJSONObject(i)?.optJSONArray("room_list") ?: continue
             for (j in 0 until roomList.length()) {
                 val room = roomList.optJSONObject(j) ?: continue
+                // Phase 287: name/member live inside
+                // room_info (device-verified field layout).
+                val info = room.optJSONObject("room_info")
                 rooms += Room(
                     roomId = room.optLong("room_id", room.optLong("id", 0L)),
-                    name = room.optString("room_name", room.optString("name", "")),
-                    memberCount = room.optString(
-                        "member_num",
-                        room.optString("member_count", ""),
-                    ),
-                    rawKeys = room.keys().asSequence().joinToString(","),
+                    name = info?.optString("room_name", "")
+                        ?.ifEmpty { info.optString("name", "") }
+                        ?: room.optString("room_name", ""),
+                    memberCount = info?.optString("member_num", "")
+                        ?.ifEmpty { info.optString("member_count", "") }
+                        ?: "",
+                    rawKeys = info?.keys()?.asSequence()?.joinToString(",")
+                        ?: room.keys().asSequence().joinToString(","),
                 )
             }
         }
