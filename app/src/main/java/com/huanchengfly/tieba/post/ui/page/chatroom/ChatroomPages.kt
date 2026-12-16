@@ -33,7 +33,10 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import android.media.MediaPlayer
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.SentimentSatisfiedAlt
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -157,6 +160,10 @@ fun ChatroomListPage(
                                     last.text.ifEmpty {
                                         if (last.imageUrl.isNotEmpty()) {
                                             "[图片]"
+                                        } else if (
+                                            last.voiceUrl.isNotEmpty()
+                                        ) {
+                                            "[语音]"
                                         } else {
                                             "[表情]"
                                         }
@@ -952,7 +959,73 @@ private fun ChatroomMsgCard(
                     )
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                if (msg.imageUrl.isNotEmpty()) {
+                if (msg.voiceUrl.isNotEmpty()) {
+                    var playing by remember(msg.msgId) {
+                        mutableStateOf(false)
+                    }
+                    val player = remember(msg.msgId) {
+                        MediaPlayer()
+                    }
+                    DisposableEffect(msg.msgId) {
+                        onDispose { player.release() }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .widthIn(min = 110.dp)
+                            .clickable {
+                                if (playing) {
+                                    player.pause()
+                                    playing = false
+                                } else {
+                                    runCatching {
+                                        if (player.currentPosition > 0 &&
+                                            !player.isPlaying
+                                        ) {
+                                            player.start()
+                                        } else {
+                                            player.reset()
+                                            player.setDataSource(
+                                                msg.voiceUrl
+                                            )
+                                            player.setOnPreparedListener {
+                                                it.start()
+                                            }
+                                            player.setOnCompletionListener {
+                                                playing = false
+                                            }
+                                            player.prepareAsync()
+                                        }
+                                        playing = true
+                                    }
+                                }
+                            },
+                    ) {
+                        top.yukonga.miuix.kmp.basic.Icon(
+                            imageVector = if (playing) {
+                                Icons.Outlined.Pause
+                            } else {
+                                Icons.Outlined.PlayArrow
+                            },
+                            contentDescription = "播放语音",
+                            tint = if (isSelf) {
+                                MiuixTheme.colorScheme.onPrimary
+                            } else {
+                                MiuixTheme.colorScheme.primary
+                            },
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "${msg.voiceDuration}″",
+                            fontSize = 15.sp,
+                            color = if (isSelf) {
+                                MiuixTheme.colorScheme.onPrimary
+                            } else {
+                                MiuixTheme.colorScheme.onSurface
+                            },
+                        )
+                    }
+                } else if (msg.imageUrl.isNotEmpty()) {
                     AsyncImage(
                         imageUri = msg.imageUrl,
                         contentDescription = "图片",

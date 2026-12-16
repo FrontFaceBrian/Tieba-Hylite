@@ -521,8 +521,8 @@ fun PrivateChatPage(
             .fillMaxSize()
             .background(MiuixTheme.colorScheme.background)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
@@ -532,7 +532,7 @@ fun PrivateChatPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = chatTopClearance + 8.dp,
-                        bottom = 12.dp,
+                        bottom = 96.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -639,8 +639,15 @@ fun PrivateChatPage(
             }
                 }
             }
+            ProgressiveBlurEdge(
+                backdrop = chatBackdrops.miuix,
+                isTop = false,
+                height = 96.dp,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
             Column(
                 modifier = Modifier
+                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .imePadding()

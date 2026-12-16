@@ -51,6 +51,8 @@ object ChatroomApi {
         // (image/emoji structure not yet modelled).
         val rawContent: String = "",
         val imageUrl: String = "",
+        val voiceUrl: String = "",
+        val voiceDuration: Int = 0,
     )
 
     private fun sign(params: List<Pair<String, String>>, salt: String): String {
@@ -179,6 +181,8 @@ object ChatroomApi {
             var portrait = ""
             var body = ""
             var imageUrl = ""
+            var voiceUrl = ""
+            var voiceDuration = 0
             runCatching {
                 val content = JSONObject(msg.optString("content", "{}"))
                 val textObj = JSONObject(content.optString("text", "{}"))
@@ -200,11 +204,15 @@ object ChatroomApi {
                 // differently; fall back to a recursive
                 // search for text/url in nested JSON.
                 val ctype = textObj.optString("content_type")
-                if (ctype.isNotEmpty() && ctype != "0" &&
+                // Phase 301: voice is content_type "2",
+                // body {url (mp3), format, duration (s)}
+                // (confirmed from a real message).
+                if (ctype == "2") {
+                    voiceUrl = bodyObj?.optString("url", "") ?: ""
+                    voiceDuration = bodyObj?.optInt("duration", 0) ?: 0
+                } else if (ctype.isNotEmpty() && ctype != "0" &&
                     ctype != "1" && body.isEmpty()
                 ) {
-                    // Phase 300: voice etc. -- show type and
-                    // body raw so the real format is visible.
                     body = "[content_type=$ctype] " +
                         textObj.optString("content_body")
                 }
@@ -224,7 +232,9 @@ object ChatroomApi {
                 portrait = portrait.substringBefore("?"),
                 text = body,
                 imageUrl = imageUrl,
-                rawContent = if (body.isEmpty() && imageUrl.isEmpty()) {
+                voiceUrl = voiceUrl,
+                voiceDuration = voiceDuration,
+                rawContent = if (body.isEmpty() && imageUrl.isEmpty() && voiceUrl.isEmpty()) {
                     msg.optString("content", "")
                 } else {
                     ""
