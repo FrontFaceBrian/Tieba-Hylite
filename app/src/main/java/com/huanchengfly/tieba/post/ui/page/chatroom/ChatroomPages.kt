@@ -312,18 +312,12 @@ fun ChatroomPage(
                 }
             }
         }
-        // Phase 290: no large title -- private-chat style
-        // floating header (progressive blur + glass back).
-        ProgressiveBlurEdge(
-            backdrop = dualBackdrops.miuix,
-            isTop = true,
-            height = topClearance,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
+        // Phase 291: solid (non-floating) header bar.
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
+                .background(MiuixTheme.colorScheme.background)
                 .statusBarsPadding()
                 .padding(horizontal = 4.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
