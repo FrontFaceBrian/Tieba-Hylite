@@ -102,6 +102,21 @@ import androidx.compose.ui.unit.DpSize
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.delay
+import java.io.File
 import kotlin.math.PI
 import kotlin.math.cos
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
@@ -129,6 +144,65 @@ fun AboutPage(
     val glowFadePx = with(LocalDensity.current) { 240.dp.toPx() }
     var updateInfo by remember {
         mutableStateOf<UpdateResult.Available?>(null)
+    }
+    var latestInfo by remember {
+        mutableStateOf<UpdateResult.Latest?>(null)
+    }
+    var downloadId by remember { mutableStateOf(-1L) }
+    var downloadProgress by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(downloadId) {
+        if (downloadId < 0) return@LaunchedEffect
+        val dm = context.getSystemService(
+            Context.DOWNLOAD_SERVICE
+        ) as DownloadManager
+        while (true) {
+            val cursor = dm.query(
+                DownloadManager.Query().setFilterById(downloadId)
+            )
+            var done = false
+            cursor?.use {
+                if (it.moveToFirst()) {
+                    val status = it.getInt(
+                        it.getColumnIndexOrThrow(
+                            DownloadManager.COLUMN_STATUS
+                        )
+                    )
+                    val soFar = it.getLong(
+                        it.getColumnIndexOrThrow(
+                            DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR
+                        )
+                    )
+                    val total = it.getLong(
+                        it.getColumnIndexOrThrow(
+                            DownloadManager.COLUMN_TOTAL_SIZE_BYTES
+                        )
+                    )
+                    if (total > 0) {
+                        downloadProgress =
+                            (soFar * 100 / total).toInt()
+                    }
+                    if (status ==
+                        DownloadManager.STATUS_SUCCESSFUL
+                    ) {
+                        done = true
+                        installUpdateApk(context)
+                    } else if (status ==
+                        DownloadManager.STATUS_FAILED
+                    ) {
+                        done = true
+                        context.toastShort(
+                            R.string.toast_check_update_failed
+                        )
+                    }
+                }
+            }
+            if (done) {
+                downloadId = -1L
+                downloadProgress = -1
+                break
+            }
+            delay(500)
+        }
     }
     Box(modifier = Modifier.fillMaxSize()) {
         MyScaffold(
@@ -170,6 +244,7 @@ fun AboutPage(
                             Spacer(modifier = Modifier.height(30.dp))
                             AboutLinkCard(
                                 onUpdateAvailable = { updateInfo = it },
+                                onAlreadyLatest = { latestInfo = it },
                                 onOpen = { url -> launchUrl(context, navigator, url) },
                                 modifier = Modifier.padding(horizontal = 12.dp),
                             )
@@ -189,7 +264,11 @@ fun AboutPage(
             transparentBlur = true,
             modifier = Modifier.align(Alignment.TopCenter),
         )
-        updateInfo?.let { info ->
+        (updateInfo?.let {
+            Triple(it.version, it.body, it.apkUrl ?: it.url)
+        } ?: latestInfo?.let {
+            Triple(it.version, it.body, null)
+        })?.let { (version, body, downloadUrl) ->
             MiuixScaffold(
                 modifier = Modifier.fillMaxSize(),
                 containerColor = Color.Transparent,
@@ -197,7 +276,10 @@ fun AboutPage(
             ) { _ ->
                 GlassBottomSheet(
                     show = true,
-                    onDismissRequest = { updateInfo = null },
+                    onDismissRequest = {
+                        updateInfo = null
+                        latestInfo = null
+                    },
                     backdrop = dualBackdrops.miuix,
                     insideMargin = DpSize(16.dp, 12.dp),
                 ) { _ ->
@@ -208,15 +290,15 @@ fun AboutPage(
                             .padding(bottom = 12.dp),
                     ) {
                         Text(
-                            text = "v" + info.version,
+                            text = "v" + version,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = MiuixTheme.colorScheme.onSurface,
                         )
-                        if (info.body.isNotBlank()) {
+                        if (body.isNotBlank()) {
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = info.body,
+                                text = body,
                                 fontSize = 15.sp,
                                 color = MiuixTheme.colorScheme
                                     .onSurfaceVariantSummary,
@@ -228,15 +310,35 @@ fun AboutPage(
                         Spacer(modifier = Modifier.height(20.dp))
                         Button(
                             onClick = {
-                                openUpdateInBrowser(
-                                    context,
-                                    info.apkUrl ?: info.url,
-                                )
-                                updateInfo = null
+                                if (downloadUrl != null &&
+                                    downloadId < 0
+                                ) {
+                                    downloadId = startUpdateDownload(
+                                        context,
+                                        downloadUrl,
+                                    )
+                                    if (downloadId < 0) {
+                                        openUpdateInBrowser(
+                                            context,
+                                            downloadUrl,
+                                        )
+                                    }
+                                }
                             },
+                            enabled = downloadUrl != null &&
+                                downloadId < 0,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(text = "下载更新")
+                            Text(
+                                text = when {
+                                    downloadId >= 0 &&
+                                        downloadProgress >= 0 ->
+                                        "下载中 $downloadProgress%"
+                                    downloadId >= 0 -> "下载中…"
+                                    downloadUrl != null -> "下载更新"
+                                    else -> "暂无更新"
+                                }
+                            )
                         }
                     }
                 }
@@ -319,6 +421,7 @@ private fun AboutIdentityHeader(
 @Composable
 private fun AboutLinkCard(
     onUpdateAvailable: (UpdateResult.Available) -> Unit,
+    onAlreadyLatest: (UpdateResult.Latest) -> Unit,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -343,8 +446,8 @@ private fun AboutLinkCard(
                     when (val result = fetchLatestRelease()) {
                         is UpdateResult.Available ->
                             onUpdateAvailable(result)
-                        UpdateResult.Latest ->
-                            updateContext.toastShort(R.string.toast_already_latest)
+                        is UpdateResult.Latest ->
+                            onAlreadyLatest(result)
                         UpdateResult.None ->
                             updateContext.toastShort(R.string.toast_no_update_available)
                         UpdateResult.Failed ->
@@ -504,7 +607,10 @@ private sealed interface UpdateResult {
         val apkUrl: String?,
         val body: String,
     ) : UpdateResult
-    data object Latest : UpdateResult
+    data class Latest(
+        val version: String,
+        val body: String,
+    ) : UpdateResult
     data object None : UpdateResult
     data object Failed : UpdateResult
 }
@@ -549,7 +655,10 @@ private suspend fun fetchLatestRelease(): UpdateResult =
                                 json.optString("body"),
                             )
                         } else {
-                            UpdateResult.Latest
+                            UpdateResult.Latest(
+                                tag.ifEmpty { local },
+                                json.optString("body"),
+                            )
                         }
                     }
                 }
@@ -566,6 +675,71 @@ private fun openUpdateInBrowser(context: android.content.Context, url: String) {
         context.startActivity(intent)
     } catch (e: android.content.ActivityNotFoundException) {
         context.toastShort(R.string.toast_check_update_failed)
+    }
+}
+
+private fun startUpdateDownload(
+    context: Context,
+    url: String,
+): Long = runCatching {
+    val file = File(
+        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+        "TiebaHylite-update.apk",
+    )
+    if (file.exists()) file.delete()
+    val request = DownloadManager.Request(Uri.parse(url))
+        .setTitle("贴吧Hylite 更新")
+        .setNotificationVisibility(
+            DownloadManager.Request.VISIBILITY_VISIBLE
+        )
+        .setDestinationInExternalFilesDir(
+            context,
+            Environment.DIRECTORY_DOWNLOADS,
+            "TiebaHylite-update.apk",
+        )
+    val dm = context.getSystemService(
+        Context.DOWNLOAD_SERVICE
+    ) as DownloadManager
+    dm.enqueue(request)
+}.getOrDefault(-1L)
+
+private fun installUpdateApk(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+        !context.packageManager.canRequestPackageInstalls()
+    ) {
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + context.packageName),
+                )
+            )
+        }
+        return
+    }
+    val file = File(
+        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+        "TiebaHylite-update.apk",
+    )
+    if (!file.exists()) return
+    val uri = FileProvider.getUriForFile(
+        context,
+        context.packageName + ".share.FileProvider",
+        file,
+    )
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(
+                    uri,
+                    "application/vnd.android.package-archive",
+                )
+                addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_ACTIVITY_NEW_TASK
+                )
+            }
+        )
     }
 }
 
