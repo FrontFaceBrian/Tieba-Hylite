@@ -363,6 +363,9 @@ internal fun ReplyPageContent(
         } else {
             context.toastShort(R.string.toast_reply_success, it.expInc)
         }
+        // Phase 331: clear the field too -- the composer
+        // stays composed, so the sent text lingered.
+        setText("")
         coroutineScope.launch {
             DatabaseUtil.deleteDraft(hash)
             onBack()

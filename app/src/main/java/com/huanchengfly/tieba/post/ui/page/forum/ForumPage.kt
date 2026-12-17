@@ -581,15 +581,12 @@ fun ForumPage(
     // Phase 37: record the pager for the bottom progressive blur edge.
     val forumPageBackground = MiuixTheme.colorScheme.background
     val wallpaperSource = rememberWallpaperBackdropSource()
-    // Phase 60: a Miuix-pipeline recording of the same content for
-    // the ported TeakMorphMenu's GlassTransformPopup (it samples
-    // top.yukonga.miuix.kmp.blur.Backdrop, not Kyant's).
-    val forumMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawBackdropBase(forumPageBackground, wallpaperSource)
-        drawContent()
-    }
-    // Phase 80: Miuix twin of forumTopBackdrop (whole content
-    // column) for the migrated progressive blur edge.
+    // Phase 330: one recording for the whole forum page. The pager
+    // used to record itself a second time for
+    // the FAB / header card / composer / morph menu, while this
+    // outer recording served the top chrome -- same content twice
+    // per frame while scrolling. All samplers sit outside this
+    // recorded subtree, so they can share it.
     val forumTopMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(forumPageBackground, wallpaperSource)
         drawContent()
@@ -600,7 +597,7 @@ fun ForumPage(
     // withdraws both when the page leaves, so the menu can never
     // linger over another page holding a stale anchor.
     val forumMorphState = remember { TeakMorphMenuState() }
-    ProvideTeakMorphBackdrop(forumMiuixBackdrop)
+    ProvideTeakMorphBackdrop(forumTopMiuixBackdrop)
     // Phase 156: the new-thread composer state -- the FAB /
     // AddThread event opens it in place instead of
     // navigating to the full reply page.
@@ -831,7 +828,7 @@ fun ForumPage(
                 floatingActionButton = {
                     if (context.appPreferences.forumFabFunction != "hide" || (context.appPreferences.hideReply == true && context.appPreferences.forumFabFunction == "post")) {
                         ForumGlassButton(
-                            backdrop = forumMiuixBackdrop,
+                            backdrop = forumTopMiuixBackdrop,
                             size = 56.dp,
                             onClick = {
                                 when (context.appPreferences.forumFabFunction) {
@@ -958,8 +955,7 @@ fun ForumPage(
                                 Box(modifier = Modifier.fillMaxSize()) {
                                 LazyLoadHorizontalPager(
                                     state = pagerState,
-                                    modifier = Modifier.fillMaxSize()
-                                    .miuixLayerBackdrop(forumMiuixBackdrop),
+                                    modifier = Modifier.fillMaxSize(),
                                     key = { it },
                                     verticalAlignment = Alignment.Top,
                                     beyondViewportPageCount = 0,
@@ -1067,7 +1063,7 @@ fun ForumPage(
                                         shape = g2Rounded(24.dp)
                                     }
                                     .miuixRecipeGlass(
-                                        backdrop = forumMiuixBackdrop,
+                                        backdrop = forumTopMiuixBackdrop,
                                         shape = g2Rounded(24.dp),
                                         cornerRadius = 24.dp,
                                     )
@@ -1632,7 +1628,7 @@ fun ForumPage(
                             forumName = forumName,
                             threadId = 0L,
                         ),
-                        backdrop = forumMiuixBackdrop,
+                        backdrop = forumTopMiuixBackdrop,
                     )
                 }
             }
