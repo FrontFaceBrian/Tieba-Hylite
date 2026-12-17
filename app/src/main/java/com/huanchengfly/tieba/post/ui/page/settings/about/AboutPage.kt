@@ -148,6 +148,7 @@ fun AboutPage(
     var latestInfo by remember {
         mutableStateOf<UpdateResult.Latest?>(null)
     }
+    var updateChecking by remember { mutableStateOf(false) }
     var downloadId by remember { mutableStateOf(-1L) }
     var downloadProgress by remember { mutableIntStateOf(-1) }
     LaunchedEffect(downloadId) {
@@ -245,6 +246,14 @@ fun AboutPage(
                             AboutLinkCard(
                                 onUpdateAvailable = { updateInfo = it },
                                 onAlreadyLatest = { latestInfo = it },
+                                onCheckStart = {
+                                    updateChecking = true
+                                    updateInfo = null
+                                    latestInfo = null
+                                },
+                                onCheckEnd = {
+                                    updateChecking = false
+                                },
                                 onOpen = { url -> launchUrl(context, navigator, url) },
                                 modifier = Modifier.padding(horizontal = 12.dp),
                             )
@@ -268,6 +277,14 @@ fun AboutPage(
             Triple(it.version, it.body, it.apkUrl ?: it.url)
         } ?: latestInfo?.let {
             Triple(it.version, it.body, null)
+        } ?: if (updateChecking) {
+            Triple(
+                BuildConfig.VERSION_NAME.substringBefore('+'),
+                "",
+                null,
+            )
+        } else {
+            null
         })?.let { (version, body, downloadUrl) ->
             MiuixScaffold(
                 modifier = Modifier.fillMaxSize(),
@@ -279,6 +296,7 @@ fun AboutPage(
                     onDismissRequest = {
                         updateInfo = null
                         latestInfo = null
+                        updateChecking = false
                     },
                     backdrop = dualBackdrops.miuix,
                     insideMargin = DpSize(16.dp, 12.dp),
@@ -335,6 +353,7 @@ fun AboutPage(
                                         downloadProgress >= 0 ->
                                         "下载中 $downloadProgress%"
                                     downloadId >= 0 -> "下载中…"
+                                    updateChecking -> "检查中…"
                                     downloadUrl != null -> "下载更新"
                                     else -> "暂无更新"
                                 }
@@ -422,6 +441,8 @@ private fun AboutIdentityHeader(
 private fun AboutLinkCard(
     onUpdateAvailable: (UpdateResult.Available) -> Unit,
     onAlreadyLatest: (UpdateResult.Latest) -> Unit,
+    onCheckStart: () -> Unit,
+    onCheckEnd: () -> Unit,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -441,9 +462,11 @@ private fun AboutLinkCard(
                 BuildConfig.VERSION_NAME.substringBefore('+'),
             ),
             onClick = {
+                onCheckStart()
                 updateScope.launch {
-                    updateContext.toastShort(R.string.toast_checking_update)
-                    when (val result = fetchLatestRelease()) {
+                    val result = fetchLatestRelease()
+                    onCheckEnd()
+                    when (result) {
                         is UpdateResult.Available ->
                             onUpdateAvailable(result)
                         is UpdateResult.Latest ->
