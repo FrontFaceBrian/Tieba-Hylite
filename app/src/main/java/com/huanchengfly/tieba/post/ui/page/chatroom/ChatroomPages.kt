@@ -329,7 +329,7 @@ fun ChatroomPage(
     }
     LaunchedEffect(messages) {
         val missing = messages.orEmpty()
-            .filter { it.userName.isEmpty() && it.userId > 0 }
+            .filter { it.portrait.isEmpty() && it.userId > 0 }
             .map { it.userId }.distinct()
             .filter { it !in resolvedNames }
         missing.forEach { uid ->
@@ -587,12 +587,14 @@ fun ChatroomPage(
                             onPausedVoiceChange = {
                                 pausedVoiceId = it
                             },
-                            msg = if (msg.userName.isEmpty() &&
-                                resolvedNames.containsKey(msg.userId)
+                            msg = if (resolvedNames
+                                    .containsKey(msg.userId)
                             ) {
                                 msg.copy(
-                                    userName = resolvedNames
-                                        .getValue(msg.userId).first,
+                                    userName = msg.userName.ifEmpty {
+                                        resolvedNames
+                                            .getValue(msg.userId).first
+                                    },
                                     portrait = resolvedNames
                                         .getValue(msg.userId).second,
                                 )
