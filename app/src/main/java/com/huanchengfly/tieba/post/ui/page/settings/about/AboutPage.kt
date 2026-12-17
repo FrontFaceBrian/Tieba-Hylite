@@ -795,12 +795,23 @@ private fun installUpdateApk(context: Context) {
 }
 
 private fun isNewerVersion(remote: String, local: String): Boolean {
-    val remoteParts = remote.split('.').map { it.toIntOrNull() ?: 0 }
-    val localParts = local.split('.').map { it.toIntOrNull() ?: 0 }
+    // Segments may carry a letter suffix (1.1.5b is a revision after
+    // 1.1.5): compare the numeric part first, then the suffix, where
+    // no suffix sorts before any letter. Plain toIntOrNull would turn
+    // "5b" into 0 and rank 1.1.5b below 1.1.5.
+    fun parts(version: String): List<Pair<Int, String>> =
+        version.split('.').map { segment ->
+            val number = segment.takeWhile { it.isDigit() }.toIntOrNull() ?: 0
+            val suffix = segment.dropWhile { it.isDigit() }
+            number to suffix
+        }
+    val remoteParts = parts(remote)
+    val localParts = parts(local)
     for (i in 0 until maxOf(remoteParts.size, localParts.size)) {
-        val r = remoteParts.getOrElse(i) { 0 }
-        val l = localParts.getOrElse(i) { 0 }
-        if (r != l) return r > l
+        val (rNumber, rSuffix) = remoteParts.getOrElse(i) { 0 to "" }
+        val (lNumber, lSuffix) = localParts.getOrElse(i) { 0 to "" }
+        if (rNumber != lNumber) return rNumber > lNumber
+        if (rSuffix != lSuffix) return rSuffix > lSuffix
     }
     return false
 }
