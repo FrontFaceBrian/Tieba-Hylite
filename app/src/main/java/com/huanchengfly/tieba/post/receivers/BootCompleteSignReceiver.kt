@@ -36,7 +36,7 @@ class BootCompleteSignReceiver : BroadcastReceiver() {
                         pendingIntentFlagMutable()
                     )
                     alarmManager.setRepeating(
-                        AlarmManager.RTC_WAKEUP,
+                        AlarmManager.RTC,
                         time,
                         AlarmManager.INTERVAL_DAY,
                         pendingIntent

@@ -645,7 +645,7 @@ private suspend fun fetchLatestRelease(): UpdateResult =
                 .url("https://api.github.com/repos/FrontFaceBrian/Tieba-Hylite/releases/latest")
                 .header("Accept", "application/vnd.github+json")
                 .build()
-            OkHttpClient().newCall(request).execute().use { response ->
+            com.huanchengfly.tieba.post.utils.HttpClients.shared.newCall(request).execute().use { response ->
                 when {
                     response.code == 404 -> UpdateResult.None
                     !response.isSuccessful -> UpdateResult.Failed

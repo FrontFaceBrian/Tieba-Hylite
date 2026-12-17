@@ -67,7 +67,7 @@ object TiebaUtil {
             calendar[Calendar.MINUTE] = minute
             if (calendar.timeInMillis >= System.currentTimeMillis()) {
                 alarmManager.setRepeating(
-                    AlarmManager.RTC_WAKEUP,
+                    AlarmManager.RTC,
                     calendar.timeInMillis,
                     AlarmManager.INTERVAL_DAY,
                     pendingIntent

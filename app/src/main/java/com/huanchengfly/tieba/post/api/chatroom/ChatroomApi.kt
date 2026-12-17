@@ -31,7 +31,8 @@ object ChatroomApi {
     private const val CHAT_SDK_VERSION = 11250036L
     private const val CHAT_VERSION = "22.15.1.0"
 
-    private val client = OkHttpClient()
+    private val client =
+        com.huanchengfly.tieba.post.utils.HttpClients.shared
 
     data class Room(
         val roomId: Long,

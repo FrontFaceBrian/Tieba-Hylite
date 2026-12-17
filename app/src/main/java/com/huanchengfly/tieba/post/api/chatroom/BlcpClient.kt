@@ -328,7 +328,7 @@ class BlcpClient {
             .url("https://pim.baidu.com/rest/5.0/generate_lcm_token")
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
-        val text = OkHttpClient().newCall(request).execute()
+        val text = com.huanchengfly.tieba.post.utils.HttpClients.shared.newCall(request).execute()
             .use { it.body?.string() ?: "" }
         val json = JSONObject(text)
         json.optString("token").ifEmpty {
