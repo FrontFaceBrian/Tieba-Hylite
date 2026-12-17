@@ -30,7 +30,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.rounded.ChatBubble
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -276,7 +276,7 @@ fun ChatroomListPage(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 top.yukonga.miuix.kmp.basic.Icon(
-                                    imageVector = Icons.Outlined.Forum,
+                                    imageVector = Icons.Rounded.ChatBubble,
                                     contentDescription = null,
                                     tint = MiuixTheme.colorScheme.primary,
                                 )
@@ -1026,7 +1026,7 @@ private fun ChatroomMsgCard(
         verticalAlignment = Alignment.Top,
     ) {
         if (!isSelf) {
-            Box(modifier = Modifier.clickable { onUserClick() }) {
+            Box {
                 Avatar(
                     data = StringUtil.getAvatarUrl(msg.portrait),
                     size = Sizes.Small,
@@ -1047,7 +1047,6 @@ private fun ChatroomMsgCard(
                     text = msg.userName.ifEmpty { "贴吧用户_${msg.userId}" },
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.clickable { onUserClick() },
                 )
                 Spacer(modifier = Modifier.height(3.dp))
             }
@@ -1210,7 +1209,7 @@ private fun ChatroomMsgCard(
         }
         if (isSelf) {
             Spacer(modifier = Modifier.width(8.dp))
-            Box(modifier = Modifier.clickable { onUserClick() }) {
+            Box {
                 Avatar(
                     data = StringUtil.getAvatarUrl(msg.portrait),
                     size = Sizes.Small,

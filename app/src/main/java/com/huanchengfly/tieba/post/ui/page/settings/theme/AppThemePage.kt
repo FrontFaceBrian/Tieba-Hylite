@@ -120,6 +120,8 @@ import com.huanchengfly.tieba.post.utils.extension.toHexString
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
 
 @Destination
 @Composable
@@ -337,219 +339,93 @@ fun AppThemePage(
     // Phase 114: the top row is the shared HyperGlassTitleBar
     // on the Miuix recording (the bespoke Kyant row and its
     // recording are retired, like the other pages in 112).
-    val pageBackground = ExtendedTheme.colors.background
-    val wallpaperSource = rememberWallpaperBackdropSource()
-    val themeMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawBackdropBase(pageBackground, wallpaperSource)
-        drawContent()
-    }
-    val themeTopClearance = glassTopClearance()
-    val themeListState = rememberLazyListState()
-    val themeCollapseState = rememberCollapseScrollState(themeListState)
-    val themeBottomPadding = rememberLazyBottomPadding(themeListState, min = 24.dp)
-    // Phase 190: page-local Miuix Scaffold purely to host
-    // the appearance dropdown's popup (the settings pages'
-    // phase-159 pattern).
-    MiuixScaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-    ) { _ ->
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = themeListState,
-            modifier = Modifier
-                .fillMaxSize()
-                .miuixLayerBackdrop(themeMiuixBackdrop),
-            contentPadding = PaddingValues(
-                top = themeTopClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
-                bottom = themeBottomPadding
+    SettingsScaffold(
+        title = stringResource(id = R.string.title_theme),
+        onBack = { navigator.navigateUp() },
+    ) { backdrop ->
+        SettingsGroup {
+            val appearanceOptions = listOf(
+                ThemeUtil.APPEARANCE_SYSTEM to
+                    stringResource(id = R.string.theme_appearance_system),
+                ThemeUtil.APPEARANCE_LIGHT to
+                    stringResource(id = R.string.light_color),
+                ThemeUtil.APPEARANCE_DARK to
+                    stringResource(id = R.string.dark_color),
             )
-        ) {
-                item {
-                    // Phase 114: explicit appearance selector --
-                    // follow system / light / dark, written
-                    // through the engine's single persist funnel.
-                    val appearanceOptions = listOf(
-                        ThemeUtil.APPEARANCE_SYSTEM to
-                            stringResource(id = R.string.theme_appearance_system),
-                        ThemeUtil.APPEARANCE_LIGHT to
-                            stringResource(id = R.string.light_color),
-                        ThemeUtil.APPEARANCE_DARK to
-                            stringResource(id = R.string.dark_color),
-                    )
-                    // Phase 190: the appearance selector becomes
-                    // a glass dropdown row, the same style as
-                    // the frame-rate row on the personalization
-                    // page (Miuix GlassDropdownPreference);
-                    // selections still go through the theme
-                    // engine's persist funnel.
-                    GlassDropdownPreference(
-                        title = stringResource(id = R.string.title_theme_appearance),
-                        items = appearanceOptions.map { it.second },
-                        selectedIndex = appearanceOptions.indexOfFirst {
-                            it.first == themeSelection.appearance
-                        }.coerceAtLeast(0),
-                        onSelectedIndexChange = { index ->
-                            appearanceOptions.getOrNull(index)?.let {
-                                ThemeUtil.setAppearance(it.first)
-                            }
-                        },
-                        backdrop = themeMiuixBackdrop,
-                        showValue = true,
-                        renderInRootScaffold = false,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    )
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    item {
-                        val tonalPalette = remember { dynamicTonalPalette(context) }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                                .clip(g2Rounded(20.dp))
-                                .background(
-                                    brush = Brush.sweepGradient(
-                                        colors = listOf(
-                                            tonalPalette.primary50,
-                                            tonalPalette.secondary50,
-                                            tonalPalette.tertiary50,
-                                            tonalPalette.primary50,
-                                        )
-                                    )
-                                )
-                                .clickable {
-                                    ThemeUtil.setUseDynamicTheme(true)
-                                }
-                                .padding(all = 16.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            ) {
-                                Icon(
-                                    imageVector = if (isDynamicTheme) {
-                                        Icons.Rounded.Check
-                                    } else {
-                                        Icons.Rounded.Colorize
-                                    },
-                                    contentDescription = null,
-                                    tint = ExtendedTheme.colors.windowBackground
-                                )
-                                Text(
-                                    text = stringResource(id = R.string.title_dynamic_theme),
-                                    fontWeight = FontWeight.Bold,
-                                    color = ExtendedTheme.colors.windowBackground
-                                )
-                            }
-                        }
+            GlassDropdownPreference(
+                title = stringResource(id = R.string.title_theme_appearance),
+                items = appearanceOptions.map { it.second },
+                selectedIndex = appearanceOptions.indexOfFirst {
+                    it.first == themeSelection.appearance
+                }.coerceAtLeast(0),
+                onSelectedIndexChange = { index ->
+                    appearanceOptions.getOrNull(index)?.let {
+                        ThemeUtil.setAppearance(it.first)
                     }
-                }
-                item {
-                    ProvideContentColor(color = ExtendedTheme.colors.windowBackground) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Min)
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .clip(g2Rounded(20.dp))
-                                    .background(
-                                        color = customPrimaryColor,
-                                    )
-                                    .clickable {
-                                        customPrimaryColorDialogState.show()
-                                    }
-                                    .padding(all = 16.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = if (!isDynamicTheme && currentTheme == ThemeUtil.THEME_CUSTOM) {
-                                            Icons.Rounded.Check
-                                        } else {
-                                            Icons.Rounded.ColorLens
-                                        },
-                                        contentDescription = null
-                                    )
-                                    Text(
-                                        text = stringResource(id = R.string.title_custom_color),
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                            // Phase 88: the translucent theme entry is gone --
-                            // the translucent themes are deleted.
-                        }
-                    }
-                }
-                itemsIndexed(
-                    items = themeValues.toList(),
-                    key = { _, item -> item }
-                ) { index, item ->
-                    val name = themeNames[index]
-                    // Phase 114: the preview is generated from
-                    // the theme's own seed through the same
-                    // Monet pipeline the theme itself runs
-                    // (phase 90), in the theme's own brightness
-                    // -- the old XML attr colors described a
-                    // palette the engine no longer produces.
-                    val previewController = remember(item) {
-                        ThemeController(
-                            colorSchemeMode = if (ThemeUtil.isNightMode(item)) {
-                                ColorSchemeMode.MonetDark
-                            } else {
-                                ColorSchemeMode.MonetLight
-                            },
-                            keyColor = themeSeedColor(item),
-                            paletteStyle = themePaletteStyle(item),
-                        )
-                    }
-                    var previewColors = previewController.currentColors()
-                    if (item == ThemeUtil.THEME_GREY_DARK ||
-                        item == ThemeUtil.THEME_AMOLED_DARK
-                    ) {
-                        previewColors = previewColors.copy(primary = TiebaSeed)
-                    }
-                    ThemeItem(
-                        themeName = name,
-                        themeValue = item,
-                        primaryColor = previewColors.primary,
-                        accentColor = previewColors.secondaryContainer,
-                        contentColor = previewColors.onBackground,
-                        selected = !isDynamicTheme && currentTheme == item,
-                        onClick = {
-                            ThemeUtil.switchTheme(item)
-                            ThemeUtil.setUseDynamicTheme(false)
-                        }
-                    )
-                }
+                },
+                backdrop = backdrop,
+                showValue = true,
+                renderInRootScaffold = false,
+            )
         }
-        // Phase 79: progressive blur edge under the glass
-        // top row.
-        CollapsingTopBar(
-            backdrop = themeMiuixBackdrop,
-            title = stringResource(id = R.string.title_theme),
-            scrollState = themeCollapseState,
-            onBack = { navigator.navigateUp() },
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-    }
+        SettingsGroup {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ThemeItem(
+                    themeName = stringResource(
+                        id = R.string.title_dynamic_theme
+                    ),
+                    themeValue = "",
+                    primaryColor = ExtendedTheme.colors.primary,
+                    accentColor = ExtendedTheme.colors.primary,
+                    contentColor = ExtendedTheme.colors.windowBackground,
+                    selected = isDynamicTheme,
+                    onClick = { ThemeUtil.setUseDynamicTheme(true) },
+                )
+            }
+            ThemeItem(
+                themeName = stringResource(id = R.string.title_custom_color),
+                themeValue = "",
+                primaryColor = customPrimaryColor,
+                accentColor = customPrimaryColor,
+                contentColor = ExtendedTheme.colors.windowBackground,
+                selected = !isDynamicTheme &&
+                    currentTheme == ThemeUtil.THEME_CUSTOM,
+                onClick = { customPrimaryColorDialogState.show() },
+            )
+        }
+        SettingsGroup {
+            themeValues.forEachIndexed { index, item ->
+                val previewController = remember(item) {
+                    ThemeController(
+                        colorSchemeMode = if (ThemeUtil.isNightMode(item)) {
+                            ColorSchemeMode.MonetDark
+                        } else {
+                            ColorSchemeMode.MonetLight
+                        },
+                        keyColor = themeSeedColor(item),
+                        paletteStyle = themePaletteStyle(item),
+                    )
+                }
+                var previewColors = previewController.currentColors()
+                if (item == ThemeUtil.THEME_GREY_DARK ||
+                    item == ThemeUtil.THEME_AMOLED_DARK
+                ) {
+                    previewColors = previewColors.copy(primary = TiebaSeed)
+                }
+                ThemeItem(
+                    themeName = themeNames[index],
+                    themeValue = item,
+                    primaryColor = previewColors.primary,
+                    accentColor = previewColors.secondaryContainer,
+                    contentColor = previewColors.onBackground,
+                    selected = !isDynamicTheme && currentTheme == item,
+                    onClick = {
+                        ThemeUtil.switchTheme(item)
+                        ThemeUtil.setUseDynamicTheme(false)
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -565,14 +441,6 @@ private fun ThemeItem(
 ) {
     // Phase 78: theme entries ride in Miuix cards like the
     // rest of the app.
-    MiuixCard(
-        pressFeedbackType = rememberCardPressFeedbackType(),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        insideMargin = PaddingValues(0.dp),
-        colors = hyperCardColors(),
-    ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -582,12 +450,12 @@ private fun ThemeItem(
                 onClickLabel = themeName,
                 onClick = onClick
             )
-            .padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(32.dp)
                 .clip(CircleShape)
                 .background(
                     brush = Brush.radialGradient(
@@ -609,6 +477,9 @@ private fun ThemeItem(
         }
         Text(
             text = themeName,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium,
+            color = MiuixTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
         if (selected) {
@@ -619,6 +490,4 @@ private fun ThemeItem(
             )
         }
     }
-    }
 }
-

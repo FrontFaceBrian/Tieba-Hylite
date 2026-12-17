@@ -75,7 +75,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.rememberScaffoldState
@@ -1268,7 +1268,7 @@ fun ForumPage(
                                 modifier = Modifier.padding(start = 8.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Forum,
+                                    imageVector = Icons.Rounded.ChatBubble,
                                     contentDescription = "群聊",
                                     tint = glassContentColor(),
                                 )
