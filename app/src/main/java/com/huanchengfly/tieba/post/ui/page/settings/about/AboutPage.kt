@@ -95,6 +95,13 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.unit.DpSize
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import kotlin.math.PI
 import kotlin.math.cos
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
@@ -120,6 +127,9 @@ fun AboutPage(
     // background and the header's flowing outline.
     val aboutTime = rememberAboutAnimationTime()
     val glowFadePx = with(LocalDensity.current) { 240.dp.toPx() }
+    var updateInfo by remember {
+        mutableStateOf<UpdateResult.Available?>(null)
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         MyScaffold(
             backgroundColor = Color.Transparent,
@@ -159,6 +169,7 @@ fun AboutPage(
                             )
                             Spacer(modifier = Modifier.height(30.dp))
                             AboutLinkCard(
+                                onUpdateAvailable = { updateInfo = it },
                                 onOpen = { url -> launchUrl(context, navigator, url) },
                                 modifier = Modifier.padding(horizontal = 12.dp),
                             )
@@ -178,6 +189,59 @@ fun AboutPage(
             transparentBlur = true,
             modifier = Modifier.align(Alignment.TopCenter),
         )
+        updateInfo?.let { info ->
+            MiuixScaffold(
+                modifier = Modifier.fillMaxSize(),
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            ) { _ ->
+                GlassBottomSheet(
+                    show = true,
+                    onDismissRequest = { updateInfo = null },
+                    backdrop = dualBackdrops.miuix,
+                    insideMargin = DpSize(16.dp, 12.dp),
+                ) { _ ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(bottom = 12.dp),
+                    ) {
+                        Text(
+                            text = "v" + info.version,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MiuixTheme.colorScheme.onSurface,
+                        )
+                        if (info.body.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = info.body,
+                                fontSize = 15.sp,
+                                color = MiuixTheme.colorScheme
+                                    .onSurfaceVariantSummary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState()),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(20.dp))
+                        Button(
+                            onClick = {
+                                openUpdateInBrowser(
+                                    context,
+                                    info.apkUrl ?: info.url,
+                                )
+                                updateInfo = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(text = "下载更新")
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -254,6 +318,7 @@ private fun AboutIdentityHeader(
 
 @Composable
 private fun AboutLinkCard(
+    onUpdateAvailable: (UpdateResult.Available) -> Unit,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -276,25 +341,8 @@ private fun AboutLinkCard(
                 updateScope.launch {
                     updateContext.toastShort(R.string.toast_checking_update)
                     when (val result = fetchLatestRelease()) {
-                        is UpdateResult.Available -> {
-                            updateContext.toastShort(
-                                R.string.toast_new_version_available,
-                                result.version,
-                            )
-                            // Phase 212: do NOT route this
-                            // through launchUrl -- with the
-                            // in-app WebView preference on
-                            // (the default) the release page
-                            // opened inside the app, where
-                            // the APK download button does
-                            // nothing. Hand the APK (or, as a
-                            // fallback, the release page) to
-                            // the system browser directly.
-                            openUpdateInBrowser(
-                                updateContext,
-                                result.apkUrl ?: result.url,
-                            )
-                        }
+                        is UpdateResult.Available ->
+                            onUpdateAvailable(result)
                         UpdateResult.Latest ->
                             updateContext.toastShort(R.string.toast_already_latest)
                         UpdateResult.None ->
@@ -454,6 +502,7 @@ private sealed interface UpdateResult {
         val version: String,
         val url: String,
         val apkUrl: String?,
+        val body: String,
     ) : UpdateResult
     data object Latest : UpdateResult
     data object None : UpdateResult
@@ -493,7 +542,12 @@ private suspend fun fetchLatestRelease(): UpdateResult =
                         }
                         val local = BuildConfig.VERSION_NAME.substringBefore('+')
                         if (tag.isNotEmpty() && isNewerVersion(tag, local)) {
-                            UpdateResult.Available(tag, url, apkUrl)
+                            UpdateResult.Available(
+                                tag,
+                                url,
+                                apkUrl,
+                                json.optString("body"),
+                            )
                         } else {
                             UpdateResult.Latest
                         }
