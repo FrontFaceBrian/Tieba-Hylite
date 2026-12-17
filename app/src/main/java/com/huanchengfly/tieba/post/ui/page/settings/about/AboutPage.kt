@@ -114,6 +114,7 @@ import android.provider.Settings
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.delay
 import java.io.File
@@ -149,8 +150,17 @@ fun AboutPage(
         mutableStateOf<UpdateResult.Latest?>(null)
     }
     var updateChecking by remember { mutableStateOf(false) }
-    var downloadId by remember { mutableStateOf(-1L) }
+    // Phase 333: saveable so rotating / leaving and
+    // returning to About does not orphan a running
+    // download; updateDownloaded keeps the finished
+    // APK installable without downloading it again
+    // (e.g. after granting unknown-sources permission
+    // in system settings and coming back).
+    var downloadId by rememberSaveable { mutableStateOf(-1L) }
     var downloadProgress by remember { mutableIntStateOf(-1) }
+    var updateDownloaded by rememberSaveable {
+        mutableStateOf(false)
+    }
     LaunchedEffect(downloadId) {
         if (downloadId < 0) return@LaunchedEffect
         val dm = context.getSystemService(
@@ -161,40 +171,51 @@ fun AboutPage(
                 DownloadManager.Query().setFilterById(downloadId)
             )
             var done = false
-            cursor?.use {
-                if (it.moveToFirst()) {
-                    val status = it.getInt(
-                        it.getColumnIndexOrThrow(
-                            DownloadManager.COLUMN_STATUS
-                        )
+            if (cursor == null || !cursor.moveToFirst()) {
+                // Download row gone (cleared from the
+                // system Downloads UI): stop polling
+                // instead of looping forever.
+                cursor?.close()
+                downloadId = -1L
+                downloadProgress = -1
+                context.toastShort(
+                    R.string.toast_check_update_failed
+                )
+                break
+            }
+            cursor.use {
+                val status = it.getInt(
+                    it.getColumnIndexOrThrow(
+                        DownloadManager.COLUMN_STATUS
                     )
-                    val soFar = it.getLong(
-                        it.getColumnIndexOrThrow(
-                            DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR
-                        )
+                )
+                val soFar = it.getLong(
+                    it.getColumnIndexOrThrow(
+                        DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR
                     )
-                    val total = it.getLong(
-                        it.getColumnIndexOrThrow(
-                            DownloadManager.COLUMN_TOTAL_SIZE_BYTES
-                        )
+                )
+                val total = it.getLong(
+                    it.getColumnIndexOrThrow(
+                        DownloadManager.COLUMN_TOTAL_SIZE_BYTES
                     )
-                    if (total > 0) {
-                        downloadProgress =
-                            (soFar * 100 / total).toInt()
-                    }
-                    if (status ==
-                        DownloadManager.STATUS_SUCCESSFUL
-                    ) {
-                        done = true
-                        installUpdateApk(context)
-                    } else if (status ==
-                        DownloadManager.STATUS_FAILED
-                    ) {
-                        done = true
-                        context.toastShort(
-                            R.string.toast_check_update_failed
-                        )
-                    }
+                )
+                if (total > 0) {
+                    downloadProgress =
+                        (soFar * 100 / total).toInt()
+                }
+                if (status ==
+                    DownloadManager.STATUS_SUCCESSFUL
+                ) {
+                    done = true
+                    updateDownloaded = true
+                    installUpdateApk(context)
+                } else if (status ==
+                    DownloadManager.STATUS_FAILED
+                ) {
+                    done = true
+                    context.toastShort(
+                        R.string.toast_check_update_failed
+                    )
                 }
             }
             if (done) {
@@ -247,6 +268,7 @@ fun AboutPage(
                                 onUpdateAvailable = { updateInfo = it },
                                 onAlreadyLatest = { latestInfo = it },
                                 onCheckStart = {
+                                    updateDownloaded = false
                                     updateChecking = true
                                     updateInfo = null
                                     latestInfo = null
@@ -328,7 +350,11 @@ fun AboutPage(
                         Spacer(modifier = Modifier.height(20.dp))
                         Button(
                             onClick = {
-                                if (downloadUrl != null &&
+                                if (updateDownloaded &&
+                                    downloadId < 0
+                                ) {
+                                    installUpdateApk(context)
+                                } else if (downloadUrl != null &&
                                     downloadId < 0
                                 ) {
                                     downloadId = startUpdateDownload(
@@ -343,7 +369,8 @@ fun AboutPage(
                                     }
                                 }
                             },
-                            enabled = downloadUrl != null &&
+                            enabled = (downloadUrl != null ||
+                                updateDownloaded) &&
                                 downloadId < 0,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -354,6 +381,7 @@ fun AboutPage(
                                         "下载中 $downloadProgress%"
                                     downloadId >= 0 -> "下载中…"
                                     updateChecking -> "检查中…"
+                                    updateDownloaded -> "安装更新"
                                     downloadUrl != null -> "下载更新"
                                     else -> "暂无更新"
                                 }
