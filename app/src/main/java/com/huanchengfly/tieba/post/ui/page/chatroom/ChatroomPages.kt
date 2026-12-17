@@ -595,8 +595,10 @@ fun ChatroomPage(
                                         resolvedNames
                                             .getValue(msg.userId).first
                                     },
-                                    portrait = resolvedNames
-                                        .getValue(msg.userId).second,
+                                    portrait = msg.portrait.ifEmpty {
+                                        resolvedNames
+                                            .getValue(msg.userId).second
+                                    },
                                 )
                             } else {
                                 msg
