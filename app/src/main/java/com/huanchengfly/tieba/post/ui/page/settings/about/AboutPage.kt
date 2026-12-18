@@ -161,6 +161,20 @@ fun AboutPage(
     var updateDownloaded by rememberSaveable {
         mutableStateOf(false)
     }
+    // Phase 335: which version the downloaded APK is.
+    // The file survives installing it, so a bare
+    // "downloaded" flag would offer the old APK again
+    // when the next release appears; only offer
+    // install when it matches the available version.
+    // This also lets the flag survive re-checking for
+    // updates (dismissing the sheet and checking again
+    // used to clear it and re-download the same APK).
+    var downloadedVersion by rememberSaveable {
+        mutableStateOf("")
+    }
+    var downloadingVersion by rememberSaveable {
+        mutableStateOf("")
+    }
     LaunchedEffect(downloadId) {
         if (downloadId < 0) return@LaunchedEffect
         val dm = context.getSystemService(
@@ -178,6 +192,7 @@ fun AboutPage(
                 cursor?.close()
                 downloadId = -1L
                 downloadProgress = -1
+                downloadingVersion = ""
                 context.toastShort(
                     R.string.toast_check_update_failed
                 )
@@ -208,11 +223,17 @@ fun AboutPage(
                 ) {
                     done = true
                     updateDownloaded = true
-                    installUpdateApk(context)
+                    downloadedVersion = downloadingVersion
+                    downloadingVersion = ""
+                    if (!installUpdateApk(context)) {
+                        updateDownloaded = false
+                        downloadedVersion = ""
+                    }
                 } else if (status ==
                     DownloadManager.STATUS_FAILED
                 ) {
                     done = true
+                    downloadingVersion = ""
                     context.toastShort(
                         R.string.toast_check_update_failed
                     )
@@ -268,7 +289,11 @@ fun AboutPage(
                                 onUpdateAvailable = { updateInfo = it },
                                 onAlreadyLatest = { latestInfo = it },
                                 onCheckStart = {
-                                    updateDownloaded = false
+                                    // Keep updateDownloaded: it is
+                                    // gated by downloadedVersion
+                                    // matching the available
+                                    // version, so re-checking does
+                                    // not force a re-download.
                                     updateChecking = true
                                     updateInfo = null
                                     latestInfo = null
@@ -348,20 +373,41 @@ fun AboutPage(
                             )
                         }
                         Spacer(modifier = Modifier.height(20.dp))
+                        val canInstallDownloaded =
+                            updateDownloaded &&
+                                downloadUrl != null &&
+                                downloadedVersion == version &&
+                                updateApkFile(context)
+                                    .let { it.exists() && it.length() > 0 }
                         Button(
                             onClick = {
-                                if (updateDownloaded &&
+                                if (canInstallDownloaded &&
                                     downloadId < 0
                                 ) {
-                                    installUpdateApk(context)
+                                    if (!installUpdateApk(context)) {
+                                        // File vanished (cleaned
+                                        // up externally): reset so
+                                        // the button offers a fresh
+                                        // download instead of doing
+                                        // nothing.
+                                        updateDownloaded = false
+                                        downloadedVersion = ""
+                                        context.toastShort(
+                                            R.string.toast_check_update_failed
+                                        )
+                                    }
                                 } else if (downloadUrl != null &&
                                     downloadId < 0
                                 ) {
+                                    downloadingVersion = version
+                                    updateDownloaded = false
+                                    downloadedVersion = ""
                                     downloadId = startUpdateDownload(
                                         context,
                                         downloadUrl,
                                     )
                                     if (downloadId < 0) {
+                                        downloadingVersion = ""
                                         openUpdateInBrowser(
                                             context,
                                             downloadUrl,
@@ -369,8 +415,7 @@ fun AboutPage(
                                     }
                                 }
                             },
-                            enabled = (downloadUrl != null ||
-                                updateDownloaded) &&
+                            enabled = downloadUrl != null &&
                                 downloadId < 0,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -381,7 +426,7 @@ fun AboutPage(
                                         "下载中 $downloadProgress%"
                                     downloadId >= 0 -> "下载中…"
                                     updateChecking -> "检查中…"
-                                    updateDownloaded -> "安装更新"
+                                    canInstallDownloaded -> "安装更新"
                                     downloadUrl != null -> "下载更新"
                                     else -> "暂无更新"
                                 }
@@ -729,14 +774,16 @@ private fun openUpdateInBrowser(context: android.content.Context, url: String) {
     }
 }
 
+private fun updateApkFile(context: Context): File = File(
+    context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+    "TiebaHylite-update.apk",
+)
+
 private fun startUpdateDownload(
     context: Context,
     url: String,
 ): Long = runCatching {
-    val file = File(
-        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
-        "TiebaHylite-update.apk",
-    )
+    val file = updateApkFile(context)
     if (file.exists()) file.delete()
     val request = DownloadManager.Request(Uri.parse(url))
         .setTitle("贴吧Hylite 更新")
@@ -754,7 +801,13 @@ private fun startUpdateDownload(
     dm.enqueue(request)
 }.getOrDefault(-1L)
 
-private fun installUpdateApk(context: Context) {
+/**
+ * Returns false only when there is no APK to install;
+ * sending the user to the unknown-sources settings
+ * still counts as handled (the downloaded flag stays
+ * set so they can tap install again on return).
+ */
+private fun installUpdateApk(context: Context): Boolean {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
         !context.packageManager.canRequestPackageInstalls()
     ) {
@@ -766,13 +819,10 @@ private fun installUpdateApk(context: Context) {
                 )
             )
         }
-        return
+        return true
     }
-    val file = File(
-        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
-        "TiebaHylite-update.apk",
-    )
-    if (!file.exists()) return
+    val file = updateApkFile(context)
+    if (!file.exists() || file.length() == 0L) return false
     val uri = FileProvider.getUriForFile(
         context,
         context.packageName + ".share.FileProvider",
@@ -792,6 +842,7 @@ private fun installUpdateApk(context: Context) {
             }
         )
     }
+    return true
 }
 
 private fun isNewerVersion(remote: String, local: String): Boolean {

@@ -275,7 +275,19 @@ internal fun SubPostsContent(
             }
         }
     }
-    var loadSuccessCount by remember(subPostId) { mutableStateOf(0) }
+    // Phase 338: the sheet ViewModel is keyed by postId
+    // and outlives the sheet, so reopening the same
+    // floor composes fresh with rows already loaded and
+    // no initial Load event. Seed the count from
+    // initialized (still false during this first
+    // composition on a genuine first open, since
+    // LazyLoad flips it in an effect) so the first
+    // pull-to-refresh after a reopen counts as a
+    // refresh and returns to the top, not as the
+    // initial load.
+    var loadSuccessCount by remember(subPostId) {
+        mutableStateOf(if (viewModel.initialized) 1 else 0)
+    }
     viewModel.onEvent<SubPostsUiEvent.ScrollToSubPosts> {
         // Refresh after the entry positioning returns to
         // the top (phase 186); the first load is handled
