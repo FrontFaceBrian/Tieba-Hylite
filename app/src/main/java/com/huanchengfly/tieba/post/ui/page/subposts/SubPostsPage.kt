@@ -257,18 +257,33 @@ internal fun SubPostsContent(
     // success event, and the user wants the list back at
     // the very top after a refresh instead of jumping
     // back to the entry position.
-    var hasPositionedTarget by remember { mutableStateOf(false) }
-    viewModel.onEvent<SubPostsUiEvent.ScrollToSubPosts> {
-        delay(20)
-        val targetIndex = if (hasPositionedTarget) {
-            -1
-        } else {
-            displayRows.indexOfFirst { it.item.id == subPostId }
+    var hasPositionedTarget by remember(subPostId) { mutableStateOf(false) }
+    // Phase 336: position from the rows themselves. The
+    // load-success event can arrive before the state
+    // collector has published the new rows (it runs on
+    // IO), so the old handler saw an empty list, marked
+    // the target positioned and scrolled to the top --
+    // only a pull-to-refresh then landed on the target.
+    LaunchedEffect(displayRows, subPostId) {
+        if (!hasPositionedTarget && subPostId != 0L) {
+            val targetIndex =
+                displayRows.indexOfFirst { it.item.id == subPostId }
+            if (targetIndex >= 0) {
+                hasPositionedTarget = true
+                lazyListState.scrollToItem(1 + targetIndex)
+            }
         }
-        hasPositionedTarget = true
-        if (targetIndex >= 0) {
-            lazyListState.scrollToItem(1 + targetIndex)
-        } else {
+    }
+    var loadSuccessCount by remember(subPostId) { mutableStateOf(0) }
+    viewModel.onEvent<SubPostsUiEvent.ScrollToSubPosts> {
+        // Refresh after the entry positioning returns to
+        // the top (phase 186); the first load is handled
+        // by the effect above. Count events instead of
+        // reading hasPositionedTarget: the first event
+        // can land after the effect already positioned.
+        loadSuccessCount++
+        if (loadSuccessCount > 1) {
+            delay(20)
             lazyListState.scrollToItem(0)
         }
     }
