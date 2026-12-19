@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore.personalized
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeIn
@@ -28,8 +30,6 @@ import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Refresh
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -409,7 +409,7 @@ private fun RefreshTip(
             .padding(8.dp),
     ) {
         Icon(
-            imageVector = Icons.Rounded.Refresh,
+            imageVector = AppIcons.RefreshIcon,
             contentDescription = null
         )
         Spacer(modifier = Modifier.width(16.dp))

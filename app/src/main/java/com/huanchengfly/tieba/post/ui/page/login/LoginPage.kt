@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.login
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
@@ -18,8 +20,6 @@ import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
@@ -254,7 +254,7 @@ fun LoginPage(
             ) {
                 HyperGlassIconVisual(
                     backdrop = dualBackdrops.miuix,
-                    icon = Icons.Rounded.MoreVert,
+                    icon = AppIcons.MoreVertIcon,
                     contentDescription = stringResource(id = R.string.btn_more),
                 )
             }

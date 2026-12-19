@@ -1,12 +1,13 @@
 package com.huanchengfly.tieba.post.ui.page.main
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
-import androidx.compose.material.icons.Icons
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
@@ -845,7 +845,7 @@ fun FloatingSearchButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Rounded.Search,
+            imageVector = AppIcons.SearchIcon,
             contentDescription = stringResource(id = R.string.title_search),
             tint = glassContentColor(),
             modifier = Modifier.size(28.dp),

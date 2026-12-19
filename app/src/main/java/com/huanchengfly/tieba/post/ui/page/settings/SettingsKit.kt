@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.settings
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,8 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Icon
 import androidx.compose.material.Scaffold
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -247,7 +247,7 @@ fun SettingsArrowRow(
         onClick = onClick,
     ) {
         Icon(
-            imageVector = Icons.Rounded.ChevronRight,
+            imageVector = AppIcons.ChevronRightIcon,
             contentDescription = null,
             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.size(20.dp),
@@ -351,7 +351,7 @@ fun SettingsEditRow(
         onClick = { dialogState.show() },
     ) {
         Icon(
-            imageVector = Icons.Rounded.ChevronRight,
+            imageVector = AppIcons.ChevronRightIcon,
             contentDescription = null,
             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.size(20.dp),
@@ -429,7 +429,7 @@ fun SettingsTimeRow(
         onClick = { dialogState.show() },
     ) {
         Icon(
-            imageVector = Icons.Rounded.ChevronRight,
+            imageVector = AppIcons.ChevronRightIcon,
             contentDescription = null,
             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.size(20.dp),

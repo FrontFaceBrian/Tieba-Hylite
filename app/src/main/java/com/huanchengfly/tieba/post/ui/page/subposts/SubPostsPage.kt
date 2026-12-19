@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.subposts
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import com.huanchengfly.tieba.post.ui.common.theme.compose.loadMoreIndicator
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import androidx.compose.material.Surface
@@ -57,12 +59,6 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.AccountTree
-import androidx.compose.material.icons.rounded.FormatListBulleted
-import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -279,14 +275,20 @@ internal fun SubPostsContent(
     // and outlives the sheet, so reopening the same
     // floor composes fresh with rows already loaded and
     // no initial Load event. Seed the count from
-    // initialized (still false during this first
-    // composition on a genuine first open, since
-    // LazyLoad flips it in an effect) so the first
-    // pull-to-refresh after a reopen counts as a
-    // refresh and returns to the top, not as the
-    // initial load.
+    // whether a load has actually succeeded (post is
+    // only set by Load.Success, even when the floor has
+    // no sub-posts) so the first pull-to-refresh after
+    // a reopen counts as a refresh and returns to the
+    // top, not as the initial load. Phase 339: do not
+    // seed from initialized -- it flips when the first
+    // Load is sent, so closing/reopening (or rotating)
+    // while that load is still in flight made its
+    // success count as a refresh and scroll to the top,
+    // racing the phase-336 target positioning.
     var loadSuccessCount by remember(subPostId) {
-        mutableStateOf(if (viewModel.initialized) 1 else 0)
+        mutableStateOf(
+            if (viewModel.uiState.value.post != null) 1 else 0
+        )
     }
     viewModel.onEvent<SubPostsUiEvent.ScrollToSubPosts> {
         // Refresh after the entry positioning returns to
@@ -623,7 +625,7 @@ internal fun SubPostsContent(
             ) {
                 SubPostsGlassButton(backdrop = pageMiuixBackdrop, onClick = onNavigateUp) {
                     Icon(
-                        imageVector = if (isSheet) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBack,
+                        imageVector = if (isSheet) AppIcons.CloseIcon else AppIcons.ArrowBackIcon,
                         contentDescription = stringResource(id = R.string.btn_close),
                         tint = glassContentColor(),
                     )
@@ -697,9 +699,9 @@ internal fun SubPostsContent(
                 ) {
                     Icon(
                         imageVector = if (redditStyle) {
-                            Icons.Rounded.AccountTree
+                            AppIcons.AccountTreeIcon
                         } else {
-                            Icons.Rounded.FormatListBulleted
+                            AppIcons.FormatListBulletedIcon
                         },
                         contentDescription = stringResource(
                             id = if (redditStyle) {
@@ -726,7 +728,7 @@ internal fun SubPostsContent(
                         },
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.OpenInBrowser,
+                            imageVector = AppIcons.OpenInBrowserIcon,
                             contentDescription = stringResource(id = R.string.btn_open_origin_thread),
                             tint = glassContentColor(),
                         )

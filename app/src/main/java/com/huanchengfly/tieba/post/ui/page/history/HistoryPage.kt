@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.history
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.core.spring
@@ -32,9 +34,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -217,7 +216,7 @@ fun HistoryPage(
                         onClick = onDeleteAll,
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Delete,
+                            imageVector = AppIcons.DeleteIcon,
                             contentDescription = stringResource(id = R.string.title_history_delete),
                             tint = glassContentColor(),
                             modifier = Modifier.size(22.dp),

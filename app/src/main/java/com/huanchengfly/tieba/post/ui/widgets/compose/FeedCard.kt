@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import android.content.pm.ActivityInfo
 import android.util.Log
 import androidx.compose.animation.animateColorAsState
@@ -31,14 +33,6 @@ import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.ProvideTextStyle
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.OndemandVideo
-import androidx.compose.material.icons.rounded.Photo
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.PhotoSizeSelectActual
-import androidx.compose.material.icons.rounded.SwapCalls
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -449,7 +443,7 @@ private fun ThreadMedia(
                     MediaPlaceholder(
                         icon = {
                             Icon(
-                                imageVector = Icons.Rounded.OndemandVideo,
+                                imageVector = AppIcons.OndemandVideoIcon,
                                 contentDescription = stringResource(id = R.string.desc_video)
                             )
                         },
@@ -506,7 +500,7 @@ private fun ThreadMedia(
                     MediaPlaceholder(
                         icon = {
                             Icon(
-                                imageVector = if (isSinglePhoto) Icons.Rounded.Photo else Icons.Rounded.PhotoLibrary,
+                                imageVector = if (isSinglePhoto) AppIcons.PhotoIcon else AppIcons.PhotoLibraryIcon,
                                 contentDescription = stringResource(id = R.string.desc_photo)
                             )
                         },
@@ -562,7 +556,7 @@ private fun ThreadMedia(
                         }
                         if (hasMoreMedia) {
                             Badge(
-                                icon = Icons.Rounded.PhotoSizeSelectActual,
+                                icon = AppIcons.PhotoSizeSelectActualIcon,
                                 text = "${medias.size}",
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
@@ -688,7 +682,7 @@ fun ThreadAgreeBtn(
     ActionBtn(
         icon = {
             Icon(
-                imageVector = if (hasAgree) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                imageVector = if (hasAgree) AppIcons.FavoriteIcon else AppIcons.FavoriteBorderIcon,
                 contentDescription = stringResource(id = R.string.desc_like),
             )
         },
@@ -714,7 +708,7 @@ fun ThreadShareBtn(
     ActionBtn(
         icon = {
             Icon(
-                imageVector = Icons.Rounded.SwapCalls,
+                imageVector = AppIcons.SwapCallsIcon,
                 contentDescription = stringResource(id = R.string.desc_share),
             )
         },

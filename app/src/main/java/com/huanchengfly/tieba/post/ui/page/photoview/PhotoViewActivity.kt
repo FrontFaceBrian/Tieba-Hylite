@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.photoview
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -23,10 +25,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -210,7 +208,7 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                     ) {
                         IconButton(onClick = { finish() }) {
                             Icon(
-                                imageVector = Icons.Rounded.Close,
+                                imageVector = AppIcons.CloseIcon,
                                 contentDescription = stringResource(id = R.string.button_cancel),
                                 tint = Color.White,
                             )
@@ -271,7 +269,7 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                             }
                         }) {
                             Icon(
-                                imageVector = Icons.Rounded.Share,
+                                imageVector = AppIcons.ShareIcon,
                                 contentDescription = stringResource(id = R.string.title_share_pic),
                                 tint = Color.White,
                             )
@@ -283,7 +281,7 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                             )
                         }) {
                             Icon(
-                                imageVector = Icons.Rounded.Download,
+                                imageVector = AppIcons.DownloadIcon,
                                 contentDescription = stringResource(id = R.string.desc_download_pic),
                                 tint = Color.White,
                             )

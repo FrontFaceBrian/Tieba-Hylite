@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.forum
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import com.huanchengfly.tieba.post.ui.widgets.compose.InsertionAwareScrolled
 import android.content.Context
@@ -23,7 +25,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.clickable
@@ -70,14 +71,6 @@ import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Tab
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.ChatBubble
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -319,7 +312,7 @@ private fun ForumHeader(
                         overflow = TextOverflow.Ellipsis,
                     )
 //                    Icon(
-//                        imageVector = Icons.Rounded.KeyboardArrowRight,
+//                        imageVector = AppIcons.KeyboardArrowRightIcon,
 //                        contentDescription = null,
 //                        modifier = Modifier.size(16.dp)
 //                    )
@@ -889,9 +882,9 @@ fun ForumPage(
                         ) {
                             Icon(
                                 imageVector = when (context.appPreferences.forumFabFunction) {
-                                    "refresh" -> Icons.Rounded.Refresh
-                                    "back_to_top" -> Icons.Rounded.VerticalAlignTop
-                                    else -> Icons.Rounded.Add
+                                    "refresh" -> AppIcons.RefreshIcon
+                                    "back_to_top" -> AppIcons.VerticalAlignTopIcon
+                                    else -> AppIcons.AddIcon
                                 },
                                 contentDescription = null,
                                 tint = glassContentColor()
@@ -1170,7 +1163,7 @@ fun ForumPage(
                             onClick = { forumNavigator.navigateUp() },
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.ArrowBack,
+                                imageVector = AppIcons.ArrowBackIcon,
                                 contentDescription = stringResource(id = R.string.button_back),
                                 tint = glassContentColor(),
                             )
@@ -1244,7 +1237,7 @@ fun ForumPage(
                                 modifier = Modifier.padding(start = 8.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Search,
+                                    imageVector = AppIcons.SearchIcon,
                                     contentDescription = stringResource(
                                         id = R.string.btn_search_in_forum
                                     ),
@@ -1268,7 +1261,7 @@ fun ForumPage(
                                 modifier = Modifier.padding(start = 8.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.ChatBubble,
+                                    imageVector = AppIcons.ChatBubbleIcon,
                                     contentDescription = "群聊",
                                     tint = glassContentColor(),
                                 )
@@ -1334,7 +1327,7 @@ fun ForumPage(
                                     onClick = openMenu,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.MoreVert,
+                                        imageVector = AppIcons.MoreVertIcon,
                                         contentDescription = stringResource(
                                             id = R.string.btn_more
                                         ),
@@ -1733,7 +1726,7 @@ fun LoadingPlaceholder(
                 onClick = { navigator.navigateUp() },
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.ArrowBack,
+                    imageVector = AppIcons.ArrowBackIcon,
                     contentDescription = stringResource(id = R.string.button_back),
                     tint = glassContentColor(),
                 )
@@ -1756,7 +1749,7 @@ fun LoadingPlaceholder(
             ) {
                 ForumGlassCircle(backdrop = null) {
                     Icon(
-                        imageVector = Icons.Rounded.MoreVert,
+                        imageVector = AppIcons.MoreVertIcon,
                         contentDescription = stringResource(id = R.string.btn_more),
                         tint = glassContentColor(),
                     )
@@ -1774,7 +1767,7 @@ private fun BackNavigationIconPlaceholder() {
         modifier = Modifier.alpha(0f)
     ) {
         Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+            imageVector = AppIcons.ArrowBackIcon,
             contentDescription = null
         )
     }
@@ -1884,7 +1877,7 @@ private fun ForumToolbar(
                     }
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Search,
+                        imageVector = AppIcons.SearchIcon,
                         contentDescription = stringResource(id = R.string.btn_search_in_forum)
                     )
                 }
@@ -1902,7 +1895,7 @@ private fun ForumToolbar(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.MoreVert,
+                                imageVector = AppIcons.MoreVertIcon,
                                 contentDescription = stringResource(id = R.string.btn_more)
                             )
                         }

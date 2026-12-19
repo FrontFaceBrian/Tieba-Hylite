@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.forum.searchpost
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -29,11 +31,6 @@ import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,7 +78,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.RectangleShape
@@ -206,7 +202,7 @@ private fun SearchHistoryList(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        imageVector = if (expanded) AppIcons.ExpandLessIcon else AppIcons.ExpandMoreIcon,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
@@ -571,7 +567,7 @@ fun ForumSearchPostPage(
                     onClick = { navigator.navigateUp() }
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        imageVector = AppIcons.ArrowBackIcon,
                         contentDescription = stringResource(id = R.string.button_back),
                         tint = glassContentColor(),
                     )
@@ -615,7 +611,7 @@ fun ForumSearchPostPage(
                         },
                         prependIcon = {
                             Icon(
-                                imageVector = Icons.Rounded.Search,
+                                imageVector = AppIcons.SearchIcon,
                                 contentDescription = null,
                                 tint = glassContentColor().copy(alpha = 0.55f),
                             )
@@ -722,7 +718,7 @@ private fun ForumSearchSortFilterBar(
                     fontWeight = FontWeight.Bold
                 )
                 Icon(
-                    imageVector = Icons.Rounded.ArrowDropDown,
+                    imageVector = AppIcons.ArrowDropDownIcon,
                     contentDescription = null,
                     modifier = Modifier
                         .size(16.dp)

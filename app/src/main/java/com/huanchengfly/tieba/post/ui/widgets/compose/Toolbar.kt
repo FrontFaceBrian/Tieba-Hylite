@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import android.util.Log
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -30,9 +32,6 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.ProvideTextStyle
 import androidx.compose.material.Text
 import androidx.compose.material.TopAppBar
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -114,7 +113,7 @@ fun AccountNavIcon(
                             )
                             if (currentAccount.id == it.id) {
                                 Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
+                                    imageVector = AppIcons.CheckCircleIcon,
                                     contentDescription = stringResource(id = R.string.desc_current_account),
                                     tint = Color.White,
                                     modifier = Modifier
@@ -137,7 +136,7 @@ fun AccountNavIcon(
                     }
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Add,
+                        imageVector = AppIcons.AddIcon,
                         contentDescription = stringResource(id = R.string.title_new_account),
                         tint = ExtendedTheme.colors.onChip,
                         modifier = Modifier

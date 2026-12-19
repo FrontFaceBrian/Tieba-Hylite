@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -25,10 +27,6 @@ import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Clear
-import androidx.compose.material.icons.rounded.PhotoSizeSelectActual
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -396,7 +394,7 @@ fun SearchMedia(
                 }
                 if (hasMoreMedia) {
                     Badge(
-                        icon = Icons.Rounded.PhotoSizeSelectActual,
+                        icon = AppIcons.PhotoSizeSelectActualIcon,
                         text = "${medias.size}",
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
@@ -478,7 +476,7 @@ fun SearchBox(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Clear,
+                            imageVector = AppIcons.ClearIcon,
                             contentDescription = stringResource(id = R.string.button_clear)
                         )
                     }
@@ -496,7 +494,7 @@ fun SearchBox(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Search,
+                        imageVector = AppIcons.SearchIcon,
                         contentDescription = stringResource(id = R.string.button_search)
                     )
                 }

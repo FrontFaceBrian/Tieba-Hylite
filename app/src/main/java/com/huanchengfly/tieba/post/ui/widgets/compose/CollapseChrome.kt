@@ -26,6 +26,8 @@
  */
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationState
@@ -66,9 +68,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.Icon
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.mutableFloatStateOf
@@ -684,7 +683,7 @@ fun TopBackButton(
 ) {
     TopGlassButton(backdrop = backdrop, onClick = onClick, modifier = modifier) {
         Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+            imageVector = AppIcons.ArrowBackIcon,
             contentDescription = stringResource(id = R.string.button_back),
             tint = glassContentColor(),
         )
@@ -701,7 +700,7 @@ fun TopBackButton(
 fun TopGlassMenuButton(
     backdrop: MiuixLayerBackdrop?,
     modifier: Modifier = Modifier,
-    icon: ImageVector = Icons.Rounded.MoreVert,
+    icon: ImageVector = AppIcons.MoreVertIcon,
     contentDescription: String? = null,
     menuContent: @Composable MenuScope.() -> Unit,
 ) {

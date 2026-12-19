@@ -1,12 +1,10 @@
 package com.huanchengfly.tieba.post.ui.page.settings.more
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.OfflineBolt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,7 +64,7 @@ fun MoreSettingsPage(
             if (context.appPreferences.showExperimentalFeatures) {
                 SettingsSwitchRow(
                     key = "checkCIUpdate",
-                    icon = Icons.Outlined.BugReport,
+                    icon = AppIcons.BugReportIcon,
                     iconColor = SettingsIconColors.Red,
                     title = stringResource(id = R.string.title_check_ci_update),
                     summary = { checkCiSummary },
@@ -107,7 +105,7 @@ fun MoreSettingsPage(
                 ImageCacheUtil.getFormatSize(cacheUsage.otherBytes.toDouble()),
             )
             SettingsArrowRow(
-                icon = Icons.Outlined.OfflineBolt,
+                icon = AppIcons.OfflineBoltIcon,
                 iconColor = SettingsIconColors.Orange,
                 title = stringResource(id = R.string.title_clear_app_cache),
                 summary = cacheSummary,
@@ -141,7 +139,7 @@ fun MoreSettingsPage(
                 },
             )
             SettingsArrowRow(
-                icon = Icons.Outlined.Info,
+                icon = AppIcons.InfoIcon,
                 iconColor = SettingsIconColors.Gray,
                 title = stringResource(id = R.string.title_about),
                 summary = stringResource(

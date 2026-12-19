@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.webview
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -27,8 +29,6 @@ import androidx.compose.material.Icon
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
@@ -297,7 +297,7 @@ fun WebViewPage(
             ) {
                 HyperGlassIconVisual(
                     backdrop = dualBackdrops.miuix,
-                    icon = Icons.Rounded.MoreVert,
+                    icon = AppIcons.MoreVertIcon,
                     contentDescription = stringResource(id = R.string.btn_more),
                 )
             }

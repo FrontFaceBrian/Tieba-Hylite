@@ -67,6 +67,18 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
         defaultValue = false
     )
 
+    // Phase 339: in-app update download state (About
+    // page). Persisted so leaving About and re-entering
+    // does not orphan a running DownloadManager request
+    // or forget a finished APK and download it again.
+    // -1 / "" mean none; stale values are gated by the
+    // file-exists and version-match checks in AboutPage.
+    var updateDownloadId by DataStoreDelegates.long(defaultValue = -1L)
+
+    var updateDownloadedVersion by DataStoreDelegates.string(defaultValue = "")
+
+    var updateDownloadingVersion by DataStoreDelegates.string(defaultValue = "")
+
     var collectThreadSeeLz by DataStoreDelegates.boolean(
         defaultValue = true,
         key = "collect_thread_see_lz"

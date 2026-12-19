@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose.video
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -10,10 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.IconButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Restore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -106,11 +104,11 @@ fun PlayPauseButton(modifier: Modifier = Modifier) {
         modifier = modifier
     ) {
         if (isPlaying) {
-            ShadowedIcon(icon = Icons.Filled.Pause)
+            ShadowedIcon(icon = AppIcons.PauseIcon)
         } else {
             when (playbackState) {
                 PlaybackState.ENDED -> {
-                    ShadowedIcon(icon = Icons.Filled.Restore)
+                    ShadowedIcon(icon = AppIcons.RestoreIcon)
                 }
 
                 PlaybackState.BUFFERING -> {
@@ -118,7 +116,7 @@ fun PlayPauseButton(modifier: Modifier = Modifier) {
                 }
 
                 else -> {
-                    ShadowedIcon(icon = Icons.Filled.PlayArrow)
+                    ShadowedIcon(icon = AppIcons.PlayArrowIcon)
                 }
             }
         }

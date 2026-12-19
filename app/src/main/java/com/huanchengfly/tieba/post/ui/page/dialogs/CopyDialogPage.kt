@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.dialogs
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,8 +18,6 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,7 +105,7 @@ private fun CopyTextPageContent(
             navigationIcon = {
                 IconButton(onClick = onCancel) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = AppIcons.CloseIcon,
                         contentDescription = stringResource(id = R.string.btn_close)
                     )
                 }

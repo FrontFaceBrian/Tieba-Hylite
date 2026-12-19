@@ -12,6 +12,8 @@
  */
 package com.huanchengfly.tieba.post.ui.page.settings.about
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -34,8 +36,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
@@ -80,6 +80,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
+import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.launchUrl
 import com.ramcosta.composedestinations.annotation.Destination
 import androidx.compose.runtime.rememberCoroutineScope
@@ -114,7 +115,6 @@ import android.provider.Settings
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.delay
 import java.io.File
@@ -150,17 +150,22 @@ fun AboutPage(
         mutableStateOf<UpdateResult.Latest?>(null)
     }
     var updateChecking by remember { mutableStateOf(false) }
-    // Phase 333: saveable so rotating / leaving and
-    // returning to About does not orphan a running
-    // download; updateDownloaded keeps the finished
-    // APK installable without downloading it again
-    // (e.g. after granting unknown-sources permission
-    // in system settings and coming back).
-    var downloadId by rememberSaveable { mutableStateOf(-1L) }
-    var downloadProgress by remember { mutableIntStateOf(-1) }
-    var updateDownloaded by rememberSaveable {
-        mutableStateOf(false)
+    // Phase 339: persisted in appPreferences (seeded
+    // here, written through at every assignment below)
+    // instead of rememberSaveable, which did not
+    // survive navigating back out of About and
+    // re-entering: a finished APK was downloaded again,
+    // and leaving mid-download then re-tapping could
+    // enqueue a second DownloadManager request to the
+    // same file. The finished APK stays installable
+    // without downloading it again (e.g. after granting
+    // unknown-sources permission in system settings and
+    // coming back); "downloaded" is derived from
+    // downloadedVersion being non-empty.
+    var downloadId by remember {
+        mutableStateOf(context.appPreferences.updateDownloadId)
     }
+    var downloadProgress by remember { mutableIntStateOf(-1) }
     // Phase 335: which version the downloaded APK is.
     // The file survives installing it, so a bare
     // "downloaded" flag would offer the old APK again
@@ -169,11 +174,15 @@ fun AboutPage(
     // This also lets the flag survive re-checking for
     // updates (dismissing the sheet and checking again
     // used to clear it and re-download the same APK).
-    var downloadedVersion by rememberSaveable {
-        mutableStateOf("")
+    var downloadedVersion by remember {
+        mutableStateOf(
+            context.appPreferences.updateDownloadedVersion ?: ""
+        )
     }
-    var downloadingVersion by rememberSaveable {
-        mutableStateOf("")
+    var downloadingVersion by remember {
+        mutableStateOf(
+            context.appPreferences.updateDownloadingVersion ?: ""
+        )
     }
     LaunchedEffect(downloadId) {
         if (downloadId < 0) return@LaunchedEffect
@@ -191,8 +200,10 @@ fun AboutPage(
                 // instead of looping forever.
                 cursor?.close()
                 downloadId = -1L
+                context.appPreferences.updateDownloadId = -1L
                 downloadProgress = -1
                 downloadingVersion = ""
+                context.appPreferences.updateDownloadingVersion = ""
                 context.toastShort(
                     R.string.toast_check_update_failed
                 )
@@ -222,18 +233,49 @@ fun AboutPage(
                     DownloadManager.STATUS_SUCCESSFUL
                 ) {
                     done = true
-                    updateDownloaded = true
-                    downloadedVersion = downloadingVersion
-                    downloadingVersion = ""
-                    if (!installUpdateApk(context)) {
-                        updateDownloaded = false
+                    if (downloadingVersion.isNotEmpty()) {
+                        downloadedVersion = downloadingVersion
+                        context.appPreferences
+                            .updateDownloadedVersion =
+                            downloadingVersion
+                        downloadingVersion = ""
+                        context.appPreferences
+                            .updateDownloadingVersion = ""
+                    }
+                    // Phase 339: the persisted id can be
+                    // reconciled on a later visit to About,
+                    // possibly after that version was
+                    // already installed (e.g. via the
+                    // download notification); only pop the
+                    // installer for a version newer than
+                    // the running one, and drop stale
+                    // downloaded state otherwise. A missing
+                    // file (installUpdateApk false) also
+                    // clears it so the button offers a
+                    // fresh download.
+                    if (isNewerVersion(
+                            downloadedVersion,
+                            BuildConfig.VERSION_NAME
+                                .substringBefore('+'),
+                        )
+                    ) {
+                        if (!installUpdateApk(context)) {
+                            downloadedVersion = ""
+                            context.appPreferences
+                                .updateDownloadedVersion = ""
+                        }
+                    } else {
                         downloadedVersion = ""
+                        context.appPreferences
+                            .updateDownloadedVersion = ""
                     }
                 } else if (status ==
                     DownloadManager.STATUS_FAILED
                 ) {
                     done = true
                     downloadingVersion = ""
+                    context.appPreferences
+                        .updateDownloadingVersion = ""
                     context.toastShort(
                         R.string.toast_check_update_failed
                     )
@@ -241,6 +283,7 @@ fun AboutPage(
             }
             if (done) {
                 downloadId = -1L
+                context.appPreferences.updateDownloadId = -1L
                 downloadProgress = -1
                 break
             }
@@ -289,11 +332,11 @@ fun AboutPage(
                                 onUpdateAvailable = { updateInfo = it },
                                 onAlreadyLatest = { latestInfo = it },
                                 onCheckStart = {
-                                    // Keep updateDownloaded: it is
-                                    // gated by downloadedVersion
-                                    // matching the available
-                                    // version, so re-checking does
-                                    // not force a re-download.
+                                    // Keep downloadedVersion: it
+                                    // is gated by matching the
+                                    // available version, so
+                                    // re-checking does not force
+                                    // a re-download.
                                     updateChecking = true
                                     updateInfo = null
                                     latestInfo = null
@@ -374,7 +417,7 @@ fun AboutPage(
                         }
                         Spacer(modifier = Modifier.height(20.dp))
                         val canInstallDownloaded =
-                            updateDownloaded &&
+                            downloadedVersion.isNotEmpty() &&
                                 downloadUrl != null &&
                                 downloadedVersion == version &&
                                 updateApkFile(context)
@@ -390,8 +433,9 @@ fun AboutPage(
                                         // the button offers a fresh
                                         // download instead of doing
                                         // nothing.
-                                        updateDownloaded = false
                                         downloadedVersion = ""
+                                        context.appPreferences
+                                            .updateDownloadedVersion = ""
                                         context.toastShort(
                                             R.string.toast_check_update_failed
                                         )
@@ -400,14 +444,23 @@ fun AboutPage(
                                     downloadId < 0
                                 ) {
                                     downloadingVersion = version
-                                    updateDownloaded = false
+                                    context.appPreferences
+                                        .updateDownloadingVersion =
+                                        version
                                     downloadedVersion = ""
+                                    context.appPreferences
+                                        .updateDownloadedVersion = ""
                                     downloadId = startUpdateDownload(
                                         context,
                                         downloadUrl,
                                     )
+                                    context.appPreferences
+                                        .updateDownloadId = downloadId
                                     if (downloadId < 0) {
                                         downloadingVersion = ""
+                                        context.appPreferences
+                                            .updateDownloadingVersion =
+                                            ""
                                         openUpdateInBrowser(
                                             context,
                                             downloadUrl,
@@ -603,7 +656,7 @@ private fun AboutLinkRow(
         }
         Spacer(modifier = Modifier.width(8.dp))
         Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            imageVector = AppIcons.KeyboardArrowRightIcon,
             contentDescription = null,
             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.size(20.dp),

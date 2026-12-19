@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.settings.block.blocklist
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import com.huanchengfly.tieba.post.ui.widgets.compose.InsertionSnapEffect
 import com.huanchengfly.tieba.post.toastShort
@@ -29,10 +31,6 @@ import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Tab
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -343,7 +341,7 @@ fun BlockListPage(
         ) {
             BlockListGlassAction(
                 backdrop = dualBackdrops.miuix,
-                icon = Icons.Outlined.Block,
+                icon = AppIcons.BlockIcon,
                 text = stringResource(id = R.string.title_add_black),
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -353,7 +351,7 @@ fun BlockListPage(
             )
             BlockListGlassAction(
                 backdrop = dualBackdrops.miuix,
-                icon = Icons.Outlined.CheckCircle,
+                icon = AppIcons.CheckCircleIcon,
                 text = stringResource(id = R.string.title_add_white),
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -373,7 +371,7 @@ private fun BlockItemPlaceholder() {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            imageVector = Icons.Outlined.Block,
+            imageVector = AppIcons.BlockIcon,
             contentDescription = null,
             modifier = Modifier.placeholder(visible = true, color = MaterialTheme.colors.surface)
         )
@@ -403,7 +401,7 @@ private fun BlockItem(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            imageVector = if (item.type == Block.TYPE_USER) Icons.Outlined.AccountCircle else ImageVector.vectorResource(
+            imageVector = if (item.type == Block.TYPE_USER) AppIcons.AccountCircleIcon else ImageVector.vectorResource(
                 id = R.drawable.ic_comment_new
             ),
             contentDescription = if (item.type == Block.TYPE_USER) stringResource(

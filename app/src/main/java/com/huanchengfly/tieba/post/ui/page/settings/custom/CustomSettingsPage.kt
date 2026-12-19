@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.settings.custom
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -12,17 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.BlurOn
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ColorLens
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.FontDownload
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.TouchApp
-import androidx.compose.material.icons.outlined.BlurOff
-import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,7 +66,7 @@ fun CustomSettingsPage(
     ) { backdrop ->
         SettingsGroup {
             SettingsArrowRow(
-                icon = Icons.Outlined.FontDownload,
+                icon = AppIcons.FontDownloadIcon,
                 iconColor = SettingsIconColors.Blue,
                 title = stringResource(id = R.string.title_custom_font_size),
                 onClick = { navigator.navigate(FontSizePageDestination()) },
@@ -104,7 +95,7 @@ fun CustomSettingsPage(
             )
             val iconDialogState = rememberDialogState()
             SettingsArrowRow(
-                icon = Icons.Outlined.Apps,
+                icon = AppIcons.AppsIcon,
                 iconColor = SettingsIconColors.Pink,
                 title = stringResource(id = R.string.settings_app_icon),
                 summary = iconOptions.firstOrNull { it.first == currentIcon }?.second,
@@ -114,7 +105,7 @@ fun CustomSettingsPage(
                 val supportThemed = LauncherIcons.SUPPORT_THEMED_ICON.contains(currentIcon)
                 SettingsSwitchRow(
                     key = "useThemedIcon",
-                    icon = Icons.Outlined.ColorLens,
+                    icon = AppIcons.ColorLensIcon,
                     iconColor = SettingsIconColors.Pink,
                     title = stringResource(id = R.string.title_settings_use_themed_icon),
                     summary = {
@@ -182,7 +173,7 @@ fun CustomSettingsPage(
                             )
                             if (icon == currentIcon) {
                                 androidx.compose.material.Icon(
-                                    imageVector = Icons.Outlined.Check,
+                                    imageVector = AppIcons.CheckIcon,
                                     contentDescription = null,
                                     tint = MiuixTheme.colorScheme.primary,
                                     modifier = Modifier.size(22.dp),
@@ -201,7 +192,7 @@ fun CustomSettingsPage(
                 leadingIcon = {
                     Row {
                         SettingsIconChip(
-                            icon = Icons.Outlined.Speed,
+                            icon = AppIcons.SpeedIcon,
                             color = SettingsIconColors.Orange,
                         )
                         Spacer(modifier = Modifier.width(14.dp))
@@ -225,7 +216,7 @@ fun CustomSettingsPage(
                 leadingIcon = {
                     Row {
                         SettingsIconChip(
-                            icon = Icons.Outlined.BlurOn,
+                            icon = AppIcons.BlurOnIcon,
                             color = SettingsIconColors.Teal,
                         )
                         Spacer(modifier = Modifier.width(14.dp))
@@ -244,14 +235,14 @@ fun CustomSettingsPage(
             // used. No summary, per the user's naming call.
             SettingsSwitchRow(
                 key = "disable_card_press",
-                icon = Icons.Outlined.TouchApp,
+                icon = AppIcons.TouchAppIcon,
                 iconColor = SettingsIconColors.Green,
                 title = stringResource(id = R.string.title_disable_card_press),
                 defaultChecked = false,
             )
             SettingsSwitchRow(
                 key = "glass_performance_mode",
-                icon = Icons.Outlined.BlurOff,
+                icon = AppIcons.BlurOffIcon,
                 iconColor = SettingsIconColors.Green,
                 title = stringResource(id = R.string.title_glass_performance_mode),
                 defaultChecked = false,
@@ -260,14 +251,14 @@ fun CustomSettingsPage(
         SettingsGroup {
             SettingsSwitchRow(
                 key = "listSingle",
-                icon = Icons.Outlined.ViewAgenda,
+                icon = AppIcons.ViewAgendaIcon,
                 iconColor = SettingsIconColors.Purple,
                 title = stringResource(id = R.string.settings_forum_single),
                 defaultChecked = false,
             )
             SettingsSwitchRow(
                 key = "hideExplore",
-                icon = Icons.Outlined.Explore,
+                icon = AppIcons.ExploreIcon,
                 iconColor = SettingsIconColors.Pink,
                 title = stringResource(id = R.string.title_hide_explore),
                 defaultChecked = false,

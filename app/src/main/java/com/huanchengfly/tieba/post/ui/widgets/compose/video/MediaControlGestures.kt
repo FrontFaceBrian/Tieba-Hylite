@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose.video
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import android.os.Parcelable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -9,9 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -224,7 +223,7 @@ fun Modifier.quickSeekAnimation(
                 .fillMaxHeight()
         ) {
             ShadowedIcon(
-                Icons.Filled.FastRewind,
+                AppIcons.FastRewindIcon,
                 modifier = Modifier
                     .alpha(alphaRewind.value)
                     .align(Alignment.Center)
@@ -237,7 +236,7 @@ fun Modifier.quickSeekAnimation(
                 .fillMaxHeight()
         ) {
             ShadowedIcon(
-                Icons.Filled.FastForward,
+                AppIcons.FastForwardIcon,
                 modifier = Modifier
                     .alpha(alphaForward.value)
                     .align(Alignment.Center)

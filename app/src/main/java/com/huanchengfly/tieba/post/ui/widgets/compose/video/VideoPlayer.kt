@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose.video
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.LocalIndication
@@ -22,10 +24,6 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -178,7 +176,7 @@ fun VideoPlayer(
 
                     IconButton(onClick = { videoPlayerController.play() }) {
                         Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
+                            imageVector = AppIcons.PlayArrowIcon,
                             contentDescription = stringResource(id = R.string.btn_play),
                             modifier = Modifier.size(48.dp)
                         )
@@ -270,9 +268,9 @@ private fun FullScreenButton() {
     val videoPlayerController = LocalVideoPlayerController.current
     val isFullScreen by videoPlayerController.collect { isFullScreen }
     val icon = if (isFullScreen) {
-        Icons.Rounded.FullscreenExit
+        AppIcons.FullscreenExitIcon
     } else {
-        Icons.Rounded.Fullscreen
+        AppIcons.FullscreenIcon
     }
     Box(
         modifier = Modifier

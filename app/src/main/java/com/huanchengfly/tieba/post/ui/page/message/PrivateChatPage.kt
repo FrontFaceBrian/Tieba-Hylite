@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.message
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import android.net.Uri
 import com.huanchengfly.tieba.post.toastShort
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,10 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -676,7 +674,7 @@ fun PrivateChatPage(
                         Spacer(modifier = Modifier.width(8.dp))
                         IconButton(onClick = { pendingImageUri = null }) {
                             Icon(
-                                imageVector = Icons.Rounded.Close,
+                                imageVector = AppIcons.CloseIcon,
                                 contentDescription = stringResource(id = R.string.button_cancel),
                                 tint = MiuixTheme.colorScheme.onBackgroundVariant,
                             )
@@ -699,7 +697,7 @@ fun PrivateChatPage(
                     },
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Image,
+                        imageVector = AppIcons.ImageIcon,
                         contentDescription = stringResource(id = R.string.desc_image),
                         tint = if (sendingImage) {
                             MiuixTheme.colorScheme.onBackgroundVariant

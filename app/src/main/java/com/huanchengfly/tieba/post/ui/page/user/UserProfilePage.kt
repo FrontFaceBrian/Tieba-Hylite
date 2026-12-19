@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.user
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -9,7 +11,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
@@ -64,14 +65,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.NoAccounts
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -390,7 +383,7 @@ private fun PermissionSwitchRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(
-            imageVector = Icons.Outlined.Block,
+            imageVector = AppIcons.BlockIcon,
             contentDescription = null,
             modifier = Modifier.size(22.dp),
             tint = MiuixTheme.colorScheme.primary,
@@ -605,7 +598,7 @@ private fun UserProfileToolbar(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                imageVector = AppIcons.ArrowBackIcon,
                 contentDescription = stringResource(id = R.string.button_back),
                 tint = MiuixTheme.colorScheme.onSurface,
             )
@@ -634,7 +627,7 @@ private fun UserProfileToolbar(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.NoAccounts,
+                        imageVector = AppIcons.NoAccountsIcon,
                         contentDescription = stringResource(id = R.string.btn_block),
                         tint = MiuixTheme.colorScheme.onSurface,
                     )
@@ -980,7 +973,7 @@ private fun UserProfileContentNormal(
                 onClick = onBack,
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    imageVector = AppIcons.ArrowBackIcon,
                     contentDescription = stringResource(id = R.string.button_back),
                     tint = glassContentColor(),
                 )
@@ -1041,7 +1034,7 @@ private fun UserProfileContentNormal(
                         onClick = null,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.NoAccounts,
+                            imageVector = AppIcons.NoAccountsIcon,
                             contentDescription = stringResource(id = R.string.btn_block),
                             tint = glassContentColor(),
                         )
@@ -1371,7 +1364,7 @@ private fun UserProfileDetail(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.ChatBubbleOutline,
+                            imageVector = AppIcons.ChatBubbleOutlineIcon,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                             tint = MiuixTheme.colorScheme.onSurface
@@ -1407,7 +1400,7 @@ private fun UserProfileDetail(
                             else MiuixTheme.colorScheme.onSurface
                         if (isSelf) {
                             Icon(
-                                imageVector = Icons.Rounded.Edit,
+                                imageVector = AppIcons.EditIcon,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                                 tint = actionColor
@@ -1420,7 +1413,7 @@ private fun UserProfileDetail(
                             )
                         } else if (user.get { has_concerned } == 0) {
                             Icon(
-                                imageVector = Icons.Rounded.Add,
+                                imageVector = AppIcons.AddIcon,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                                 tint = actionColor
@@ -1534,7 +1527,7 @@ private fun UserProfileDetail(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Verified,
+                        imageVector = AppIcons.VerifiedIcon,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                         tint = MiuixTheme.colorScheme.primary,
@@ -1553,7 +1546,7 @@ private fun UserProfileDetail(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Verified,
+                        imageVector = AppIcons.VerifiedIcon,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                         tint = MiuixTheme.colorScheme.primary,
@@ -1582,7 +1575,7 @@ private fun UserProfileDetail(
                 ),
                 appendIcon = {
                     Icon(
-                        imageVector = Icons.Outlined.ContentCopy,
+                        imageVector = AppIcons.ContentCopyIcon,
                         contentDescription = null
                     )
                 },

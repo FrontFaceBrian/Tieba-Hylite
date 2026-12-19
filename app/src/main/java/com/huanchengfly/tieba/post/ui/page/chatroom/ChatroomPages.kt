@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.chatroom
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -30,16 +31,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.material.icons.rounded.ChatBubble
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import android.media.MediaPlayer
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.SentimentSatisfiedAlt
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -276,7 +272,7 @@ fun ChatroomListPage(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 top.yukonga.miuix.kmp.basic.Icon(
-                                    imageVector = Icons.Rounded.ChatBubble,
+                                    imageVector = AppIcons.ChatBubbleIcon,
                                     contentDescription = null,
                                     tint = MiuixTheme.colorScheme.primary,
                                 )
@@ -705,7 +701,7 @@ fun ChatroomPage(
                     contentAlignment = Alignment.Center,
                 ) {
                     top.yukonga.miuix.kmp.basic.Icon(
-                        imageVector = Icons.Outlined.SentimentSatisfiedAlt,
+                        imageVector = AppIcons.SentimentSatisfiedAltIcon,
                         contentDescription = "表情",
                         tint = MiuixTheme.colorScheme.onSurface,
                     )
@@ -768,7 +764,7 @@ fun ChatroomPage(
                     contentAlignment = Alignment.Center,
                 ) {
                     top.yukonga.miuix.kmp.basic.Icon(
-                        imageVector = Icons.Outlined.Image,
+                        imageVector = AppIcons.ImageIcon,
                         contentDescription = "图片",
                         tint = MiuixTheme.colorScheme.onSurface,
                     )
@@ -878,8 +874,7 @@ fun ChatroomPage(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 top.yukonga.miuix.kmp.basic.Icon(
-                                    imageVector = Icons.Outlined
-                                        .SentimentSatisfiedAlt,
+                                    imageVector = AppIcons.SentimentSatisfiedAltIcon,
                                     contentDescription = "表情",
                                     tint = MiuixTheme.colorScheme
                                         .onSurface,
@@ -1152,9 +1147,9 @@ private fun ChatroomMsgCard(
                     ) {
                         top.yukonga.miuix.kmp.basic.Icon(
                             imageVector = if (playing) {
-                                Icons.Outlined.Pause
+                                AppIcons.PauseIcon
                             } else {
-                                Icons.Outlined.PlayArrow
+                                AppIcons.PlayArrowIcon
                             },
                             contentDescription = "播放语音",
                             tint = if (isSelf) {

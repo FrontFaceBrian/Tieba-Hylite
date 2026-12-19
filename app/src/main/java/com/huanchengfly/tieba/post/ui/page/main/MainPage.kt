@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.main
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -21,11 +23,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Community
-import top.yukonga.miuix.kmp.icon.extended.ContactsCircle
-import top.yukonga.miuix.kmp.icon.extended.Home
-import top.yukonga.miuix.kmp.icon.extended.Messages
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
@@ -191,7 +188,7 @@ fun MainPage(
             listOfNotNull(
                 NavigationItem(
                     id = "home",
-                    icon = { MiuixIcons.Home },
+                    icon = { AppIcons.HomeIcon },
                     title = { stringResource(id = R.string.title_main) },
                     content = {
                         HomePage(
@@ -207,7 +204,7 @@ fun MainPage(
                 if (hideExplore) null
                 else NavigationItem(
                     id = "explore",
-                    icon = { MiuixIcons.Community },
+                    icon = { AppIcons.CommunityIcon },
                     title = { stringResource(id = R.string.title_explore) },
                     content = {
                         ExplorePage()
@@ -215,7 +212,7 @@ fun MainPage(
                 ),
                 NavigationItem(
                     id = "notification",
-                    icon = { MiuixIcons.Messages },
+                    icon = { AppIcons.MessagesIcon },
                     title = { stringResource(id = R.string.title_notifications) },
                     badge = messageCount > 0,
                     // Phase 234: the badge carries the total
@@ -229,7 +226,7 @@ fun MainPage(
                 ),
                 NavigationItem(
                     id = "user",
-                    icon = { MiuixIcons.ContactsCircle },
+                    icon = { AppIcons.ContactsCircleIcon },
                     title = { stringResource(id = R.string.title_user) },
                     content = {
                         UserPage()

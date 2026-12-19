@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.message
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,8 +26,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -401,7 +401,7 @@ private fun ConversationItem(
                         )
                         if (conv.pinned) {
                             Icon(
-                                imageVector = Icons.Rounded.PushPin,
+                                imageVector = AppIcons.PushPinIcon,
                                 contentDescription = null,
                                 modifier = Modifier.size(12.dp),
                                 tint = MiuixTheme.colorScheme

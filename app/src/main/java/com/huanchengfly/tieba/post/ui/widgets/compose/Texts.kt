@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,10 +19,6 @@ import androidx.compose.material.LocalContentAlpha
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.LocalTextStyle
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -228,7 +226,7 @@ fun IconText(
                     ),
                     children = {
                         Icon(
-                            Icons.Rounded.Link,
+                            AppIcons.LinkIcon,
                             contentDescription = stringResource(id = R.string.link),
                             modifier = Modifier.size(sizeDp),
                             tint = ExtendedTheme.colors.accent,
@@ -243,7 +241,7 @@ fun IconText(
                     ),
                     children = {
                         Icon(
-                            Icons.Rounded.SlowMotionVideo,
+                            AppIcons.SlowMotionVideoIcon,
                             contentDescription = stringResource(id = R.string.desc_video),
                             modifier = Modifier.size(sizeDp),
                             tint = ExtendedTheme.colors.accent,
@@ -258,7 +256,7 @@ fun IconText(
                     ),
                     children = {
                         Icon(
-                            Icons.Rounded.AccountCircle,
+                            AppIcons.AccountCircleIcon,
                             contentDescription = stringResource(id = R.string.user),
                             modifier = Modifier.size(sizeDp),
                             tint = ExtendedTheme.colors.accent,

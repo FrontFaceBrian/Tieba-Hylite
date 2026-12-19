@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.main.home
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -36,11 +38,6 @@ import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.ViewAgenda
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Search
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -402,7 +399,7 @@ private fun ForumItemContent(
                     if (item.isSign) {
                         Spacer(modifier = Modifier.width(4.dp))
                         Icon(
-                            imageVector = Icons.Rounded.Check,
+                            imageVector = AppIcons.CheckIcon,
                             contentDescription = stringResource(id = R.string.tip_signed),
                             modifier = Modifier
                                 .size(12.dp)
@@ -692,7 +689,7 @@ fun HomePage(
                                         Spacer(modifier = Modifier.weight(1f))
 
                                         Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                            imageVector = AppIcons.KeyboardArrowRightIcon,
                                             contentDescription = stringResource(id = R.string.desc_show),
                                             modifier = Modifier
                                                 .size(24.dp)
@@ -873,7 +870,7 @@ fun HomePage(
                     }
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.ViewAgenda,
+                        imageVector = AppIcons.ViewAgendaIcon,
                         contentDescription = stringResource(id = R.string.title_switch_list_single),
                         modifier = Modifier.size(20.dp),
                         tint = glassContentColor()

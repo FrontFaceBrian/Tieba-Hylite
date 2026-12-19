@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.reply
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -50,12 +52,6 @@ import androidx.compose.material.LocalTextStyle
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.outlined.EmojiEmotions
-import androidx.compose.material.icons.outlined.InsertPhoto
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -596,7 +592,7 @@ internal fun ReplyPageContent(
             )
             MiuixIconButton(onClick = onBack) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    imageVector = AppIcons.CloseIcon,
                     contentDescription = stringResource(id = R.string.button_back),
                     modifier = Modifier.size(20.dp),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
@@ -697,7 +693,7 @@ internal fun ReplyPageContent(
         ) {
             MiuixIconButton(onClick = { switchToPanel(EMOJI) }) {
                 Icon(
-                    imageVector = Icons.Outlined.EmojiEmotions,
+                    imageVector = AppIcons.EmojiEmotionsIcon,
                     contentDescription = stringResource(id = R.string.insert_emotions),
                     modifier = Modifier.size(22.dp),
                     tint = MiuixTheme.colorScheme.onSurface
@@ -734,7 +730,7 @@ internal fun ReplyPageContent(
                 ) {
                     MiuixIconButton(onClick = { switchToPanel(IMAGE) }) {
                         Icon(
-                            imageVector = Icons.Outlined.InsertPhoto,
+                            imageVector = AppIcons.InsertPhotoIcon,
                             contentDescription = stringResource(id = R.string.insert_photo),
                             modifier = Modifier.size(22.dp),
                             tint = MiuixTheme.colorScheme.onSurface
@@ -747,7 +743,7 @@ internal fun ReplyPageContent(
 //                modifier = Modifier.size(24.dp)
 //            ) {
 //                Icon(
-//                    imageVector = Icons.Outlined.KeyboardVoice,
+//                    imageVector = AppIcons.KeyboardVoiceIcon,
 //                    contentDescription = stringResource(id = R.string.insert_voice),
 //                    modifier = Modifier.size(24.dp)
 //                )
@@ -801,7 +797,7 @@ internal fun ReplyPageContent(
                     insideMargin = PaddingValues(horizontal = 18.dp, vertical = 9.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Send,
+                        imageVector = AppIcons.SendIcon,
                         contentDescription = stringResource(id = R.string.send_reply),
                         modifier = Modifier.size(16.dp),
                         tint = MiuixTheme.colorScheme.onPrimary
@@ -1126,7 +1122,7 @@ private fun ImagePanel(
                         modifier = Modifier.align(Alignment.TopEnd)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = AppIcons.CloseIcon,
                             contentDescription = stringResource(id = R.string.desc_remove_image)
                         )
                     }
@@ -1151,7 +1147,7 @@ private fun ImagePanel(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Add,
+                            imageVector = AppIcons.AddIcon,
                             contentDescription = stringResource(id = R.string.desc_add_image),
                             modifier = Modifier.size(48.dp)
                         )

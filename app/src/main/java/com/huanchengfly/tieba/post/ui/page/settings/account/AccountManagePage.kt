@@ -1,17 +1,13 @@
 package com.huanchengfly.tieba.post.ui.page.settings.account
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.AddCircleOutline
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.SupervisedUserCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,7 +87,7 @@ fun AccountManagePage(
                     startAction = {
                         Row {
                             SettingsIconChip(
-                                icon = Icons.Outlined.AccountCircle,
+                                icon = AppIcons.AccountCircleIcon,
                                 color = SettingsIconColors.Blue,
                             )
                             Spacer(modifier = Modifier.width(14.dp))
@@ -100,7 +96,7 @@ fun AccountManagePage(
                 )
             } else {
                 SettingsArrowRow(
-                    icon = Icons.Outlined.AccountCircle,
+                    icon = AppIcons.AccountCircleIcon,
                     iconColor = SettingsIconColors.Blue,
                     title = stringResource(id = R.string.title_switch_account),
                     enabled = false,
@@ -108,7 +104,7 @@ fun AccountManagePage(
                 )
             }
             SettingsArrowRow(
-                icon = Icons.Outlined.AddCircleOutline,
+                icon = AppIcons.AddCircleOutlineIcon,
                 iconColor = SettingsIconColors.Green,
                 title = stringResource(id = R.string.title_new_account),
                 onClick = { navigator.navigate(LoginPageDestination) },
@@ -137,7 +133,7 @@ fun AccountManagePage(
                 onClick = { AccountUtil.exit(context) },
             )
             SettingsArrowRow(
-                icon = Icons.Outlined.SupervisedUserCircle,
+                icon = AppIcons.SupervisedUserCircleIcon,
                 iconColor = SettingsIconColors.Purple,
                 title = stringResource(id = R.string.title_modify_username),
                 enabled = account != null,
@@ -150,7 +146,7 @@ fun AccountManagePage(
                 },
             )
             SettingsArrowRow(
-                icon = Icons.Outlined.ContentCopy,
+                icon = AppIcons.ContentCopyIcon,
                 iconColor = SettingsIconColors.Orange,
                 title = stringResource(id = R.string.title_copy_bduss),
                 summary = stringResource(id = R.string.summary_copy_bduss),
@@ -162,7 +158,7 @@ fun AccountManagePage(
             val noLittleTail = stringResource(id = R.string.tip_no_little_tail)
             SettingsEditRow(
                 key = "little_tail",
-                icon = Icons.Outlined.Edit,
+                icon = AppIcons.EditIcon,
                 iconColor = SettingsIconColors.Teal,
                 title = stringResource(id = R.string.title_my_tail),
                 summary = { value ->

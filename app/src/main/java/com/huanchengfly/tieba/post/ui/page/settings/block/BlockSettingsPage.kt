@@ -1,9 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.settings.block
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.HideSource
-import androidx.compose.material.icons.outlined.VideocamOff
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.huanchengfly.tieba.post.R
@@ -35,21 +33,21 @@ fun BlockSettingsPage(
             stringResource(id = R.string.settings_show_followed_only_summary)
         SettingsGroup {
             SettingsArrowRow(
-                icon = Icons.Outlined.Block,
+                icon = AppIcons.BlockIcon,
                 iconColor = SettingsIconColors.Red,
                 title = stringResource(id = R.string.title_block_list),
                 onClick = { navigator.navigate(BlockListPageDestination) },
             )
             SettingsSwitchRow(
                 key = "hideBlockedContent",
-                icon = Icons.Outlined.HideSource,
+                icon = AppIcons.HideSourceIcon,
                 iconColor = SettingsIconColors.Purple,
                 title = stringResource(id = R.string.settings_hide_blocked_content),
                 defaultChecked = false,
             )
             SettingsSwitchRow(
                 key = "blockVideo",
-                icon = Icons.Outlined.VideocamOff,
+                icon = AppIcons.VideocamOffIcon,
                 iconColor = SettingsIconColors.Orange,
                 title = stringResource(id = R.string.settings_block_video),
                 summary = { blockVideoSummary },
@@ -57,7 +55,7 @@ fun BlockSettingsPage(
             )
             SettingsSwitchRow(
                 key = "showFollowedOnly",
-                icon = Icons.Outlined.Block,
+                icon = AppIcons.BlockIcon,
                 iconColor = SettingsIconColors.Blue,
                 title = stringResource(id = R.string.settings_show_followed_only),
                 summary = { showFollowedOnlySummary },

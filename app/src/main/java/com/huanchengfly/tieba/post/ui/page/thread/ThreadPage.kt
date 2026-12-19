@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.thread
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import com.huanchengfly.tieba.post.ui.widgets.compose.PostListSkeleton
 import android.util.Log
@@ -57,24 +59,6 @@ import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.SnackbarResult
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ChromeReaderMode
-import androidx.compose.material.icons.automirrored.rounded.ChromeReaderMode
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.rounded.AlignVerticalTop
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Face6
-import androidx.compose.material.icons.rounded.FaceRetouchingOff
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Report
-import androidx.compose.material.icons.rounded.RocketLaunch
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
@@ -297,7 +281,7 @@ fun PostAgreeBtn(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Icon(
-                imageVector = if (hasAgreed) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                imageVector = if (hasAgreed) AppIcons.FavoriteIcon else AppIcons.FavoriteBorderIcon,
                 contentDescription = stringResource(id = R.string.title_agree),
                 tint = animatedColor,
                 modifier = Modifier.size(16.dp)
@@ -344,7 +328,7 @@ private fun BottomBarAgreeBtn(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = if (hasAgreed) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                imageVector = if (hasAgreed) AppIcons.FavoriteIcon else AppIcons.FavoriteBorderIcon,
                 contentDescription = stringResource(id = R.string.title_agree),
                 tint = animatedColor
             )
@@ -403,7 +387,7 @@ private fun BottomBarPlaceholder() {
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Rounded.MoreVert,
+                imageVector = AppIcons.MoreVertIcon,
                 contentDescription = stringResource(id = R.string.btn_more),
                 tint = ExtendedTheme.colors.textSecondary,
             )
@@ -1802,7 +1786,7 @@ fun ThreadPage(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Rounded.AlignVerticalTop,
+                                                    imageVector = AppIcons.AlignVerticalTopIcon,
                                                     contentDescription = null,
                                                     modifier = Modifier.size(16.dp)
                                                 )
@@ -1902,7 +1886,7 @@ fun ThreadPage(
                     ) {
                         Icon(
                             imageVector =
-                                Icons.AutoMirrored.Rounded.ArrowBack,
+                                AppIcons.ArrowBackIcon,
                             contentDescription = stringResource(
                                 id = R.string.button_back
                             ),
@@ -2441,7 +2425,7 @@ private fun BottomBar(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.MoreVert,
+                    imageVector = AppIcons.MoreVertIcon,
                     contentDescription = stringResource(id = R.string.btn_more),
                     tint = ExtendedTheme.colors.textSecondary,
                 )
@@ -2658,7 +2642,7 @@ fun PostCard(
                                     invertColor = true,
                                     prefixIcon = {
                                         Icon(
-                                            imageVector = Icons.Rounded.Star,
+                                            imageVector = AppIcons.StarIcon,
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -3029,7 +3013,7 @@ private fun ThreadMenu(
                     onClick = onSeeLzClick,
                     icon = {
                         Icon(
-                            imageVector = if (isSeeLz) Icons.Rounded.Face6 else Icons.Rounded.FaceRetouchingOff,
+                            imageVector = if (isSeeLz) AppIcons.Face6Icon else AppIcons.FaceRetouchingOffIcon,
                             contentDescription = null
                         )
                     },
@@ -3051,7 +3035,7 @@ private fun ThreadMenu(
                         onClick = onCollectClick,
                         icon = {
                             Icon(
-                                imageVector = if (isCollected) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                imageVector = if (isCollected) AppIcons.StarIcon else AppIcons.StarBorderIcon,
                                 contentDescription = null
                             )
                         },
@@ -3073,7 +3057,7 @@ private fun ThreadMenu(
                     onClick = onImmersiveModeClick,
                     icon = {
                         Icon(
-                            imageVector = if (isImmersiveMode) Icons.AutoMirrored.Rounded.ChromeReaderMode else Icons.AutoMirrored.Outlined.ChromeReaderMode,
+                            imageVector = if (isImmersiveMode) AppIcons.ChromeReaderModeIcon else AppIcons.ChromeReaderModeIcon,
                             contentDescription = null
                         )
                     },
@@ -3094,7 +3078,7 @@ private fun ThreadMenu(
                     onClick = onDescClick,
                     icon = {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Sort,
+                            imageVector = AppIcons.SortIcon,
                             contentDescription = null
                         )
                     },
@@ -3109,26 +3093,26 @@ private fun ThreadMenu(
                 .background(ExtendedTheme.colors.card)
         ) {
             ListMenuItem(
-                icon = Icons.Rounded.RocketLaunch,
+                icon = AppIcons.RocketLaunchIcon,
                 text = stringResource(id = R.string.title_jump_page),
                 onClick = onJumpPageClick,
                 modifier = Modifier.fillMaxWidth(),
             )
             ListMenuItem(
-                icon = Icons.Rounded.Share,
+                icon = AppIcons.ShareIcon,
                 text = stringResource(id = R.string.title_share),
                 onClick = onShareClick,
                 modifier = Modifier.fillMaxWidth(),
             )
             ListMenuItem(
-                icon = Icons.Rounded.ContentCopy,
+                icon = AppIcons.ContentCopyIcon,
                 text = stringResource(id = R.string.title_copy_link),
                 onClick = onCopyLinkClick,
                 modifier = Modifier.fillMaxWidth(),
             )
             if (account != null) {
                 ListMenuItem(
-                    icon = Icons.Rounded.Report,
+                    icon = AppIcons.ReportIcon,
                     text = stringResource(id = R.string.title_report),
                     onClick = onReportClick,
                     modifier = Modifier.fillMaxWidth(),
@@ -3136,7 +3120,7 @@ private fun ThreadMenu(
             }
             if (canDelete()) {
                 ListMenuItem(
-                    icon = Icons.Rounded.Delete,
+                    icon = AppIcons.DeleteIcon,
                     text = stringResource(id = R.string.title_delete),
                     onClick = onDeleteClick,
                     modifier = Modifier.fillMaxWidth(),

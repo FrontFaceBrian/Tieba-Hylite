@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.common.prefs.widgets
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -7,8 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.ui.Alignment
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
@@ -122,7 +122,7 @@ fun DropDownPref(
                             )
                             if (item.key == value) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Check,
+                                    imageVector = AppIcons.CheckIcon,
                                     contentDescription = null,
                                     tint = ExtendedTheme.colors.primary,
                                 )

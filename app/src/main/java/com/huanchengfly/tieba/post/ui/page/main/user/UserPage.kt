@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.main.user
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import android.graphics.Typeface
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.background
@@ -27,9 +29,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
 import androidx.compose.material.Scaffold
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -172,7 +171,7 @@ private fun ProfileCard(
                             )
                         }
                         Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
+                            imageVector = AppIcons.ChevronRightIcon,
                             contentDescription = null,
                             tint = MiuixTheme.colorScheme
                                 .onSurfaceVariantSummary,
@@ -299,7 +298,7 @@ private fun ProfileCard(
                         )
                         Spacer(modifier = Modifier.width(16.dp))
                         Icon(
-                            imageVector = Icons.Rounded.AccountCircle,
+                            imageVector = AppIcons.AccountCircleIcon,
                             contentDescription = null,
                             tint = ExtendedTheme.colors.onChip,
                             modifier = Modifier

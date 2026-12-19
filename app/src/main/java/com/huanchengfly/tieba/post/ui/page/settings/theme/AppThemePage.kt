@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.settings.theme
 
+import com.huanchengfly.tieba.post.ui.common.AppIcons
+
 import androidx.compose.foundation.layout.WindowInsets
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
@@ -35,7 +37,6 @@ import androidx.compose.material.Checkbox
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.OutlinedTextField
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
@@ -46,13 +47,6 @@ import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.material.Text
 import androidx.compose.material.TextFieldDefaults
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BorderColor
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ColorLens
-import androidx.compose.material.icons.rounded.Colorize
-import androidx.compose.material.icons.rounded.NightsStay
-import androidx.compose.material.icons.rounded.PhotoSizeSelectActual
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -255,7 +249,7 @@ fun AppThemePage(
                             }
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Check,
+                                imageVector = AppIcons.CheckIcon,
                                 contentDescription = stringResource(id = R.string.button_sure_default)
                             )
                         }
@@ -276,7 +270,7 @@ fun AppThemePage(
                             modifier = Modifier.align(Alignment.TopEnd)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.BorderColor,
+                                imageVector = AppIcons.BorderColorIcon,
                                 contentDescription = stringResource(id = R.string.desc_input_color)
                             )
                         }
@@ -469,7 +463,7 @@ private fun ThemeItem(
         ) {
             if (ThemeUtil.isNightMode(themeValue)) {
                 Icon(
-                    imageVector = Icons.Rounded.NightsStay,
+                    imageVector = AppIcons.NightsStayIcon,
                     contentDescription = stringResource(id = R.string.desc_night_theme),
                     tint = contentColor
                 )
@@ -484,7 +478,7 @@ private fun ThemeItem(
         )
         if (selected) {
             Icon(
-                imageVector = Icons.Rounded.Check,
+                imageVector = AppIcons.CheckIcon,
                 contentDescription = stringResource(id = R.string.desc_checked),
                 tint = ExtendedTheme.colors.primary
             )
