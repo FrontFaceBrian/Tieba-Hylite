@@ -692,7 +692,6 @@ private fun UserProfileContentNormal(
     // published to the activity-root overlay.
     val profileMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(profileBackground, wallpaperSource)
-        drawContent()
     }
     ProvideTeakMorphBackdrop(profileMiuixBackdrop)
     val profileTopClearance = WindowInsets.statusBars.asPaddingValues()

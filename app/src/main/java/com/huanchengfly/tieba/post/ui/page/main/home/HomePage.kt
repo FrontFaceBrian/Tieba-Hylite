@@ -550,7 +550,6 @@ fun HomePage(
     // the Miuix recording below is the only top sampler.
     val homeMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(homeBackground, wallpaperSource)
-        drawContent()
     }
 
     MyScaffold(

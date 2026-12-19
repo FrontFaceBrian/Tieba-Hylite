@@ -342,7 +342,6 @@ fun ForumSearchPostPage(
     val wallpaperSource = rememberWallpaperBackdropSource()
     val searchMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(searchPageBackground, wallpaperSource)
-        drawContent()
     }
     ProvideTeakMorphBackdrop(searchMiuixBackdrop)
     val searchTopClearance = WindowInsets.statusBars.asPaddingValues()

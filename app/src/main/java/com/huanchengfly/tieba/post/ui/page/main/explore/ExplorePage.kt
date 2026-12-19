@@ -342,7 +342,6 @@ fun ExplorePage() {
     // progressive blur edge.
     val exploreMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(exploreBackground, wallpaperSource)
-        drawContent()
     }
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(

@@ -208,7 +208,6 @@ fun NotificationsPage(
     // progressive blur edge.
     val notificationsMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(notificationsBackground, wallpaperSource)
-        drawContent()
     }
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(

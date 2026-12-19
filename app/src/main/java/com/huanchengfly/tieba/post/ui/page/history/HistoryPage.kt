@@ -106,7 +106,6 @@ fun HistoryPage(
     val wallpaperSource = rememberWallpaperBackdropSource()
     val historyMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(pageBackground, wallpaperSource)
-        drawContent()
     }
     ProvideTeakMorphBackdrop(historyMiuixBackdrop)
     // Phase 103: collapsing bar like the store page. Both

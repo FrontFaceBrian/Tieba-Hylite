@@ -579,13 +579,11 @@ fun ForumPage(
     // top.yukonga.miuix.kmp.blur.Backdrop, not Kyant's).
     val forumMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(forumPageBackground, wallpaperSource)
-        drawContent()
     }
     // Phase 80: Miuix twin of forumTopBackdrop (whole content
     // column) for the migrated progressive blur edge.
     val forumTopMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(forumPageBackground, wallpaperSource)
-        drawContent()
     }
     // Phase 59/61: glass morph menu (top-bar overflow) on the
     // activity-global controller; the page only keeps its anchor

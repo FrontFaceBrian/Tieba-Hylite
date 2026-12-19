@@ -373,7 +373,6 @@ internal fun SubPostsContent(
     val wallpaperSource = rememberWallpaperBackdropSource()
     val pageMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(pageBackground, wallpaperSource)
-        drawContent()
     }
     ProvideTeakMorphBackdrop(pageMiuixBackdrop)
     val topClearance = if (isSheet) 56.dp else WindowInsets.statusBars

@@ -1553,7 +1553,6 @@ fun ThreadPage(
             // menu, published to the activity-root overlay.
             val threadMiuixBackdrop = rememberMiuixLayerBackdrop {
                 drawBackdropBase(threadBackground, wallpaperSource)
-                drawContent()
             }
             ProvideTeakMorphBackdrop(threadMiuixBackdrop)
             // Phase 42: the solid top bar is gone; the floating

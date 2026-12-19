@@ -166,7 +166,6 @@ fun ThreadStorePage(
     val wallpaperSource = rememberWallpaperBackdropSource()
     val storeMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(pageBackground, wallpaperSource)
-        drawContent()
     }
     ProvideTeakMorphBackdrop(storeMiuixBackdrop)
     val storeTopClearance = WindowInsets.statusBars

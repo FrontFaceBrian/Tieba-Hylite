@@ -63,7 +63,6 @@ fun rememberDualGlassBackdrops(): DualGlassBackdrops {
     // so pages now record only the Miuix layer.
     val miuix = rememberMiuixLayerBackdrop {
         drawBackdropBase(pageBackground, wallpaperSource)
-        drawContent()
     }
     return remember(miuix) { DualGlassBackdrops(miuix) }
 }

@@ -312,7 +312,6 @@ fun MainPage(
             // menu, published to the activity-root overlay.
             val miuixBackdrop = rememberMiuixLayerBackdrop {
                 drawBackdropBase(pageBackground, wallpaperSource)
-                drawContent()
             }
             ProvideTeakMorphBackdrop(miuixBackdrop)
             Box(modifier = Modifier.fillMaxSize()) {
