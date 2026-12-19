@@ -319,6 +319,8 @@ private fun ForumItemMenuContent(
             menuState.expanded = false
         }
     )
+}
+
 @Composable
 private fun ForumItemContent(
     item: HomeUiState.Forum,
