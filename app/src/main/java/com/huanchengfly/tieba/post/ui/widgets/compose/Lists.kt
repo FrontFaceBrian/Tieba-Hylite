@@ -2,19 +2,13 @@ package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.Icon
-import androidx.compose.ui.draw.clip
-import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +18,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 
 @Composable
 fun ListMenuItem(
@@ -59,6 +55,7 @@ fun ListMenuItem(
         Spacer(modifier = Modifier.width(14.dp))
         Text(
             text = text,
+            color = ExtendedTheme.colors.text,
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,

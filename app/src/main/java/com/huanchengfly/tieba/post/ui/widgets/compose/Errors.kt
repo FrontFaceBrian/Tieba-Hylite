@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.ProvideTextStyle
-import androidx.compose.material.Text
+import androidx.compose.foundation.text.ProvideTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -20,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
@@ -34,6 +33,8 @@ import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindo
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreenScope
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun TipScreen(
@@ -64,21 +65,25 @@ fun TipScreen(
                 image()
             }
             ProvideTextStyle(
-                value = MaterialTheme.typography.h6.copy(
+                value = MiuixTheme.textStyles.title3.copy(
                     color = ExtendedTheme.colors.text,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
             ) {
-                title()
+                ProvideContentColor(color = ExtendedTheme.colors.text) {
+                    title()
+                }
             }
             ProvideTextStyle(
-                value = MaterialTheme.typography.body1.copy(
+                value = MiuixTheme.textStyles.body1.copy(
                     color = ExtendedTheme.colors.textSecondary,
                     textAlign = TextAlign.Center
                 )
             ) {
-                message()
+                ProvideContentColor(color = ExtendedTheme.colors.textSecondary) {
+                    message()
+                }
             }
             actions()
         }
@@ -106,7 +111,13 @@ fun StateScreenScope.ErrorScreen(
             actions = {
                 if (showReload && canReload) {
                     Button(onClick = { reload() }) {
-                        Text(text = stringResource(id = R.string.btn_reload))
+                        Text(
+                            text = stringResource(id = R.string.btn_reload),
+                            style = MiuixTheme.textStyles.button.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        )
                     }
                 }
 
@@ -152,19 +163,43 @@ fun ErrorTipScreen(
         title = {
             when (errorType) {
                 ErrorType.NETWORK -> {
-                    Text(text = stringResource(id = R.string.title_no_internet_connectivity))
+                    Text(
+                        text = stringResource(id = R.string.title_no_internet_connectivity),
+                        style = MiuixTheme.textStyles.title3.copy(
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                    )
                 }
 
                 ErrorType.SERVER -> {
-                    Text(text = stringResource(id = R.string.title_api_error))
+                    Text(
+                        text = stringResource(id = R.string.title_api_error),
+                        style = MiuixTheme.textStyles.title3.copy(
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                    )
                 }
 
                 ErrorType.UNKNOWN -> {
-                    Text(text = stringResource(id = R.string.title_unknown_error))
+                    Text(
+                        text = stringResource(id = R.string.title_unknown_error),
+                        style = MiuixTheme.textStyles.title3.copy(
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                    )
                 }
 
                 ErrorType.NOT_LOGGED_IN -> {
-                    Text(text = stringResource(id = R.string.title_not_logged_in))
+                    Text(
+                        text = stringResource(id = R.string.title_not_logged_in),
+                        style = MiuixTheme.textStyles.title3.copy(
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                    )
                 }
             }
         },
@@ -224,21 +259,31 @@ fun ErrorTipScreen(
                             text = stringResource(
                                 id = R.string.message_no_internet_connectivity,
                                 errorMessage
-                            )
+                            ),
+                            style = MiuixTheme.textStyles.body1.copy(textAlign = TextAlign.Center)
                         )
                     }
 
                     ErrorType.SERVER -> {
                         val errorCodeText = "($errorCode)".takeIf { errorCode != null }.orEmpty()
-                        Text(text = "$errorMessage$errorCodeText")
+                        Text(
+                            text = "$errorMessage$errorCodeText",
+                            style = MiuixTheme.textStyles.body1.copy(textAlign = TextAlign.Center)
+                        )
                     }
 
                     ErrorType.UNKNOWN -> {
-                        Text(text = stringResource(id = R.string.message_unknown_error))
+                        Text(
+                            text = stringResource(id = R.string.message_unknown_error),
+                            style = MiuixTheme.textStyles.body1.copy(textAlign = TextAlign.Center)
+                        )
                     }
 
                     ErrorType.NOT_LOGGED_IN -> {
-                        Text(text = stringResource(id = R.string.message_not_logged_in))
+                        Text(
+                            text = stringResource(id = R.string.message_not_logged_in),
+                            style = MiuixTheme.textStyles.body1.copy(textAlign = TextAlign.Center)
+                        )
                     }
                 }
                 appendMessage()

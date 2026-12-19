@@ -13,13 +13,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedTextField
-import androidx.compose.material.ProvideTextStyle
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
-import androidx.compose.material.TextFieldDefaults
+import androidx.compose.foundation.text.ProvideTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -34,12 +28,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import androidx.constraintlayout.compose.Visibility
@@ -52,7 +46,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialogProper
 import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.DirectionState
 import androidx.compose.ui.text.input.TextFieldValue
 import com.huanchengfly.tieba.post.ui.widgets.compose.picker.TimePicker
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
+import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -61,26 +58,24 @@ fun DialogScope.DialogPositiveButton(
     text: String,
     onClick: () -> Unit = {}
 ) {
-    TextButton(
+    MiuixTextButton(
+        text = text,
         onClick = {
             onClick()
             dismiss()
         },
         modifier = Modifier
             .fillMaxWidth(),
-        shape = RoundedCornerShape(100),
+        cornerRadius = 100.dp,
         colors = ButtonDefaults.textButtonColors(
             // Phase 35: HyperOS confirm pill uses the primary color.
-            backgroundColor = MaterialTheme.colors.primary,
-            contentColor = MaterialTheme.colors.onPrimary
+            color = ExtendedTheme.colors.primary,
+            textColor = ExtendedTheme.colors.onPrimary,
+            disabledColor = Color.Transparent,
+            disabledTextColor = ExtendedTheme.colors.text.copy(alpha = 0.38f)
         ),
-    ) {
-        Text(
-            text = text,
-            fontSize = 16.sp,
-            modifier = Modifier.padding(vertical = 6.dp),
-        )
-    }
+        textStyle = MiuixTheme.textStyles.body1,
+    )
 }
 
 @Composable
@@ -88,26 +83,24 @@ fun DialogScope.DialogNegativeButton(
     text: String,
     onClick: (() -> Unit)? = null
 ) {
-    TextButton(
+    MiuixTextButton(
+        text = text,
         onClick = {
             dismiss()
             onClick?.invoke()
         },
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(100),
+        cornerRadius = 100.dp,
         colors = ButtonDefaults.textButtonColors(
-            backgroundColor = ExtendedTheme.colors.text.copy(
+            color = ExtendedTheme.colors.text.copy(
                 alpha = 0.1f
             ),
-            contentColor = ExtendedTheme.colors.text
+            textColor = ExtendedTheme.colors.text,
+            disabledColor = Color.Transparent,
+            disabledTextColor = ExtendedTheme.colors.text.copy(alpha = 0.38f)
         ),
-    ) {
-        Text(
-            text = text,
-            fontSize = 16.sp,
-            modifier = Modifier.padding(vertical = 6.dp),
-        )
-    }
+        textStyle = MiuixTheme.textStyles.body1,
+    )
 }
 
 @Composable
@@ -136,7 +129,7 @@ fun TimePickerDialog(
         },
     ) {
         Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-            ProvideTextStyle(value = MaterialTheme.typography.body1) {
+            ProvideTextStyle(value = MiuixTheme.textStyles.body1) {
                 ProvideContentColor(color = ExtendedTheme.colors.text) {
                     content()
                 }
@@ -174,7 +167,7 @@ fun AlertDialog(
         },
     ) {
         Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-            ProvideTextStyle(value = MaterialTheme.typography.body1) {
+            ProvideTextStyle(value = MiuixTheme.textStyles.body1) {
                 ProvideContentColor(color = ExtendedTheme.colors.text) {
                     content()
                 }
@@ -200,7 +193,7 @@ fun AlertDialog(
         buttons = buttons,
     ) {
         Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-            ProvideTextStyle(value = MaterialTheme.typography.body1) {
+            ProvideTextStyle(value = MiuixTheme.textStyles.body1) {
                 ProvideContentColor(color = ExtendedTheme.colors.text) {
                     content()
                 }
@@ -232,7 +225,7 @@ fun ConfirmDialog(
         },
     ) {
         Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-            ProvideTextStyle(value = MaterialTheme.typography.body1) {
+            ProvideTextStyle(value = MiuixTheme.textStyles.body1) {
                 ProvideContentColor(color = ExtendedTheme.colors.text) {
                     content()
                 }
@@ -284,7 +277,7 @@ fun PromptDialog(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            ProvideTextStyle(value = MaterialTheme.typography.body1) {
+            ProvideTextStyle(value = MiuixTheme.textStyles.body1) {
                 ProvideContentColor(color = ExtendedTheme.colors.text) {
                     content()
                 }
@@ -429,8 +422,15 @@ fun Dialog(
                             .padding(horizontal = 24.dp)
                             .align(Alignment.CenterHorizontally)
                     ) {
-                        ProvideTextStyle(value = MaterialTheme.typography.h6.copy(fontWeight = FontWeight.Bold)) {
-                            title()
+                        ProvideTextStyle(
+                            value = MiuixTheme.textStyles.title3.copy(
+                                color = ExtendedTheme.colors.text,
+                                fontWeight = FontWeight.Bold
+                            )
+                        ) {
+                            ProvideContentColor(color = ExtendedTheme.colors.text) {
+                                title()
+                            }
                         }
                     }
                 }

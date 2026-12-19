@@ -223,9 +223,6 @@ dependencies {
     // Miuix true glass, whose custom shaders crash on the user's GPU.
     implementation(libs.kyant.shapes)
     implementation(libs.compose.material.navigation)
-    implementation(libs.compose.material.icons.core)
-    // Optional - Add full set of material icons
-    implementation(libs.compose.material.icons.extended)
     implementation(libs.compose.ui.util)
 //    implementation "androidx.compose.material3:material3"
 

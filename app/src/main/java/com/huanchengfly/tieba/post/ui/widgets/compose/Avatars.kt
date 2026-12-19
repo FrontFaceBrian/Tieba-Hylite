@@ -7,10 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.Icon
-import androidx.compose.material.LocalContentAlpha
-import androidx.compose.material.LocalContentColor
-import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,7 +25,10 @@ import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.eygraber.compose.placeholder.PlaceholderHighlight
 import com.eygraber.compose.placeholder.material.fade
 import com.eygraber.compose.placeholder.material.placeholder
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.utils.ImageUtil
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 
 object Sizes {
     val Tiny = 24.dp
@@ -45,7 +44,7 @@ fun AvatarIcon(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     iconSize: Dp = 24.dp,
-    color: Color = LocalContentColor.current.copy(alpha = LocalContentAlpha.current),
+    color: Color = LocalContentColor.current,
     backgroundColor: Color = Color.Transparent,
     shape: Shape = CircleShape,
 ) {
@@ -69,7 +68,7 @@ fun AvatarIcon(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     iconSize: Dp = 24.dp,
-    color: Color = LocalContentColor.current.copy(alpha = LocalContentAlpha.current),
+    color: Color = LocalContentColor.current,
     backgroundColor: Color = Color.Transparent,
     shape: Shape = CircleShape,
 ) {
@@ -96,7 +95,7 @@ fun AvatarPlaceholder(
         contentDescription = null,
         modifier = modifier.placeholder(
             visible = true,
-            color = MaterialTheme.colors.surface,
+            color = ExtendedTheme.colors.card,
             highlight = PlaceholderHighlight.fade(),
             shape = CircleShape
         )

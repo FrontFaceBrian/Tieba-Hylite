@@ -20,10 +20,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material.LocalContentColor
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -174,7 +174,12 @@ fun VideoPlayer(
                         )
                     }
 
-                    IconButton(onClick = { videoPlayerController.play() }) {
+                    IconButton(
+                        onClick = { videoPlayerController.play() },
+                        // Material IconButton minimum was 48dp (Miuix default 40dp).
+                        minWidth = 48.dp,
+                        minHeight = 48.dp
+                    ) {
                         Icon(
                             imageVector = AppIcons.PlayArrowIcon,
                             contentDescription = stringResource(id = R.string.btn_play),

@@ -22,11 +22,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.Icon
-import androidx.compose.material.LocalContentColor
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.SearchThreadBean
@@ -93,7 +94,7 @@ fun QuotePostCard(
     ) {
         HighlightText(
             text = quoteContentString,
-            style = MaterialTheme.typography.body2,
+            style = MiuixTheme.textStyles.body2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             highlightKeywords = (keyword?.split(" ") ?: emptyList()).toImmutableList()
@@ -134,7 +135,7 @@ fun MainPostCard(
     ) {
         HighlightText(
             text = titleString,
-            style = MaterialTheme.typography.subtitle2,
+            style = MiuixTheme.textStyles.subtitle,
             fontWeight = FontWeight.Bold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -143,7 +144,7 @@ fun MainPostCard(
         if (mainPost.content.isNotBlank()) {
             PbContentText(
                 text = mainPost.content,
-                style = MaterialTheme.typography.body2,
+                style = MiuixTheme.textStyles.body2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -222,12 +223,17 @@ fun SearchThreadUserHeader(
                     user.userName.orEmpty(),
                     user.showNickname,
                     color = LocalContentColor.current
-                )
+                ),
+                color = ExtendedTheme.colors.text,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
             )
         },
         desc = {
             Text(
-                text = DateTimeUtils.getRelativeTimeString(LocalContext.current, time)
+                text = DateTimeUtils.getRelativeTimeString(LocalContext.current, time),
+                color = ExtendedTheme.colors.textSecondary,
+                fontSize = 11.sp
             )
         },
         onClick = onClick,
@@ -428,8 +434,9 @@ fun SearchBox(
         shape = shape,
         color = color,
         contentColor = contentColor,
-        elevation = elevation
+        shadowElevation = elevation
     ) {
+      ProvideContentColor(color = contentColor) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -500,5 +507,6 @@ fun SearchBox(
                 }
             }
         }
+      }
     }
 }

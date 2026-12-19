@@ -14,11 +14,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.material.Icon
-import androidx.compose.material.LocalContentAlpha
-import androidx.compose.material.LocalContentColor
-import androidx.compose.material.LocalTextStyle
-import androidx.compose.material.Text
+import androidx.compose.foundation.text.LocalTextStyle
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -78,7 +78,7 @@ fun EmoticonText(
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    style: TextStyle = LocalTextStyle.current,
+    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1),
 ) {
     val emoticonString = remember(key1 = text) { text.emoticonString }
 
@@ -126,11 +126,11 @@ fun EmoticonText(
     emoticonSize: Float = 0.9f,
     inlineContent: Map<String, InlineTextContent> = emptyMap(),
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    style: TextStyle = LocalTextStyle.current
+    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1)
 ) {
     val textColor = color.takeOrElse {
         style.color.takeOrElse {
-            LocalContentColor.current.copy(alpha = LocalContentAlpha.current)
+            LocalContentColor.current
         }
     }
     val mergedStyle = style.merge(
@@ -192,11 +192,11 @@ fun IconText(
     minLines: Int = 1,
     inlineContent: Map<String, InlineTextContent> = emptyMap(),
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    style: TextStyle = LocalTextStyle.current
+    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1)
 ) {
     val textColor = color.takeOrElse {
         style.color.takeOrElse {
-            LocalContentColor.current.copy(alpha = LocalContentAlpha.current)
+            LocalContentColor.current
         }
     }
     val mergedStyle = style.merge(
@@ -266,24 +266,24 @@ fun IconText(
             )
         }
     Text(
-        text,
-        modifier,
-        color,
-        fontSize,
-        fontStyle,
-        fontWeight,
-        fontFamily,
-        letterSpacing,
-        textDecoration,
-        textAlign,
-        lineHeight,
-        overflow,
-        softWrap,
-        maxLines,
-        minLines,
-        iconInlineContent + inlineContent,
-        onTextLayout,
-        style
+        text = text,
+        modifier = modifier,
+        color = color,
+        fontSize = fontSize,
+        fontStyle = fontStyle,
+        fontWeight = fontWeight,
+        fontFamily = fontFamily,
+        letterSpacing = letterSpacing,
+        textDecoration = textDecoration,
+        textAlign = textAlign,
+        lineHeight = lineHeight,
+        overflow = overflow,
+        softWrap = softWrap,
+        maxLines = maxLines,
+        minLines = minLines,
+        inlineContent = iconInlineContent + inlineContent,
+        onTextLayout = onTextLayout,
+        style = style
     )
 }
 
@@ -309,7 +309,7 @@ fun TextWithMinWidth(
     minLines: Int = 1,
     minLength: Int = 0,
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    style: TextStyle = LocalTextStyle.current,
+    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1),
 ) {
     val textMeasurer = rememberTextMeasurer()
     val singleChar = stringResource(id = R.string.single_chinese_char)
@@ -347,8 +347,8 @@ fun TextWithMinWidth(
 fun buildChipInlineContent(
     text: String,
     padding: PaddingValues = PaddingValues(vertical = 2.dp, horizontal = 4.dp),
-    textStyle: TextStyle = LocalTextStyle.current,
-    chipTextStyle: TextStyle = LocalTextStyle.current,
+    textStyle: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1),
+    chipTextStyle: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1),
     backgroundColor: Color = ExtendedTheme.colors.chip,
     color: Color = ExtendedTheme.colors.onChip
 ): InlineTextContent {
@@ -420,7 +420,7 @@ fun HighlightText(
     minLines: Int = 1,
     emoticonSize: Float = 0.9f,
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    style: TextStyle = LocalTextStyle.current,
+    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1),
     highlightKeywords: List<String> = emptyList(),
     highlightColor: Color = ExtendedTheme.colors.primary,
     highlightStyle: TextStyle = style,
@@ -472,7 +472,7 @@ fun HighlightText(
     emoticonSize: Float = 0.9f,
     inlineContent: Map<String, InlineTextContent> = emptyMap(),
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    style: TextStyle = LocalTextStyle.current,
+    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1),
     highlightKeywords: List<String> = emptyList(),
     highlightColor: Color = ExtendedTheme.colors.primary,
     highlightStyle: TextStyle = style,

@@ -6,11 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.ContentAlpha
-import androidx.compose.material.LocalContentAlpha
-import androidx.compose.material.LocalContentColor
-import androidx.compose.material.LocalTextStyle
-import androidx.compose.material.Text
+import androidx.compose.foundation.text.LocalTextStyle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -38,7 +37,7 @@ fun BaseTextField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     readOnly: Boolean = false,
-    textStyle: TextStyle = LocalTextStyle.current,
+    textStyle: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1),
     placeholder: @Composable (() -> Unit)? = null,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
@@ -94,7 +93,7 @@ fun CounterTextField(
     onLengthBeyondRestrict: ((String) -> Unit)? = null,
     enabled: Boolean = true,
     readOnly: Boolean = false,
-    textStyle: TextStyle = LocalTextStyle.current,
+    textStyle: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1),
     placeholder: @Composable (() -> Unit)? = null,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
@@ -186,9 +185,10 @@ fun ProvideContentColor(
     alpha: Float = color.alpha,
     content: @Composable () -> Unit
 ) {
+    // Miuix has no LocalContentAlpha: fold the alpha into the
+    // provided content color so Miuix Text/Icon pick it up.
     CompositionLocalProvider(
-        LocalContentColor provides color,
-        LocalContentAlpha provides alpha
+        LocalContentColor provides color.copy(alpha = alpha)
     ) {
         content()
     }
@@ -269,11 +269,11 @@ object TextFieldDefaults {
     @Composable
     fun textFieldColors(
         textColor: Color = ExtendedTheme.colors.text,
-        disabledTextColor: Color = textColor.copy(alpha = ContentAlpha.disabled),
+        disabledTextColor: Color = textColor.copy(alpha = 0.38f),
         backgroundColor: Color = Color.Transparent,
         cursorColor: Color = ExtendedTheme.colors.accent,
-        placeholderColor: Color = ExtendedTheme.colors.textSecondary.copy(alpha = ContentAlpha.medium),
-        disabledPlaceholderColor: Color = placeholderColor.copy(alpha = ContentAlpha.disabled),
+        placeholderColor: Color = ExtendedTheme.colors.textSecondary.copy(alpha = 0.6f),
+        disabledPlaceholderColor: Color = placeholderColor.copy(alpha = 0.38f),
     ): TextFieldColors =
         DefaultTextFieldColors(
             textColor = textColor,
@@ -287,13 +287,13 @@ object TextFieldDefaults {
     @Composable
     fun counterTextFieldColors(
         textColor: Color = ExtendedTheme.colors.text,
-        disabledTextColor: Color = textColor.copy(alpha = ContentAlpha.disabled),
+        disabledTextColor: Color = textColor.copy(alpha = 0.38f),
         backgroundColor: Color = Color.Transparent,
         cursorColor: Color = ExtendedTheme.colors.accent,
-        placeholderColor: Color = ExtendedTheme.colors.text.copy(alpha = ContentAlpha.medium),
-        disabledPlaceholderColor: Color = placeholderColor.copy(alpha = ContentAlpha.disabled),
-        counterColor: Color = ExtendedTheme.colors.text.copy(alpha = ContentAlpha.medium),
-        disabledCounterColor: Color = counterColor.copy(alpha = ContentAlpha.disabled)
+        placeholderColor: Color = ExtendedTheme.colors.text.copy(alpha = 0.6f),
+        disabledPlaceholderColor: Color = placeholderColor.copy(alpha = 0.38f),
+        counterColor: Color = ExtendedTheme.colors.text.copy(alpha = 0.6f),
+        disabledCounterColor: Color = counterColor.copy(alpha = 0.38f)
     ): CounterTextFieldColors =
         DefaultCounterTextFieldColors(
             textColor = textColor,

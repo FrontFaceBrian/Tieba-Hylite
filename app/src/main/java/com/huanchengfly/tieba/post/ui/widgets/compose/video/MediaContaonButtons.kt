@@ -10,8 +10,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.IconButton
+import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -101,7 +104,10 @@ fun PlayPauseButton(modifier: Modifier = Modifier) {
 
     IconButton(
         onClick = { controller.togglePlaying() },
-        modifier = modifier
+        modifier = modifier,
+        // Material IconButton minimum was 48dp (Miuix default 40dp).
+        minWidth = 48.dp,
+        minHeight = 48.dp
     ) {
         if (isPlaying) {
             ShadowedIcon(icon = AppIcons.PauseIcon)
@@ -112,7 +118,14 @@ fun PlayPauseButton(modifier: Modifier = Modifier) {
                 }
 
                 PlaybackState.BUFFERING -> {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(
+                        colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                            foregroundColor = MiuixTheme.colorScheme.primary,
+                            backgroundColor = Color.Transparent
+                        ),
+                        // Material default size was 40dp (Miuix default 30dp).
+                        size = 40.dp
+                    )
                 }
 
                 else -> {

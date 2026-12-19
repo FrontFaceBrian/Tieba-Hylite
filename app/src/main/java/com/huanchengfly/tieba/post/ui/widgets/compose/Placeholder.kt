@@ -3,8 +3,8 @@ package com.huanchengfly.tieba.post.ui.widgets.compose
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,7 +24,7 @@ fun EmptyPlaceholder(
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(text = emptyText, style = MaterialTheme.typography.body1, color = ExtendedTheme.colors.textSecondary)
+        Text(text = emptyText, style = MiuixTheme.textStyles.body1, color = ExtendedTheme.colors.textSecondary)
         actions()
     }
 }

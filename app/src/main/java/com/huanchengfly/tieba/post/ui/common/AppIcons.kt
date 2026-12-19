@@ -20,13 +20,13 @@ import top.yukonga.miuix.kmp.icon.symbol.Compass
 import top.yukonga.miuix.kmp.icon.symbol.Compress
 import top.yukonga.miuix.kmp.icon.symbol.ContactsCircle
 import top.yukonga.miuix.kmp.icon.symbol.Copy
-import top.yukonga.miuix.kmp.icon.symbol.Date
+import top.yukonga.miuix.kmp.icon.symbol.Schedule
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.EditSelection
 import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
-import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
 import top.yukonga.miuix.kmp.icon.symbol.Face
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
@@ -100,7 +100,7 @@ object AppIcons {
     val AlignVerticalTopIcon: ImageVector by lazy { MiuixIcons.Symbol.PageUp.toImageVector() }
     val AppsIcon: ImageVector by lazy { MiuixIcons.Symbol.GridView.toImageVector() }
     val ArrowBackIcon: ImageVector by lazy { MiuixIcons.Symbol.Back.toImageVector() }
-    val ArrowDropDownIcon: ImageVector by lazy { MiuixIcons.Symbol.ExpandMore1.toImageVector() }
+    val ArrowDropDownIcon: ImageVector by lazy { MiuixIcons.Symbol.ExpandList.toImageVector() }
     val BatteryAlertIcon: ImageVector by lazy { MiuixIcons.Symbol.Battery.toImageVector() }
     val BlockIcon: ImageVector by lazy { MiuixIcons.Symbol.Blocklist.toImageVector() }
     val BlurOffIcon: ImageVector by lazy { MiuixIcons.Symbol.Hide.toImageVector() }
@@ -109,7 +109,7 @@ object AppIcons {
     val BrandingWatermarkIcon: ImageVector by lazy { MiuixIcons.Symbol.PrivacyProtectionWatermark.toImageVector() }
     val BrowseGalleryIcon: ImageVector by lazy { MiuixIcons.Symbol.Album1.toImageVector() }
     val BugReportIcon: ImageVector by lazy { MiuixIcons.Symbol.Feedback1.toImageVector() }
-    val CalendarViewDayIcon: ImageVector by lazy { MiuixIcons.Symbol.Date.toImageVector() }
+    val CalendarViewDayIcon: ImageVector by lazy { MiuixIcons.Symbol.Schedule.toImageVector() }
     val CancelIcon: ImageVector by lazy { MiuixIcons.Symbol.Close2.toImageVector() }
     val ChatBubbleIcon: ImageVector by lazy { MiuixIcons.Symbol.Messages.toImageVector() }
     val ChatBubbleOutlineIcon: ImageVector by lazy { MiuixIcons.Symbol.NewMessage.toImageVector() }
@@ -129,12 +129,13 @@ object AppIcons {
     val EmojiEmotionsIcon: ImageVector by lazy { MiuixIcons.Symbol.Smile.toImageVector() }
     val ExitToAppIcon: ImageVector by lazy { MiuixIcons.Symbol.Forward.toImageVector() }
     val ExpandLessIcon: ImageVector by lazy { MiuixIcons.Symbol.ExpandLess.toImageVector() }
-    val ExpandMoreIcon: ImageVector by lazy { MiuixIcons.Symbol.ExpandMore1.toImageVector() }
+    val ExpandMoreIcon: ImageVector by lazy { MiuixIcons.Symbol.ExpandList.toImageVector() }
     val ExploreIcon: ImageVector by lazy { MiuixIcons.Symbol.Compass.toImageVector() }
     val Face6Icon: ImageVector by lazy { MiuixIcons.Symbol.Face.toImageVector() }
     val FaceRetouchingOffIcon: ImageVector by lazy { MiuixIcons.Symbol.Profile.toImageVector() }
     val FastForwardIcon: ImageVector by lazy { MiuixIcons.Symbol.JumpNext.toImageVector() }
     val FastRewindIcon: ImageVector by lazy { MiuixIcons.Symbol.JumpPrevious.toImageVector() }
+    val OkSignIcon: ImageVector by lazy { MiuixIcons.Symbol.Schedule.toImageVector() }
     val FavoriteBorderIcon: ImageVector by lazy { MiuixIcons.Symbol.Favorites.toImageVector() }
     val FavoriteIcon: ImageVector by lazy { MiuixIcons.Symbol.FavoritesFill.toImageVector() }
     val FontDownloadIcon: ImageVector by lazy { MiuixIcons.Symbol.UppercaseNumerals.toImageVector() }
@@ -147,7 +148,7 @@ object AppIcons {
     val ImageSearchIcon: ImageVector by lazy { MiuixIcons.Symbol.GoogleLens.toImageVector() }
     val InfoIcon: ImageVector by lazy { MiuixIcons.Symbol.Info.toImageVector() }
     val InsertPhotoIcon: ImageVector by lazy { MiuixIcons.Symbol.Photos.toImageVector() }
-    val KeyboardArrowDownIcon: ImageVector by lazy { MiuixIcons.Symbol.ExpandMore1.toImageVector() }
+    val KeyboardArrowDownIcon: ImageVector by lazy { MiuixIcons.Symbol.ExpandList.toImageVector() }
     val KeyboardArrowRightIcon: ImageVector by lazy { MiuixIcons.Symbol.ChevronForward.toImageVector() }
     val KeyboardVoiceIcon: ImageVector by lazy { MiuixIcons.Symbol.Mic.toImageVector() }
     val LinkIcon: ImageVector by lazy { MiuixIcons.Symbol.Link.toImageVector() }

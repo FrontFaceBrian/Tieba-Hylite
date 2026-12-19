@@ -46,7 +46,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.material.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
@@ -67,7 +67,7 @@ import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.material.rememberModalBottomSheetState
-import androidx.compose.material.rememberScaffoldState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -271,7 +271,7 @@ fun PostAgreeBtn(
         // sub-posts sheet (and as a grey box on floor cards).
         elevation = null,
         colors = ButtonDefaults.buttonColors(
-            backgroundColor = Color.Transparent,
+            color = Color.Transparent,
             contentColor = animatedColor
         ),
         modifier = modifier
@@ -318,7 +318,7 @@ private fun BottomBarAgreeBtn(
         // elevation either, so it sits flat on the glass.
         elevation = null,
         colors = ButtonDefaults.buttonColors(
-            backgroundColor = Color.Transparent,
+            color = Color.Transparent,
             contentColor = animatedColor
         ),
         modifier = modifier

@@ -410,7 +410,7 @@ fun AppThemePage(
                     themeName = themeNames[index],
                     themeValue = item,
                     primaryColor = previewColors.primary,
-                    accentColor = previewColors.secondaryContainer,
+                    accentColor = previewColors.primaryContainer,
                     contentColor = previewColors.onBackground,
                     selected = !isDynamicTheme && currentTheme == item,
                     onClick = {

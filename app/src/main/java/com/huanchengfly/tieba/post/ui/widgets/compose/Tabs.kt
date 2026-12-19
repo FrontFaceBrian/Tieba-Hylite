@@ -27,19 +27,17 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ContentAlpha
-import androidx.compose.material.Icon
-import androidx.compose.material.LocalContentColor
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.ProvideTextStyle
-import androidx.compose.material.ScrollableTabRow
-import androidx.compose.material.Surface
-import androidx.compose.material.Tab
-import androidx.compose.material.TabRow
-import androidx.compose.material.TabRowDefaults
-import androidx.compose.material.TabRowDefaults.tabIndicatorOffset
-import androidx.compose.material.contentColorFor
-import androidx.compose.material.primarySurface
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.ProvideTextStyle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.Role
+import top.yukonga.miuix.kmp.basic.HorizontalDivider as MiuixHorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,7 +70,7 @@ import kotlinx.coroutines.launch
 
 
 /**
- * Class holding onto state needed for [ScrollableTabRow]
+ * Class holding onto state needed for [ScrollableTabRow] (foundation implementation below)
  */
 private class ScrollableTabData(
     private val scrollState: ScrollState,
@@ -143,7 +141,7 @@ private val ScrollableTabRowScrollSpec: AnimationSpec<Float> = tween(
 fun TabRow(
     selectedTabIndex: Int,
     modifier: Modifier = Modifier,
-    backgroundColor: Color = MaterialTheme.colors.primarySurface,
+    backgroundColor: Color = primarySurfaceColor(),
     contentColor: Color = contentColorFor(backgroundColor),
     indicator: @Composable @UiComposable
         (tabPositions: List<TabPosition>) -> Unit = @Composable { tabPositions ->
@@ -198,12 +196,11 @@ fun TabRow(
 }
 
 /**
- * <a href="https://material.io/components/tabs#scrollable-tabs" class="external" target="_blank">Material Design scrollable tabs</a>.
+ * Scrollable tabs (foundation implementation; see [TabRowDefaults]).
  *
  * When a set of tabs cannot fit on screen, use scrollable tabs. Scrollable tabs can use longer text
  * labels and a larger number of tabs. They are best used for browsing on touch interfaces.
  *
- * ![Scrollable tabs image](https://developer.android.com/images/reference/androidx/compose/material/scrollable-tabs.png)
  *
  * A ScrollableTabRow contains a row of [Tab]s, and displays an indicator underneath the currently
  * selected tab. A ScrollableTabRow places its tabs offset from the starting edge, and allows
@@ -237,7 +234,7 @@ fun TabRow(
 fun ScrollableTabRow(
     selectedTabIndex: Int,
     modifier: Modifier = Modifier,
-    backgroundColor: Color = MaterialTheme.colors.primarySurface,
+    backgroundColor: Color = primarySurfaceColor(),
     contentColor: Color = contentColorFor(backgroundColor),
     edgePadding: Dp = TabRowDefaults.ScrollableTabRowPadding,
     indicator: @Composable @UiComposable
@@ -395,6 +392,107 @@ private enum class TabSlots {
     Indicator
 }
 
+/**
+ * Miuix equivalent of the Material2 `primarySurface` color: the
+ * primary color in light themes, the surface color in dark themes
+ * (Material surface was ExtendedTheme card = Miuix surfaceContainer).
+ */
+@Composable
+private fun primarySurfaceColor(): Color =
+    if (ExtendedTheme.colors.isNightMode) {
+        MiuixTheme.colorScheme.surfaceContainer
+    } else {
+        MiuixTheme.colorScheme.primary
+    }
+
+/**
+ * Miuix equivalent of Material2 `contentColorFor`: the matching
+ * content color for a theme background, or the current content
+ * color for any other background.
+ */
+@Composable
+private fun contentColorFor(backgroundColor: Color): Color = when (backgroundColor) {
+    MiuixTheme.colorScheme.primary -> MiuixTheme.colorScheme.onPrimary
+    MiuixTheme.colorScheme.surfaceContainer -> MiuixTheme.colorScheme.onSurface
+    MiuixTheme.colorScheme.background -> MiuixTheme.colorScheme.onBackground
+    else -> LocalContentColor.current
+}
+
+/**
+ * Defaults for the foundation [TabRow]/[ScrollableTabRow] above,
+ * replacing Material2 `TabRowDefaults`. The Miuix TabRow only takes
+ * a list of text labels, so it cannot host the custom tab content
+ * (pills, menus, pager indicator) these rows are used with.
+ */
+object TabRowDefaults {
+    /** Padding between the edge of a [ScrollableTabRow] and its tabs. */
+    val ScrollableTabRowPadding: Dp = 52.dp
+
+    @Composable
+    fun Indicator(
+        modifier: Modifier = Modifier,
+        height: Dp = 2.dp,
+        color: Color = LocalContentColor.current,
+    ) {
+        Box(
+            modifier
+                .fillMaxWidth()
+                .height(height)
+                .background(color = color)
+        )
+    }
+
+    @Composable
+    fun Divider(
+        modifier: Modifier = Modifier,
+        thickness: Dp = 1.dp,
+        color: Color = MiuixTheme.colorScheme.dividerLine,
+    ) {
+        MiuixHorizontalDivider(modifier = modifier, thickness = thickness, color = color)
+    }
+}
+
+/**
+ * Foundation equivalent of the Material2 `Tab` content overload:
+ * selectable with the Tab role, animates the content color between
+ * the selected and unselected colors and provides it through the
+ * Miuix [LocalContentColor] for Miuix Text/Icon inside.
+ */
+@Composable
+fun Tab(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    selectedContentColor: Color = LocalContentColor.current,
+    unselectedContentColor: Color = selectedContentColor.copy(alpha = 0.6f),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val color by animateColorAsState(
+        targetValue = if (selected) selectedContentColor else unselectedContentColor,
+        label = "TabContentColor"
+    )
+    CompositionLocalProvider(LocalContentColor provides color) {
+        Box(
+            modifier = modifier.selectable(
+                selected = selected,
+                onClick = onClick,
+                enabled = enabled,
+                role = Role.Tab,
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+            ),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                content = content
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PagerTabIndicator(
@@ -465,7 +563,7 @@ fun TabClickMenu(
     menuState: MenuState = rememberMenuState(),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     selectedContentColor: Color = LocalContentColor.current,
-    unselectedContentColor: Color = selectedContentColor.copy(alpha = ContentAlpha.medium),
+    unselectedContentColor: Color = selectedContentColor.copy(alpha = 0.6f),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     LaunchedEffect(Unit) {
@@ -511,7 +609,7 @@ fun TabClickMenu(
     menuState: MenuState = rememberMenuState(),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     selectedContentColor: Color = LocalContentColor.current,
-    unselectedContentColor: Color = selectedContentColor.copy(alpha = ContentAlpha.medium),
+    unselectedContentColor: Color = selectedContentColor.copy(alpha = 0.6f),
 ) {
     TabClickMenu(
         selected = selected,
@@ -535,7 +633,7 @@ fun TabClickMenu(
 
         // Phase 36: pill-shaped tab (HyperOS category pill).
         val tabTextStyle =
-            MaterialTheme.typography.button.copy(
+            MiuixTheme.textStyles.button.copy(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.sp

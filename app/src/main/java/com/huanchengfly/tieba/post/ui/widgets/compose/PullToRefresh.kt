@@ -7,10 +7,8 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.FractionalThreshold
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -31,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.widgets.compose.PullToRefreshDefaults.LoadPreUpPostDownNestedScrollConnection
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun PullToRefreshLayout(
     refreshing: Boolean,
@@ -46,7 +43,7 @@ fun PullToRefreshLayout(
                     stringResource(id = R.string.release_to_refresh)
                 else stringResource(id = R.string.pull_down_to_refresh),
                 modifier = Modifier.align(Alignment.Center),
-                style = MaterialTheme.typography.caption,
+                style = MiuixTheme.textStyles.footnote1,
             )
         }
     },

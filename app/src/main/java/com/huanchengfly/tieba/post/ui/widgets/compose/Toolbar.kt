@@ -25,13 +25,16 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.ProvideTextStyle
-import androidx.compose.material.Text
-import androidx.compose.material.TopAppBar
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.ProvideTextStyle
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -58,8 +61,6 @@ import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass.Companion.Compact
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
-import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
-import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination.invoke
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
@@ -100,7 +101,7 @@ fun AccountNavIcon(
             menuContent = {
                 val allAccounts = AccountUtil.allAccounts
                 allAccounts.forEach {
-                    DropdownMenuItem(onClick = { AccountUtil.switchAccount(context, it.id) }) {
+                    MenuItemRow(onClick = { AccountUtil.switchAccount(context, it.id) }) {
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
@@ -124,13 +125,13 @@ fun AccountNavIcon(
                             }
                         }
                         Spacer(modifier = Modifier.width(16.dp))
-                        Text(text = it.nameShow ?: it.name)
+                        Text(text = it.nameShow ?: it.name, style = menuItemTextStyle())
                     }
                 }
                 VerticalDivider(
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
-                DropdownMenuItem(
+                MenuItemRow(
                     onClick = {
                         navigator.navigate(LoginPageDestination)
                     }
@@ -146,7 +147,7 @@ fun AccountNavIcon(
                             .padding(8.dp),
                     )
                     Spacer(modifier = Modifier.width(16.dp))
-                    Text(text = stringResource(id = R.string.title_new_account))
+                    Text(text = stringResource(id = R.string.title_new_account), style = menuItemTextStyle())
                 }
             },
             menuState = menuState,
@@ -170,7 +171,10 @@ fun ActionItem(
 ) {
     var lastClickTime by remember { mutableLongStateOf(0L) }
     ProvideContentColor(color = ExtendedTheme.colors.onTopBar) {
-        IconButton(onClick = {
+        IconButton(
+            minWidth = 48.dp,
+            minHeight = 48.dp,
+            onClick = {
             val currentTime = System.currentTimeMillis()
             val delayMillis = 500L
             if (currentTime - lastClickTime >= delayMillis) {
@@ -189,7 +193,7 @@ fun ActionItem(
 @Composable
 fun BackNavigationIcon(onBackPressed: () -> Unit) {
     ProvideContentColor(color = ExtendedTheme.colors.onTopBar) {
-        IconButton(onClick = onBackPressed) {
+        IconButton(onClick = onBackPressed, minWidth = 48.dp, minHeight = 48.dp) {
             Icon(
                 imageVector = ImageVector.vectorResource(id = R.drawable.ic_round_arrow_back),
                 contentDescription = stringResource(id = R.string.button_back)
@@ -202,7 +206,7 @@ fun BackNavigationIcon(onBackPressed: () -> Unit) {
     "Use the non deprecated overload",
     ReplaceWith(
         """TitleCentredToolbar(
-                title = { Text(text = title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.h6) },
+                title = { Text(text = title, fontWeight = FontWeight.Bold, style = MiuixTheme.textStyles.title3) },
                 modifier = modifier,
                 insets = insets,
                 navigationIcon = navigationIcon,
@@ -210,8 +214,8 @@ fun BackNavigationIcon(onBackPressed: () -> Unit) {
                 content = content
             )""",
         "androidx.compose.ui.text.font.FontWeight",
-        "androidx.compose.material.MaterialTheme",
-        "androidx.compose.material.Text"
+        "top.yukonga.miuix.kmp.basic.Text",
+        "top.yukonga.miuix.kmp.theme.MiuixTheme"
     )
 )
 @Composable
@@ -225,7 +229,7 @@ fun TitleCentredToolbar(
 ) {
     TitleCentredToolbar(
         title = {
-            Text(text = title)
+            Text(text = title, style = toolbarTitleStyle())
         },
         modifier = modifier,
         insets = insets,
@@ -246,10 +250,9 @@ fun TitleCentredToolbar(
 ) {
     TopAppBarContainer(
         topBar = {
-            TopAppBar(
+            ToolbarBar(
                 backgroundColor = ExtendedTheme.colors.topBar,
-                contentColor = ExtendedTheme.colors.onTopBar,
-                elevation = 0.dp
+                contentColor = ExtendedTheme.colors.onTopBar
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Row(
@@ -273,7 +276,7 @@ fun TitleCentredToolbar(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        ProvideTextStyle(value = MaterialTheme.typography.h6.copy(fontWeight = FontWeight.Bold)) {
+                        ProvideTextStyle(value = toolbarTitleStyle()) {
                             ProvideContentColor(color = ExtendedTheme.colors.onTopBar) {
                                 title()
                             }
@@ -297,7 +300,7 @@ fun Toolbar(
 ) {
     Toolbar(
         title = {
-            Text(text = title)
+            Text(text = title, style = toolbarTitleStyle())
         },
         navigationIcon = navigationIcon,
         actions = actions,
@@ -316,26 +319,24 @@ fun Toolbar(
 ) {
     TopAppBarContainer(
         topBar = {
-            TopAppBar(
-                title = {
-                    ProvideTextStyle(value = MaterialTheme.typography.h6.copy(fontWeight = FontWeight.Bold)) {
-                        ProvideContentColor(color = contentColor, content = title)
-                    }
-                },
-                actions = {
-                    ProvideContentColor(color = contentColor) {
-                        actions()
-                    }
-                },
-                navigationIcon = (@Composable {
-                    ProvideContentColor(color = contentColor) {
-                        navigationIcon?.invoke()
-                    }
-                }).takeIf { navigationIcon != null },
+            ToolbarBar(
                 backgroundColor = backgroundColor,
-                contentColor = contentColor,
-                elevation = 0.dp
-            )
+                contentColor = contentColor
+            ) {
+                if (navigationIcon != null) {
+                    navigationIcon()
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = if (navigationIcon != null) 16.dp else 12.dp)
+                ) {
+                    ProvideTextStyle(value = toolbarTitleStyle()) {
+                        title()
+                    }
+                }
+                actions()
+            }
         },
         content = content
     )
@@ -385,5 +386,72 @@ fun TopAppBarContainer(
                 content()
             }
         }
+    }
+}
+/**
+ * Old Material TopAppBar title style (h6: 20sp, bold here, 0.15sp
+ * letter spacing); Miuix title3 is the 20sp style.
+ */
+@Composable
+private fun toolbarTitleStyle() =
+    MiuixTheme.textStyles.title3.copy(
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.15.sp
+    )
+
+/**
+ * Old Material DropdownMenuItem text style (subtitle1: 16sp bold,
+ * 0.15sp letter spacing); Miuix body1 is the 16sp style.
+ */
+@Composable
+private fun menuItemTextStyle() =
+    MiuixTheme.textStyles.body1.copy(
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.15.sp
+    )
+
+/**
+ * Foundation equivalent of a Material DropdownMenuItem row. The
+ * Miuix DropdownImpl only renders DropdownItem text rows and cannot
+ * host arbitrary content (avatar + text) used by the account menu.
+ */
+@Composable
+private fun MenuItemRow(
+    onClick: () -> Unit,
+    content: @Composable RowScope.() -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content
+    )
+}
+
+/**
+ * Foundation equivalent of the Material TopAppBar container (56dp
+ * bar, 4dp horizontal padding, content color provided to children).
+ * Miuix SmallTopAppBar only takes a String title, so it cannot host
+ * the composable/centred titles of [Toolbar]/[TitleCentredToolbar].
+ */
+@Composable
+private fun ToolbarBar(
+    backgroundColor: Color,
+    contentColor: Color,
+    content: @Composable RowScope.() -> Unit
+) {
+    ProvideContentColor(color = contentColor) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .background(color = backgroundColor)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content
+        )
     }
 }

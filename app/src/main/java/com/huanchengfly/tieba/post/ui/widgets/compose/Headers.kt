@@ -1,6 +1,5 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,9 +9,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.ProvideTextStyle
-import androidx.compose.material.Text
+import androidx.compose.foundation.text.ProvideTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -25,6 +22,8 @@ import com.eygraber.compose.placeholder.PlaceholderHighlight
 import com.eygraber.compose.placeholder.material.fade
 import com.eygraber.compose.placeholder.material.placeholder
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun UserHeaderPlaceholder(
@@ -37,9 +36,10 @@ fun UserHeaderPlaceholder(
         name = {
             Text(
                 text = "Username",
+                style = MiuixTheme.textStyles.subtitle.copy(fontSize = 13.sp),
                 modifier = Modifier.placeholder(
                     visible = true,
-                    color = MaterialTheme.colors.surface,
+                    color = ExtendedTheme.colors.card,
                     highlight = PlaceholderHighlight.fade(),
                 )
             )
@@ -47,9 +47,10 @@ fun UserHeaderPlaceholder(
         desc = {
             Text(
                 text = "Desc",
+                style = MiuixTheme.textStyles.footnote2,
                 modifier = Modifier.placeholder(
                     visible = true,
-                    color = MaterialTheme.colors.surface,
+                    color = ExtendedTheme.colors.card,
                     highlight = PlaceholderHighlight.fade(),
                 )
             )
@@ -89,25 +90,29 @@ fun UserHeader(
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             ProvideTextStyle(
-                value = MaterialTheme.typography.subtitle1.merge(
+                value = MiuixTheme.textStyles.subtitle.merge(
                     TextStyle(
                         color = ExtendedTheme.colors.text,
                         fontSize = 13.sp
                     )
                 )
             ) {
-                name()
+                ProvideContentColor(color = ExtendedTheme.colors.text) {
+                    name()
+                }
             }
             if (desc != null) {
                 ProvideTextStyle(
-                    value = MaterialTheme.typography.caption.merge(
+                    value = MiuixTheme.textStyles.footnote2.merge(
                         TextStyle(
                             color = ExtendedTheme.colors.textSecondary,
                             fontSize = 11.sp
                         )
                     )
                 ) {
-                    desc()
+                    ProvideContentColor(color = ExtendedTheme.colors.textSecondary) {
+                        desc()
+                    }
                 }
             }
         }

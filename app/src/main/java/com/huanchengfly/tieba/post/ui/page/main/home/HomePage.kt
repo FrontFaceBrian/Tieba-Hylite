@@ -854,7 +854,7 @@ fun HomePage(
                     onClick = { TiebaUtil.startSign(context) }
                 ) {
                     Icon(
-                        imageVector = ImageVector.vectorResource(id = R.drawable.ic_oksign),
+                        imageVector = AppIcons.OkSignIcon,
                         contentDescription = stringResource(id = R.string.title_oksign),
                         modifier = Modifier.size(20.dp),
                         tint = glassContentColor()

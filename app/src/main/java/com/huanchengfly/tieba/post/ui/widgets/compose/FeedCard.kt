@@ -27,13 +27,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.Icon
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.LocalContentColor
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.ProvideTextStyle
-import androidx.compose.material.Text
+import androidx.compose.foundation.text.ProvideTextStyle
+import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
@@ -147,7 +148,9 @@ private fun UserHeader(
                     nickname = user.get { nameShow },
                     color = LocalContentColor.current
                 ),
-                color = ExtendedTheme.colors.text
+                color = ExtendedTheme.colors.text,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
             )
         },
         onClick = onClick,
@@ -156,7 +159,9 @@ private fun UserHeader(
                 text = DateTimeUtils.getRelativeTimeString(
                     context,
                     time.toString()
-                )
+                ),
+                color = ExtendedTheme.colors.textSecondary,
+                fontSize = 11.sp
             )
         },
         content = content,
@@ -195,7 +200,9 @@ fun UserHeader(
                     nickname = nameShow,
                     color = LocalContentColor.current
                 ),
-                color = ExtendedTheme.colors.text
+                color = ExtendedTheme.colors.text,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
             )
         },
         onClick = onClick,
@@ -204,7 +211,9 @@ fun UserHeader(
                 text = DateTimeUtils.getRelativeTimeString(
                     context,
                     time.toString()
-                )
+                ),
+                color = ExtendedTheme.colors.textSecondary,
+                fontSize = 11.sp
             )
         }).takeIf { time != null },
         content = content,
@@ -319,7 +328,7 @@ fun ThreadContent(
         lineSpacing = 0.8.sp,
         overflow = TextOverflow.Ellipsis,
         maxLines = maxLines,
-        style = MaterialTheme.typography.body1,
+        style = MiuixTheme.textStyles.body1,
         highlightKeywords = highlightKeywords
     )
 }
@@ -367,7 +376,7 @@ fun ForumInfoChip(
         }
         Text(
             text = stringResource(id = R.string.title_forum_name, name),
-            style = MaterialTheme.typography.body2,
+            style = MiuixTheme.textStyles.body2,
             color = ExtendedTheme.colors.onChip,
             fontSize = 12.sp,
         )
@@ -393,15 +402,17 @@ private fun MediaPlaceholder(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         ProvideContentColor(color = ExtendedTheme.colors.onChip) {
+          CompositionLocalProvider(LocalContentColor provides ExtendedTheme.colors.onChip) {
             Box(
                 modifier = Modifier.size(16.dp),
             ) {
                 icon()
             }
             ProvideTextStyle(
-                value = MaterialTheme.typography.subtitle2,
+                value = MiuixTheme.textStyles.subtitle,
                 content = text
             )
+          }
         }
     }
 }
@@ -448,7 +459,7 @@ private fun ThreadMedia(
                             )
                         },
                         text = {
-                            Text(text = stringResource(id = R.string.desc_video))
+                            Text(text = stringResource(id = R.string.desc_video), fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -505,7 +516,7 @@ private fun ThreadMedia(
                             )
                         },
                         text = {
-                            Text(text = stringResource(id = R.string.btn_open_photos, mediaCount))
+                            Text(text = stringResource(id = R.string.btn_open_photos, mediaCount), fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         },
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
@@ -659,7 +670,8 @@ fun ThreadReplyBtn(
             Text(
                 text = if (replyNum == "0" || replyNum.isEmpty())
                     stringResource(id = R.string.title_reply)
-                else replyNum.toLongOrNull()?.getShortNumString() ?: replyNum
+                else replyNum.toLongOrNull()?.getShortNumString() ?: replyNum,
+                fontSize = 12.sp
             )
         },
         modifier = modifier,
@@ -690,7 +702,8 @@ fun ThreadAgreeBtn(
             Text(
                 text = if (agreeNum == "0" || agreeNum.isEmpty())
                     stringResource(id = R.string.title_agree)
-                else agreeNum.toLongOrNull()?.getShortNumString() ?: agreeNum
+                else agreeNum.toLongOrNull()?.getShortNumString() ?: agreeNum,
+                fontSize = 12.sp
             )
         },
         modifier = modifier,
@@ -716,7 +729,8 @@ fun ThreadShareBtn(
             Text(
                 text = if (shareNum == "0" || shareNum.isEmpty())
                     stringResource(id = R.string.title_share)
-                else shareNum.toLongOrNull()?.getShortNumString() ?: shareNum
+                else shareNum.toLongOrNull()?.getShortNumString() ?: shareNum,
+                fontSize = 12.sp
             )
         },
         modifier = modifier,
@@ -749,8 +763,13 @@ private fun FeedCardLongPressMenu(
         indication = null,
         shape = RoundedCornerShape(16.dp),
         menuContent = {
-            DropdownMenuItem(
-                onClick = {
+            val menuItemCount = if (firstPostId != null && firstPostId != 0L) 3 else 2
+            DropdownImpl(
+                text = stringResource(id = R.string.title_share),
+                optionSize = menuItemCount,
+                isSelected = false,
+                index = 0,
+                onSelectedIndexChange = {
                     menuState.expanded = false
                     TiebaUtil.shareText(
                         context,
@@ -758,20 +777,24 @@ private fun FeedCardLongPressMenu(
                         title?.takeIf { it.isNotBlank() }
                     )
                 }
-            ) {
-                Text(text = stringResource(id = R.string.title_share))
-            }
-            DropdownMenuItem(
-                onClick = {
+            )
+            DropdownImpl(
+                text = stringResource(id = R.string.title_copy_link),
+                optionSize = menuItemCount,
+                isSelected = false,
+                index = 1,
+                onSelectedIndexChange = {
                     menuState.expanded = false
                     TiebaUtil.copyText(context, url)
                 }
-            ) {
-                Text(text = stringResource(id = R.string.title_copy_link))
-            }
+            )
             if (firstPostId != null && firstPostId != 0L) {
-                DropdownMenuItem(
-                    onClick = {
+                DropdownImpl(
+                    text = stringResource(id = R.string.title_report),
+                    optionSize = menuItemCount,
+                    isSelected = false,
+                    index = 2,
+                    onSelectedIndexChange = {
                         menuState.expanded = false
                         scope.launch {
                             TiebaUtil.reportPost(
@@ -781,9 +804,7 @@ private fun FeedCardLongPressMenu(
                             )
                         }
                     }
-                ) {
-                    Text(text = stringResource(id = R.string.title_report))
-                }
+                )
             }
         },
         menuState = menuState,
@@ -1087,11 +1108,11 @@ private fun ActionBtnPlaceholder(
     ) {
         Text(
             text = "Button",
-            style = MaterialTheme.typography.caption,
+            style = MiuixTheme.textStyles.footnote1,
             modifier = Modifier
                 .placeholder(
                     visible = true,
-                    color = MaterialTheme.colors.surface,
+                    color = MiuixTheme.colorScheme.surface,
                     highlight = PlaceholderHighlight.fade(),
                 ),
         )
@@ -1116,13 +1137,15 @@ private fun ActionBtn(
         horizontalArrangement = Arrangement.Center,
     ) {
         ProvideContentColor(color = color) {
+          CompositionLocalProvider(LocalContentColor provides color) {
             Box(modifier = Modifier.size(18.dp)) {
                 icon()
             }
             Spacer(modifier = Modifier.width(8.dp))
-            ProvideTextStyle(value = MaterialTheme.typography.caption) {
+            ProvideTextStyle(value = MiuixTheme.textStyles.footnote1) {
                 text()
             }
+          }
         }
     }
 }

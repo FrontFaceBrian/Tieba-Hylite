@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
@@ -149,7 +149,7 @@ private fun CopyTextPageContent(
                     onCancel()
                 },
                 colors = ButtonDefaults.buttonColors(
-                    backgroundColor = ExtendedTheme.colors.text.copy(alpha = 0.1f),
+                    color = ExtendedTheme.colors.text.copy(alpha = 0.1f),
                     contentColor = ExtendedTheme.colors.text
                 )
             ) {
