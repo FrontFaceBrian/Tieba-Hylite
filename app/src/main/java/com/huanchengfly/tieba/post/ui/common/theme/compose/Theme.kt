@@ -183,6 +183,17 @@ fun TiebaLiteTheme(
         }
     }
 
+    // Phase 344: rc06 reworked the Monet mapping and
+    // secondaryContainer became neutral grey, so chips/badges
+    // (level pill, signed button) lost the theme tint they had
+    // on rc02. Map it back to the primary container pair.
+    miuixColors = miuixColors.copy(
+        secondaryContainer = miuixColors.primaryContainer,
+        onSecondaryContainer = miuixColors.onPrimaryContainer,
+        secondaryContainerVariant = miuixColors.primaryContainer,
+        onSecondaryContainerVariant = miuixColors.onPrimaryContainer,
+    )
+
     val extendedColors = remember(miuixColors, themeName, dark) {
         extendedColorsFromMiuix(miuixColors, themeName, dark)
     }
