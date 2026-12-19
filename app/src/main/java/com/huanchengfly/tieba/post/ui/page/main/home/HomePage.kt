@@ -32,7 +32,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.DropdownMenuItem
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
+import top.yukonga.miuix.kmp.basic.DropdownImpl
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
@@ -281,40 +282,43 @@ private fun ForumItemMenuContent(
     onCopyName: () -> Unit,
     onUnfollow: () -> Unit,
 ) {
-    DropdownMenuItem(
-        onClick = {
-            if (isTopForum) {
-                onDeleteTopForum()
-            } else {
-                onAddTopForum()
-            }
+    val colors = DropdownDefaults.dropdownColors(
+        containerColor = Color.Transparent,
+        selectedContainerColor = Color.Transparent,
+    )
+    DropdownImpl(
+        text = stringResource(id = if (isTopForum) R.string.menu_top_del else R.string.menu_top),
+        optionSize = 3,
+        isSelected = false,
+        index = 0,
+        dropdownColors = colors,
+        onSelectedIndexChange = {
+            if (isTopForum) onDeleteTopForum() else onAddTopForum()
             menuState.expanded = false
         }
-    ) {
-        if (isTopForum) {
-            Text(text = stringResource(id = R.string.menu_top_del))
-        } else {
-            Text(text = stringResource(id = R.string.menu_top))
-        }
-    }
-    DropdownMenuItem(
-        onClick = {
+    )
+    DropdownImpl(
+        text = stringResource(id = R.string.title_copy_forum_name),
+        optionSize = 3,
+        isSelected = false,
+        index = 1,
+        dropdownColors = colors,
+        onSelectedIndexChange = {
             onCopyName()
             menuState.expanded = false
         }
-    ) {
-        Text(text = stringResource(id = R.string.title_copy_forum_name))
-    }
-    DropdownMenuItem(
-        onClick = {
+    )
+    DropdownImpl(
+        text = stringResource(id = R.string.button_unfollow),
+        optionSize = 3,
+        isSelected = false,
+        index = 2,
+        dropdownColors = colors,
+        onSelectedIndexChange = {
             onUnfollow()
             menuState.expanded = false
         }
-    ) {
-        Text(text = stringResource(id = R.string.button_unfollow))
-    }
-}
-
+    )
 @Composable
 private fun ForumItemContent(
     item: HomeUiState.Forum,

@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.LocalTextStyle
-import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +57,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.VoicePlayer
 import com.huanchengfly.tieba.post.utils.EmoticonUtil.emoticonString
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.launchUrl
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Stable
 interface PbContentRender {
@@ -83,8 +83,7 @@ data class TextContentRender(
     override fun Render() {
         PbContentText(
             text = text,
-            fontSize = 15.sp,
-            style = MaterialTheme.typography.body1,
+            style = MiuixTheme.textStyles.body2,
             lineSpacing = 0.8.sp
         )
     }
@@ -294,7 +293,7 @@ fun PbContentText(
     minLines: Int = 1,
     emoticonSize: Float = 0.9f,
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    style: TextStyle = LocalTextStyle.current,
+    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body2),
 ) {
     PbContentText(
         text = text.emoticonString,
@@ -395,7 +394,7 @@ fun PbContentText(
     emoticonSize: Float = 0.9f,
     inlineContent: Map<String, InlineTextContent> = emptyMap(),
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    style: TextStyle = LocalTextStyle.current,
+    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body2),
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current

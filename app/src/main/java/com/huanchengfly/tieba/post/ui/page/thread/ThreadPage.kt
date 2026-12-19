@@ -47,6 +47,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.appendInlineContent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
@@ -290,7 +291,7 @@ fun PostAgreeBtn(
                 Text(
                     text = agreeNum.getShortNumString(),
                     color = animatedColor,
-                    style = MaterialTheme.typography.caption,
+                    style = MiuixTheme.textStyles.footnote1,
                     textAlign = TextAlign.Center
                 )
             }
@@ -335,9 +336,8 @@ private fun BottomBarAgreeBtn(
             if (agreeNum > 0) {
                 Text(
                     text = agreeNum.getShortNumString(),
-                    style = MaterialTheme.typography.caption,
-                    color = animatedColor,
-                    fontSize = 12.sp
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = animatedColor
                 )
             }
         }
@@ -370,7 +370,7 @@ private fun BottomBarPlaceholder() {
         ) {
             Text(
                 text = stringResource(id = R.string.tip_reply_thread),
-                style = MaterialTheme.typography.caption,
+                style = MiuixTheme.textStyles.body2,
                 color = ExtendedTheme.colors.onBottomBarSurface,
             )
         }
@@ -437,8 +437,7 @@ private fun ToggleButton(
                     icon()
                 }
                 ProvideTextStyle(
-                    value = MaterialTheme.typography.subtitle1.copy(
-                        fontSize = 14.sp,
+                    value = MiuixTheme.textStyles.subtitle.copy(
                         textAlign = TextAlign.Center,
                     )
                 ) {
@@ -490,7 +489,7 @@ private fun ThreadLoadMoreIndicator(
                 .animateContentSize(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ProvideTextStyle(value = MaterialTheme.typography.body2.copy(fontSize = 13.sp)) {
+            ProvideTextStyle(value = MiuixTheme.textStyles.body2) {
                 when {
                     isLoading -> {
                         CircularProgressIndicator(
@@ -1051,7 +1050,7 @@ fun ThreadPage(
             ) {
                 Text(
                     text = pollInfo.title.ifEmpty { "投票" },
-                    fontSize = 15.sp,
+                    style = MiuixTheme.textStyles.headline2,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colors.onSurface,
                     modifier = Modifier.weight(1f)
@@ -1059,7 +1058,7 @@ fun ThreadPage(
 
                 Text(
                     text = if (pollInfo.is_multi == 1) "多选" else "单选",
-                    fontSize = 11.sp,
+                    style = MiuixTheme.textStyles.footnote2,
                     color = MaterialTheme.colors.primary,
                     modifier = Modifier
                         .background(
@@ -1074,7 +1073,7 @@ fun ThreadPage(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = pollInfo.tips,
-                    fontSize = 12.sp,
+                    style = MiuixTheme.textStyles.footnote1,
                     color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f)
                 )
             }
@@ -1138,7 +1137,7 @@ fun ThreadPage(
                     ) {
                         Text(
                             text = option.text,
-                            fontSize = 14.sp,
+                            style = MiuixTheme.textStyles.body2,
                             color = if (isHighlighted) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface,
                             fontWeight = if (isHighlighted) FontWeight.Medium else FontWeight.Normal,
                             modifier = Modifier.weight(1f)
@@ -1147,7 +1146,7 @@ fun ThreadPage(
                         if (showResult) {
                             Text(
                                 text = "${option.num}票 (${(ratio * 100).toInt()}%)",
-                                fontSize = 12.sp,
+                                style = MiuixTheme.textStyles.footnote1,
                                 color = MaterialTheme.colors.onSurface,
                                 fontWeight = FontWeight.Medium
                             )
@@ -1166,7 +1165,7 @@ fun ThreadPage(
             ) {
                 Text(
                     text = "共有 ${pollInfo.total_num} 人参与",
-                    fontSize = 12.sp,
+                    style = MiuixTheme.textStyles.footnote1,
                     color = MaterialTheme.colors.onSurface
                 )
 
@@ -1189,14 +1188,14 @@ fun ThreadPage(
                         Text(
                             text = "投票",
                             color = MaterialTheme.colors.onPrimary,
-                            fontSize = 13.sp,
+                            style = MiuixTheme.textStyles.body2,
                             fontWeight = FontWeight.Medium
                         )
                     }
                 } else {
                     Text(
                         text = if (isTimeExpired) "投票已截止" else "已参与投票",
-                        fontSize = 12.sp,
+                        style = MiuixTheme.textStyles.footnote1,
                         color = if (isTimeExpired) MaterialTheme.colors.error else MaterialTheme.colors.primary,
                         fontWeight = FontWeight.Medium
                     )
@@ -1340,7 +1339,7 @@ fun ThreadPage(
                             Text(
                                 text = stringResource(id = R.string.below_is_latest_post),
                                 color = ExtendedTheme.colors.textSecondary,
-                                style = MaterialTheme.typography.caption,
+                                style = MiuixTheme.textStyles.footnote1,
                             )
                             VerticalDivider(modifier = Modifier.weight(1f))
                         }
@@ -1374,7 +1373,7 @@ fun ThreadPage(
                             Text(
                                 text = stringResource(id = R.string.above_is_latest_post),
                                 color = ExtendedTheme.colors.textSecondary,
-                                style = MaterialTheme.typography.caption,
+                                style = MiuixTheme.textStyles.footnote1,
                             )
                             VerticalDivider(modifier = Modifier.weight(1f))
                         }
@@ -1793,7 +1792,7 @@ fun ThreadPage(
                                                 Text(
                                                     text = stringResource(id = R.string.btn_load_previous),
                                                     color = ExtendedTheme.colors.text,
-                                                    fontSize = 14.sp
+                                                    style = MiuixTheme.textStyles.body2
                                                 )
                                             }
                                         }
@@ -1932,12 +1931,9 @@ fun ThreadPage(
                                         id = R.string.title_forum,
                                         topForumName
                                     ),
-                                    style = MaterialTheme.typography
-                                        .subtitle1
-                                        .copy(
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 14.sp,
-                                        ),
+                                    style = MiuixTheme.textStyles.subtitle.copy(
+                                        fontWeight = FontWeight.Medium,
+                                    ),
                                     color = glassContentColor(),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -2000,7 +1996,7 @@ fun ThreadPage(
                                 text = stringResource(
                                     R.string.title_thread_header,
                                     "${thread?.get { replyNum - 1 } ?: 0}"),
-                                fontSize = 13.sp,
+                                style = MiuixTheme.textStyles.body2,
                                 fontWeight = if (!isSeeLz) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (!isSeeLz) ExtendedTheme.colors.onPrimary else glassContentColor().copy(alpha = 0.6f),
                             )
@@ -2032,7 +2028,7 @@ fun ThreadPage(
                         ) {
                             Text(
                                 text = stringResource(R.string.title_see_lz),
-                                fontSize = 13.sp,
+                                style = MiuixTheme.textStyles.body2,
                                 fontWeight = if (isSeeLz) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (isSeeLz) ExtendedTheme.colors.onPrimary else glassContentColor().copy(alpha = 0.6f),
                             )
@@ -2070,7 +2066,7 @@ fun ThreadPage(
                         ) {
                             Text(
                                 text = stringResource(R.string.title_asc),
-                                fontSize = 13.sp,
+                                style = MiuixTheme.textStyles.body2,
                                 fontWeight = if (curSortType == 0) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (curSortType == 0) ExtendedTheme.colors.onPrimary else glassContentColor().copy(alpha = 0.6f),
                             )
@@ -2102,7 +2098,7 @@ fun ThreadPage(
                         ) {
                             Text(
                                 text = stringResource(R.string.title_desc),
-                                fontSize = 13.sp,
+                                style = MiuixTheme.textStyles.body2,
                                 fontWeight = if (curSortType == 1) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (curSortType == 1) ExtendedTheme.colors.onPrimary else glassContentColor().copy(alpha = 0.6f),
                             )
@@ -2397,7 +2393,7 @@ private fun BottomBar(
                 ) {
                     Text(
                         text = stringResource(id = R.string.tip_reply_thread),
-                        style = MaterialTheme.typography.caption,
+                        style = MiuixTheme.textStyles.body2,
                         color = ExtendedTheme.colors.onBottomBarSurface,
                     )
                 }
@@ -2492,6 +2488,7 @@ fun PostCard(
             BlockTip {
                 Text(
                     text = stringResource(id = R.string.tip_blocked_post, postHolder.get { floor }),
+                    style = MiuixTheme.textStyles.body2,
                 )
             }
         },
@@ -2587,6 +2584,7 @@ fun PostCard(
                                     )
                                 },
                                 name = {
+                                    ProvideTextStyle(value = MiuixTheme.textStyles.subtitle) {
                                     UserNameText(
                                         userName = StringUtil.getUsernameAnnotatedString(
                                             LocalContext.current,
@@ -2597,6 +2595,7 @@ fun PostCard(
                                         isLz = author.id == threadAuthorId,
                                         bawuType = author.bawuType,
                                     )
+                                    }
                                 },
                                 desc = {
                                     Text(
@@ -2604,7 +2603,8 @@ fun PostCard(
                                             post.time.toLong(),
                                             post.floor,
                                             author.ip_address
-                                        )
+                                        ),
+                                        style = MiuixTheme.textStyles.footnote2
                                     )
                                 },
                                 onClick = {
@@ -2630,8 +2630,9 @@ fun PostCard(
                             if (showTitle) {
                                 Text(
                                     text = post.title,
-                                    style = MaterialTheme.typography.subtitle1,
-                                    fontSize = 15.sp
+                                    style = MiuixTheme.textStyles.title4.copy(
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 )
                             }
 
@@ -2688,9 +2689,8 @@ fun PostCard(
                                             blockedTip = {
                                                 Text(
                                                     text = stringResource(id = R.string.tip_blocked_sub_post),
-                                                    style = MaterialTheme.typography.body2.copy(
-                                                        color = ExtendedTheme.colors.textDisabled,
-                                                        fontSize = 13.sp
+                                                    style = MiuixTheme.textStyles.body2.copy(
+                                                        color = ExtendedTheme.colors.textDisabled
                                                     ),
                                                     modifier = Modifier.padding(horizontal = 4.dp)
                                                 )
@@ -2723,8 +2723,7 @@ fun PostCard(
                                                 id = R.string.open_all_sub_posts,
                                                 post.sub_post_number
                                             ),
-                                            style = MaterialTheme.typography.caption,
-                                            fontSize = 13.sp,
+                                            style = MiuixTheme.textStyles.footnote1,
                                             color = ExtendedTheme.colors.accent,
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -2858,7 +2857,7 @@ private fun SubPostItem(
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
                         if (subAuthor != null) {
-                            ProvideTextStyle(value = MaterialTheme.typography.body2.copy(fontSize = 13.sp)) {
+                            ProvideTextStyle(value = MiuixTheme.textStyles.subtitle) {
                             UserNameText(
                                 userName = StringUtil.getUsernameAnnotatedString(
                                     context,
@@ -2876,16 +2875,15 @@ private fun SubPostItem(
                                 App.INSTANCE,
                                 subPostList.get { time }.toLong()
                             ),
-                            style = MaterialTheme.typography.caption,
+                            style = MiuixTheme.textStyles.footnote2,
                             color = ExtendedTheme.colors.textSecondary
                         )
                     }
                 }
-                ProvideTextStyle(value = MaterialTheme.typography.body2.copy(color = ExtendedTheme.colors.text)) {
+                ProvideTextStyle(value = MiuixTheme.textStyles.body2.copy(color = ExtendedTheme.colors.text)) {
                     PbContentText(
                         text = bodyText,
                         modifier = Modifier.padding(start = 32.dp, top = 4.dp),
-                        fontSize = 13.sp,
                         emoticonSize = 0.9f,
                         lineSpacing = 0.4.sp,
                         inlineContent = mapOf(
@@ -3005,7 +3003,8 @@ private fun ThreadMenu(
                     text = {
                         TextWithMinWidth(
                             text = stringResource(id = R.string.title_see_lz),
-                            minLength = 4
+                            minLength = 4,
+                            style = MiuixTheme.textStyles.subtitle
                         )
                     },
                     checked = isSeeLz,
@@ -3027,7 +3026,8 @@ private fun ThreadMenu(
                                 text = stringResource(
                                     id = if (isCollected) R.string.title_collected else R.string.title_uncollected
                                 ),
-                                minLength = 4
+                                minLength = 4,
+                                style = MiuixTheme.textStyles.subtitle
                             )
                         },
                         checked = isCollected,
@@ -3049,7 +3049,8 @@ private fun ThreadMenu(
                             text = stringResource(
                                 id = R.string.title_pure_read
                             ),
-                            minLength = 4
+                            minLength = 4,
+                            style = MiuixTheme.textStyles.subtitle
                         )
                     },
                     checked = isImmersiveMode,
@@ -3070,7 +3071,8 @@ private fun ThreadMenu(
                             text = stringResource(
                                 id = R.string.title_sort
                             ),
-                            minLength = 4
+                            minLength = 4,
+                            style = MiuixTheme.textStyles.subtitle
                         )
                     },
                     checked = isDesc,

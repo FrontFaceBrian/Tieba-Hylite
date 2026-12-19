@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
@@ -57,7 +56,7 @@ import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
-import androidx.compose.material.MaterialTheme
+import androidx.compose.material.ProvideTextStyle
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,7 +74,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import com.huanchengfly.tieba.post.App
@@ -136,6 +134,7 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Destination
 @Composable
@@ -340,6 +339,7 @@ internal fun SubPostsContent(
         }
     ) {
         Text(
+            style = MiuixTheme.textStyles.body1,
             text = stringResource(
                 id = R.string.message_confirm_delete,
                 if (deleteSubPost == null && post != null) stringResource(
@@ -645,8 +645,7 @@ internal fun SubPostsContent(
                     Text(
                         text = titleText,
                         color = glassContentColor(),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
+                        style = MiuixTheme.textStyles.subtitle,
                         maxLines = 1,
                     )
                 }
@@ -672,7 +671,7 @@ internal fun SubPostsContent(
                             totalCount
                         ),
                         color = glassContentColor(),
-                        fontSize = 13.sp,
+                        style = MiuixTheme.textStyles.footnote1,
                         maxLines = 1,
                     )
                 }
@@ -779,7 +778,7 @@ internal fun SubPostsContent(
                     ) {
                         Text(
                             text = stringResource(id = R.string.tip_reply_thread),
-                            fontSize = 13.sp,
+                            style = MiuixTheme.textStyles.footnote1,
                             color = glassContentColor().copy(alpha = 0.55f),
                         )
                     }
@@ -1109,7 +1108,7 @@ private fun ParentFloorRow(
                         menuState.expanded = false
                     }
                 ) {
-                    Text(text = stringResource(id = R.string.menu_copy))
+                    Text(text = stringResource(id = R.string.menu_copy), style = MiuixTheme.textStyles.footnote1)
                 }
             }
             if (account != null) {
@@ -1120,7 +1119,7 @@ private fun ParentFloorRow(
                             menuState.expanded = false
                         }
                     ) {
-                        Text(text = stringResource(id = R.string.btn_reply))
+                        Text(text = stringResource(id = R.string.btn_reply), style = MiuixTheme.textStyles.footnote1)
                     }
                 }
                 DropdownMenuItem(
@@ -1135,7 +1134,7 @@ private fun ParentFloorRow(
                         menuState.expanded = false
                     }
                 ) {
-                    Text(text = stringResource(id = R.string.title_report))
+                    Text(text = stringResource(id = R.string.title_report), style = MiuixTheme.textStyles.footnote1)
                 }
             }
             if (canDelete(post) && onMenuDeleteClick != null) {
@@ -1145,7 +1144,7 @@ private fun ParentFloorRow(
                         menuState.expanded = false
                     }
                 ) {
-                    Text(text = stringResource(id = R.string.title_delete))
+                    Text(text = stringResource(id = R.string.title_delete), style = MiuixTheme.textStyles.footnote1)
                 }
             }
         },
@@ -1173,22 +1172,25 @@ private fun ParentFloorRow(
                             }
                         },
                         name = {
-                            UserNameText(
-                                userName = StringUtil.getUsernameAnnotatedString(
-                                    LocalContext.current,
-                                    author.get { name },
-                                    author.get { nameShow }
-                                ),
-                                userLevel = author.get { level_id },
-                                isLz = author.get { id } == threadAuthorId,
-                                bawuType = author.get { bawuType },
-                            )
+                            ProvideTextStyle(value = MiuixTheme.textStyles.subtitle) {
+                                UserNameText(
+                                    userName = StringUtil.getUsernameAnnotatedString(
+                                        LocalContext.current,
+                                        author.get { name },
+                                        author.get { nameShow }
+                                    ),
+                                    userLevel = author.get { level_id },
+                                    isLz = author.get { id } == threadAuthorId,
+                                    bawuType = author.get { bawuType },
+                                )
+                            }
                         },
                         desc = {
                             Text(
                                 text = getDescText(
                                     postHolder.get { time }.toLong(),
-                                    author.get { ip_address }.ifEmpty { author.get { ip } })
+                                    author.get { ip_address }.ifEmpty { author.get { ip } }),
+                                style = MiuixTheme.textStyles.footnote2
                             )
                         },
                         onClick = {
@@ -1243,7 +1245,7 @@ private fun SubPostItem(
     val menuState = rememberMenuState()
     BlockableContent(
         blocked = blocked,
-        blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_sub_post)) }) },
+        blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_sub_post), style = MiuixTheme.textStyles.footnote1) }) },
         modifier = Modifier.fillMaxWidth(),
     ) {
         // Phase 76: no card around sub-post items (the user's
@@ -1259,7 +1261,7 @@ private fun SubPostItem(
                             menuState.expanded = false
                         }
                     ) {
-                        Text(text = stringResource(id = R.string.menu_copy))
+                        Text(text = stringResource(id = R.string.menu_copy), style = MiuixTheme.textStyles.footnote1)
                     }
                 }
                 if (account != null) {
@@ -1270,7 +1272,7 @@ private fun SubPostItem(
                                 menuState.expanded = false
                             }
                         ) {
-                            Text(text = stringResource(id = R.string.btn_reply))
+                            Text(text = stringResource(id = R.string.btn_reply), style = MiuixTheme.textStyles.footnote1)
                         }
                     }
                     DropdownMenuItem(
@@ -1285,7 +1287,7 @@ private fun SubPostItem(
                             menuState.expanded = false
                         }
                     ) {
-                        Text(text = stringResource(id = R.string.title_report))
+                        Text(text = stringResource(id = R.string.title_report), style = MiuixTheme.textStyles.footnote1)
                     }
                 }
                 if (canDelete(subPost.get()) && onMenuDeleteClick != null) {
@@ -1295,7 +1297,7 @@ private fun SubPostItem(
                             menuState.expanded = false
                         }
                     ) {
-                        Text(text = stringResource(id = R.string.title_delete))
+                        Text(text = stringResource(id = R.string.title_delete), style = MiuixTheme.textStyles.footnote1)
                     }
                 }
             },
@@ -1323,22 +1325,25 @@ private fun SubPostItem(
                                 }
                             },
                             name = {
-                                UserNameText(
-                                    userName = StringUtil.getUsernameAnnotatedString(
-                                        LocalContext.current,
-                                        author.get { name },
-                                        author.get { nameShow }
-                                    ),
-                                    userLevel = author.get { level_id },
-                                    isLz = author.get { id } == threadAuthorId,
-                                    bawuType = author.get { bawuType },
-                                )
+                                ProvideTextStyle(value = MiuixTheme.textStyles.subtitle) {
+                                    UserNameText(
+                                        userName = StringUtil.getUsernameAnnotatedString(
+                                            LocalContext.current,
+                                            author.get { name },
+                                            author.get { nameShow }
+                                        ),
+                                        userLevel = author.get { level_id },
+                                        isLz = author.get { id } == threadAuthorId,
+                                        bawuType = author.get { bawuType },
+                                    )
+                                }
                             },
                             desc = {
                                 Text(
                                     text = getDescText(
                                         subPost.get { time }.toLong(),
-                                        author.get { ip_address }.ifEmpty { author.get { ip } })
+                                        author.get { ip_address }.ifEmpty { author.get { ip } }),
+                                    style = MiuixTheme.textStyles.footnote2
                                 )
                             },
                             onClick = {
@@ -1430,11 +1435,13 @@ private fun SubPostsLoadMoreIndicator(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = stringResource(id = R.string.text_loading),
+                    style = MiuixTheme.textStyles.footnote1,
                     modifier = Modifier.padding(horizontal = 8.dp)
                 )
             } else if (loadEnd) {
                 Text(
                     text = stringResource(id = R.string.no_more),
+                    style = MiuixTheme.textStyles.footnote1,
                     modifier = Modifier.padding(horizontal = 8.dp)
                 )
             } else {
@@ -1444,6 +1451,7 @@ private fun SubPostsLoadMoreIndicator(
                     } else {
                         stringResource(id = R.string.pull_to_load)
                     },
+                    style = MiuixTheme.textStyles.footnote1,
                     modifier = Modifier.padding(horizontal = 8.dp)
                 )
             }

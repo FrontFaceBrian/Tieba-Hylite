@@ -314,10 +314,20 @@ fun TextWithMinWidth(
 ) {
     val textMeasurer = rememberTextMeasurer()
     val singleChar = stringResource(id = R.string.single_chinese_char)
-    val singleCharWidth = remember(style) {
+    // Measure with the same fontSize/fontWeight/fontFamily the
+    // Text below renders with; measuring the bare style sized
+    // the minimum width for body1 even when a caller overrode
+    // fontSize (the explicit parameter wins over style).
+    val singleCharWidth = remember(style, fontSize, fontWeight, fontFamily) {
         textMeasurer.measure(
             text = singleChar,
-            style = style
+            style = style.merge(
+                TextStyle(
+                    fontSize = fontSize,
+                    fontWeight = fontWeight,
+                    fontFamily = fontFamily
+                )
+            )
         ).size.width.pxToDp().dp
     }
 

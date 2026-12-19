@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -148,8 +149,7 @@ private fun UserHeader(
                     color = LocalContentColor.current
                 ),
                 color = ExtendedTheme.colors.text,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
+                style = MiuixTheme.textStyles.subtitle
             )
         },
         onClick = onClick,
@@ -160,7 +160,7 @@ private fun UserHeader(
                     time.toString()
                 ),
                 color = ExtendedTheme.colors.textSecondary,
-                fontSize = 11.sp
+                style = MiuixTheme.textStyles.footnote2
             )
         },
         content = content,
@@ -200,8 +200,7 @@ fun UserHeader(
                     color = LocalContentColor.current
                 ),
                 color = ExtendedTheme.colors.text,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
+                style = MiuixTheme.textStyles.subtitle
             )
         },
         onClick = onClick,
@@ -212,7 +211,7 @@ fun UserHeader(
                     time.toString()
                 ),
                 color = ExtendedTheme.colors.textSecondary,
-                fontSize = 11.sp
+                style = MiuixTheme.textStyles.footnote2
             )
         }).takeIf { time != null },
         content = content,
@@ -276,7 +275,7 @@ fun Badge(
             tint = contentColor,
             modifier = Modifier.size(12.dp)
         )
-        Text(text = text, fontSize = 12.sp, color = contentColor)
+        Text(text = text, style = MiuixTheme.textStyles.footnote1, color = contentColor)
     }
 }
 
@@ -292,44 +291,67 @@ fun ThreadContent(
     maxLines: Int = 5,
     highlightKeywords: ImmutableList<String> = persistentListOf(),
 ) {
-    val content = buildAnnotatedString {
-        if (showTitle) {
-            withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
-                if (isGood) {
-                    withStyle(style = SpanStyle(color = ExtendedTheme.colors.accent)) {
-                        append(stringResource(id = R.string.tip_good))
-                    }
-                    append(" ")
-                }
-
-                if (tabName.isNotBlank()) {
-                    append(tabName)
-                    append(" | ")
-                }
-
-                append(title)
-            }
-        }
-        if (showTitle && showAbstract) {
-            append('\n')
-        }
-        if (showAbstract) {
-            append(abstractText.emoticonString)
-        }
+    // Title and abstract are separate texts so each takes its
+    // own Miuix text style (headline2 Bold vs body2); joined in
+    // one AnnotatedString they shared a single size and the
+    // hierarchy was only the title's bold. maxLines still caps
+    // the pair: the title takes at most 2 lines (1 when the cap
+    // is 2, e.g. search results) and the abstract the rest; a
+    // lone title or abstract keeps the whole cap.
+    val titleMaxLines = when {
+        !showTitle -> 0
+        showAbstract -> minOf(2, maxLines - 1).coerceAtLeast(1)
+        else -> maxLines
     }
+    val abstractMaxLines = (maxLines - titleMaxLines).coerceAtLeast(1)
 
-    HighlightText(
-        text = content,
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .then(modifier),
-        fontSize = 15.sp,
-        lineSpacing = 0.8.sp,
-        overflow = TextOverflow.Ellipsis,
-        maxLines = maxLines,
-        style = MiuixTheme.textStyles.body1,
-        highlightKeywords = highlightKeywords
-    )
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        if (showTitle) {
+            val titleText = buildAnnotatedString {
+                withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
+                    if (isGood) {
+                        withStyle(style = SpanStyle(color = ExtendedTheme.colors.accent)) {
+                            append(stringResource(id = R.string.tip_good))
+                        }
+                        append(" ")
+                    }
+
+                    if (tabName.isNotBlank()) {
+                        append(tabName)
+                        append(" | ")
+                    }
+
+                    append(title)
+                }
+            }
+            HighlightText(
+                text = titleText,
+                modifier = Modifier.fillMaxWidth(),
+                fontWeight = FontWeight.Bold,
+                lineSpacing = 0.8.sp,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = titleMaxLines,
+                style = MiuixTheme.textStyles.headline2,
+                highlightKeywords = highlightKeywords
+            )
+        }
+        if (showAbstract) {
+            HighlightText(
+                text = abstractText.emoticonString,
+                modifier = Modifier.fillMaxWidth(),
+                lineSpacing = 0.8.sp,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = abstractMaxLines,
+                style = MiuixTheme.textStyles.body2,
+                highlightKeywords = highlightKeywords
+            )
+        }
+    }
 }
 
 @Composable
@@ -375,9 +397,8 @@ fun ForumInfoChip(
         }
         Text(
             text = stringResource(id = R.string.title_forum_name, name),
-            style = MiuixTheme.textStyles.body2,
+            style = MiuixTheme.textStyles.footnote1,
             color = ExtendedTheme.colors.onChip,
-            fontSize = 12.sp,
         )
     }
 }
@@ -458,7 +479,7 @@ private fun ThreadMedia(
                             )
                         },
                         text = {
-                            Text(text = stringResource(id = R.string.desc_video), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text(text = stringResource(id = R.string.desc_video), style = MiuixTheme.textStyles.body2, fontWeight = FontWeight.Medium)
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -515,7 +536,7 @@ private fun ThreadMedia(
                             )
                         },
                         text = {
-                            Text(text = stringResource(id = R.string.btn_open_photos, mediaCount), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text(text = stringResource(id = R.string.btn_open_photos, mediaCount), style = MiuixTheme.textStyles.body2, fontWeight = FontWeight.Medium)
                         },
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
@@ -670,7 +691,7 @@ fun ThreadReplyBtn(
                 text = if (replyNum == "0" || replyNum.isEmpty())
                     stringResource(id = R.string.title_reply)
                 else replyNum.toLongOrNull()?.getShortNumString() ?: replyNum,
-                fontSize = 12.sp
+                style = MiuixTheme.textStyles.footnote1
             )
         },
         modifier = modifier,
@@ -702,7 +723,7 @@ fun ThreadAgreeBtn(
                 text = if (agreeNum == "0" || agreeNum.isEmpty())
                     stringResource(id = R.string.title_agree)
                 else agreeNum.toLongOrNull()?.getShortNumString() ?: agreeNum,
-                fontSize = 12.sp
+                style = MiuixTheme.textStyles.footnote1
             )
         },
         modifier = modifier,
@@ -729,7 +750,7 @@ fun ThreadShareBtn(
                 text = if (shareNum == "0" || shareNum.isEmpty())
                     stringResource(id = R.string.title_share)
                 else shareNum.toLongOrNull()?.getShortNumString() ?: shareNum,
-                fontSize = 12.sp
+                style = MiuixTheme.textStyles.footnote1
             )
         },
         modifier = modifier,
@@ -767,6 +788,10 @@ private fun FeedCardLongPressMenu(
                 text = stringResource(id = R.string.title_share),
                 optionSize = menuItemCount,
                 isSelected = false,
+                dropdownColors = DropdownDefaults.dropdownColors(
+                    containerColor = Color.Transparent,
+                    selectedContainerColor = Color.Transparent,
+                ),
                 index = 0,
                 onSelectedIndexChange = {
                     menuState.expanded = false
@@ -781,6 +806,10 @@ private fun FeedCardLongPressMenu(
                 text = stringResource(id = R.string.title_copy_link),
                 optionSize = menuItemCount,
                 isSelected = false,
+                dropdownColors = DropdownDefaults.dropdownColors(
+                    containerColor = Color.Transparent,
+                    selectedContainerColor = Color.Transparent,
+                ),
                 index = 1,
                 onSelectedIndexChange = {
                     menuState.expanded = false
