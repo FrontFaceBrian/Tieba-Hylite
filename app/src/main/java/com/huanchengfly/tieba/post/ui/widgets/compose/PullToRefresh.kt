@@ -121,7 +121,7 @@ object PullToRefreshDefaults {
 
     val RefreshDistance = 72.dp
 
-    internal val <T> SwipeableState<T>.LoadPreUpPostDownNestedScrollConnection: NestedScrollConnection
+    internal val <T : Any> SwipeableState<T>.LoadPreUpPostDownNestedScrollConnection: NestedScrollConnection
         get() = object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val delta = available.toFloat()

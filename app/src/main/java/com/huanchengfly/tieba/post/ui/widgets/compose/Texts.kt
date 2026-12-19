@@ -14,12 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.LocalTextStyle
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -525,3 +526,19 @@ fun HighlightText(
         style = style,
     )
 }
+/**
+ * Material 2 purge: foundation has no ProvideTextStyle (it was a
+ * Material component), so provide the merged style through
+ * [LocalTextStyle] ourselves, same semantics as Material's.
+ */
+@Composable
+fun ProvideTextStyle(
+    value: TextStyle,
+    content: @Composable () -> Unit,
+) {
+    val mergedStyle = LocalTextStyle.current.merge(value)
+    CompositionLocalProvider(LocalTextStyle provides mergedStyle, content = content)
+}
+
+/** Material 2 purge: our own text-style local (was Material's). */
+val LocalTextStyle = compositionLocalOf { TextStyle.Default }

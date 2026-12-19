@@ -65,7 +65,7 @@ import kotlin.math.sign
  * accepted but ignored (anchoredDraggable handles RTL itself).
  */
 @Stable
-open class SwipeableState<T>(
+open class SwipeableState<T : Any>(
     initialValue: T,
     internal val animationSpec: AnimationSpec<Float> = AnimationSpec,
     internal val confirmStateChange: (newValue: T) -> Boolean = { true }
@@ -88,7 +88,7 @@ open class SwipeableState<T>(
                 // AnchoredDraggableState.offset is NaN until anchors
                 // are set; report the settled anchor (or 0) instead,
                 // like the old implementation's initial offset.
-                if (raw.isNaN()) anchors[currentValue] ?: 0f else raw
+                if (raw.isNaN()) anchors.entries.firstOrNull { it.value == currentValue }?.key ?: 0f else raw
             }
     }
 
@@ -397,7 +397,7 @@ internal fun <T : Any> rememberSwipeableStateFor(
  * to be exceeded to animate to the next state even if the positional
  * threshold was not reached.
  */
-fun <T> Modifier.swipeable(
+fun <T : Any> Modifier.swipeable(
     state: SwipeableState<T>,
     anchors: Map<Float, T>,
     orientation: Orientation,
@@ -551,7 +551,7 @@ private fun computeTarget(
     }
 }
 
-private fun <T> Map<Float, T>.getOffset(state: T): Float? {
+private fun <T : Any> Map<Float, T>.getOffset(state: T): Float? {
     return entries.firstOrNull { it.value == state }?.key
 }
 
@@ -589,7 +589,7 @@ object SwipeableDefaults {
 }
 
 // Default nested scroll connection for swipeables which desire as an opt in.
-internal val <T> SwipeableState<T>.PreUpPostDownNestedScrollConnection: NestedScrollConnection
+internal val <T : Any> SwipeableState<T>.PreUpPostDownNestedScrollConnection: NestedScrollConnection
     get() = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             val delta = available.toFloat()
