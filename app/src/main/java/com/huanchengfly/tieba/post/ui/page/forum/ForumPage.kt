@@ -1093,7 +1093,6 @@ fun ForumPage(
                 offset = currentListState.firstVisibleItemScrollOffset,
                 itemCount = info.totalItemsCount,
                 firstItemOffset = info.visibleItemsInfo.firstOrNull()?.offset ?: 0,
-                beforeContentPadding = info.beforeContentPadding,
                 visibleSizes = info.visibleItemsInfo.map { it.index to it.size },
             )
         }.collect { reading ->
@@ -1113,12 +1112,20 @@ fun ForumPage(
             // padding scrolled away, then collapsed in one
             // rush (and jumped to fully collapsed the moment
             // the first post left the top). Flat instead
-            // follows the real scroll distance -- top
-            // padding plus the heights of items already past
-            // the top, minus the first visible item's layout
-            // offset -- so the header rides up 1:1 with the
-            // content from the first pixel. Card style keeps
-            // the tracker reading untouched.
+            // follows the real scroll distance -- the heights
+            // of items already past the top, minus the first
+            // visible item's layout offset -- so the header
+            // rides up 1:1 with the content from the first
+            // pixel. Card style keeps the tracker reading
+            // untouched.
+            // Phase 427: item offsets are measured from the
+            // content-padding edge (first item offset is 0 at
+            // rest, viewportStartOffset is -beforeContentPadding),
+            // so the top padding must NOT be added here --
+            // phase 425 added it, which put the flat header
+            // past full collapse (moved up + alpha 0) the
+            // moment the page opened: head image and info
+            // both gone.
             val scrolled = if (flatHeader) {
                 val sizes = flatItemSizes.getOrPut(currentListState) {
                     mutableMapOf()
@@ -1137,8 +1144,7 @@ fun ForumPage(
                     pastItemsHeight += size
                 }
                 if (sizesKnown) {
-                    (reading.beforeContentPadding + pastItemsHeight -
-                        reading.firstItemOffset).toFloat()
+                    (pastItemsHeight - reading.firstItemOffset).toFloat()
                 } else {
                     // A past item was never seen visible (tab
                     // switch onto an already-scrolled list):
@@ -2737,6 +2743,5 @@ private data class ForumScrollReading(
     val offset: Int,
     val itemCount: Int,
     val firstItemOffset: Int,
-    val beforeContentPadding: Int,
     val visibleSizes: List<Pair<Int, Int>>,
 )
