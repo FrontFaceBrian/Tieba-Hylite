@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
-import com.eygraber.compose.placeholder.material.placeholder
+import com.eygraber.compose.placeholder.placeholder
 import com.github.panpf.sketch.compose.AsyncImage
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.pageViewModel

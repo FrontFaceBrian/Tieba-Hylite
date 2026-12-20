@@ -190,7 +190,7 @@ dependencies {
     implementation(libs.accompanist.drawablepainter)
 
     // Replaced deprecated Accompanist modules with official/third-party alternatives
-    implementation(libs.eygraber.placeholder.material)
+    implementation(libs.eygraber.placeholder)
     implementation(libs.systemuibars.tweaker)
 
     implementation(libs.sketch.core)
@@ -207,7 +207,6 @@ dependencies {
     runtimeOnly(libs.compose.runtime.tracing)
     implementation(libs.compose.animation)
     implementation(libs.compose.animation.graphics)
-    implementation(libs.compose.material)
     // Miuix 0.9.5-rc02 core (HyperOS 4 style shell). miuix-blur joined in
     // phase 55 (user choice, minSdk raised to 33): only its LayerBackdrop /
     // drawBackdrop pipeline carries the bottom bar's liquid glass; the rest
@@ -222,9 +221,7 @@ dependencies {
     // glass for the floating bars via platform RenderEffect blur — NOT
     // Miuix true glass, whose custom shaders crash on the user's GPU.
     implementation(libs.kyant.shapes)
-    implementation(libs.compose.material.navigation)
     implementation(libs.compose.ui.util)
-//    implementation "androidx.compose.material3:material3"
 
     // Android Studio Preview support
     implementation(libs.compose.ui.tooling.preview)

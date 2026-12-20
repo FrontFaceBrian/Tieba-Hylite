@@ -131,7 +131,6 @@ import com.huanchengfly.tieba.post.utils.PickMediasRequest
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
-import com.ramcosta.composedestinations.spec.DestinationStyleBottomSheet
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
@@ -1002,7 +1001,17 @@ internal fun ReplyPageContent(
 }
 
 // TODO: 将软键盘状态相关逻辑抽离出来
-@Destination(style = DestinationStyleBottomSheet::class)
+// Material removal batch 3: was a DestinationStyleBottomSheet
+// destination, which forced material-navigation's
+// BottomSheetNavigator + ModalBottomSheetLayout into
+// MainActivityV2. It is a plain destination now; the content
+// still paints its own Miuix sheet surface and is anchored to
+// the bottom below, so the presentation stays sheet-like
+// (minus scrim and drag-to-dismiss). No call site navigates
+// here today -- Forum/Thread/SubPosts open the in-page
+// ReplyEditorSheet / ReplyDialog -- but the route, its
+// arguments and navigateUp-on-send behaviour are unchanged.
+@Destination
 @Composable
 fun ReplyPage(
     navigator: DestinationsNavigator,
@@ -1017,19 +1026,26 @@ fun ReplyPage(
     tbs: String? = null,
     viewModel: ReplyViewModel = pageViewModel(),
 ) {
-    ReplyPageContent(
-        viewModel = viewModel,
-        onBack = { navigator.navigateUp() },
-        forumId = forumId,
-        forumName = forumName,
-        threadId = threadId,
-        postId = postId,
-        subPostId = subPostId,
-        replyUserId = replyUserId,
-        replyUserName = replyUserName,
-        replyUserPortrait = replyUserPortrait,
-        tbs = tbs
-    )
+    // A plain destination is top-aligned by the nav host; the
+    // old bottom-sheet host anchored the sheet to the bottom.
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        ReplyPageContent(
+            viewModel = viewModel,
+            onBack = { navigator.navigateUp() },
+            forumId = forumId,
+            forumName = forumName,
+            threadId = threadId,
+            postId = postId,
+            subPostId = subPostId,
+            replyUserId = replyUserId,
+            replyUserName = replyUserName,
+            replyUserPortrait = replyUserPortrait,
+            tbs = tbs
+        )
+    }
 }
 
 @Composable

@@ -18,8 +18,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eygraber.compose.placeholder.PlaceholderHighlight
-import com.eygraber.compose.placeholder.material.fade
-import com.eygraber.compose.placeholder.material.placeholder
+import com.eygraber.compose.placeholder.fade
+import com.eygraber.compose.placeholder.placeholder
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -39,7 +39,7 @@ fun UserHeaderPlaceholder(
                 modifier = Modifier.placeholder(
                     visible = true,
                     color = ExtendedTheme.colors.card,
-                    highlight = PlaceholderHighlight.fade(),
+                    highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card),
                 )
             )
         },
@@ -50,7 +50,7 @@ fun UserHeaderPlaceholder(
                 modifier = Modifier.placeholder(
                     visible = true,
                     color = ExtendedTheme.colors.card,
-                    highlight = PlaceholderHighlight.fade(),
+                    highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card),
                 )
             )
         }

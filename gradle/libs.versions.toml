@@ -62,14 +62,12 @@ compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-mani
 
 compose-animation = { group = "androidx.compose.animation", name = "animation" }
 compose-animation-graphics = { group = "androidx.compose.animation", name = "animation-graphics" }
-compose-material = { group = "androidx.compose.material", name = "material" }
 miuix-ui-android = { group = "top.yukonga.miuix.kmp", name = "miuix-ui-android", version.ref = "miuix" }
 miuix-preference-android = { group = "top.yukonga.miuix.kmp", name = "miuix-preference-android", version.ref = "miuix" }
 miuix-icons-android = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-symbol-android", version.ref = "miuix" }
 miuix-blur-android = { group = "top.yukonga.miuix.kmp", name = "miuix-blur-android", version.ref = "miuix" }
 miuix-glass-android = { group = "top.yukonga.miuix.kmp", name = "miuix-glass-android", version.ref = "miuix" }
 kyant-shapes = { group = "io.github.kyant0", name = "shapes", version.ref = "kyant-shapes" }
-compose-material-navigation = { group = "androidx.compose.material", name = "material-navigation" }
 compose-runtime-tracing = { group = "androidx.compose.runtime", name = "runtime-tracing", version = "1.11.2" }
 
 kotlin-metadata-jvm = { group = "org.jetbrains.kotlin", name = "kotlin-metadata-jvm", version = "2.4.21" }
@@ -115,7 +113,7 @@ androidx-hilt-compiler = { group = "androidx.hilt", name = "hilt-compiler", vers
 accompanist-drawablepainter = { group = "com.google.accompanist", name = "accompanist-drawablepainter", version.ref = "accompanist" }
 
 # Accompanist Replacements
-eygraber-placeholder-material = { group = "com.eygraber", name = "compose-placeholder-material", version = "1.0.12" }
+eygraber-placeholder = { group = "com.eygraber", name = "compose-placeholder", version = "1.0.12" }
 systemuibars-tweaker = { group = "com.github.stoyan-vuchev", name = "system-ui-bars-tweaker", version = "1.3.0" }
 
 # Sketch

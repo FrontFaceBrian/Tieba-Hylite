@@ -1,28 +1,9 @@
 package com.huanchengfly.tieba.post.ui.common.theme.compose
 
-import androidx.compose.material.Typography
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-
-internal val DefaultTextStyle = TextStyle.Default.copy()
-
-// Set of Material typography styles to start with
-val Typography = Typography(
-    body1 = DefaultTextStyle.copy(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp
-    ),
-    subtitle1 = DefaultTextStyle.copy(
-        fontWeight = FontWeight.Bold,
-        fontSize = 16.sp,
-        letterSpacing = 0.15.sp
-    ),
-    button = DefaultTextStyle.copy(
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        letterSpacing = 0.15.sp
-    )
-)
+// Material removal batch 3: the Material `Typography` definition
+// that used to live here (body1 / subtitle1 / button) was only
+// consumed by the MaterialTheme wrapper in Theme.kt, which is
+// gone. Text styles come from MiuixTheme.textStyles (see the
+// phase 348 hierarchy mapping); there is no shared Material
+// typography object anymore. File kept as a tombstone so the
+// removal is discoverable from the theme package.

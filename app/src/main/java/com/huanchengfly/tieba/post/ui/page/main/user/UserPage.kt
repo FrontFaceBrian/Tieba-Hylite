@@ -45,7 +45,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.eygraber.compose.placeholder.material.placeholder
+import com.eygraber.compose.placeholder.placeholder
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.ClientVersion
 import com.huanchengfly.tieba.post.arch.collectPartialAsState

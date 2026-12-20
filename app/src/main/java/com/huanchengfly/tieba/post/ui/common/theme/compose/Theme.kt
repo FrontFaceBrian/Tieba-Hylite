@@ -1,12 +1,9 @@
 package com.huanchengfly.tieba.post.ui.common.theme.compose
 
-import android.annotation.SuppressLint
 import android.os.Build
-import androidx.compose.material.Colors
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.darkColors
-import androidx.compose.material.lightColors
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,7 +23,6 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.huanchengfly.tieba.post.collectPreferenceAsState
 import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.utils.ThemeUtil
-import com.huanchengfly.tieba.post.utils.compose.darken
 
 @Stable
 data class ExtendedColors(
@@ -66,39 +62,6 @@ val LocalExtendedColors = staticCompositionLocalOf {
         ThemeUtil.THEME_DEFAULT,
         false,
     )
-}
-
-
-@SuppressLint("ConflictingOnColor")
-fun getColorPalette(
-    darkTheme: Boolean,
-    extendedColors: ExtendedColors
-): Colors {
-    val primaryColor = extendedColors.accent
-    val secondaryColor = extendedColors.primary
-    return if (darkTheme) {
-        darkColors(
-            primary = primaryColor,
-            primaryVariant = primaryColor.darken(),
-            secondary = secondaryColor,
-            secondaryVariant = Color(0xFF3F310A),
-            onSecondary = Color(0xFFFFFFFF),
-            background = extendedColors.background,
-            onBackground = extendedColors.text,
-            surface = extendedColors.card,
-        )
-    } else {
-        lightColors(
-            primary = primaryColor,
-            primaryVariant = primaryColor.darken(),
-            secondary = secondaryColor,
-            secondaryVariant = Color(0xFF000000),
-            onSecondary = Color(0xFFFFFFFF),
-            background = extendedColors.background,
-            onBackground = extendedColors.text,
-            surface = extendedColors.card,
-        )
-    }
 }
 
 @Composable
@@ -197,17 +160,24 @@ fun TiebaLiteTheme(
     val extendedColors = remember(miuixColors, themeName, dark) {
         extendedColorsFromMiuix(miuixColors, themeName, dark)
     }
-    val colors = getColorPalette(dark, extendedColors)
-
-    CompositionLocalProvider(LocalExtendedColors provides extendedColors) {
-        MaterialTheme(
-            colors = colors,
-            typography = Typography,
-            shapes = Shapes,
-            content = {
-                MiuixTheme(colors = miuixColors, content = content)
-            }
+    // Material removal batch 3: the old MaterialTheme wrapper also
+    // provided the foundation text-selection colors derived from
+    // its primary (== extendedColors.accent == miuix primary).
+    // MiuixTheme does not provide them, so keep providing the same
+    // values directly or BasicTextField selection handles fall
+    // back to the foundation default blue.
+    val textSelectionColors = remember(miuixColors.primary) {
+        TextSelectionColors(
+            handleColor = miuixColors.primary,
+            backgroundColor = miuixColors.primary.copy(alpha = 0.4f),
         )
+    }
+
+    CompositionLocalProvider(
+        LocalExtendedColors provides extendedColors,
+        LocalTextSelectionColors provides textSelectionColors,
+    ) {
+        MiuixTheme(colors = miuixColors, content = content)
     }
 }
 

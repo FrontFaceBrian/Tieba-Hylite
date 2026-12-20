@@ -109,8 +109,8 @@ import androidx.compose.ui.util.fastForEach
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import com.eygraber.compose.placeholder.PlaceholderHighlight
-import com.eygraber.compose.placeholder.material.fade
-import com.eygraber.compose.placeholder.material.placeholder
+import com.eygraber.compose.placeholder.fade
+import com.eygraber.compose.placeholder.placeholder
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.protos.frsPage.ForumInfo
 import com.huanchengfly.tieba.post.arch.GlobalEvent
@@ -254,7 +254,7 @@ private fun ForumHeaderPlaceholder(
                         .placeholder(
                             visible = true,
                             color = MiuixTheme.colorScheme.surfaceContainer,
-                            highlight = PlaceholderHighlight.fade(),
+                            highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card),
                         )
                         .padding(horizontal = 18.dp, vertical = 6.dp)
                 ) {

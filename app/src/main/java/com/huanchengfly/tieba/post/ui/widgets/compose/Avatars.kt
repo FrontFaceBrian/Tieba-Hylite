@@ -23,8 +23,8 @@ import com.github.panpf.sketch.fetch.newResourceUri
 import com.github.panpf.sketch.request.DisplayRequest
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.eygraber.compose.placeholder.PlaceholderHighlight
-import com.eygraber.compose.placeholder.material.fade
-import com.eygraber.compose.placeholder.material.placeholder
+import com.eygraber.compose.placeholder.fade
+import com.eygraber.compose.placeholder.placeholder
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import top.yukonga.miuix.kmp.basic.Icon
@@ -96,7 +96,7 @@ fun AvatarPlaceholder(
         modifier = modifier.placeholder(
             visible = true,
             color = ExtendedTheme.colors.card,
-            highlight = PlaceholderHighlight.fade(),
+            highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card),
             shape = CircleShape
         )
     )

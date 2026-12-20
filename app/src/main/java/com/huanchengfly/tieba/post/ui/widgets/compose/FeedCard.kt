@@ -61,8 +61,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import com.eygraber.compose.placeholder.PlaceholderHighlight
-import com.eygraber.compose.placeholder.material.fade
-import com.eygraber.compose.placeholder.material.placeholder
+import com.eygraber.compose.placeholder.fade
+import com.eygraber.compose.placeholder.placeholder
 import com.stoyanvuchev.systemuibarstweaker.rememberSystemUIBarsTweaker
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
@@ -1145,7 +1145,7 @@ private fun ActionBtnPlaceholder(
                 .placeholder(
                     visible = true,
                     color = MiuixTheme.colorScheme.surface,
-                    highlight = PlaceholderHighlight.fade(),
+                    highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card),
                 ),
         )
     }
