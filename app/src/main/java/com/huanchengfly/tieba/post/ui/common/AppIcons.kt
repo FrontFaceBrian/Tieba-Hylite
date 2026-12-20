@@ -22,6 +22,7 @@ import top.yukonga.miuix.kmp.icon.symbol.ContactsCircle
 import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.Schedule
 import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.DisplayBrightness
 import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.EditSelection
@@ -211,4 +212,6 @@ object AppIcons {
     val SaveIcon: ImageVector by lazy { MiuixIcons.Symbol.Save.toImageVector() }
     val CollapseAllIcon: ImageVector by lazy { MiuixIcons.Symbol.CollapseList.toImageVector() }
     val CustomTabsIcon: ImageVector by lazy { MiuixIcons.Symbol.NewWindow.toImageVector() }
+    // Phase 372: theme page appearance row.
+    val DisplayBrightnessIcon: ImageVector by lazy { MiuixIcons.Symbol.DisplayBrightness.toImageVector() }
 }

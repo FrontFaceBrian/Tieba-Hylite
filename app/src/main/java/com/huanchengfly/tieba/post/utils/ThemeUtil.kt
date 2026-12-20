@@ -73,6 +73,13 @@ object ThemeUtil {
     const val KEY_THEME_ENGINE = "theme_engine_v2"
     const val KEY_CUSTOM_PRIMARY_COLOR = "custom_primary_color"
 
+    /** Phase 372: user-picked Monet palette style (enum name);
+     *  absent/empty = follow the theme's own style. */
+    const val KEY_PALETTE_STYLE = "monet_palette_style"
+
+    /** Phase 372: opt into the 2025 Monet color spec. */
+    const val KEY_COLOR_SPEC_2025 = "monet_color_spec_2025"
+
     data class ThemeSelection(
         val appearance: Int,
         val lightTheme: String,

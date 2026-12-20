@@ -362,8 +362,10 @@ fun buildChipInlineContent(
     // (subtitle 14); body1 (16) made them bigger than the name.
     textStyle: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.footnote1),
     chipTextStyle: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.footnote1),
-    backgroundColor: Color = ExtendedTheme.colors.chip,
-    color: Color = ExtendedTheme.colors.onChip
+    // Phase 371: badge chips (Lz) keep the theme tint;
+    // ExtendedColors.chip is neutral grey again.
+    backgroundColor: Color = MiuixTheme.colorScheme.primaryContainer,
+    color: Color = MiuixTheme.colorScheme.onPrimaryContainer
 ): InlineTextContent {
     val textMeasurer = rememberTextMeasurer()
     val textSize = remember(text, textStyle) { textMeasurer.measure(text, textStyle).size }

@@ -44,14 +44,15 @@ import androidx.datastore.preferences.core.edit
 import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.prefs.LocalPrefsDataStore
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.LargeTitleSpacer
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
@@ -85,7 +86,9 @@ fun SettingsScaffold(
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
     val scrollState = rememberScrollState()
-    val collapseState = rememberCollapseScrollState(scrollState)
+    // Phase 373: stock GlassTopAppBar scroll behavior,
+    // fed to the bar and the scroll column alike.
+    val topBarScrollBehavior = rememberGlassTopBarScrollBehavior()
     // GlassDropdownPreference rows read the store through
     // this local (same contract PrefsScreen provided).
     LocalPrefsDataStore = staticCompositionLocalOf { context.dataStore }
@@ -105,11 +108,23 @@ fun SettingsScaffold(
                 modifier = Modifier.fillMaxSize(),
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                topBar = {
+                    GlassCollapsingTopBar(
+                        backdrop = dualBackdrops.miuix,
+                        title = title,
+                        scrollBehavior = topBarScrollBehavior,
+                        onBack = onBack,
+                        isContentScrolled = scrollState.value > 0,
+                    )
+                },
             ) { _ ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .glassRecord(dualBackdrops)
+                        .nestedScroll(
+                            topBarScrollBehavior.nestedScrollConnection,
+                        )
                         .verticalScroll(scrollState)
                         .heightIn(min = viewportH + 96.dp)
                         .padding(horizontal = 12.dp, vertical = 12.dp),
@@ -120,13 +135,6 @@ fun SettingsScaffold(
                     content(dualBackdrops.miuix)
                 }
             }
-            CollapsingTopBar(
-                backdrop = dualBackdrops.miuix,
-                title = title,
-                scrollState = collapseState,
-                onBack = onBack,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
         }
       }
     }

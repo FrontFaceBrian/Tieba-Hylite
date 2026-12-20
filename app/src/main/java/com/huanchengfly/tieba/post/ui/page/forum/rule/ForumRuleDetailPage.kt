@@ -39,9 +39,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
@@ -103,7 +104,7 @@ fun ForumRuleDetailPage(
         ProvideTeakMorphBackdrop(dualBackdrops.miuix)
         val topClearance = glassTopClearance()
         val ruleScrollState = rememberScrollState()
-        val collapseState = rememberCollapseScrollState(ruleScrollState)
+        val topBarScrollBehavior = rememberGlassTopBarScrollBehavior()
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         // Phase 125: phase-120 About scheme -- content at
         // least viewport + 96dp tall; blank at the bottom.
@@ -128,6 +129,9 @@ fun ForumRuleDetailPage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
+                        .nestedScroll(
+                            topBarScrollBehavior.nestedScrollConnection,
+                        )
                         .verticalScroll(ruleScrollState)
                         // Phase 126: inside the scrollable, see SettingsPage.
                         .heightIn(min = ruleViewportH + 96.dp),
@@ -188,12 +192,13 @@ fun ForumRuleDetailPage(
                 }
                 }
             }
-            CollapsingTopBar(
+            GlassCollapsingTopBar(
                 backdrop = dualBackdrops.miuix,
                 title = stringResource(id = R.string.title_forum_rule),
-                scrollState = collapseState,
+                scrollBehavior = topBarScrollBehavior,
                 onBack = { navigator.navigateUp() },
                 modifier = Modifier.align(Alignment.TopCenter),
+                isContentScrolled = ruleScrollState.value > 0,
             )
         }
         }

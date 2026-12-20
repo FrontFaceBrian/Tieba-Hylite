@@ -36,7 +36,7 @@ import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
@@ -47,7 +47,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.DefaultEmptyScreen
@@ -135,7 +136,7 @@ fun FansListPage(
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
     val fansListState = rememberLazyListState()
-    val collapseState = rememberCollapseScrollState(fansListState)
+    val topBarScrollBehavior = rememberGlassTopBarScrollBehavior()
     val fansContentTop = topClearance +
         com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults.LargeTitleBlockHeight
     Box(modifier = Modifier.fillMaxSize()) {
@@ -203,6 +204,10 @@ fun FansListPage(
                             lazyListState = fansListState
                         ) {
                             FansList(
+                                modifier = Modifier.nestedScroll(
+                                    topBarScrollBehavior
+                                        .nestedScrollConnection,
+                                ),
                                 data = users,
                                 onClick = { item ->
                                     navigator.navigate(
@@ -217,11 +222,12 @@ fun FansListPage(
                 }
             }
         }
-        CollapsingTopBar(
+        GlassCollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_fans_list) +
                 "（$totalFansNum）",
-            scrollState = collapseState,
+            scrollBehavior = topBarScrollBehavior,
+            isContentScrolled = fansListState.canScrollBackward,
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )
@@ -230,6 +236,7 @@ fun FansListPage(
 
 @Composable
 private fun FansList(
+    modifier: Modifier = Modifier,
     data: List<FansListBean.FanUserBean>,
     onClick: (FansListBean.FanUserBean) -> Unit,
     lazyListState: LazyListState = rememberLazyListState(),
@@ -237,6 +244,7 @@ private fun FansList(
 ) {
     val fansBottomPadding = rememberLazyBottomPadding(lazyListState)
     MyLazyColumn(
+        modifier = modifier,
         state = lazyListState,
         contentPadding = PaddingValues(top = topPadding, bottom = fansBottomPadding)
     ) {

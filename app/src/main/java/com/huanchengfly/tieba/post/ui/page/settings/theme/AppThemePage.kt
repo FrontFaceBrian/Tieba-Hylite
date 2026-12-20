@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -68,6 +69,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.github.panpf.sketch.compose.AsyncImage
 import com.github.panpf.sketch.fetch.newFileUri
 import com.github.panpf.sketch.fetch.newResourceUri
@@ -80,6 +82,8 @@ import com.huanchengfly.tieba.post.components.dialogs.CustomThemeDialog
 import com.huanchengfly.tieba.post.goToActivity
 import com.huanchengfly.tieba.post.rememberPreferenceAsMutableState
 import com.huanchengfly.tieba.post.collectPreferenceAsState
+import com.huanchengfly.tieba.post.putBoolean
+import com.huanchengfly.tieba.post.putString
 import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.dynamicTonalPalette
@@ -96,9 +100,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaSeed
+import com.huanchengfly.tieba.post.ui.common.theme.compose.supportsSpec2025
 import com.huanchengfly.tieba.post.ui.common.theme.compose.themePaletteStyle
+import com.huanchengfly.tieba.post.ui.common.theme.compose.userPaletteStyle
 import com.huanchengfly.tieba.post.ui.common.theme.compose.themeSeedColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
@@ -114,6 +122,7 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconChip
 
 @Destination
 @Composable
@@ -129,6 +138,21 @@ fun AppThemePage(
         key = booleanPreferencesKey("useDynamicColorTheme"),
         defaultValue = false
     )
+    // Phase 372: Monet palette style + color spec picks.
+    val paletteStyleKey by context.dataStore.collectPreferenceAsState(
+        key = stringPreferencesKey(ThemeUtil.KEY_PALETTE_STYLE),
+        defaultValue = ""
+    )
+    val userStyle = userPaletteStyle(paletteStyleKey)
+    val useSpec2025 by context.dataStore.collectPreferenceAsState(
+        key = booleanPreferencesKey(ThemeUtil.KEY_COLOR_SPEC_2025),
+        defaultValue = false
+    )
+    val colorSpec = if (useSpec2025) {
+        ThemeColorSpec.Spec2025
+    } else {
+        ThemeColorSpec.Spec2021
+    }
     val customPrimaryColorDialogState = rememberDialogState()
     var customPrimaryColor by remember {
         mutableStateOf(
@@ -377,6 +401,128 @@ fun AppThemePage(
                 backdrop = backdrop,
                 showValue = true,
                 renderInRootScaffold = false,
+                startAction = {
+                    Row {
+                        SettingsIconChip(
+                            icon = AppIcons.DisplayBrightnessIcon,
+                        )
+                        Spacer(modifier = Modifier.width(14.dp))
+                    }
+                },
+            )
+            // Phase 372: Monet palette style. First entry is
+            // "follow the theme" (no stored pick = the
+            // pre-372 per-theme logic); an explicit style
+            // overrides it for every theme, grey/amoled
+            // included. Dynamic theme ignores the style
+            // (platform colors), hence the summary.
+            val paletteStyleOptions = listOf<Pair<ThemePaletteStyle?, Int>>(
+                null to R.string.palette_style_follow,
+                ThemePaletteStyle.TonalSpot to
+                    R.string.palette_style_tonal_spot,
+                ThemePaletteStyle.Neutral to
+                    R.string.palette_style_neutral,
+                ThemePaletteStyle.Vibrant to
+                    R.string.palette_style_vibrant,
+                ThemePaletteStyle.Expressive to
+                    R.string.palette_style_expressive,
+                ThemePaletteStyle.Rainbow to
+                    R.string.palette_style_rainbow,
+                ThemePaletteStyle.FruitSalad to
+                    R.string.palette_style_fruit_salad,
+                ThemePaletteStyle.Monochrome to
+                    R.string.palette_style_monochrome,
+                ThemePaletteStyle.Fidelity to
+                    R.string.palette_style_fidelity,
+                ThemePaletteStyle.Content to
+                    R.string.palette_style_content,
+                ThemePaletteStyle.Cmf to R.string.palette_style_cmf,
+            )
+            GlassDropdownPreference(
+                title = stringResource(id = R.string.title_palette_style),
+                items = paletteStyleOptions.map {
+                    stringResource(id = it.second)
+                },
+                selectedIndex = paletteStyleOptions.indexOfFirst {
+                    it.first == userStyle
+                }.coerceAtLeast(0),
+                onSelectedIndexChange = { index ->
+                    paletteStyleOptions.getOrNull(index)?.let {
+                        context.dataStore.putString(
+                            ThemeUtil.KEY_PALETTE_STYLE,
+                            it.first?.name,
+                        )
+                    }
+                },
+                backdrop = backdrop,
+                summary = if (isDynamicTheme) {
+                    stringResource(
+                        id = R.string.summary_palette_style_dynamic
+                    )
+                } else {
+                    null
+                },
+                showValue = true,
+                renderInRootScaffold = false,
+                startAction = {
+                    Row {
+                        SettingsIconChip(
+                            icon = AppIcons.ColorLensIcon,
+                        )
+                        Spacer(modifier = Modifier.width(14.dp))
+                    }
+                },
+            )
+            // Phase 372: color spec dropdown. Miuix only
+            // honors 2025 for TonalSpot/Neutral/Vibrant/
+            // Expressive (Cmf is always 2026); other styles
+            // downgrade to 2021 internally, said in summary.
+            val effectiveStyle = userStyle
+                ?: themePaletteStyle(currentTheme)
+            GlassDropdownPreference(
+                title = stringResource(
+                    id = R.string.title_color_spec
+                ),
+                items = listOf(
+                    stringResource(
+                        id = R.string.color_spec_2021
+                    ),
+                    stringResource(
+                        id = R.string.color_spec_2025
+                    ),
+                ),
+                selectedIndex = if (useSpec2025) 1 else 0,
+                onSelectedIndexChange = { index ->
+                    context.dataStore.putBoolean(
+                        ThemeUtil.KEY_COLOR_SPEC_2025,
+                        index == 1,
+                    )
+                },
+                backdrop = backdrop,
+                summary = when {
+                    isDynamicTheme -> stringResource(
+                        id = R.string
+                            .summary_palette_style_dynamic
+                    )
+                    useSpec2025 &&
+                        !effectiveStyle.supportsSpec2025() ->
+                        stringResource(
+                            id = R.string
+                                .summary_color_spec_2025_unsupported
+                        )
+                    else -> null
+                },
+                showValue = true,
+                renderInRootScaffold = false,
+                startAction = {
+                    Row {
+                        SettingsIconChip(
+                            icon = AppIcons
+                                .DashboardCustomizeIcon,
+                        )
+                        Spacer(modifier = Modifier.width(14.dp))
+                    }
+                },
             )
         }
         SettingsGroup {
@@ -406,7 +552,13 @@ fun AppThemePage(
         }
         SettingsGroup {
             themeValues.forEachIndexed { index, item ->
-                val previewController = remember(item) {
+                // Phase 372: preview generates with the same
+                // style/spec the theme itself would use.
+                val previewController = remember(
+                    item,
+                    userStyle,
+                    colorSpec,
+                ) {
                     ThemeController(
                         colorSchemeMode = if (ThemeUtil.isNightMode(item)) {
                             ColorSchemeMode.MonetDark
@@ -414,7 +566,9 @@ fun AppThemePage(
                             ColorSchemeMode.MonetLight
                         },
                         keyColor = themeSeedColor(item),
-                        paletteStyle = themePaletteStyle(item),
+                        colorSpec = colorSpec,
+                        paletteStyle = userStyle
+                            ?: themePaletteStyle(item),
                     )
                 }
                 var previewColors = previewController.currentColors()

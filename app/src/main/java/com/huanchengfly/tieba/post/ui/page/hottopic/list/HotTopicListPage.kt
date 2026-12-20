@@ -54,9 +54,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
@@ -185,7 +186,7 @@ fun HotTopicListPage(
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
     val topicListState = rememberLazyListState()
-    val topicCollapseState = rememberCollapseScrollState(topicListState)
+    val topicScrollBehavior = rememberGlassTopBarScrollBehavior()
     val topicBottomPadding = rememberLazyBottomPadding(topicListState, min = 16.dp)
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
@@ -201,6 +202,9 @@ fun HotTopicListPage(
             topPadding = topClearance
         ) {
             MyLazyColumn(
+                modifier = Modifier.nestedScroll(
+                    topicScrollBehavior.nestedScrollConnection,
+                ),
                 state = topicListState,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = topicBottomPadding, top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + 16.dp)
@@ -249,10 +253,11 @@ fun HotTopicListPage(
 
         }
     }
-        CollapsingTopBar(
+        GlassCollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_hot_message_list),
-            scrollState = topicCollapseState,
+            scrollBehavior = topicScrollBehavior,
+            isContentScrolled = topicListState.canScrollBackward,
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )

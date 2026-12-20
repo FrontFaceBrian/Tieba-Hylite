@@ -56,9 +56,11 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import androidx.compose.foundation.ScrollState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.foundation.layout.Box
@@ -108,7 +110,7 @@ fun ForumDetailPage(
         ProvideTeakMorphBackdrop(dualBackdrops.miuix)
         val topClearance = glassTopClearance()
         val detailScrollState = rememberScrollState()
-        val collapseState = rememberCollapseScrollState(detailScrollState)
+        val topBarScrollBehavior = rememberGlassTopBarScrollBehavior()
         Box(modifier = Modifier.fillMaxSize()) {
     StateScreen(
         isEmpty = isEmpty,
@@ -134,6 +136,7 @@ fun ForumDetailPage(
                     ForumDetailContent(
                         forumInfo = it,
                         scrollState = detailScrollState,
+                        scrollBehavior = topBarScrollBehavior,
                         topInset = topClearance,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -141,12 +144,13 @@ fun ForumDetailPage(
             }
             }
         }
-            CollapsingTopBar(
+            GlassCollapsingTopBar(
                 backdrop = dualBackdrops.miuix,
                 title = stringResource(id = R.string.title_forum_info),
-                scrollState = collapseState,
+                scrollBehavior = topBarScrollBehavior,
                 onBack = { navigator.navigateUp() },
                 modifier = Modifier.align(Alignment.TopCenter),
+                isContentScrolled = detailScrollState.value > 0,
             )
         }
     }
@@ -156,6 +160,7 @@ fun ForumDetailPage(
 private fun ForumDetailContent(
     forumInfo: ImmutableHolder<RecommendForumInfo>,
     scrollState: ScrollState,
+    scrollBehavior: ScrollBehavior,
     modifier: Modifier = Modifier,
     topInset: Dp = 0.dp,
 ) {
@@ -172,6 +177,7 @@ private fun ForumDetailContent(
     Column(
         modifier = modifier
             .padding(horizontal = 12.dp, vertical = 12.dp)
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
             .verticalScroll(scrollState)
             // Phase 126: inside the scrollable, see SettingsPage.
             .heightIn(min = detailViewportH + 96.dp),
@@ -277,6 +283,7 @@ fun PreviewForumDetailPage() {
                 thread_count = 31531580
             ).wrapImmutable(),
             scrollState = rememberScrollState(),
+            scrollBehavior = rememberGlassTopBarScrollBehavior(),
             modifier = Modifier.fillMaxWidth()
         )
     }

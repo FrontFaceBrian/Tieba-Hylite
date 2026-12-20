@@ -1639,15 +1639,17 @@ private fun ProfileChip(
     onClick: (() -> Unit)? = null,
     invertColor: Boolean = false,
 ) {
+    // Phase 371: profile info chips keep the theme tint
+    // explicitly; secondaryContainer is neutral grey now.
     val contentColor = if (invertColor) {
         MiuixTheme.colorScheme.onPrimary
     } else {
-        MiuixTheme.colorScheme.onSecondaryContainer
+        MiuixTheme.colorScheme.onPrimaryContainer
     }
     val backgroundColor = if (invertColor) {
         MiuixTheme.colorScheme.primary
     } else {
-        MiuixTheme.colorScheme.secondaryContainer
+        MiuixTheme.colorScheme.primaryContainer
     }
     Row(
         modifier = modifier

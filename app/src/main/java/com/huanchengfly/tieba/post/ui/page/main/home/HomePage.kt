@@ -384,7 +384,7 @@ private fun ForumItemContent(
                 modifier = Modifier
                     .width(54.dp)
                     .background(
-                        color = MiuixTheme.colorScheme.secondaryContainer,
+                        color = MiuixTheme.colorScheme.primaryContainer,
                         shape = RoundedCornerShape(100)
                     )
                     .padding(vertical = 4.dp)
@@ -394,7 +394,7 @@ private fun ForumItemContent(
                 ) {
                     Text(
                         text = "Lv.${item.levelId}",
-                        color = MiuixTheme.colorScheme.onSecondaryContainer,
+                        color = MiuixTheme.colorScheme.onPrimaryContainer,
                         style = MiuixTheme.textStyles.footnote2,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.align(CenterVertically)
@@ -407,7 +407,7 @@ private fun ForumItemContent(
                             modifier = Modifier
                                 .size(12.dp)
                                 .align(CenterVertically),
-                            tint = MiuixTheme.colorScheme.onSecondaryContainer
+                            tint = MiuixTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }

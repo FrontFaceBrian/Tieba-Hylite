@@ -59,7 +59,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
 import com.huanchengfly.tieba.post.ui.widgets.compose.BaseTextField
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.CounterTextField
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
@@ -69,7 +69,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.huanchengfly.tieba.post.ui.widgets.compose.picker.ListSinglePicker
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.utils.AccountUtil
@@ -247,7 +248,7 @@ fun EditProfilePage(
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val scrollState = rememberScrollState()
-    val collapseState = rememberCollapseScrollState(scrollState)
+    val topBarScrollBehavior = rememberGlassTopBarScrollBehavior()
     // Local edits, (re)initialised from the loaded
     // profile whenever a load completes.
     var sex by remember(uiState.isLoading) { mutableIntStateOf(uiState.sex) }
@@ -266,6 +267,9 @@ fun EditProfilePage(
                     .fillMaxSize()
                     .glassRecord(dualBackdrops)
                     .padding(paddingValues)
+                    .nestedScroll(
+                        topBarScrollBehavior.nestedScrollConnection,
+                    )
                     .verticalScroll(scrollState)
                     .imePadding()
                     .padding(horizontal = 12.dp)
@@ -286,10 +290,11 @@ fun EditProfilePage(
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
-        CollapsingTopBar(
+        GlassCollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_activity_edit_profile),
-            scrollState = collapseState,
+            scrollBehavior = topBarScrollBehavior,
+            isContentScrolled = scrollState.value > 0,
             onBack = { navigator.navigateUp() },
         )
         if (!uiState.isLoading) {

@@ -32,13 +32,14 @@ import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.ramcosta.composedestinations.annotation.Destination
@@ -109,7 +110,7 @@ fun FontSizePage(
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val scrollState = rememberScrollState()
-    val collapseState = rememberCollapseScrollState(scrollState)
+    val topBarScrollBehavior = rememberGlassTopBarScrollBehavior()
     Box(modifier = Modifier.fillMaxSize()) {
         MyScaffold(
             backgroundColor = Color.Transparent,
@@ -121,6 +122,9 @@ fun FontSizePage(
                     .fillMaxSize()
                     .glassRecord(dualBackdrops)
                     .padding(paddingValues)
+                    .nestedScroll(
+                        topBarScrollBehavior.nestedScrollConnection,
+                    )
                     .verticalScroll(scrollState)
                     .padding(horizontal = 12.dp)
             ) {
@@ -189,11 +193,12 @@ fun FontSizePage(
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
-        CollapsingTopBar(
+        GlassCollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_custom_font_size),
-            scrollState = collapseState,
+            scrollBehavior = topBarScrollBehavior,
             onBack = { navigator.navigateUp() },
+            isContentScrolled = scrollState.value > 0,
         )
     }
 }

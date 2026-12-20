@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.Colors as MiuixColors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -82,6 +83,15 @@ fun TiebaLiteTheme(
         key = stringPreferencesKey(ThemeUtil.KEY_CUSTOM_PRIMARY_COLOR),
         defaultValue = ""
     )
+    // Phase 372: read-only like the two above (359 lesson).
+    val paletteStyleKey by dataStore.collectPreferenceAsState(
+        key = stringPreferencesKey(ThemeUtil.KEY_PALETTE_STYLE),
+        defaultValue = ""
+    )
+    val useSpec2025 by dataStore.collectPreferenceAsState(
+        key = booleanPreferencesKey(ThemeUtil.KEY_COLOR_SPEC_2025),
+        defaultValue = false
+    )
     val systemDark = isSystemInDarkTheme()
     val dark = when (selection.appearance) {
         ThemeUtil.APPEARANCE_LIGHT -> false
@@ -103,18 +113,33 @@ fun TiebaLiteTheme(
         themeName == ThemeUtil.THEME_CUSTOM -> parseCustomSeed(customColorHex)
         else -> themeSeedColor(themeName)
     }
-    val paletteStyle = themePaletteStyle(themeName)
-    val lightController = remember(seed, paletteStyle) {
+    // Phase 372: an explicit user style overrides the
+    // per-theme style everywhere, grey/amoled included --
+    // grey_dark is the default dark theme, so exempting it
+    // would make the setting look broken in dark mode. The
+    // grey/amoled primary/background overrides below still
+    // apply. Dynamic theme (seed == null) ignores both:
+    // Miuix serves platform dynamic colors then.
+    val paletteStyle = userPaletteStyle(paletteStyleKey)
+        ?: themePaletteStyle(themeName)
+    val colorSpec = if (useSpec2025) {
+        ThemeColorSpec.Spec2025
+    } else {
+        ThemeColorSpec.Spec2021
+    }
+    val lightController = remember(seed, paletteStyle, colorSpec) {
         ThemeController(
             colorSchemeMode = ColorSchemeMode.MonetLight,
             keyColor = seed,
+            colorSpec = colorSpec,
             paletteStyle = paletteStyle,
         )
     }
-    val darkController = remember(seed, paletteStyle) {
+    val darkController = remember(seed, paletteStyle, colorSpec) {
         ThemeController(
             colorSchemeMode = ColorSchemeMode.MonetDark,
             keyColor = seed,
+            colorSpec = colorSpec,
             paletteStyle = paletteStyle,
         )
     }
@@ -146,16 +171,13 @@ fun TiebaLiteTheme(
         }
     }
 
-    // Phase 344: rc06 reworked the Monet mapping and
-    // secondaryContainer became neutral grey, so chips/badges
-    // (level pill, signed button) lost the theme tint they had
-    // on rc02. Map it back to the primary container pair.
-    miuixColors = miuixColors.copy(
-        secondaryContainer = miuixColors.primaryContainer,
-        onSecondaryContainer = miuixColors.onPrimaryContainer,
-        secondaryContainerVariant = miuixColors.primaryContainer,
-        onSecondaryContainerVariant = miuixColors.onPrimaryContainer,
-    )
+    // Phase 371: the phase-344 secondaryContainer ->
+    // primaryContainer mapping is retired. Theme-tinted
+    // badges (home level pill, ProfileChip, Lz chip) now use
+    // primaryContainer explicitly; secondaryContainer keeps
+    // its rc06 native neutral grey for unselected capsules
+    // and secondary actions, and ExtendedColors.chip (the
+    // legacy neutral chip colour) derives from it again.
 
     val extendedColors = remember(miuixColors, themeName, dark) {
         extendedColorsFromMiuix(miuixColors, themeName, dark)
@@ -205,6 +227,27 @@ internal fun themePaletteStyle(themeName: String): ThemePaletteStyle =
         ThemeUtil.THEME_GREY_DARK, ThemeUtil.THEME_AMOLED_DARK ->
             ThemePaletteStyle.Neutral
         else -> ThemePaletteStyle.TonalSpot
+    }
+
+/**
+ * Phase 372: the user's palette-style pick, stored as the
+ * enum name. Empty/unknown = no pick, follow the theme.
+ */
+internal fun userPaletteStyle(key: String): ThemePaletteStyle? =
+    ThemePaletteStyle.entries.firstOrNull { it.name == key }
+
+/**
+ * Phase 372: mirrors rc06 colorsFromSeed -- Spec2025 is
+ * honored only for these styles; Cmf always uses the 2026
+ * spec and the rest silently downgrade to Spec2021.
+ */
+internal fun ThemePaletteStyle.supportsSpec2025(): Boolean =
+    when (this) {
+        ThemePaletteStyle.TonalSpot,
+        ThemePaletteStyle.Neutral,
+        ThemePaletteStyle.Vibrant,
+        ThemePaletteStyle.Expressive -> true
+        else -> false
     }
 
 private fun parseCustomSeed(hex: String): Color =

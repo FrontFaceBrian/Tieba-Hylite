@@ -72,12 +72,13 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.launchUrl
@@ -137,7 +138,7 @@ fun AboutPage(
     // is one viewport + the collapse range tall, so the
     // page flings and collapses like every other page.
     val aboutScrollState = rememberScrollState()
-    val aboutCollapseState = rememberCollapseScrollState(aboutScrollState)
+    val topBarScrollBehavior = rememberGlassTopBarScrollBehavior()
     // Phase 140: one shared animation clock for the glow
     // background and the header's flowing outline.
     val aboutTime = rememberAboutAnimationTime()
@@ -311,6 +312,9 @@ fun AboutPage(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .nestedScroll(
+                                topBarScrollBehavior.nestedScrollConnection,
+                            )
                             .verticalScroll(aboutScrollState)
                     ) {
                         Column(
@@ -354,13 +358,13 @@ fun AboutPage(
                 }
             }
         }
-        CollapsingTopBar(
+        GlassCollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_about),
-            scrollState = aboutCollapseState,
+            scrollBehavior = topBarScrollBehavior,
             onBack = { navigator.navigateUp() },
-            transparentBlur = true,
             modifier = Modifier.align(Alignment.TopCenter),
+            isContentScrolled = aboutScrollState.value > 0,
         )
         (updateInfo?.let {
             Triple(it.version, it.body, it.apkUrl ?: it.url)

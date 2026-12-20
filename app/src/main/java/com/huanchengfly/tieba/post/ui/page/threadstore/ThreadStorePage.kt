@@ -79,8 +79,9 @@ import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFromStoreExtra
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadSortType
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
@@ -183,7 +184,7 @@ fun ThreadStorePage(
             .padding(contentPaddings)
       ) {
         val lazyListState = rememberLazyListState()
-        val collapseState = rememberCollapseScrollState(lazyListState)
+        val topBarScrollBehavior = rememberGlassTopBarScrollBehavior()
         val storeBottomPadding = rememberLazyBottomPadding(lazyListState, min = 24.dp)
         StateScreen(
             isEmpty = data.isEmpty(),
@@ -218,6 +219,9 @@ fun ThreadStorePage(
                     lazyListState = lazyListState
                 ) {
                     MyLazyColumn(
+                        modifier = Modifier.nestedScroll(
+                            topBarScrollBehavior.nestedScrollConnection,
+                        ),
                         state = lazyListState,
                         contentPadding = PaddingValues(
                             top = storeTopClearance + CollapseChromeDefaults.LargeTitleBlockHeight,
@@ -266,10 +270,11 @@ fun ThreadStorePage(
         }
         // Phase 100: scroll-linked collapsing bar
         // replaces the always-on glass row and edge.
-        CollapsingTopBar(
+        GlassCollapsingTopBar(
             backdrop = storeMiuixBackdrop,
             title = stringResource(id = R.string.title_my_collect),
-            scrollState = collapseState,
+            scrollBehavior = topBarScrollBehavior,
+            isContentScrolled = lazyListState.canScrollBackward,
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
         )
