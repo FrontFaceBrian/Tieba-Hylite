@@ -37,7 +37,11 @@ import androidx.compose.ui.graphics.luminance
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.offset
 import top.yukonga.miuix.kmp.basic.PullToRefresh
+import top.yukonga.miuix.kmp.basic.PullToRefreshState
+import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -306,8 +310,26 @@ fun HyperPullRefreshBox(
     modifier: Modifier = Modifier,
     topPadding: Dp = 0.dp,
     enabled: Boolean = true,
+    // Phase 443: hoisted state so a caller can follow the
+    // pull (the forum page's tab plate rides the reserved
+    // space below). Null keeps the internal state.
+    pullToRefreshState: PullToRefreshState? = null,
+    // Phase 443: extra space reserved above the content
+    // while pulling / refreshing, on top of the stock
+    // header height (circle 20dp + 36dp = 56dp) that
+    // already pushes the content down. The forum page
+    // passes its top-bar clearance in flat style so the
+    // indicator (offset by that clearance) sits in blank
+    // space above the head image instead of overlaying
+    // it, and the page genuinely makes room for the
+    // animation for the whole refresh. Scaled by
+    // visualProgress in the layout phase, so it grows
+    // and retracts with the pull, no recomposition.
+    contentTopReserve: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
+    val internalRefreshState = rememberPullToRefreshState()
+    val refreshState = pullToRefreshState ?: internalRefreshState
     if (!enabled) {
         Box(modifier = modifier) { content() }
         return
@@ -361,13 +383,38 @@ fun HyperPullRefreshBox(
             }
         },
         modifier = modifier,
+        pullToRefreshState = refreshState,
         contentPadding = PaddingValues(top = topPadding),
         color = ExtendedTheme.colors.primary,
         refreshTexts = HyperRefreshTexts,
         refreshTextStyle = MiuixTheme.textStyles.footnote1.copy(
             color = ExtendedTheme.colors.text.copy(alpha = 0.55f)
         ),
-        content = content
+        content = {
+            if (contentTopReserve > 0.dp) {
+                Box(
+                    modifier = Modifier.layout { measurable, constraints ->
+                        val reservePx = (
+                            contentTopReserve.toPx() *
+                                refreshState.visualProgress
+                            ).roundToInt()
+                        val placeable = measurable.measure(
+                            constraints.offset(vertical = -reservePx)
+                        )
+                        layout(
+                            placeable.width,
+                            placeable.height + reservePx,
+                        ) {
+                            placeable.placeRelative(0, reservePx)
+                        }
+                    }
+                ) {
+                    content()
+                }
+            } else {
+                content()
+            }
+        }
     )
 }
 

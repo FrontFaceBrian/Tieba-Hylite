@@ -70,6 +70,7 @@ import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberScaffoldState
 import androidx.compose.runtime.Composable
@@ -729,7 +730,10 @@ private fun ForumHeader(
                             }
                             Text(
                                 text = text,
-                                style = MiuixTheme.textStyles.footnote1,
+                                // Phase 443: one step up
+                                // (footnote1 13sp -> body2
+                                // 14sp) per user request.
+                                style = MiuixTheme.textStyles.body2,
                                 color = MiuixTheme.colorScheme.onPrimary,
                             )
                         }
@@ -1496,6 +1500,24 @@ fun ForumPage(
                 // the clearance inset for the overlay card.
                 val headerTopInset =
                     if (flatHeader) 0.dp else forumTopClearance
+                // Phase 443: one pull state shared by the tab
+                // lists (only the current page composes), so
+                // the tab plate below can ride the space the
+                // refresh reserves. Flat style with a banner
+                // reserves the top-bar clearance above the
+                // content while pulling / refreshing: stock
+                // header (56dp) + clearance push puts the
+                // head image's top exactly under the
+                // indicator (offset by the clearance, 440),
+                // leaving it blank space above the image
+                // instead of overlaying it. No banner, the
+                // header already carries the clearance as
+                // padding, so the stock push alone lands
+                // the info under the indicator; card style
+                // reserves nothing (chrome pinned, 115.1).
+                val forumPullState = rememberPullToRefreshState()
+                val refreshContentReserve =
+                    if (flatExtended) forumTopClearance else 0.dp
                 // Phase 439: the tab plate is a floating
                 // overlay in both styles again. 438 put the
                 // flat plate in-list as a stickyHeader for
@@ -1894,6 +1916,9 @@ fun ForumPage(
                                             } else {
                                                 null
                                             },
+                                            pullToRefreshState = forumPullState,
+                                            refreshContentReserve =
+                                                refreshContentReserve,
                                             headerContent = flatHeaderContent
                                         )
                                         else -> {
@@ -1919,6 +1944,10 @@ fun ForumPage(
                                                     } else {
                                                         null
                                                     },
+                                                    pullToRefreshState =
+                                                        forumPullState,
+                                                    refreshContentReserve =
+                                                        refreshContentReserve,
                                                     headerContent = flatHeaderContent,
                                                 )
                                             }
@@ -2405,20 +2434,39 @@ fun ForumPage(
                                     val first = currentListState
                                         .layoutInfo.visibleItemsInfo
                                         .firstOrNull()
+                                    // Phase 443: the list itself
+                                    // is pushed down while
+                                    // pulling / refreshing (stock
+                                    // header 56dp + reserved
+                                    // clearance, both scaled by
+                                    // visualProgress); the item
+                                    // geometry above is viewport-
+                                    // internal and does not see
+                                    // that push, so add it here
+                                    // or the plate would ride up
+                                    // over the info block. Exact
+                                    // once settled at the refresh
+                                    // threshold; over-pull stretch
+                                    // beyond it is not counted.
+                                    val refreshPushPx = with(forumDensity) {
+                                        (56.dp + refreshContentReserve)
+                                            .toPx()
+                                    } * forumPullState.visualProgress
                                     when {
                                         first == null ->
                                             maxOf(
                                                 headerHeight,
                                                 clearancePx,
-                                            ) + gapPx
+                                            ) + gapPx + refreshPushPx
                                         first.index == 0 ->
                                             maxOf(
                                                 (first.size +
                                                     first.offset)
                                                     .toFloat(),
                                                 clearancePx,
-                                            ) + gapPx
-                                        else -> clearancePx + gapPx
+                                            ) + gapPx + refreshPushPx
+                                        else -> clearancePx + gapPx +
+                                            refreshPushPx
                                     }
                                 } else {
                                     with(forumDensity) {

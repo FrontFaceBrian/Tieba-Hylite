@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import top.yukonga.miuix.kmp.basic.PullToRefreshState
 import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
@@ -92,6 +93,9 @@ fun GeneralTabListPage(
     // topPadding; see ForumThreadListPage. Null keeps
     // the old topPadding offset (card style).
     refreshTopPadding: Dp? = null,
+    // Phase 443: see ForumThreadListPage.
+    pullToRefreshState: PullToRefreshState? = null,
+    refreshContentReserve: Dp = 0.dp,
     // Phase 40: hoisted so the forum page can follow this list's
     // scroll offset for the collapsing header.
     lazyListState: LazyListState = rememberLazyListState(),
@@ -216,7 +220,9 @@ fun GeneralTabListPage(
             },
             modifier = Modifier
                 .fillMaxSize(),
-            topPadding = refreshTopPadding ?: topPadding
+            topPadding = refreshTopPadding ?: topPadding,
+            pullToRefreshState = pullToRefreshState,
+            contentTopReserve = refreshContentReserve
         ) {
             // Phase 369: true full-height -- the sub-tab row
             // is the list's first item (below), not a pinned

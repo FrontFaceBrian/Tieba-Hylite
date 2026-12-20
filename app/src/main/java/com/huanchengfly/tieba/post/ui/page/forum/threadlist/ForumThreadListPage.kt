@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import top.yukonga.miuix.kmp.basic.PullToRefreshState
 import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
@@ -304,6 +305,12 @@ fun ForumThreadListPage(
     // first card under the whole header. Null keeps the
     // old topPadding offset (card style).
     refreshTopPadding: Dp? = null,
+    // Phase 443: hoisted pull state + extra content-top
+    // reserve while refreshing (flat style: the top-bar
+    // clearance, so the indicator gets blank space above
+    // the head image; see HyperPullRefreshBox).
+    pullToRefreshState: PullToRefreshState? = null,
+    refreshContentReserve: Dp = 0.dp,
     // Phase 428: flat forum header, first list item.
     headerContent: (@Composable () -> Unit)? = null,
 ) {
@@ -426,7 +433,9 @@ fun ForumThreadListPage(
             isRefreshing = isRefreshing && threadList.isNotEmpty(),
             onRefresh = { viewModel.send(getRefreshIntent(context, forumName, isGood, isHot = isHot)) },
             modifier = Modifier.fillMaxSize(),
-            topPadding = refreshTopPadding ?: topPadding
+            topPadding = refreshTopPadding ?: topPadding,
+            pullToRefreshState = pullToRefreshState,
+            contentTopReserve = refreshContentReserve
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Phase 428: with an in-list header keep the list
