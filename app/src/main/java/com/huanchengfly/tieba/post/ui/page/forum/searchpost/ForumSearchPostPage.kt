@@ -344,22 +344,24 @@ fun ForumSearchPostPage(
     val searchLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
     val searchLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
 
-    // Phase 89: the backdrop recordings live on the scaffold (the
-    // ThreadPage pattern) and the glass search row sits in this
-    // outer Box as the scaffold's sibling. Phase 83 recorded the
-    // content Box that also contained the row, so the row sampled
-    // a layer that contained itself: the RenderNode tree became
-    // cyclic and the render thread died in unbounded
-    // prepareTreeImpl recursion (native crash on page entry).
+    // Phase 89: the glass search row sits in this outer Box as
+    // the scaffold's sibling. Phase 83 recorded the content Box
+    // that also contained the row, so the row sampled a layer
+    // that contained itself: the RenderNode tree became cyclic
+    // and the render thread died in unbounded prepareTreeImpl
+    // recursion (native crash on page entry).
+    // Phase 366: recording moved from the scaffold body to its
+    // content Box so the scaffold popup host stays outside the
+    // recorded subtree (audit item 8); the row is still a
+    // sibling outside the recording.
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
-        modifier = Modifier
-            .miuixLayerBackdrop(searchMiuixBackdrop),
         backgroundColor = Color.Transparent
     ) { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .miuixLayerBackdrop(searchMiuixBackdrop)
                 .padding(paddingValues)
         ) {
             ProvideNavigator(navigator = navigator) {

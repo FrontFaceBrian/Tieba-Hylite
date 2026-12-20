@@ -95,10 +95,10 @@ fun Button(
         indication = LocalIndication.current,
     ) {
         ProvideTextStyle(
-            // Old Material button style was 14sp medium; keep those
-            // metrics on the Miuix button style.
-            value = MiuixTheme.textStyles.button.copy(
-                fontSize = 14.sp,
+            // Phase 367: 14sp medium metrics via the body2 token
+            // (the button token is 17sp; copying it down to 14
+            // was the drift).
+            value = MiuixTheme.textStyles.body2.copy(
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.15.sp
             )

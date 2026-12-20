@@ -259,12 +259,14 @@ fun EditProfilePage(
     var nickName by remember(uiState.isLoading) { mutableStateOf(uiState.nickName) }
     Box(modifier = Modifier.fillMaxSize()) {
         MyScaffold(
-            modifier = Modifier.glassRecord(dualBackdrops),
             backgroundColor = Color.Transparent,
         ) { paddingValues ->
+            // Phase 366: record the scroll column, not the
+            // scaffold body (popup host outside, audit 8).
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .glassRecord(dualBackdrops)
                     .padding(paddingValues)
                     .verticalScroll(scrollState)
                     .imePadding()

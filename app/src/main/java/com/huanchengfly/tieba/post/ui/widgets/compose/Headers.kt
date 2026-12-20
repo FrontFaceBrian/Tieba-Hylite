@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.eygraber.compose.placeholder.PlaceholderHighlight
 import com.eygraber.compose.placeholder.fade
 import com.eygraber.compose.placeholder.placeholder
@@ -35,7 +34,7 @@ fun UserHeaderPlaceholder(
         name = {
             Text(
                 text = "Username",
-                style = MiuixTheme.textStyles.subtitle.copy(fontSize = 13.sp),
+                style = MiuixTheme.textStyles.subtitle,
                 modifier = Modifier.placeholder(
                     visible = true,
                     color = ExtendedTheme.colors.card,
@@ -91,8 +90,7 @@ fun UserHeader(
             ProvideTextStyle(
                 value = MiuixTheme.textStyles.subtitle.merge(
                     TextStyle(
-                        color = ExtendedTheme.colors.text,
-                        fontSize = 13.sp
+                        color = ExtendedTheme.colors.text
                     )
                 )
             ) {
@@ -104,8 +102,7 @@ fun UserHeader(
                 ProvideTextStyle(
                     value = MiuixTheme.textStyles.footnote2.merge(
                         TextStyle(
-                            color = ExtendedTheme.colors.textSecondary,
-                            fontSize = 11.sp
+                            color = ExtendedTheme.colors.textSecondary
                         )
                     )
                 ) {

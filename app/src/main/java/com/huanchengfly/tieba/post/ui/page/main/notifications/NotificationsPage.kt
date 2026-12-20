@@ -360,8 +360,7 @@ private fun FloatingNotificationsTabs(
                 ) {
                     Text(
                         text = pair.first,
-                        style = MiuixTheme.textStyles.button.copy(
-                            fontSize = 14.sp,
+                        style = MiuixTheme.textStyles.body2.copy(
                             letterSpacing = 0.15.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                         ),

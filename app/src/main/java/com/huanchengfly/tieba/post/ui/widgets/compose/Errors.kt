@@ -112,8 +112,7 @@ fun StateScreenScope.ErrorScreen(
                     Button(onClick = { reload() }) {
                         Text(
                             text = stringResource(id = R.string.btn_reload),
-                            style = MiuixTheme.textStyles.button.copy(
-                                fontSize = 14.sp,
+                            style = MiuixTheme.textStyles.body2.copy(
                                 fontWeight = FontWeight.Medium
                             )
                         )

@@ -638,8 +638,7 @@ fun TabClickMenu(
 
         // Phase 36: pill-shaped tab (HyperOS category pill).
         val tabTextStyle =
-            MiuixTheme.textStyles.button.copy(
-                fontSize = 14.sp,
+            MiuixTheme.textStyles.body2.copy(
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.sp
             )

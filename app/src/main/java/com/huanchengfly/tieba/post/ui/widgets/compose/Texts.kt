@@ -79,7 +79,7 @@ fun EmoticonText(
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1),
+    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body2),
 ) {
     val emoticonString = remember(key1 = text) { text.emoticonString }
 
@@ -127,7 +127,7 @@ fun EmoticonText(
     emoticonSize: Float = 0.9f,
     inlineContent: Map<String, InlineTextContent> = emptyMap(),
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1)
+    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body2)
 ) {
     val textColor = color.takeOrElse {
         style.color.takeOrElse {
@@ -193,7 +193,7 @@ fun IconText(
     minLines: Int = 1,
     inlineContent: Map<String, InlineTextContent> = emptyMap(),
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1)
+    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body2)
 ) {
     val textColor = color.takeOrElse {
         style.color.takeOrElse {
@@ -310,13 +310,13 @@ fun TextWithMinWidth(
     minLines: Int = 1,
     minLength: Int = 0,
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1),
+    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body2),
 ) {
     val textMeasurer = rememberTextMeasurer()
     val singleChar = stringResource(id = R.string.single_chinese_char)
     // Measure with the same fontSize/fontWeight/fontFamily the
     // Text below renders with; measuring the bare style sized
-    // the minimum width for body1 even when a caller overrode
+    // the minimum width for body2 even when a caller overrode
     // fontSize (the explicit parameter wins over style).
     val singleCharWidth = remember(style, fontSize, fontWeight, fontFamily) {
         textMeasurer.measure(
@@ -433,7 +433,7 @@ fun HighlightText(
     minLines: Int = 1,
     emoticonSize: Float = 0.9f,
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1),
+    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body2),
     highlightKeywords: List<String> = emptyList(),
     highlightColor: Color = ExtendedTheme.colors.primary,
     highlightStyle: TextStyle = style,
@@ -485,7 +485,7 @@ fun HighlightText(
     emoticonSize: Float = 0.9f,
     inlineContent: Map<String, InlineTextContent> = emptyMap(),
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1),
+    style: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body2),
     highlightKeywords: List<String> = emptyList(),
     highlightColor: Color = ExtendedTheme.colors.primary,
     highlightStyle: TextStyle = style,

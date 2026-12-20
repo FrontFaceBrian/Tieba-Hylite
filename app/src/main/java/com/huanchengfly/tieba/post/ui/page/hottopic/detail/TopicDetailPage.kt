@@ -202,7 +202,7 @@ fun TopicDetailPage(
             MyScaffold(
                 scaffoldState = scaffoldState,
                 backgroundColor = Color.Transparent,
-                modifier = Modifier.fillMaxSize().glassRecord(dualBackdrops),
+                modifier = Modifier.fillMaxSize(),
             ) { contentPadding ->
                 var isFakeLoading by remember { mutableStateOf(false) }
                 LaunchedEffect(isFakeLoading) {
@@ -214,8 +214,11 @@ fun TopicDetailPage(
 
                 // Phase 115: Miuix pull-to-refresh, like the
                 // rest of the app (was PullToRefreshLayout).
+                // Phase 366: record the refresh/list container,
+                // not the scaffold (popup host outside, audit 8).
                 HyperPullRefreshBox(
                     isRefreshing = isFakeLoading,
+                    modifier = Modifier.fillMaxSize().glassRecord(dualBackdrops),
                     topPadding = topClearance,
                     onRefresh = {
                         viewModel.send(

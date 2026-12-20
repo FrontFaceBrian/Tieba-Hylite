@@ -1460,8 +1460,6 @@ fun ThreadPage(
                 .calculateTopPadding() + 56.dp
             Box(modifier = Modifier.fillMaxSize()) {
             MyScaffold(
-                modifier = Modifier
-                    .miuixLayerBackdrop(threadMiuixBackdrop),
                 scaffoldState = scaffoldState,
             ) { paddingValues ->
                 HyperPullRefreshBox(
@@ -1476,7 +1474,16 @@ fun ThreadPage(
                 )
             )
         },
-                    modifier = Modifier.padding(paddingValues),
+                    // Phase 366: record the refresh/list container
+                    // instead of the scaffold body, so the scaffold
+                    // popup host stays outside the recording
+                    // (audit 8). The sub-posts/menu sheets keep
+                    // their own hosts as siblings after the scaffold
+                    // and still sample this list backdrop.
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .miuixLayerBackdrop(threadMiuixBackdrop)
+                        .padding(paddingValues),
                     // Phase 214: the refresh header parks at
                     // topPadding; the floating sort capsule
                     // lives in the 48.dp below the top row

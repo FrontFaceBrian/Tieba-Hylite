@@ -26,7 +26,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
@@ -37,6 +36,7 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 
 /**
@@ -138,8 +138,11 @@ fun HyperGlassTitleCapsule(
             Text(
                 text = title,
                 color = glassContentColor(),
+                // Phase 367: ordinary top-bar title tier is
+                // headline2 (16sp), same as the collapsing
+                // small title and the chatroom bar.
+                style = MiuixTheme.textStyles.headline2,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
@@ -148,15 +151,15 @@ fun HyperGlassTitleCapsule(
                 Text(
                     text = title,
                     color = glassContentColor(),
+                    style = MiuixTheme.textStyles.headline2,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
                 Text(
                     text = subtitle,
                     color = glassContentColor().copy(alpha = 0.65f),
-                    fontSize = 11.sp,
+                    style = MiuixTheme.textStyles.footnote2,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )

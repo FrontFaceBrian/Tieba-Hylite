@@ -122,8 +122,10 @@ fun ForumRuleDetailPage(
         ) {
             MyScaffold(
                 backgroundColor = Color.Transparent,
-                modifier = Modifier.glassRecord(dualBackdrops),
             ) {
+                // Phase 366: record only the scroll content; the
+                // scaffold popup host stays outside (audit 8).
+                Box(modifier = Modifier.fillMaxSize().glassRecord(dualBackdrops)) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -185,6 +187,7 @@ fun ForumRuleDetailPage(
                             }
                         }
                     }
+                }
                 }
             }
             CollapsingTopBar(

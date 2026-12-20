@@ -388,8 +388,9 @@ fun TopAppBarContainer(
     }
 }
 /**
- * Old Material TopAppBar title style (h6: 20sp, bold here, 0.15sp
- * letter spacing); Miuix title3 is the 20sp style.
+ * Large top-bar title tier (title3: 20sp bold, 0.15sp letter
+ * spacing). Phase 367: ordinary bars use headline2 (16sp);
+ * this Toolbar keeps the large tier.
  */
 @Composable
 private fun toolbarTitleStyle() =

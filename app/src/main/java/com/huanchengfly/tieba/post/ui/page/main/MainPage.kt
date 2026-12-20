@@ -318,14 +318,18 @@ fun MainPage(
             Box(modifier = Modifier.fillMaxSize()) {
                 MyScaffold(
                     backgroundColor = Color.Transparent,
-                    modifier = Modifier.fillMaxSize()
-                    .miuixLayerBackdrop(miuixBackdrop),
+                    modifier = Modifier.fillMaxSize(),
                 ) { paddingValues ->
+                    // Phase 366: record the pager, not the scaffold
+                    // body -- popup host outside the recording
+                    // (audit 8). Tab pages keep their own recordings
+                    // nested as before; not merged.
                     LazyLoadHorizontalPager(
                         contentPadding = PaddingValues(top = paddingValues.calculateTopPadding()),
                         state = pagerState,
                         key = { navigationItems[it].id },
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize()
+                            .miuixLayerBackdrop(miuixBackdrop),
                         verticalAlignment = Alignment.Top,
                         userScrollEnabled = false
                     ) {

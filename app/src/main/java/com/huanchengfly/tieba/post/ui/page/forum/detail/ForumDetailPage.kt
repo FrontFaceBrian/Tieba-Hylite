@@ -128,8 +128,11 @@ fun ForumDetailPage(
     ) {
         MyScaffold(
             backgroundColor = Color.Transparent,
-            modifier = Modifier.glassRecord(dualBackdrops),
         ) { paddingValues ->
+            // Phase 366: recording on the content container, not
+            // the scaffold -- the scaffold's popup host must stay
+            // outside the recorded subtree (audit item 8).
+            Box(modifier = Modifier.fillMaxSize().glassRecord(dualBackdrops)) {
             Container(modifier = Modifier.padding(paddingValues)) {
                 forumInfo?.let {
                     ForumDetailContent(
@@ -139,6 +142,7 @@ fun ForumDetailPage(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+            }
             }
         }
             CollapsingTopBar(

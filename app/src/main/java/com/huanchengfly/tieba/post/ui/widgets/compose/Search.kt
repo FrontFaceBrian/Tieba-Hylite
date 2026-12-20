@@ -225,7 +225,7 @@ fun SearchThreadUserHeader(
                     color = LocalContentColor.current
                 ),
                 color = ExtendedTheme.colors.text,
-                fontSize = 13.sp,
+                style = MiuixTheme.textStyles.footnote1,
                 fontWeight = FontWeight.Bold
             )
         },
@@ -233,7 +233,7 @@ fun SearchThreadUserHeader(
             Text(
                 text = DateTimeUtils.getRelativeTimeString(LocalContext.current, time),
                 color = ExtendedTheme.colors.textSecondary,
-                fontSize = 11.sp
+                style = MiuixTheme.textStyles.footnote2
             )
         },
         onClick = onClick,

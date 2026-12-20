@@ -145,8 +145,7 @@ private fun TabText(
     text: String,
     selected: Boolean
 ) {
-    val style = MiuixTheme.textStyles.button.copy(
-        fontSize = 14.sp,
+    val style = MiuixTheme.textStyles.body2.copy(
         letterSpacing = 0.75.sp,
         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
         textAlign = TextAlign.Center

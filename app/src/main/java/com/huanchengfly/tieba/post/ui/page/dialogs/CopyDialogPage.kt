@@ -143,7 +143,7 @@ private fun CopyTextPageContent(
                     onCancel()
                 }
             ) {
-                Text(text = stringResource(id = R.string.btn_copy_all), style = MiuixTheme.textStyles.button.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.15.sp))
+                Text(text = stringResource(id = R.string.btn_copy_all), style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.15.sp))
             }
             Button(
                 modifier = Modifier.fillMaxWidth(),
@@ -155,7 +155,7 @@ private fun CopyTextPageContent(
                     contentColor = ExtendedTheme.colors.text
                 )
             ) {
-                Text(text = stringResource(id = R.string.btn_close), style = MiuixTheme.textStyles.button.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.15.sp))
+                Text(text = stringResource(id = R.string.btn_close), style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.15.sp))
             }
         }
     }

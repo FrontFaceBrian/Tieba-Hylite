@@ -116,7 +116,7 @@ object CollapseChromeDefaults {
     val ButtonSpacing: Dp = 8.dp
 
     val LargeTitleFontSize = 30.sp
-    val SmallTitleFontSize = 16.sp
+    // Small title uses the headline2 (16sp) text style token.
     val SubtitleFontSize = 11.5.sp
 
     /** Gap between the bar row and the large title. */
@@ -880,7 +880,8 @@ fun CollapsingTopBar(
                 Text(
                     text = title,
                     color = glassContentColor(),
-                    fontSize = CollapseChromeDefaults.SmallTitleFontSize,
+                    // Phase 367: ordinary top-bar title tier.
+                    style = MiuixTheme.textStyles.headline2,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     modifier = Modifier

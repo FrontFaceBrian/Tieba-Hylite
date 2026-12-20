@@ -297,9 +297,10 @@ fun SearchPage(
     val keyboardController = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     // Phase 97: HyperOS chrome -- the page records dual
-    // backdrops on its scaffold; the glass search row and the
+    // backdrops on its content; the glass search row and the
     // tab capsule float as siblings outside the recorded subtree
-    // (phase 89 self-sampling rule).
+    // (phase 89 self-sampling rule). Phase 366: recording moved
+    // off the scaffold body (popup host outside, audit 8).
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
@@ -310,10 +311,10 @@ fun SearchPage(
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent,
-        modifier = Modifier.glassRecord(dualBackdrops),
     ) { paddingValues ->
         Box(modifier = Modifier
             .fillMaxSize()
+            .glassRecord(dualBackdrops)
             .padding(paddingValues)
             .padding(top = if (!isKeywordEmpty) 0.dp else topClearance)) {
             if (!isKeywordEmpty) {

@@ -112,12 +112,14 @@ fun FontSizePage(
     val collapseState = rememberCollapseScrollState(scrollState)
     Box(modifier = Modifier.fillMaxSize()) {
         MyScaffold(
-            modifier = Modifier.glassRecord(dualBackdrops),
             backgroundColor = Color.Transparent,
         ) { paddingValues ->
+            // Phase 366: record the scroll column, not the
+            // scaffold body (popup host outside, audit 8).
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .glassRecord(dualBackdrops)
                     .padding(paddingValues)
                     .verticalScroll(scrollState)
                     .padding(horizontal = 12.dp)
