@@ -390,8 +390,10 @@ fun AppThemePage(
     // Phase 384: theme page rebuilt after the Miuix example
     // ThemeSettingsPage (user screenshot): light/dark preview
     // cards, one grouped card (follow system / Monet / accent /
-    // palette style / color spec / pure black), an interface
-    // group with the blur switch, then the preset theme list.
+    // palette style / color spec / pure black), then the
+    // preset theme list. Phase 387: interface/blur group
+    // removed at user request (blur switch stays in custom
+    // settings).
     // All preference keys and the 373 stock top bar (via
     // SettingsScaffold) are unchanged.
     SettingsScaffold(
@@ -701,34 +703,6 @@ fun AppThemePage(
                     ThemeUtil.THEME_AMOLED_DARK,
                 onCheckedChange = {
                     ThemeUtil.setPureBlackBackground(it)
-                },
-            )
-        }
-        SettingsGroup(
-            title = stringResource(id = R.string.title_interface),
-            titleColor = MiuixTheme.colorScheme.primary,
-        ) {
-            // Same glass_performance_mode key as the custom
-            // settings "close blur" row, shown inverted as
-            // the example's blur switch.
-            val performanceMode by context.dataStore
-                .collectPreferenceAsState(
-                    key = booleanPreferencesKey(
-                        "glass_performance_mode"
-                    ),
-                    defaultValue = false,
-                )
-            SwitchPreference(
-                title = stringResource(id = R.string.title_blur),
-                summary = stringResource(
-                    id = R.string.summary_blur
-                ),
-                checked = !performanceMode,
-                onCheckedChange = {
-                    context.dataStore.putBoolean(
-                        "glass_performance_mode",
-                        !it,
-                    )
                 },
             )
         }
