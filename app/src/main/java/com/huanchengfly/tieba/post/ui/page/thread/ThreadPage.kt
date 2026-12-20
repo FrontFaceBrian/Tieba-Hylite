@@ -86,6 +86,7 @@ import androidx.compose.ui.platform.LocalDensity
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
 import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsContent
 import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsViewModel
 import androidx.compose.ui.unit.DpSize
@@ -863,6 +864,23 @@ fun ThreadPage(
         )
     }
 
+    // Phase 5/61: record the thread content as a backdrop
+    // (Miuix pipeline) for the reply capsule / morph menu;
+    // seeded with the theme background so unpainted regions
+    // never sample transparent pixels. Phase 392: created
+    // here, before the dialogs, so they can sample it too;
+    // the recording modifier stays on the list container.
+    val threadBackground = ExtendedTheme.colors.background
+    val wallpaperSource = rememberWallpaperBackdropSource()
+    val threadMiuixBackdrop = rememberMiuixLayerBackdrop {
+        drawBackdropBase(threadBackground, wallpaperSource)
+    }
+    ProvideTeakMorphBackdrop(threadMiuixBackdrop)
+    // Phase 392: dialogs sample the page recording for true
+    // glass (364 scheme, as settings); the panel is drawn by
+    // the root host outside the recording subtree (362/366),
+    // so no self-sampling. Inner pages may override.
+    ProvideDialogBackdrop(threadMiuixBackdrop) {
     val updateCollectMarkDialogState = rememberDialogState()
     var collectPromptHandled by remember { mutableStateOf(false) }
     var readFloorBeforeBack by remember {
@@ -1436,18 +1454,6 @@ fun ThreadPage(
             // threadMenuSheetSession), so it anchors to the real
             // screen bottom and covers the floating capsule bar
             // when open, as the old ModalBottomSheetLayout did.
-            // Phase 5: record the thread content as a backdrop so the reply
-            // capsule can render real frosted glass over it (Kyant
-            // Backdrop). Seeded with the theme background so unpainted
-            // regions never sample transparent pixels.
-            val threadBackground = ExtendedTheme.colors.background
-            val wallpaperSource = rememberWallpaperBackdropSource()
-            // Phase 61: Miuix-pipeline twin recording for the morph
-            // menu, published to the activity-root overlay.
-            val threadMiuixBackdrop = rememberMiuixLayerBackdrop {
-                drawBackdropBase(threadBackground, wallpaperSource)
-            }
-            ProvideTeakMorphBackdrop(threadMiuixBackdrop)
             // Phase 42: the solid top bar is gone; the floating
             // glass row overlays the content, so the list reserves
             // this much room at the top.
@@ -2294,6 +2300,7 @@ fun ThreadPage(
                 )
             }
         }
+    }
     }
 }
 

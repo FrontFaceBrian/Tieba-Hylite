@@ -166,6 +166,14 @@ fun AppThemePage(
         key = booleanPreferencesKey(ThemeUtil.KEY_COLOR_SPEC_2025),
         defaultValue = false
     )
+    // Phase 391: pure-black background overlay preference.
+    val pureBlackBackground by context.dataStore
+        .collectPreferenceAsState(
+            key = booleanPreferencesKey(
+                ThemeUtil.KEY_PURE_BLACK_BACKGROUND
+            ),
+            defaultValue = false
+        )
     val colorSpec = if (useSpec2025) {
         ThemeColorSpec.Spec2025
     } else {
@@ -474,6 +482,16 @@ fun AppThemePage(
                 else -> darkPreviewColors
             }
         }
+        // Phase 391: preview mirrors the pure-black overlay:
+        // only the background goes black on the current
+        // palette (cards keep surfaceContainer), dynamic
+        // theme included -- same tokens as TiebaLiteTheme.
+        if (pureBlackBackground) {
+            darkPreviewColors = darkPreviewColors.copy(
+                background = Color.Black,
+                surface = Color.Black,
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -689,9 +707,14 @@ fun AppThemePage(
                 showValue = true,
                 renderInRootScaffold = false,
             )
-            // Pure black maps to the AMOLED dark theme slot;
-            // toggling it does not flip the appearance (the
-            // summary says it applies in dark mode).
+            // Phase 391: pure black is an overlay on the
+            // current theme (background tokens only), not a
+            // switch to the AMOLED theme; toggling it does
+            // not flip the appearance (the summary says it
+            // applies in dark mode). A selection still on
+            // the AMOLED slot from 384 reads as on and is
+            // normalized by setPureBlackBackground on the
+            // first toggle.
             SwitchPreference(
                 title = stringResource(
                     id = R.string.title_pure_black_background
@@ -699,7 +722,8 @@ fun AppThemePage(
                 summary = stringResource(
                     id = R.string.summary_pure_black_background
                 ),
-                checked = themeSelection.darkTheme ==
+                checked = pureBlackBackground ||
+                    themeSelection.darkTheme ==
                     ThemeUtil.THEME_AMOLED_DARK,
                 onCheckedChange = {
                     ThemeUtil.setPureBlackBackground(it)

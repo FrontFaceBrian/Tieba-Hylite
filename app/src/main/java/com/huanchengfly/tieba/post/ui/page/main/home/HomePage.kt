@@ -83,6 +83,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
@@ -502,6 +503,24 @@ fun HomePage(
         if (isLoggedIn) viewModel.send(HomeUiIntent.Refresh)
     }
 
+    // Phase 16: the phase-7 large-title bar and its scroll behaviour
+    // are gone; the top is just floating round controls (see topBar).
+    // Phase 14: backdrop recorded from the page content, sampled by the
+    // round glass top-bar buttons (same glass recipe as the bottom bar).
+    val homeBackground = MiuixTheme.colorScheme.background
+    val wallpaperSource = rememberWallpaperBackdropSource()
+    // Phase 107 (103 base + the home top change): the
+    // Kyant recording went with the old Kyant top buttons;
+    // the Miuix recording below is the only top sampler.
+    val homeMiuixBackdrop = rememberMiuixLayerBackdrop {
+        drawBackdropBase(homeBackground, wallpaperSource)
+    }
+
+    // Phase 392: dialogs sample the page recording for true
+    // glass (364 scheme, as settings); the panel is drawn by
+    // the root host outside the recording subtree (362/366),
+    // so no self-sampling. Inner pages may override.
+    ProvideDialogBackdrop(homeMiuixBackdrop) {
     var unfollowForum by remember { mutableStateOf<HomeUiState.Forum?>(null) }
     val confirmUnfollowDialog = rememberDialogState()
     ConfirmDialog(
@@ -526,19 +545,6 @@ fun HomePage(
             viewModel.send(HomeUiIntent.RefreshHistory)
             viewModel.send(HomeUiIntent.Refresh)
         }
-    }
-
-    // Phase 16: the phase-7 large-title bar and its scroll behaviour
-    // are gone; the top is just floating round controls (see topBar).
-    // Phase 14: backdrop recorded from the page content, sampled by the
-    // round glass top-bar buttons (same glass recipe as the bottom bar).
-    val homeBackground = MiuixTheme.colorScheme.background
-    val wallpaperSource = rememberWallpaperBackdropSource()
-    // Phase 107 (103 base + the home top change): the
-    // Kyant recording went with the old Kyant top buttons;
-    // the Miuix recording below is the only top sampler.
-    val homeMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawBackdropBase(homeBackground, wallpaperSource)
     }
 
     MyScaffold(
@@ -825,6 +831,7 @@ fun HomePage(
                 },
             )
         }
+    }
     }
 }
 

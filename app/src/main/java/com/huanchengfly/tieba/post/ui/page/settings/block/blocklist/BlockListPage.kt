@@ -83,6 +83,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
@@ -114,6 +115,13 @@ fun BlockListPage(
     navigator: DestinationsNavigator,
 ) {
     var addBlockCategory by remember { mutableStateOf(Block.CATEGORY_BLACK_LIST) }
+    val dualBackdrops = rememberDualGlassBackdrops()
+    ProvideTeakMorphBackdrop(dualBackdrops.miuix)
+    // Phase 392: dialogs sample the page recording for true
+    // glass (364 scheme, as settings); the panel is drawn by
+    // the root host outside the recording subtree (362/366),
+    // so no self-sampling. Inner pages may override.
+    ProvideDialogBackdrop(dualBackdrops.miuix) {
     val dialogState = rememberDialogState()
     var isRegex by remember { mutableStateOf(false) } // 记录是否为正则
     PromptDialog(
@@ -168,8 +176,6 @@ fun BlockListPage(
     )
     // Phase 97: HyperOS chrome -- floating glass title
     // bar over the recorded content (shared GlassChrome).
-    val dualBackdrops = rememberDualGlassBackdrops()
-    ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
     // Phase 378: stock GlassTopAppBar (batch 2). Each tab
     // keeps its own scroll behavior so the bar's collapse
@@ -396,6 +402,7 @@ fun BlockListPage(
             )
         }
 
+    }
     }
 }
 

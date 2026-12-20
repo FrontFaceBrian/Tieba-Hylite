@@ -80,6 +80,10 @@ object ThemeUtil {
     /** Phase 372: opt into the 2025 Monet color spec. */
     const val KEY_COLOR_SPEC_2025 = "monet_color_spec_2025"
 
+    /** Phase 391: pure-black (AMOLED) background overlay,
+     *  independent of the theme selection. */
+    const val KEY_PURE_BLACK_BACKGROUND = "pure_black_background"
+
     data class ThemeSelection(
         val appearance: Int,
         val lightTheme: String,
@@ -287,18 +291,31 @@ object ThemeUtil {
     }
 
     /**
-     * Phase 384: pure-black background toggle on the theme
-     * page. It only swaps the dark-theme slot (AMOLED vs the
-     * default grey) and leaves the appearance alone, so it
-     * takes effect in dark mode without flipping a light
-     * user into it. Turning it off returns to grey_dark; a
-     * previously picked blue_dark is not restored.
+     * Phase 391: pure-black background toggle on the theme
+     * page. Per user clarification it is NOT a theme switch:
+     * an independent preference that, in dark mode, only
+     * overrides the background tokens of the CURRENT palette
+     * to AMOLED black (see TiebaLiteTheme); primary, cards
+     * and every other token stay with the current theme, and
+     * the appearance is untouched, so turning it on in light
+     * mode takes effect when dark mode arrives.
+     *
+     * Phase 384 mapped the toggle onto the AMOLED dark-theme
+     * slot instead. A selection still sitting on that slot is
+     * normalized back to the default grey_dark on the first
+     * toggle either way, so turning the switch off actually
+     * restores a non-black background instead of leaving the
+     * whole AMOLED theme behind (a blue_dark pick from
+     * before 384 is not restored, as in 384).
      */
     fun setPureBlackBackground(enabled: Boolean) {
+        dataStore.putBoolean(KEY_PURE_BLACK_BACKGROUND, enabled)
         val selection = themeSelectionState.value
-        val darkTheme = if (enabled) THEME_AMOLED_DARK else THEME_GREY_DARK
-        if (selection.darkTheme == darkTheme) return
-        persistSelection(selection.copy(darkTheme = darkTheme))
+        if (selection.darkTheme == THEME_AMOLED_DARK) {
+            persistSelection(
+                selection.copy(darkTheme = THEME_GREY_DARK)
+            )
+        }
     }
 
     /** Phase 114: the theme page's explicit appearance row. */

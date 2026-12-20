@@ -5,6 +5,7 @@ import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.models.CommonResponse
 import com.huanchengfly.tieba.post.api.models.LikeForumResultBean
 import com.huanchengfly.tieba.post.api.models.protos.frsPage.ForumInfo
+import com.huanchengfly.tieba.post.api.models.protos.frsPage.FrsPageResponseData
 import com.huanchengfly.tieba.post.api.models.protos.frsPage.NavTabInfo
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorCode
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
@@ -89,7 +90,8 @@ class ForumViewModel @Inject constructor() :
                     if (it.data_?.forum != null) ForumPartialChange.Load.Success(
                         it.data_.forum,
                         it.data_.anti?.tbs,
-                        it.data_.nav_tab_info
+                        it.data_.nav_tab_info,
+                        buildHeadDiag(it.data_)
                     )
                     else ForumPartialChange.Load.Failure(NullPointerException("未知错误"))
                 }
@@ -178,7 +180,8 @@ sealed interface ForumPartialChange : PartialChange<ForumUiState> {
                 isError = false,
                 forum = forum.wrapImmutable(),
                 tbs = tbs,
-                navTabInfo = navTabInfo
+                navTabInfo = navTabInfo,
+                headDiag = headDiag
             )
 
             is Failure -> oldState.copy(isLoading = false, isError = true)
@@ -190,6 +193,7 @@ sealed interface ForumPartialChange : PartialChange<ForumUiState> {
             val forum: ForumInfo,
             val tbs: String?,
             val navTabInfo: NavTabInfo? = null,
+            val headDiag: String = "",
         ) : Load()
 
         data class Failure(
@@ -282,6 +286,7 @@ data class ForumUiState(
     val tbs: String? = null,
     val showForumHeader: Boolean = true,
     val navTabInfo: NavTabInfo? = null,
+    val headDiag: String = "",
 ) : UiState
 
 sealed interface ForumUiEvent : UiEvent {
@@ -315,5 +320,79 @@ sealed interface ForumUiEvent : UiEvent {
             val errorCode: Int,
             val errorMsg: String,
         ) : Like
+    }
+}
+// TEMP diagnostic (phase 395): find the forum head/banner image field.
+// Known proto candidates plus unknown-field URL scan; remove after report.
+private fun buildHeadDiag(data: FrsPageResponseData): String {
+    val lines = mutableListOf<String>()
+    fun add(label: String, value: String?) {
+        if (!value.isNullOrEmpty()) lines += "$label=" + value.take(90)
+    }
+    val head = data.activity_head
+    lines += "头图诊断 activity_head=" + (head?.let { "type=${it.activity_type} title=${it.activity_title} imgs=${it.head_imgs.size}" } ?: "null")
+    head?.head_imgs?.forEachIndexed { i, img ->
+        add("head_imgs[$i].img_url", img.img_url)
+        add("head_imgs[$i].cover_url", img.cover_url)
+        add("head_imgs[$i].pc_url", img.pc_url)
+    }
+    add("pull_down_pic_android", head?.pull_down_pic_android)
+    add("forum.avatar", data.forum?.avatar)
+    add("forum.f_share_img", data.forum?.f_share_img)
+    scanUnknown("data", data.unknownFields.toByteArray(), 0, lines)
+    data.forum?.let { scanUnknown("forum", it.unknownFields.toByteArray(), 0, lines) }
+    head?.let { scanUnknown("activity_head", it.unknownFields.toByteArray(), 0, lines) }
+    head?.head_imgs?.forEachIndexed { i, img ->
+        scanUnknown("head_imgs[$i]", img.unknownFields.toByteArray(), 0, lines)
+    }
+    return lines.take(30).joinToString("\n")
+}
+
+private fun scanUnknown(path: String, bytes: ByteArray, depth: Int, out: MutableList<String>) {
+    if (bytes.isEmpty() || out.size > 40) return
+    var pos = 0
+    val fieldNos = mutableListOf<Int>()
+    fun varint(): Long? {
+        var result = 0L
+        var shift = 0
+        while (pos < bytes.size && shift < 64) {
+            val b = bytes[pos++].toInt() and 0xFF
+            result = result or ((b and 0x7F).toLong() shl shift)
+            if (b and 0x80 == 0) return result
+            shift += 7
+        }
+        return null
+    }
+    while (pos < bytes.size) {
+        val tag = varint() ?: return
+        val fieldNo = (tag ushr 3).toInt()
+        if (fieldNo <= 0) return
+        fieldNos += fieldNo
+        when ((tag and 7).toInt()) {
+            0 -> varint() ?: return
+            1 -> pos += 8
+            5 -> pos += 4
+            2 -> {
+                val len = varint()?.toInt() ?: return
+                if (len < 0 || pos + len > bytes.size) return
+                val payload = bytes.copyOfRange(pos, pos + len)
+                pos += len
+                val text = runCatching { String(payload, Charsets.UTF_8) }.getOrNull()
+                val printable = text != null && text.isNotEmpty() &&
+                    text.all { it.code in 32..126 }
+                if (printable && (text!!.contains("http") || text.contains(".jpg") ||
+                        text.contains(".png") || text.contains(".webp"))
+                ) {
+                    out += "$path.unknown#$fieldNo=" + text.take(90)
+                } else if (!printable && depth < 2 && len > 2) {
+                    scanUnknown("$path#$fieldNo", payload, depth + 1, out)
+                }
+            }
+            else -> return
+        }
+        if (pos > bytes.size) return
+    }
+    if (depth == 0 && fieldNos.isNotEmpty()) {
+        out += "$path unknown字段号=" + fieldNos.distinct().joinToString(",")
     }
 }

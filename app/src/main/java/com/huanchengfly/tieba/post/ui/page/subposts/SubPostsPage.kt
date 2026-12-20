@@ -34,6 +34,7 @@ import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import androidx.compose.foundation.background
@@ -302,6 +303,17 @@ internal fun SubPostsContent(
         }
     }
 
+    val pageBackground = ExtendedTheme.colors.background
+    val wallpaperSource = rememberWallpaperBackdropSource()
+    val pageMiuixBackdrop = rememberMiuixLayerBackdrop {
+        drawBackdropBase(pageBackground, wallpaperSource)
+    }
+    ProvideTeakMorphBackdrop(pageMiuixBackdrop)
+    // Phase 392: dialogs sample the page recording for true
+    // glass (364 scheme, as settings); the panel is drawn by
+    // the root host outside the recording subtree (362/366),
+    // so no self-sampling. Inner pages may override.
+    ProvideDialogBackdrop(pageMiuixBackdrop) {
     val confirmDeleteDialogState = rememberDialogState()
     var deleteSubPost by remember { mutableStateOf<ImmutableHolder<SubPostList>?>(null) }
     ConfirmDialog(
@@ -369,12 +381,6 @@ internal fun SubPostsContent(
     // glass reply capsule over a backdrop-recorded list; the
     // sub-posts ride the same real Miuix cards as the thread
     // floors, and pull-to-refresh is the shared Miuix box.
-    val pageBackground = ExtendedTheme.colors.background
-    val wallpaperSource = rememberWallpaperBackdropSource()
-    val pageMiuixBackdrop = rememberMiuixLayerBackdrop {
-        drawBackdropBase(pageBackground, wallpaperSource)
-    }
-    ProvideTeakMorphBackdrop(pageMiuixBackdrop)
     val topClearance = if (isSheet) 56.dp else WindowInsets.statusBars
         .asPaddingValues()
         .calculateTopPadding() + 64.dp
@@ -799,6 +805,7 @@ internal fun SubPostsContent(
                 )
             }
         }
+    }
     }
 }
 

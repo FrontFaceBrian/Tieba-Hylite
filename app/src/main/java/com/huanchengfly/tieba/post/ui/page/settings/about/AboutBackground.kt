@@ -1,32 +1,40 @@
 /*
- * Phase 140: the about page's animated glow background,
- * ported from QxTeak/bdFun's SettingsAboutBackground
- * (GPL-3.0), itself adapted from HyperIsland's about page
- * (GPL-3.0): several soft colour blobs drift slowly over
- * the page surface, the palettes crossfade every 12 s,
- * and the whole field fades into the background colour
- * towards the bottom and while scrolling away. The
- * palettes here are re-themed to this app's bear icon
- * (warm orange + sky blue) instead of bdFun's pink.
+ * Phase 393: the about page background is Miuix's OS3
+ * foreground-blur background effect (example AboutPage's
+ * BgEffectBackground with isOs3Effect=true, Apache-2.0,
+ * compose-miuix-ui contributors): a RuntimeShader field
+ * of four drifting colour points with perlin-noise
+ * saturation/light offsets, colour sets crossfading on a
+ * spring. Ported phone/pad OS3 presets only; the field
+ * fades out while scrolling away (alpha), and falls back
+ * to the plain page surface when the runtime shader is
+ * unsupported or blur is disabled (performance mode).
+ * The header outline keeps its phase-140 palette below.
  */
 package com.huanchengfly.tieba.post.ui.page.settings.about
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import top.yukonga.miuix.kmp.material.RuntimeShader
+import top.yukonga.miuix.kmp.material.asBrush
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.cos
 import kotlin.math.floor
@@ -40,94 +48,259 @@ internal fun AboutGlowBackground(
 ) {
     val surface = MiuixTheme.colorScheme.background
     val dark = surface.luminance() < 0.5f
-    // The DstIn fade must only erase this layer, hence the
-    // offscreen compositing strategy.
-    Canvas(
-        modifier = modifier.graphicsLayer {
-            compositingStrategy = CompositingStrategy.Offscreen
-        },
-    ) {
-        drawRect(color = surface)
-        val shown = alpha().coerceIn(0f, 1f)
-        if (shown <= 0f) return@Canvas
-        // Time is read in the draw phase only: the animation
-        // redraws this layer without recomposing the page.
-        val time = animationTime.floatValue
-        val colors = animatedAboutColors(time, dark)
-        drawAboutGradientField(
-            animationTime = time,
-            colors = colors,
-            fieldSize = size,
-            strength = shown,
-        )
-        // Soften the field into the page colour at the bottom
-        // so the blobs never end in a hard cut.
-        drawRect(
-            brush = Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0f to Color.White,
-                    0.68f to Color.White,
-                    1f to Color.Transparent,
-                ),
-            ),
-            blendMode = BlendMode.DstIn,
-        )
-        drawRect(color = surface.copy(alpha = (1f - 0.72f) * shown))
+    val performanceMode = rememberGlassPerformanceMode()
+    val shaderSupported = remember { isRuntimeShaderSupported() }
+    if (performanceMode || !shaderSupported) {
+        Canvas(modifier = modifier) { drawRect(color = surface) }
+        return
+    }
+    BoxWithConstraints(modifier = modifier) {
+        val preset = remember(maxWidth, dark) {
+            os3Preset(pad = maxWidth >= 600.dp, dark = dark)
+        }
+        val painter = remember { Os3BgPainter() }
+        val colorStage = remember { Animatable(0f) }
+        LaunchedEffect(preset) {
+            var targetStage = floor(colorStage.value) + 1f
+            while (isActive) {
+                delay((preset.colorInterpPeriod * 500).toLong())
+                colorStage.animateTo(
+                    targetValue = targetStage,
+                    animationSpec = spring(dampingRatio = 0.9f, stiffness = 35f),
+                )
+                targetStage += 1f
+            }
+        }
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawRect(color = surface)
+            val shown = alpha().coerceIn(0f, 1f)
+            if (shown <= 0f) return@Canvas
+            // Time/stage are read in the draw phase only.
+            val time = animationTime.floatValue
+            painter.update(size.width, size.height, preset, dark, time, colorStage.value)
+            drawRect(painter.brush, alpha = shown)
+        }
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAboutGradientField(
-    animationTime: Float,
-    colors: List<Color>,
-    fieldSize: Size,
-    strength: Float,
-) {
-    val radius = fieldSize.maxDimension * 0.62f
-    val motion = animationTime * ABOUT_BACKGROUND_SPEED
-    // A diagonal base gradient so the gaps between blobs
-    // carry colour too.
-    drawRect(
-        brush = Brush.linearGradient(
-            colors = colors.map { it.copy(alpha = 0.58f * strength) },
-            start = Offset(-fieldSize.width * 0.2f, -fieldSize.height * 0.2f),
-            end = Offset(fieldSize.width * 1.2f, fieldSize.height),
-        ),
-    )
-    val centers = listOf(
-        Offset(
-            x = fieldSize.width * (0.18f + 0.10f * sin(motion)),
-            y = fieldSize.height * (0.20f + 0.08f * cos(motion * 0.8f)),
-        ),
-        Offset(
-            x = fieldSize.width * (0.82f + 0.10f * cos(motion * 0.9f)),
-            y = fieldSize.height * (0.78f + 0.10f * sin(motion * 0.7f)),
-        ),
-        Offset(
-            x = fieldSize.width * (0.22f + 0.12f * cos(motion * 0.65f)),
-            y = fieldSize.height * (0.80f + 0.08f * sin(motion * 0.85f)),
-        ),
-        Offset(
-            x = fieldSize.width * (0.80f + 0.12f * sin(motion * 0.72f)),
-            y = fieldSize.height * (0.20f + 0.08f * cos(motion * 0.62f)),
-        ),
-    )
-    centers.forEachIndexed { index, center ->
-        val color = colors[index % colors.size]
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    color.copy(alpha = 0.88f * strength),
-                    color.copy(alpha = 0f),
-                ),
-                center = center,
-                radius = radius,
-            ),
-            center = center,
-            radius = radius,
-            blendMode = BlendMode.SrcOver,
+private class Os3Preset(
+    val points: FloatArray,
+    val colors1: FloatArray,
+    val colors2: FloatArray,
+    val colors3: FloatArray,
+    val colorInterpPeriod: Float,
+    val lightOffset: Float,
+    val saturateOffset: Float,
+    val pointOffset: Float,
+)
+
+// OS3 presets verbatim from Miuix example BgEffectConfig.
+private fun os3Preset(pad: Boolean, dark: Boolean): Os3Preset {
+    val points = floatArrayOf(0.8f, 0.2f, 1.0f, 0.8f, 0.9f, 1.0f, 0.2f, 0.9f, 1.0f, 0.2f, 0.2f, 1.0f)
+    return when {
+        !pad && !dark -> Os3Preset(
+            points = points,
+            colors1 = floatArrayOf(1.0f, 0.9f, 0.94f, 1.0f, 1.0f, 0.84f, 0.89f, 1.0f, 0.97f, 0.73f, 0.82f, 1.0f, 0.64f, 0.65f, 0.98f, 1.0f),
+            colors2 = floatArrayOf(0.58f, 0.74f, 1.0f, 1.0f, 1.0f, 0.9f, 0.93f, 1.0f, 0.74f, 0.76f, 1.0f, 1.0f, 0.97f, 0.77f, 0.84f, 1.0f),
+            colors3 = floatArrayOf(0.98f, 0.86f, 0.9f, 1.0f, 0.6f, 0.73f, 0.98f, 1.0f, 0.92f, 0.93f, 1.0f, 1.0f, 0.56f, 0.69f, 1.0f, 1.0f),
+            colorInterpPeriod = 5.0f, lightOffset = 0.1f, saturateOffset = 0.2f, pointOffset = 0.2f,
+        )
+        !pad && dark -> Os3Preset(
+            points = points,
+            colors1 = floatArrayOf(0.2f, 0.06f, 0.88f, 0.4f, 0.3f, 0.14f, 0.55f, 0.5f, 0.0f, 0.64f, 0.96f, 0.5f, 0.11f, 0.16f, 0.83f, 0.4f),
+            colors2 = floatArrayOf(0.07f, 0.15f, 0.79f, 0.5f, 0.62f, 0.21f, 0.67f, 0.5f, 0.06f, 0.25f, 0.84f, 0.5f, 0.0f, 0.2f, 0.78f, 0.5f),
+            colors3 = floatArrayOf(0.58f, 0.3f, 0.74f, 0.4f, 0.27f, 0.18f, 0.6f, 0.5f, 0.66f, 0.26f, 0.62f, 0.5f, 0.12f, 0.16f, 0.7f, 0.6f),
+            colorInterpPeriod = 8.0f, lightOffset = 0.0f, saturateOffset = 0.17f, pointOffset = 0.4f,
+        )
+        pad && !dark -> Os3Preset(
+            points = points,
+            colors1 = floatArrayOf(0.99f, 0.77f, 0.86f, 1.0f, 0.74f, 0.76f, 1.0f, 1.0f, 0.72f, 0.74f, 1.0f, 1.0f, 0.98f, 0.76f, 0.8f, 1.0f),
+            colors2 = floatArrayOf(0.66f, 0.75f, 1.0f, 1.0f, 1.0f, 0.86f, 0.91f, 1.0f, 0.74f, 0.76f, 1.0f, 1.0f, 0.97f, 0.77f, 0.84f, 1.0f),
+            colors3 = floatArrayOf(0.97f, 0.79f, 0.85f, 1.0f, 0.65f, 0.68f, 0.98f, 1.0f, 0.66f, 0.77f, 1.0f, 1.0f, 0.72f, 0.73f, 0.98f, 1.0f),
+            colorInterpPeriod = 7.0f, lightOffset = 0.1f, saturateOffset = 0.2f, pointOffset = 0.2f,
+        )
+        else -> Os3Preset(
+            points = points,
+            colors1 = floatArrayOf(0.66f, 0.26f, 0.62f, 0.4f, 0.06f, 0.25f, 0.84f, 0.5f, 0.0f, 0.64f, 0.96f, 0.5f, 0.14f, 0.18f, 0.55f, 0.5f),
+            colors2 = floatArrayOf(0.07f, 0.15f, 0.79f, 0.5f, 0.11f, 0.16f, 0.83f, 0.5f, 0.06f, 0.25f, 0.84f, 0.5f, 0.66f, 0.26f, 0.62f, 0.5f),
+            colors3 = floatArrayOf(0.58f, 0.3f, 0.74f, 0.5f, 0.11f, 0.16f, 0.83f, 0.5f, 0.66f, 0.26f, 0.62f, 0.5f, 0.27f, 0.18f, 0.6f, 0.6f),
+            colorInterpPeriod = 7.0f, lightOffset = 0.0f, saturateOffset = 0.0f, pointOffset = 0.2f,
         )
     }
 }
+
+/** OS3 shader painter, ported from Miuix example BgEffectPainter (full-size bound). */
+private class Os3BgPainter {
+    private val shader by lazy {
+        RuntimeShader(OS3_BG_FRAG).also {
+            it.setFloatUniform("uTranslateY", 0f)
+            it.setFloatUniform("uNoiseScale", 1.5f)
+            it.setFloatUniform("uPointRadiusMulti", 1f)
+            it.setFloatUniform("uAlphaMulti", 1f)
+        }
+    }
+    val brush: Brush get() = shader.asBrush()
+
+    private val colorsBuffer = FloatArray(16)
+    private val pointsAnimBuffer = FloatArray(8)
+    private var cachedPreset: Os3Preset? = null
+    private var cachedDark: Boolean? = null
+    private var cachedWidth = Float.NaN
+    private var cachedHeight = Float.NaN
+    private var cachedStage = Float.NaN
+    private var cachedTime = Float.NaN
+
+    fun update(
+        width: Float,
+        height: Float,
+        preset: Os3Preset,
+        dark: Boolean,
+        time: Float,
+        stage: Float,
+    ) {
+        if (cachedWidth != width || cachedHeight != height) {
+            cachedWidth = width
+            cachedHeight = height
+            shader.setFloatUniform("uResolution", floatArrayOf(width, height))
+            // Full-size bound: drawHeight = 0.8 * height (example isFullSize).
+            val heightRatio = 0.8f
+            val bound = if (width <= height) {
+                floatArrayOf(0f, 1f - heightRatio, 1f, heightRatio)
+            } else {
+                val aspectRatio = width / height
+                floatArrayOf(0f, 1f - heightRatio / 2f - aspectRatio / 2f, 1f, aspectRatio)
+            }
+            shader.setFloatUniform("uBound", bound)
+        }
+        if (cachedPreset !== preset || cachedDark != dark) {
+            cachedPreset = preset
+            cachedDark = dark
+            shader.setFloatUniform("uPoints", preset.points)
+            shader.setFloatUniform("uLightOffset", preset.lightOffset)
+            shader.setFloatUniform("uSaturateOffset", preset.saturateOffset)
+            cachedStage = Float.NaN
+            cachedTime = Float.NaN
+        }
+        if (cachedStage != stage) {
+            cachedStage = stage
+            val base = stage.toInt()
+            val fraction = stage - base
+            val start = colorsForCycle(preset, base)
+            val end = colorsForCycle(preset, base + 1)
+            for (i in 0 until 16) {
+                colorsBuffer[i] = start[i] + (end[i] - start[i]) * fraction
+            }
+            shader.setFloatUniform("uColors", colorsBuffer)
+        }
+        if (cachedTime != time) {
+            cachedTime = time
+            shader.setFloatUniform("uAnimTime", time)
+            val offset = preset.pointOffset
+            for (i in 0 until 4) {
+                val srcX = preset.points[i * 3]
+                val srcY = preset.points[i * 3 + 1]
+                val animX = srcX + sin(time + srcY) * offset
+                pointsAnimBuffer[i * 2] = animX
+                pointsAnimBuffer[i * 2 + 1] = srcY + cos(time + animX) * offset
+            }
+            shader.setFloatUniform("uPointsAnim", pointsAnimBuffer)
+        }
+    }
+
+    private fun colorsForCycle(preset: Os3Preset, index: Int): FloatArray =
+        when (index.mod(4)) {
+            1 -> preset.colors1
+            3 -> preset.colors3
+            else -> preset.colors2
+        }
+}
+
+private const val OS3_BG_FRAG = """
+    uniform vec2 uResolution;
+    uniform float uAnimTime;
+    uniform vec4 uBound;
+    uniform float uTranslateY;
+    uniform vec3 uPoints[4];
+    uniform vec2 uPointsAnim[4];
+    uniform vec4 uColors[4];
+    uniform float uAlphaMulti;
+    uniform float uNoiseScale;
+    uniform float uPointRadiusMulti;
+    uniform float uSaturateOffset;
+    uniform float uLightOffset;
+
+    vec3 rgb2hsv(vec3 c) {
+        vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+        vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+        vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+        float d = q.x - min(q.w, q.y);
+        float e = 1.0e-10;
+        return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+    }
+
+    vec3 hsv2rgb(vec3 c) {
+        vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+        vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+        return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+    }
+
+    float hash(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * 0.13);
+        p3 += dot(p3, p3.yzx + 3.333);
+        return fract((p3.x + p3.y) * p3.z);
+    }
+
+    float perlin(vec2 x) {
+        vec2 i = floor(x); vec2 f = fract(x);
+
+        float a = hash(i); float b = hash(i + vec2(1.0, 0.0));
+        float c = hash(i + vec2(0.0, 1.0)); float d = hash(i + vec2(1.0, 1.0));
+
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
+    }
+
+    float gradientNoise(in vec2 uv) {
+        return fract(52.9829189 * fract(dot(uv, vec2(0.06711056, 0.00583715))));
+    }
+
+    vec4 main(vec2 fragCoord){
+        vec2 vUv = fragCoord/uResolution;
+        vUv.y = 1.0-vUv.y;
+        vec2 uv = vUv;
+        uv -= vec2(0., uTranslateY);
+        uv.xy -= uBound.xy;
+        uv.xy /= uBound.zw;
+
+        vec4 color = vec4(0.0);
+        float noiseValue = perlin(vUv * uNoiseScale + vec2(-uAnimTime, -uAnimTime));
+
+        for (int i = 0; i < 4; i++){
+            vec4 pointColor = uColors[i];
+            pointColor.rgb *= pointColor.a;
+            vec2 point = uPointsAnim[i];
+            float rad = uPoints[i].z * uPointRadiusMulti;
+
+            float d = distance(uv, point);
+            float pct = smoothstep(rad, 0., d);
+            color.rgb = mix(color.rgb, pointColor.rgb, pct);
+            color.a = mix(color.a, pointColor.a, pct);
+        }
+
+        float oppositeNoise = smoothstep(0., 1., noiseValue);
+        color.rgb /= color.a;
+        vec3 hsv = rgb2hsv(color.rgb);
+        hsv.y = mix(hsv.y, 0.0, oppositeNoise * uSaturateOffset);
+        color.rgb = hsv2rgb(hsv);
+        color.rgb += oppositeNoise * uLightOffset;
+
+        color.a = clamp(color.a, 0., 1.);
+        color.a *= uAlphaMulti;
+
+        color += (10.0 / 255.0) * gradientNoise(fragCoord.xy) - (5.0 / 255.0);
+        return vec4(color.rgb * color.a, color.a);
+    }
+"""
 
 /** Frame-accumulated seconds, shared by the background and the header outline. */
 @Composable
@@ -173,7 +346,6 @@ private fun strengthen(color: Color): Color {
     )
 }
 
-private const val ABOUT_BACKGROUND_SPEED = 0.12f
 private const val ABOUT_COLOR_CROSSFADE_SECONDS = 12f
 
 private val LightPalettes = listOf(

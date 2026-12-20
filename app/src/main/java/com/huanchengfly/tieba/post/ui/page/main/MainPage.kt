@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import androidx.compose.ui.graphics.Color
@@ -315,6 +316,11 @@ fun MainPage(
                 drawBackdropBase(pageBackground, wallpaperSource)
             }
             ProvideTeakMorphBackdrop(miuixBackdrop)
+            // Phase 392: tab dialogs (user/explore/notifications)
+            // sample the pager recording for true glass (364
+            // scheme); panel drawn by the root host outside the
+            // recording. HomePage overrides with its own.
+            ProvideDialogBackdrop(miuixBackdrop) {
             Box(modifier = Modifier.fillMaxSize()) {
                 MyScaffold(
                     backgroundColor = Color.Transparent,
@@ -381,6 +387,7 @@ fun MainPage(
                         )
                     }
                 }
+            }
             }
         }
     }

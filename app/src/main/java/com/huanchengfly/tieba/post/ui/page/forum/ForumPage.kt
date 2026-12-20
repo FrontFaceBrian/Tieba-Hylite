@@ -58,13 +58,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.huanchengfly.tieba.post.ui.widgets.compose.Tab
 import top.yukonga.miuix.kmp.basic.DropdownDefaults
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
@@ -151,6 +149,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTeakMorphMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuAnchor
 import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuState
@@ -164,9 +163,11 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MenuScope
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
-import com.huanchengfly.tieba.post.ui.widgets.compose.ScrollableTabRow
+import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
+import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.TabClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
@@ -274,6 +275,7 @@ private fun ForumHeader(
     onOpenForumInfo: () -> Unit,
     onBtnClick: () -> Unit,
     modifier: Modifier = Modifier,
+    headDiag: String = "",
 ) {
     val (forum) = forumInfoImmutableHolder
     // HyperOS 4 shell (phase 8): the forum header becomes a Miuix card.
@@ -282,6 +284,7 @@ private fun ForumHeader(
         insideMargin = PaddingValues(16.dp),
         colors = CardDefaults.defaultColors(color = Color.Transparent),
     ) {
+      Column {
         Row(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -399,6 +402,15 @@ private fun ForumHeader(
 //                statText = stringResource(id = R.string.title_stat_posts_num)
 //            )
 //        }
+        if (headDiag.isNotEmpty()) {
+            Text(
+                text = headDiag,
+                style = MiuixTheme.textStyles.footnote2,
+                color = ExtendedTheme.colors.textSecondary,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+      }
     }
 }
 
@@ -525,6 +537,10 @@ fun ForumPage(
     val navTabInfo by viewModel.uiState.collectPartialAsState(
         prop1 = ForumUiState::navTabInfo,
         initial = null
+    )
+    val headDiag by viewModel.uiState.collectPartialAsState(
+        prop1 = ForumUiState::headDiag,
+        initial = ""
     )
     val generalTabs by remember {
         derivedStateOf {
@@ -709,6 +725,11 @@ fun ForumPage(
         }
     }
 
+    // Phase 392: dialogs sample the page recording for true
+    // glass (364 scheme, as settings); the panel is drawn by
+    // the root host outside the recording subtree (362/366),
+    // so no self-sampling. Inner pages may override.
+    ProvideDialogBackdrop(forumTopMiuixBackdrop) {
     val unlikeDialogState = rememberDialogState()
 
     LaunchedEffect(forumInfo) {
@@ -1100,7 +1121,8 @@ fun ForumPage(
                                                     }
                                                 }
                                             },
-                                            modifier = Modifier.fillMaxWidth()
+                                            modifier = Modifier.fillMaxWidth(),
+                                            headDiag = headDiag
                                         )
                                     }
                                 }
@@ -1343,260 +1365,166 @@ fun ForumPage(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp),
                     ) {
-                            // Phase 36: HyperOS pill tabs.
-                            val tabTextStyle = MiuixTheme.textStyles.body2.copy(
-                                fontWeight = FontWeight.Medium,
-                                letterSpacing = 0.sp
-                            )
-
-                            val plateTint = glassTintColor(GlassDefaults.GlassTintAlpha)
-                            Box(
-                                modifier = Modifier
-                                    .shadow(8.dp, g2Rounded(24.dp), clip = false)
-                                    .clip(g2Rounded(24.dp))
-                                    .miuixRecipeGlass(
-                                        backdrop = forumTopMiuixBackdrop,
-                                        shape = g2Rounded(24.dp),
-                                        cornerRadius = 24.dp,
-                                    
+                            // Phase 394: Miuix GlassScrollableTabRow
+                            // replaces the hand-rolled pill strip in
+                            // its glass plate. Each tab is its own
+                            // glass pill (selected = theme primary,
+                            // as before); the row scrolls
+                            // horizontally and samples the same
+                            // forum-top backdrop from outside the
+                            // recorded subtree, so the dual
+                            // recording layers are untouched.
+                            // GlassScrollableTabRow only takes text
+                            // labels, so the dropdown menus that
+                            // used to hang off the latest / essence
+                            // / general tabs (sort order, essence
+                            // classification) now open as a true-
+                            // glass picker dialog when the already
+                            // selected tab is tapped again; the
+                            // dropdown arrow is gone with them.
+                            // The row's internal scroll state is not
+                            // exposed, so the Phase 356 fading edge
+                            // and auto-scroll-to-selected cannot be
+                            // driven from here.
+                            val forumTabLabels = listOf(
+                                stringResource(id = R.string.tab_forum_latest),
+                                stringResource(id = R.string.tab_forum_hot),
+                                stringResource(id = R.string.tab_forum_good),
+                            ) + generalTabs.map { it.tabName }
+                            var currentSortType by remember {
+                                mutableIntStateOf(
+                                    getSortType(
+                                        context,
+                                        forumName
                                     )
-                                    .padding(6.dp)
-                            ) {
-                            ScrollableTabRow(
-                                selectedTabIndex = currentPage,
-                                indicator = {},
-                                divider = {},
-                                backgroundColor = Color.Transparent,
-                                contentColor = ExtendedTheme.colors.primary,
-                                edgePadding = 0.dp,
-                                modifier = Modifier
-                                    .wrapContentWidth(align = Alignment.Start)
-                            ) {
-                                var currentSortType by remember {
-                                    mutableIntStateOf(
-                                        getSortType(
-                                            context,
-                                            forumName
-                                        )
+                                )
+                            }
+                            val sortPickerDialogState = rememberDialogState()
+                            val goodPickerDialogState = rememberDialogState()
+                            val generalPickerDialogState = rememberDialogState()
+                            val generalSortIndices = remember {
+                                mutableStateMapOf<Int, Int>()
+                            }
+                            var generalPickerTabIndex by remember {
+                                mutableIntStateOf(-1)
+                            }
+                            val tabPerformanceMode = rememberGlassPerformanceMode()
+                            GlassScrollableTabRow(
+                                tabs = forumTabLabels,
+                                selectedIndex = currentPage,
+                                onSelect = { index ->
+                                    if (index != currentPage) {
+                                        coroutineScope.launch {
+                                            pagerState.animateScrollToPage(index)
+                                        }
+                                    } else {
+                                        when {
+                                            index == 0 ->
+                                                sortPickerDialogState.show()
+                                            index == 2 &&
+                                                goodClassifies.isNotEmpty() ->
+                                                goodPickerDialogState.show()
+                                            index >= 3 &&
+                                                generalTabs
+                                                    .getOrNull(index - 3)
+                                                    ?.sort_menu
+                                                    ?.isNotEmpty() == true -> {
+                                                generalPickerTabIndex = index
+                                                generalPickerDialogState.show()
+                                            }
+                                        }
+                                    }
+                                },
+                                backdrop = if (tabPerformanceMode) {
+                                    null
+                                } else {
+                                    forumTopMiuixBackdrop
+                                },
+                                height = 44.dp,
+                                tabGap = 8.dp,
+                                minTabWidth = 64.dp,
+                                colors = GlassTabRowDefaults.primaryColors(
+                                    selectedContainerColor =
+                                        ExtendedTheme.colors.primary,
+                                ),
+                            )
+                            Dialog(dialogState = sortPickerDialogState) {
+                                ListSinglePicker(
+                                    itemTitles = persistentListOf(
+                                        stringResource(id = R.string.title_sort_by_reply),
+                                        stringResource(id = R.string.title_sort_by_send)
+                                    ),
+                                    itemValues = persistentListOf(0, 1),
+                                    selectedPosition = currentSortType,
+                                    onItemSelected = { _, _, value, changed ->
+                                        if (changed) {
+                                            currentSortType = value
+                                            coroutineScope.launch {
+                                                setSortType(context, forumName, value)
+                                                emitGlobalEvent(
+                                                    ForumThreadListUiEvent.Refresh(
+                                                        currentPage == 2,
+                                                        value,
+                                                        isHot = currentPage == 1
+                                                    )
+                                                )
+                                            }
+                                        }
+                                        dismiss()
+                                    }
+                                )
+                            }
+                            if (goodClassifies.isNotEmpty()) {
+                                Dialog(dialogState = goodPickerDialogState) {
+                                    ListSinglePicker(
+                                        itemTitles = goodClassifies.map { it.get { class_name } }.toImmutableList(),
+                                        itemValues = goodClassifies.map { it.get { class_id } }.toImmutableList(),
+                                        selectedPosition = goodClassifies.indexOfFirst {
+                                            it.get { class_id } == (goodClassifyId ?: 0)
+                                        }.coerceAtLeast(0),
+                                        onItemSelected = { _, _, value, changed ->
+                                            if (changed) {
+                                                coroutineScope.launch {
+                                                    emitGlobalEvent(
+                                                        ForumThreadListUiEvent.Refresh(
+                                                            isGood = true,
+                                                            sortType = -1,
+                                                            goodClassifyId = value
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                            dismiss()
+                                        }
                                     )
                                 }
-                                TabClickMenu(
-                                    selected = currentPage == 0,
-                                    onClick = {
-                                        coroutineScope.launch {
-                                            pagerState.animateScrollToPage(0)
-                                        }
-                                    },
-                                    text = {
-                                        Text(
-                                            text = stringResource(id = R.string.tab_forum_latest),
-                                            style = tabTextStyle
-                                        )
-                                    },
-                                    menuContent = {
+                            }
+                            generalTabs.getOrNull(generalPickerTabIndex - 3)
+                                ?.takeIf { it.sort_menu.isNotEmpty() }
+                                ?.let { pickerTab ->
+                                    Dialog(
+                                        dialogState = generalPickerDialogState
+                                    ) {
                                         ListSinglePicker(
-                                            itemTitles = persistentListOf(
-                                                stringResource(id = R.string.title_sort_by_reply),
-                                                stringResource(id = R.string.title_sort_by_send)
-                                            ),
-                                            itemValues = persistentListOf(0, 1),
-                                            selectedPosition = currentSortType,
-                                            onItemSelected = { _, _, value, changed ->
+                                            itemTitles = pickerTab.sort_menu.map { it.text }.toImmutableList(),
+                                            itemValues = pickerTab.sort_menu.map { it.source_id }.toImmutableList(),
+                                            selectedPosition =
+                                                generalSortIndices[generalPickerTabIndex]
+                                                    ?: 0,
+                                            onItemSelected = { position, _, value, changed ->
                                                 if (changed) {
-                                                    currentSortType = value
+                                                    generalSortIndices[
+                                                        generalPickerTabIndex
+                                                    ] = position
                                                     coroutineScope.launch {
-                                                        setSortType(context, forumName, value)
-                                                        emitGlobalEvent(
-                                                            ForumThreadListUiEvent.Refresh(
-                                                                currentPage == 2,
-                                                                value,
-                                                                isHot = currentPage == 1
-                                                            )
-                                                        )
+                                                        emitGlobalEvent(GeneralTabListUiEvent.Refresh(sortType = value))
                                                     }
                                                 }
                                                 dismiss()
                                             }
                                         )
-                                    },
-                                    selectedContentColor = MiuixTheme.colorScheme.onPrimary,
-                                    unselectedContentColor = ExtendedTheme.colors.text
-                                )
-                                Tab(
-                                    selected = currentPage == 1,
-                                    onClick = {
-                                        coroutineScope.launch {
-                                            pagerState.animateScrollToPage(1)
-                                        }
-                                    },
-                                    selectedContentColor = MiuixTheme.colorScheme.onPrimary,
-                                    unselectedContentColor = ExtendedTheme.colors.text
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .padding(horizontal = 3.dp, vertical = 7.dp)
-                                            .clip(RoundedCornerShape(percent = 50))
-                                            .background(
-                                                if (currentPage == 1) ExtendedTheme.colors.primary
-                                                else MiuixTheme.colorScheme.surfaceContainer
-                                            )
-                                            .padding(horizontal = 16.dp, vertical = 7.dp)
-                                    ) {
-                                        Text(
-                                            text = stringResource(id = R.string.tab_forum_hot),
-                                            style = tabTextStyle
-                                        )
                                     }
                                 }
-                                if (goodClassifies.isNotEmpty()) {
-                                    // Phase 218: essence
-                                    // classifications move into
-                                    // this tab's dropdown (the
-                                    // user's call), mirroring
-                                    // the latest tab's sort
-                                    // picker. Tapping switches
-                                    // to the essence page;
-                                    // tapping again while
-                                    // selected opens the picker.
-                                    TabClickMenu(
-                                        selected = currentPage == 2,
-                                        onClick = {
-                                            coroutineScope.launch {
-                                                pagerState.animateScrollToPage(2)
-                                            }
-                                        },
-                                        text = {
-                                            Text(
-                                                text = stringResource(id = R.string.tab_forum_good),
-                                                style = tabTextStyle
-                                            )
-                                        },
-                                        menuContent = {
-                                            ListSinglePicker(
-                                                itemTitles = goodClassifies.map { it.get { class_name } }.toImmutableList(),
-                                                itemValues = goodClassifies.map { it.get { class_id } }.toImmutableList(),
-                                                selectedPosition = goodClassifies.indexOfFirst {
-                                                    it.get { class_id } == (goodClassifyId ?: 0)
-                                                }.coerceAtLeast(0),
-                                                onItemSelected = { _, _, value, changed ->
-                                                    if (changed) {
-                                                        coroutineScope.launch {
-                                                            emitGlobalEvent(
-                                                                ForumThreadListUiEvent.Refresh(
-                                                                    isGood = true,
-                                                                    sortType = -1,
-                                                                    goodClassifyId = value
-                                                                )
-                                                            )
-                                                        }
-                                                    }
-                                                    dismiss()
-                                                }
-                                            )
-                                        },
-                                        selectedContentColor = MiuixTheme.colorScheme.onPrimary,
-                                        unselectedContentColor = ExtendedTheme.colors.text
-                                    )
-                                } else {
-                                Tab(
-                                    selected = currentPage == 2,
-                                    onClick = {
-                                        coroutineScope.launch {
-                                            pagerState.animateScrollToPage(2)
-                                        }
-                                    },
-                                    selectedContentColor = MiuixTheme.colorScheme.onPrimary,
-                                    unselectedContentColor = ExtendedTheme.colors.text
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .padding(horizontal = 3.dp, vertical = 7.dp)
-                                            .clip(RoundedCornerShape(percent = 50))
-                                            .background(
-                                                if (currentPage == 2) ExtendedTheme.colors.primary
-                                                else MiuixTheme.colorScheme.surfaceContainer
-                                            )
-                                            .padding(horizontal = 16.dp, vertical = 7.dp)
-                                    ) {
-                                        Text(
-                                            text = stringResource(id = R.string.tab_forum_good),
-                                            style = tabTextStyle
-                                        )
-                                    }
-                                }
-                                }
-                                generalTabs.forEach { tab ->
-                                    val tabIndex = 3 + generalTabs.indexOf(tab)
-                                    var currentSortIndex by remember(tab.tabId) {
-                                        mutableIntStateOf(0)
-                                    }
-                                    if (tab.sort_menu.isNotEmpty()) {
-                                        TabClickMenu(
-                                            selected = currentPage == tabIndex,
-                                            onClick = {
-                                                coroutineScope.launch {
-                                                    pagerState.animateScrollToPage(tabIndex)
-                                                }
-                                            },
-                                            text = {
-                                                Text(
-                                                    text = tab.tabName,
-                                                    style = tabTextStyle
-                                                )
-                                            },
-                                            menuContent = {
-                                                ListSinglePicker(
-                                                    itemTitles = tab.sort_menu.map { it.text }.toImmutableList(),
-                                                    itemValues = tab.sort_menu.map { it.source_id }.toImmutableList(),
-                                                    selectedPosition = currentSortIndex,
-                                                    onItemSelected = { position, _, value, changed ->
-                                                        if (changed) {
-                                                            currentSortIndex = position
-                                                            coroutineScope.launch {
-                                                                emitGlobalEvent(GeneralTabListUiEvent.Refresh(sortType = value))
-                                                            }
-                                                        }
-                                                        dismiss()
-                                                    }
-                                                )
-                                            },
-                                            selectedContentColor = MiuixTheme.colorScheme.onPrimary,
-                                            unselectedContentColor = ExtendedTheme.colors.text
-                                        )
-                                    } else {
-                                        Tab(
-                                            selected = currentPage == tabIndex,
-                                            onClick = {
-                                                coroutineScope.launch {
-                                                    pagerState.animateScrollToPage(tabIndex)
-                                                }
-                                            },
-                                            selectedContentColor = MiuixTheme.colorScheme.onPrimary,
-                                            unselectedContentColor = ExtendedTheme.colors.text
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier
-                                                    .padding(horizontal = 3.dp, vertical = 7.dp)
-                                                    .clip(RoundedCornerShape(percent = 50))
-                                                    .background(
-                                                        if (currentPage == tabIndex) ExtendedTheme.colors.primary
-                                                        else MiuixTheme.colorScheme.surfaceContainer
-                                                    )
-                                                    .padding(horizontal = 16.dp, vertical = 7.dp)
-                                            ) {
-                                                Text(
-                                                    text = tab.tabName,
-                                                    style = tabTextStyle
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            }
                     }
                     // Phase 61: the morph menu host lives at the
                     // activity root now (BaseComposeActivity); this
@@ -1619,6 +1547,7 @@ fun ForumPage(
                 }
             }
         }
+    }
     }
 }
 

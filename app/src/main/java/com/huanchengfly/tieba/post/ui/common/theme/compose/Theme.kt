@@ -93,6 +93,14 @@ fun TiebaLiteTheme(
         key = booleanPreferencesKey(ThemeUtil.KEY_COLOR_SPEC_2025),
         defaultValue = false
     )
+    // Phase 391: pure-black background overlay, independent
+    // of the theme selection (read-only, 359 lesson).
+    val pureBlackBackground by dataStore.collectPreferenceAsState(
+        key = booleanPreferencesKey(
+            ThemeUtil.KEY_PURE_BLACK_BACKGROUND
+        ),
+        defaultValue = false
+    )
     val systemDark = isSystemInDarkTheme()
     val dark = when (selection.appearance) {
         ThemeUtil.APPEARANCE_LIGHT -> false
@@ -196,6 +204,24 @@ fun TiebaLiteTheme(
                 surfaceContainerHighest = Color(0xFF242424),
             )
         }
+    }
+
+    // Phase 391: pure-black background is an overlay on the
+    // CURRENT palette, not a theme switch (user
+    // clarification; 384 swapped in the whole AMOLED theme).
+    // In dark mode only the background tokens go AMOLED
+    // black; primary, surfaceContainer (cards) and every
+    // other token keep the current theme's values, dynamic
+    // theme included. ExtendedColors derives background /
+    // topBar / bottomBar / windowBackground from
+    // colors.background, so those follow automatically.
+    // Light mode is untouched: the switch arms the overlay
+    // for when dark mode arrives.
+    if (dark && pureBlackBackground) {
+        miuixColors = miuixColors.copy(
+            background = Color.Black,
+            surface = Color.Black,
+        )
     }
 
     // Phase 371: the phase-344 secondaryContainer ->
