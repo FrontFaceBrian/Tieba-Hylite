@@ -115,9 +115,9 @@ fun AccountManagePage(
             modifier = Modifier
                 .padding(horizontal = 4.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(color = ExtendedTheme.colors.chip)
+                .background(color = MiuixTheme.colorScheme.secondaryContainer)
                 .padding(12.dp),
-            color = ExtendedTheme.colors.onChip,
+            color = MiuixTheme.colorScheme.onSecondaryContainer,
             style = MiuixTheme.textStyles.footnote1,
         )
         SettingsGroup {

@@ -224,7 +224,7 @@ private fun ProfileCard(
                             contentDescription = null,
                             modifier = Modifier.placeholder(
                                 visible = true,
-                                color = ExtendedTheme.colors.chip,
+                                color = MiuixTheme.colorScheme.secondaryContainer,
                             ),
                         )
                         Spacer(modifier = Modifier.width(14.dp))
@@ -236,7 +236,7 @@ private fun ProfileCard(
                                     .fillMaxWidth()
                                     .placeholder(
                                         visible = true,
-                                        color = ExtendedTheme.colors.chip,
+                                        color = MiuixTheme.colorScheme.secondaryContainer,
                                     ),
                             )
                             Spacer(modifier = Modifier.height(3.dp))
@@ -247,7 +247,7 @@ private fun ProfileCard(
                                     .fillMaxWidth()
                                     .placeholder(
                                         visible = true,
-                                        color = ExtendedTheme.colors.chip,
+                                        color = MiuixTheme.colorScheme.secondaryContainer,
                                     ),
                             )
                         }
@@ -258,7 +258,7 @@ private fun ProfileCard(
                             .fillMaxWidth()
                             .placeholder(
                                 visible = true,
-                                color = ExtendedTheme.colors.chip,
+                                color = MiuixTheme.colorScheme.secondaryContainer,
                             ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -298,11 +298,11 @@ private fun ProfileCard(
                         Icon(
                             imageVector = AppIcons.AccountCircleIcon,
                             contentDescription = null,
-                            tint = ExtendedTheme.colors.onChip,
+                            tint = MiuixTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .size(Sizes.Large)
-                                .background(color = ExtendedTheme.colors.chip)
+                                .background(color = MiuixTheme.colorScheme.secondaryContainer)
                                 .padding(16.dp),
                         )
                     }

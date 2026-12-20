@@ -45,15 +45,27 @@ fun rememberGlassTopBarScrollBehavior(): ScrollBehavior = MiuixScrollBehavior()
 fun GlassCollapsingTopBar(
     backdrop: MiuixLayerBackdrop?,
     title: String,
-    scrollBehavior: ScrollBehavior,
+    // Phase 379: nullable -- bars whose material is pinned
+    // (alwaysShowMaterial) need no scroll driving at all.
+    scrollBehavior: ScrollBehavior? = null,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     subtitle: String = "",
     isContentScrolled: Boolean? = null,
+    // Phase 379: pin the material fully shown (explore /
+    // notifications tab capsules are always visible, no
+    // float-in on scroll). Stock mechanism: the explicit
+    // isContentScrolled overload with a constant true keeps
+    // materialProgress and the progressive band at 1.
+    alwaysShowMaterial: Boolean = false,
     // Phase 375: title-less bars (home tab) keep the compact
     // row only; leading replaces the back button slot.
     expandable: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
+    // Phase 378: tab band pinned below the title inside
+    // the bar (stock bottomContent); it rides the collapse
+    // with the bar instead of a hand-rolled overlay offset.
+    bottomContent: @Composable () -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val performanceMode = rememberGlassPerformanceMode()
@@ -85,10 +97,11 @@ fun GlassCollapsingTopBar(
             leading?.invoke()
         }
     }
-    if (isContentScrolled != null) {
+    val effectiveScrolled = if (alwaysShowMaterial) true else isContentScrolled
+    if (effectiveScrolled != null) {
         GlassTopAppBar(
             title = title,
-            isContentScrolled = isContentScrolled,
+            isContentScrolled = effectiveScrolled,
             modifier = modifier,
             backdrop = effectiveBackdrop,
             subtitle = subtitle,
@@ -101,6 +114,7 @@ fun GlassCollapsingTopBar(
             else top.yukonga.miuix.kmp.material.GlassShadows.Regular,
             navigationIcon = navigationIcon,
             actions = trailing,
+            bottomContent = bottomContent,
         )
     } else {
         GlassTopAppBar(
@@ -117,6 +131,7 @@ fun GlassCollapsingTopBar(
             else top.yukonga.miuix.kmp.material.GlassShadows.Regular,
             navigationIcon = navigationIcon,
             actions = trailing,
+            bottomContent = bottomContent,
         )
     }
 }

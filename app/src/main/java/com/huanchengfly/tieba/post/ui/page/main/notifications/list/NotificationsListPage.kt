@@ -250,11 +250,11 @@ fun NotificationsListPage(
                                                 }
                                             })
                                             .background(
-                                                ExtendedTheme.colors.chip,
+                                                MiuixTheme.colorScheme.secondaryContainer,
                                                 RoundedCornerShape(6.dp)
                                             )
                                             .padding(8.dp),
-                                        color = ExtendedTheme.colors.onChip,
+                                        color = MiuixTheme.colorScheme.onSecondaryContainer,
                                         style = MiuixTheme.textStyles.footnote1,
                                     )
                                 }

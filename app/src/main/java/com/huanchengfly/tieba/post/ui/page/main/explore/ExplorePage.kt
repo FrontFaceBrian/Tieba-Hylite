@@ -29,7 +29,6 @@ import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.main.explore.concern.ConcernPage
@@ -38,6 +37,8 @@ import com.huanchengfly.tieba.post.ui.page.main.explore.personalized.Personalize
 import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
+import androidx.compose.foundation.layout.fillMaxWidth
 import com.huanchengfly.tieba.post.ui.widgets.compose.Tab
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.TabRow
@@ -63,7 +64,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
@@ -364,21 +364,35 @@ fun ExplorePage() {
                 pages[it].content()
             }
         }
-        // Phase 37: progressive blur edge under the floating tabs.
-        ProgressiveBlurEdge(
+        // Phase 379: stock GlassTopAppBar (title-less compact
+        // row) as overlay sibling of the recorded pager; the
+        // tab capsule sits centred in the row and the bar
+        // material is pinned fully shown -- the capsule is
+        // always visible, no float-in on scroll. The stock
+        // progressiveBlur band replaces ProgressiveBlurEdge.
+        // The end padding cancels the bar's 12dp navigation
+        // inset so the capsule stays truly centred.
+        GlassCollapsingTopBar(
             backdrop = exploreMiuixBackdrop,
-            isTop = true,
-            height = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp,
+            title = "",
+            onBack = null,
+            expandable = false,
+            alwaysShowMaterial = true,
             modifier = Modifier.align(Alignment.TopCenter),
-        )
-        FloatingExploreTabs(
-            pagerState = pagerState,
-            pages = pages,
-            backdrop = exploreMiuixBackdrop,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(top = 8.dp)
+            leading = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FloatingExploreTabs(
+                        pagerState = pagerState,
+                        pages = pages,
+                        backdrop = exploreMiuixBackdrop,
+                    )
+                }
+            },
         )
     }
 }

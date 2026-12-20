@@ -33,6 +33,11 @@ import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
+import androidx.compose.animation.core.animateFloatAsState
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassMotion
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.material.edgeStroke
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,35 +71,98 @@ import com.huanchengfly.tieba.post.utils.StringUtil
 import com.huanchengfly.tieba.post.utils.compose.calcStatusBarColor
 
 @Composable
-fun accountNavIconIfCompact(): (@Composable () -> Unit)? =
-    if (LocalWindowSizeClass.current.widthSizeClass == Compact) (@Composable { AccountNavIcon() })
-    else null
+fun accountNavIconIfCompact(
+    glassButton: Boolean = false,
+    materialScrolled: Boolean = false,
+): (@Composable () -> Unit)? =
+    if (LocalWindowSizeClass.current.widthSizeClass == Compact) {
+        (@Composable {
+            AccountNavIcon(
+                glassButton = glassButton,
+                materialScrolled = materialScrolled,
+            )
+        })
+    } else null
 
 @Composable
 fun AccountNavIcon(
     onClick: (() -> Unit)? = null,
     spacer: Boolean = true,
-    size: Dp = Sizes.Small
+    size: Dp = Sizes.Small,
+    // Phase 380/381: home top bar -- stock GlassIconButton
+    // carrier (44dp) kept only for its shadow, pressed
+    // indication and material-progress float-in; the avatar
+    // fills the whole button (no glass ring) and the glass
+    // edge stroke is drawn over it via the stock
+    // Modifier.edgeStroke with the button stroke recipe,
+    // its alpha animated with the same topBarButtonFloat
+    // spec the bar uses for materialProgress, driven by
+    // [materialScrolled] (the bar's isContentScrolled).
+    // Click and long-press account menu behaviour
+    // unchanged: the LongClickMenu sits inside the button
+    // so its combinedClickable wins over the button's
+    // clickable.
+    glassButton: Boolean = false,
+    materialScrolled: Boolean = false,
 ) {
+    val glassStroke = GlassTopAppBarDefaults.buttonStroke()
+    val glassStrokeAlpha by animateFloatAsState(
+        targetValue = if (materialScrolled) 1f else 0f,
+        animationSpec = GlassMotion.topBarButtonFloat(),
+        label = "accountNavGlassStroke",
+    )
+    val glassEdge: Modifier = Modifier.edgeStroke(
+        shape = CircleShape,
+        stroke = { glassStroke },
+        alpha = { glassStrokeAlpha },
+    )
     val navigator = LocalNavigator.current
     val currentAccount = LocalAccount.current
-    if (spacer) Spacer(modifier = Modifier.width(12.dp))
+    if (spacer && !glassButton) Spacer(modifier = Modifier.width(12.dp))
     if (currentAccount == null) {
-        Image(
-            painter = rememberDrawablePainter(
-                drawable = ContextCompat.getDrawable(
-                    LocalContext.current,
-                    R.drawable.ic_launcher_new_round
-                )
-            ),
-            contentDescription = null,
-            modifier = Modifier
-                .clip(CircleShape)
-                .size(size)
-        )
+        val launcherIcon: @Composable () -> Unit = {
+            Image(
+                painter = rememberDrawablePainter(
+                    drawable = ContextCompat.getDrawable(
+                        LocalContext.current,
+                        R.drawable.ic_launcher_new_round
+                    )
+                ),
+                contentDescription = null,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .size(size)
+            )
+        }
+        if (glassButton) {
+            GlassIconButton(
+                onClick = { onClick?.invoke() },
+                size = 44.dp,
+                fill = Color.Transparent,
+                stroke = null,
+            ) {
+                Box(modifier = Modifier.size(44.dp).then(glassEdge)) {
+                    Image(
+                        painter = rememberDrawablePainter(
+                            drawable = ContextCompat.getDrawable(
+                                LocalContext.current,
+                                R.drawable.ic_launcher_new_round
+                            )
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .size(44.dp)
+                    )
+                }
+            }
+        } else {
+            launcherIcon()
+        }
     } else {
         val context = LocalContext.current
         val menuState = rememberMenuState()
+        val accountMenu: @Composable () -> Unit = {
         LongClickMenu(
             menuContent = {
                 val allAccounts = AccountUtil.allAccounts
@@ -137,11 +205,11 @@ fun AccountNavIcon(
                     Icon(
                         imageVector = AppIcons.AddIcon,
                         contentDescription = stringResource(id = R.string.title_new_account),
-                        tint = ExtendedTheme.colors.onChip,
+                        tint = MiuixTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier
                             .size(Sizes.Small)
                             .clip(CircleShape)
-                            .background(color = ExtendedTheme.colors.chip)
+                            .background(color = MiuixTheme.colorScheme.secondaryContainer)
                             .padding(8.dp),
                     )
                     Spacer(modifier = Modifier.width(16.dp))
@@ -152,11 +220,40 @@ fun AccountNavIcon(
             onClick = onClick,
             shape = CircleShape
         ) {
-            Avatar(
-                data = StringUtil.getAvatarUrl(currentAccount.portrait),
-                size = size,
-                contentDescription = stringResource(id = R.string.title_switch_account_long_press)
-            )
+            if (glassButton) {
+                // Avatar fills the whole 44dp button -- no
+                // glass ring; only the edge stroke over it
+                // (glassEdge) plus the carrier's shadow.
+                Box(
+                    modifier = Modifier.size(44.dp).then(glassEdge),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Avatar(
+                        data = StringUtil.getAvatarUrl(currentAccount.portrait),
+                        size = 44.dp,
+                        contentDescription = stringResource(id = R.string.title_switch_account_long_press)
+                    )
+                }
+            } else {
+                Avatar(
+                    data = StringUtil.getAvatarUrl(currentAccount.portrait),
+                    size = size,
+                    contentDescription = stringResource(id = R.string.title_switch_account_long_press)
+                )
+            }
+        }
+        }
+        if (glassButton) {
+            GlassIconButton(
+                onClick = { onClick?.invoke() },
+                size = 44.dp,
+                fill = Color.Transparent,
+                stroke = null,
+            ) {
+                accountMenu()
+            }
+        } else {
+            accountMenu()
         }
     }
 }

@@ -356,6 +356,7 @@ private fun ThreadList(
                         Chip(
                             text = menu.class_name,
                             invertColor = false,
+                            neutral = true,
                             onClick = { }
                         )
                     }

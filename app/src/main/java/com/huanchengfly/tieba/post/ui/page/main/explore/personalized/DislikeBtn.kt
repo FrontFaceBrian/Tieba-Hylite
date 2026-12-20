@@ -117,10 +117,10 @@ fun Dislike(
                         span = { if (it.get { dislikeId } == 7) 2 else 1 }
                     ) {
                         val backgroundColor by animateColorAsState(
-                            targetValue = if (selectedReasons.contains(it)) ExtendedTheme.colors.primary else ExtendedTheme.colors.chip
+                            targetValue = if (selectedReasons.contains(it)) ExtendedTheme.colors.primary else MiuixTheme.colorScheme.secondaryContainer
                         )
                         val contentColor by animateColorAsState(
-                            targetValue = if (selectedReasons.contains(it)) ExtendedTheme.colors.onAccent else ExtendedTheme.colors.onChip
+                            targetValue = if (selectedReasons.contains(it)) ExtendedTheme.colors.onAccent else MiuixTheme.colorScheme.onSecondaryContainer
                         )
                         Text(
                             text = it.get { dislikeReason },

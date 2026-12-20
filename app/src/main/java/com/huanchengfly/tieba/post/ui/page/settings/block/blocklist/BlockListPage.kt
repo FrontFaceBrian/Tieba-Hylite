@@ -43,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -85,12 +84,12 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.platform.LocalDensity
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseScrollState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.foundation.layout.Box
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
@@ -172,35 +171,14 @@ fun BlockListPage(
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
-    // Phase 119: per-tab list states drive the collapsing
-    // bar (history-page pattern); the glass tab band becomes
-    // the bar's extra chrome.
+    // Phase 378: stock GlassTopAppBar (batch 2). Each tab
+    // keeps its own scroll behavior so the bar's collapse
+    // follows whichever tab is in front; the glass tab band
+    // is pinned in the bar's bottomContent.
     val blackListState = rememberLazyListState()
     val whiteListState = rememberLazyListState()
-    val collapseRangePx = with(LocalDensity.current) {
-        CollapseChromeDefaults.LargeTitleBlockHeight.toPx()
-    }
-    val collapseState = remember {
-        CollapseScrollState(
-            offsetPxProvider = {
-                val state = if (pagerState.currentPage == 0) blackListState else whiteListState
-                state.firstVisibleItemScrollOffset.toFloat()
-            },
-            pastFirstItemProvider = {
-                val state = if (pagerState.currentPage == 0) blackListState else whiteListState
-                state.firstVisibleItemIndex > 0
-            },
-            collapseRangePx = collapseRangePx,
-            firstIndexProvider = {
-                val state = if (pagerState.currentPage == 0) blackListState else whiteListState
-                state.firstVisibleItemIndex
-            },
-            itemsCountProvider = {
-                val state = if (pagerState.currentPage == 0) blackListState else whiteListState
-                state.layoutInfo.totalItemsCount
-            },
-        )
-    }
+    val blackScrollBehavior = rememberGlassTopBarScrollBehavior()
+    val whiteScrollBehavior = rememberGlassTopBarScrollBehavior()
     InsertionSnapEffect(blackListState)
     InsertionSnapEffect(whiteListState)
     Box(modifier = Modifier.fillMaxSize()) {
@@ -267,7 +245,15 @@ fun BlockListPage(
                 val pageListState = if (position == 0) blackListState else whiteListState
                 val pageBottomPadding = rememberLazyBottomPadding(pageListState, min = 96.dp)
                 MyLazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(
+                            if (position == 0) {
+                                blackScrollBehavior.nestedScrollConnection
+                            } else {
+                                whiteScrollBehavior.nestedScrollConnection
+                            },
+                        ),
                     state = pageListState,
                     contentPadding = PaddingValues(
                         start = 12.dp,
@@ -329,48 +315,57 @@ fun BlockListPage(
             }
         }
     }
-        CollapsingTopBar(
+        // Phase 378: stock glass bar; black/white switch
+        // pinned in bottomContent (52dp band, as before).
+        // Phase 369 full-height clearance below is unchanged.
+        GlassCollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_block_list),
-            scrollState = collapseState,
-            extraChromeHeight = 52.dp,
-            // Phase 160: below-title order like the history
-            // page -- with the default order the bar parked
-            // the large title in the capsule band and the
-            // page's capsules landed on top of the title.
-            extraChromeBelowTitle = true,
+            scrollBehavior = if (pagerState.currentPage == 0) {
+                blackScrollBehavior
+            } else {
+                whiteScrollBehavior
+            },
             onBack = { navigator.navigateUp() },
+            isContentScrolled = if (pagerState.currentPage == 0) {
+                blackListState.canScrollBackward
+            } else {
+                whiteListState.canScrollBackward
+            },
             modifier = Modifier.align(Alignment.TopCenter),
-        )
-        // Phase 97: black/white list switch as two glass
-        // capsules under the title bar; the add actions float
-        // at the bottom as glass capsules.
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                // Phase 160: ride the collapse like the history
-                // page's capsule -- rest below the large title,
-                // pin under the bar once it has collapsed away.
-                .graphicsLayer {
-                    translationY = -collapseState.collapse *
-                        collapseState.collapseRangePx
+            bottomContent = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(
+                        8.dp,
+                        Alignment.CenterHorizontally,
+                    ),
+                ) {
+                    BlockListGlassTab(
+                        backdrop = dualBackdrops.miuix,
+                        text = stringResource(id = R.string.title_black_list),
+                        selected = pagerState.currentPage == 0,
+                        onClick = {
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(0)
+                            }
+                        },
+                    )
+                    BlockListGlassTab(
+                        backdrop = dualBackdrops.miuix,
+                        text = stringResource(id = R.string.title_white_list),
+                        selected = pagerState.currentPage == 1,
+                        onClick = {
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(1)
+                            }
+                        },
+                    )
                 }
-                .padding(top = topClearance + CollapseChromeDefaults.LargeTitleBlockHeight + 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            BlockListGlassTab(
-                backdrop = dualBackdrops.miuix,
-                text = stringResource(id = R.string.title_black_list),
-                selected = pagerState.currentPage == 0,
-                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
-            )
-            BlockListGlassTab(
-                backdrop = dualBackdrops.miuix,
-                text = stringResource(id = R.string.title_white_list),
-                selected = pagerState.currentPage == 1,
-                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
-            )
-        }
+            },
+        )
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)

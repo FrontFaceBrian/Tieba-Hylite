@@ -29,9 +29,9 @@ import com.huanchengfly.tieba.post.ui.page.main.notifications.list.Notifications
 import com.huanchengfly.tieba.post.ui.page.message.PrivateConversationList
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsType
 import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.TabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
@@ -49,7 +49,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
@@ -61,7 +60,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.remember
@@ -76,11 +74,9 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
@@ -124,31 +120,31 @@ fun NotificationsPage(
         MyScaffold(
             backgroundColor = Color.Transparent,
             topBar = {
-                // Phase 36: Miuix small top bar + the same floating
-                // pill tabs as the main notifications tab (solid
-                // variant, no backdrop layer here).
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(ExtendedTheme.colors.windowBackground),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    SmallTopAppBar(
-                        title = stringResource(id = R.string.title_notifications),
-                        navigationIcon = {
-                            BackNavigationIcon {
-                                navigator.navigateUp()
-                            }
-                        },
-                        color = ExtendedTheme.colors.windowBackground,
-                    )
-                    FloatingNotificationsTabs(
-                        pagerState = pagerState,
-                        pages = pages,
-                        backdrop = null,
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    )
-                }
+                // Phase 379: stock GlassTopAppBar, same as the
+                // main tab; no recording backdrop on this deep-
+                // link variant, so the capsule keeps its solid
+                // fill and the material is pinned shown.
+                GlassCollapsingTopBar(
+                    backdrop = null,
+                    title = stringResource(id = R.string.title_notifications),
+                    onBack = { navigator.navigateUp() },
+                    expandable = false,
+                    alwaysShowMaterial = true,
+                    bottomContent = {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            FloatingNotificationsTabs(
+                                pagerState = pagerState,
+                                pages = pages,
+                                backdrop = null,
+                            )
+                        }
+                    },
+                )
             },
             modifier = Modifier.fillMaxSize(),
         ) { paddingValues ->
@@ -226,21 +222,35 @@ fun NotificationsPage(
                 pages[it].second()
             }
         }
-        // Phase 37: progressive blur edge under the floating tabs.
-        ProgressiveBlurEdge(
+        // Phase 379: stock GlassTopAppBar (title-less compact
+        // row) as overlay sibling of the recorded pager; the
+        // tab capsule (badges included) sits centred in the
+        // row and the bar material is pinned fully shown --
+        // always visible, no float-in on scroll. The stock
+        // progressiveBlur band replaces ProgressiveBlurEdge.
+        // The end padding cancels the bar's 12dp navigation
+        // inset so the capsule stays truly centred.
+        GlassCollapsingTopBar(
             backdrop = notificationsMiuixBackdrop,
-            isTop = true,
-            height = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp,
+            title = "",
+            onBack = null,
+            expandable = false,
+            alwaysShowMaterial = true,
             modifier = Modifier.align(Alignment.TopCenter),
-        )
-        FloatingNotificationsTabs(
-            pagerState = pagerState,
-            pages = pages,
-            backdrop = notificationsMiuixBackdrop,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(top = 8.dp)
+            leading = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FloatingNotificationsTabs(
+                        pagerState = pagerState,
+                        pages = pages,
+                        backdrop = notificationsMiuixBackdrop,
+                    )
+                }
+            },
         )
     }
 }

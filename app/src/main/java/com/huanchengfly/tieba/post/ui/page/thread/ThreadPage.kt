@@ -400,7 +400,7 @@ private fun ToggleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: @Composable (() -> Unit)? = null,
-    backgroundColor: Color = ExtendedTheme.colors.chip,
+    backgroundColor: Color = MiuixTheme.colorScheme.secondaryContainer,
     contentColor: Color = ExtendedTheme.colors.text,
     selectedBackgroundColor: Color = ExtendedTheme.colors.primary,
     selectedContentColor: Color = ExtendedTheme.colors.onPrimary,

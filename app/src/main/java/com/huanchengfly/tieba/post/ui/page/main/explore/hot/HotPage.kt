@@ -453,8 +453,8 @@ private fun ThreadListTab(
     selected: Boolean,
     onSelected: () -> Unit
 ) {
-    val textColor by animateColorAsState(targetValue = if (selected) ExtendedTheme.colors.onAccent else ExtendedTheme.colors.onChip)
-    val backgroundColor by animateColorAsState(targetValue = if (selected) ExtendedTheme.colors.primary else ExtendedTheme.colors.chip)
+    val textColor by animateColorAsState(targetValue = if (selected) ExtendedTheme.colors.onAccent else MiuixTheme.colorScheme.onSecondaryContainer)
+    val backgroundColor by animateColorAsState(targetValue = if (selected) ExtendedTheme.colors.primary else MiuixTheme.colorScheme.secondaryContainer)
     Text(
         text = text,
         textAlign = TextAlign.Center,
@@ -479,14 +479,14 @@ private fun ChipHeader(
     modifier: Modifier = Modifier
 ) {
     Text(
-        color = if (invert) ExtendedTheme.colors.onPrimary else ExtendedTheme.colors.onChip,
+        color = if (invert) ExtendedTheme.colors.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer,
         style = MiuixTheme.textStyles.footnote1,
         fontWeight = FontWeight.Bold,
         text = text,
         modifier = Modifier
             .clip(RoundedCornerShape(100))
             .then(modifier)
-            .background(color = if (invert) ExtendedTheme.colors.primary else ExtendedTheme.colors.chip)
+            .background(color = if (invert) ExtendedTheme.colors.primary else MiuixTheme.colorScheme.secondaryContainer)
             .padding(horizontal = 16.dp, vertical = 4.dp)
     )
 }

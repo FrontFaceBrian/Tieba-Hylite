@@ -218,7 +218,7 @@ private fun ForumItemPlaceholder(
                     .clip(CircleShape)
                     .size(40.dp)
                     .align(CenterVertically)
-                    .placeholder(visible = true, color = ExtendedTheme.colors.chip),
+                    .placeholder(visible = true, color = MiuixTheme.colorScheme.secondaryContainer),
             )
             Spacer(modifier = Modifier.width(14.dp))
         }
@@ -228,7 +228,7 @@ private fun ForumItemPlaceholder(
             modifier = Modifier
                 .weight(1f)
                 .align(CenterVertically)
-                .placeholder(visible = true, color = ExtendedTheme.colors.chip),
+                .placeholder(visible = true, color = MiuixTheme.colorScheme.secondaryContainer),
             style = MiuixTheme.textStyles.headline2,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
@@ -238,16 +238,16 @@ private fun ForumItemPlaceholder(
             modifier = Modifier
                 .width(54.dp)
                 .background(
-                    color = ExtendedTheme.colors.chip,
+                    color = MiuixTheme.colorScheme.secondaryContainer,
                     shape = RoundedCornerShape(3.dp)
                 )
                 .padding(vertical = 4.dp)
                 .align(CenterVertically)
-                .placeholder(visible = true, color = ExtendedTheme.colors.chip)
+                .placeholder(visible = true, color = MiuixTheme.colorScheme.secondaryContainer)
         ) {
             Text(
                 text = "0",
-                color = ExtendedTheme.colors.onChip,
+                color = MiuixTheme.colorScheme.onSecondaryContainer,
                 style = MiuixTheme.textStyles.footnote2,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.align(Center)
@@ -797,7 +797,12 @@ fun HomePage(
                 expandable = false,
                 isContentScrolled = homeGridState.canScrollBackward,
                 modifier = Modifier.align(Alignment.TopCenter),
-                leading = { accountNavIconIfCompact()?.invoke() },
+                leading = {
+                    accountNavIconIfCompact(
+                        glassButton = true,
+                        materialScrolled = homeGridState.canScrollBackward,
+                    )?.invoke()
+                },
                 trailing = {
                     GlassTopBarIconButton(
                         onClick = { TiebaUtil.startSign(context) },
@@ -843,7 +848,7 @@ private fun HomePageSkeletonScreen(
                     text = stringResource(id = R.string.title_top_forum),
                     modifier = Modifier.placeholder(
                         visible = true,
-                        color = ExtendedTheme.colors.chip
+                        color = MiuixTheme.colorScheme.secondaryContainer
                     ),
                     invert = true
                 )
@@ -867,7 +872,7 @@ private fun HomePageSkeletonScreen(
                     text = stringResource(id = R.string.forum_list_title),
                     modifier = Modifier.placeholder(
                         visible = true,
-                        color = ExtendedTheme.colors.chip
+                        color = MiuixTheme.colorScheme.secondaryContainer
                     ),
                     invert = true
                 )

@@ -203,8 +203,10 @@ fun TiebaLiteTheme(
     // badges (home level pill, ProfileChip, Lz chip) now use
     // primaryContainer explicitly; secondaryContainer keeps
     // its rc06 native neutral grey for unselected capsules
-    // and secondary actions, and ExtendedColors.chip (the
-    // legacy neutral chip colour) derives from it again.
+    // and secondary actions. Phase 377: ExtendedColors.chip
+    // is themed again (primaryContainer) -- forum-name and
+    // type (pinned/rules) chips lost their tint in 371;
+    // neutral downstream uses secondaryContainer explicitly.
 
     val extendedColors = remember(miuixColors, themeName, dark) {
         extendedColorsFromMiuix(miuixColors, themeName, dark)
@@ -306,8 +308,8 @@ fun extendedColorsFromMiuix(
     textSecondary = colors.onSurfaceVariantSummary,
     textDisabled = colors.disabledOnSurface,
     background = colors.background,
-    chip = colors.secondaryContainer,
-    onChip = colors.onSecondaryContainer,
+    chip = colors.primaryContainer,
+    onChip = colors.onPrimaryContainer,
     unselected = colors.onSurfaceVariantSummary,
     card = colors.surfaceContainer,
     floorCard = colors.surfaceContainer,

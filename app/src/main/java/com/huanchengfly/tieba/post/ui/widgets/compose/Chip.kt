@@ -31,12 +31,21 @@ fun Chip(
     appendIcon: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     invertColor: Boolean = false,
+    neutral: Boolean = false,
     shape: Shape = RoundedCornerShape(100),
 ) {
     val color =
-        if (invertColor) ExtendedTheme.colors.invertChipContent else ExtendedTheme.colors.onChip
+        when {
+            invertColor -> ExtendedTheme.colors.invertChipContent
+            neutral -> MiuixTheme.colorScheme.onSecondaryContainer
+            else -> ExtendedTheme.colors.onChip
+        }
     val backgroundColor =
-        if (invertColor) ExtendedTheme.colors.invertChipBackground else ExtendedTheme.colors.chip
+        when {
+            invertColor -> ExtendedTheme.colors.invertChipBackground
+            neutral -> MiuixTheme.colorScheme.secondaryContainer
+            else -> ExtendedTheme.colors.chip
+        }
 
     val animatedColor by animateColorAsState(targetValue = color, label = "ChipColor")
     val animatedBackgroundColor by animateColorAsState(

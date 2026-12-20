@@ -390,7 +390,7 @@ private fun StoreItem(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .background(
-                                        color = ExtendedTheme.colors.chip,
+                                        color = MiuixTheme.colorScheme.secondaryContainer,
                                         shape = RoundedCornerShape(3.dp)
                                     )
                                     .padding(vertical = 4.dp, horizontal = 12.dp)
@@ -398,7 +398,7 @@ private fun StoreItem(
                                 Text(
                                     text = updateTip,
                                     style = updateTipStyle,
-                                    color = ExtendedTheme.colors.onChip,
+                                    color = MiuixTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.align(Alignment.Center)
                                 )
                             }

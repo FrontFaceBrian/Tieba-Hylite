@@ -67,6 +67,7 @@ fun HistoryListPage(
     // scroll under the bar like the other collapse pages.
     listState: LazyListState = rememberLazyListState(),
     topPadding: Dp = 0.dp,
+    modifier: Modifier = Modifier,
     viewModel: HistoryListViewModel = if (type == HistoryUtil.TYPE_THREAD) pageViewModel<ThreadHistoryListViewModel>() else pageViewModel<ForumHistoryListViewModel>()
 ) {
     LazyLoad(loaded = viewModel.initialized) {
@@ -123,7 +124,7 @@ fun HistoryListPage(
         ) {
             val historyBottomPadding = rememberLazyBottomPadding(listState)
             MyLazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(modifier),
                 state = listState,
                 contentPadding = PaddingValues(top = topPadding, bottom = historyBottomPadding)
             ) {

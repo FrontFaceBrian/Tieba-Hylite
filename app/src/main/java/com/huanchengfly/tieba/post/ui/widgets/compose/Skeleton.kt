@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -163,7 +164,7 @@ private fun SkeletonBlock(
     // Phase 251: breathing fade (Oolong-style) instead of
     // the shimmer band -- the whole block's alpha eases
     // down and back up.
-    val base = ExtendedTheme.colors.chip
+    val base = MiuixTheme.colorScheme.secondaryContainer
     val transition = rememberInfiniteTransition(label = "skeleton_breathe")
     val alpha by transition.animateFloat(
         initialValue = 1f,

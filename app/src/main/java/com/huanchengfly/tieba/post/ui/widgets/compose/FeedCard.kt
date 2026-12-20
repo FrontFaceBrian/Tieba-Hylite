@@ -414,7 +414,7 @@ private fun MediaPlaceholder(
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(ExtendedTheme.colors.chip)
+            .background(MiuixTheme.colorScheme.secondaryContainer)
             .clickable(
                 enabled = onClick != null
             ) { onClick?.invoke() }
@@ -422,8 +422,8 @@ private fun MediaPlaceholder(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        ProvideContentColor(color = ExtendedTheme.colors.onChip) {
-          CompositionLocalProvider(LocalContentColor provides ExtendedTheme.colors.onChip) {
+        ProvideContentColor(color = MiuixTheme.colorScheme.onSecondaryContainer) {
+          CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.onSecondaryContainer) {
             Box(
                 modifier = Modifier.size(16.dp),
             ) {

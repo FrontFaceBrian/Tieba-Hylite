@@ -28,12 +28,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberScaffoldState
@@ -43,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -66,9 +63,10 @@ import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.history.list.HistoryListPage
 import com.huanchengfly.tieba.post.ui.page.history.list.HistoryListUiEvent
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.TopGlassButton
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseScrollState
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassTopBarIconButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -107,42 +105,18 @@ fun HistoryPage(
         drawBackdropBase(pageBackground, wallpaperSource)
     }
     ProvideTeakMorphBackdrop(historyMiuixBackdrop)
-    // Phase 103: collapsing bar like the store page. Both
-    // tabs' list states are hoisted; the collapse follows
-    // whichever tab is in front. The tab capsule stays
-    // pinned in an extra chrome band under the bar.
+    // Phase 378: stock GlassTopAppBar (batch 2). Each tab
+    // keeps its own scroll behavior so the bar's collapse
+    // follows whichever tab is in front, like the old
+    // provider-driven CollapseScrollState did; the tab
+    // capsule is pinned in the bar's bottomContent.
     val threadListState = rememberLazyListState()
     val forumListState = rememberLazyListState()
+    val threadScrollBehavior = rememberGlassTopBarScrollBehavior()
+    val forumScrollBehavior = rememberGlassTopBarScrollBehavior()
     val statusBarTop = WindowInsets.statusBars
         .asPaddingValues()
         .calculateTopPadding()
-    val collapseRangePx = with(LocalDensity.current) {
-        CollapseChromeDefaults.LargeTitleBlockHeight.toPx()
-    }
-    // Phase 125: back to a plain provider-driven collapse
-    // state; short/empty lists get their travel from the
-    // measured bottom padding inside HistoryListPage.
-    val collapseState = remember {
-        CollapseScrollState(
-            offsetPxProvider = {
-                val state = if (pagerState.currentPage == 0) threadListState else forumListState
-                state.firstVisibleItemScrollOffset.toFloat()
-            },
-            pastFirstItemProvider = {
-                val state = if (pagerState.currentPage == 0) threadListState else forumListState
-                state.firstVisibleItemIndex > 0
-            },
-            collapseRangePx = collapseRangePx,
-            firstIndexProvider = {
-                val state = if (pagerState.currentPage == 0) threadListState else forumListState
-                state.firstVisibleItemIndex
-            },
-            itemsCountProvider = {
-                val state = if (pagerState.currentPage == 0) threadListState else forumListState
-                state.layoutInfo.totalItemsCount
-            },
-        )
-    }
     InsertionSnapEffect(threadListState)
     InsertionSnapEffect(forumListState)
     val historyContentTop = statusBarTop + CollapseChromeDefaults.TopBarHeight +
@@ -187,68 +161,70 @@ fun HistoryPage(
                                 type = HistoryUtil.TYPE_THREAD,
                                 listState = threadListState,
                                 topPadding = historyContentTop,
+                                modifier = Modifier.nestedScroll(
+                                    threadScrollBehavior.nestedScrollConnection,
+                                ),
                             )
                         } else {
                             HistoryListPage(
                                 type = HistoryUtil.TYPE_FORUM,
                                 listState = forumListState,
                                 topPadding = historyContentTop,
+                                modifier = Modifier.nestedScroll(
+                                    forumScrollBehavior.nestedScrollConnection,
+                                ),
                             )
                         }
                     }
                 }
             }
-            // Phase 103: collapsing bar (glass delete
-            // action in the trailing slot) with the tab
-            // capsule pinned in the extra chrome band.
-            CollapsingTopBar(
+            // Phase 378: stock glass bar; delete action in
+            // the trailing slot, tab capsule pinned in
+            // bottomContent (48dp band, as before).
+            GlassCollapsingTopBar(
                 backdrop = historyMiuixBackdrop,
                 title = stringResource(id = R.string.title_history),
-                scrollState = collapseState,
+                scrollBehavior = if (pagerState.currentPage == 0) {
+                    threadScrollBehavior
+                } else {
+                    forumScrollBehavior
+                },
                 onBack = { navigator.navigateUp() },
-                extraChromeHeight = HistoryTabsBandHeight,
-                extraChromeBelowTitle = true,
-                trailing = {
-                    TopGlassButton(
-                        backdrop = historyMiuixBackdrop,
-                        onClick = onDeleteAll,
+                isContentScrolled = if (pagerState.currentPage == 0) {
+                    threadListState.canScrollBackward
+                } else {
+                    forumListState.canScrollBackward
+                },
+                modifier = Modifier.align(Alignment.TopCenter),
+                bottomContent = {
+                    Box(
+                        modifier = Modifier.padding(
+                            start = 12.dp,
+                            top = 4.dp,
+                            bottom = 4.dp,
+                        ),
                     ) {
-                        Icon(
-                            imageVector = AppIcons.DeleteIcon,
-                            contentDescription = stringResource(id = R.string.title_history_delete),
-                            tint = glassContentColor(),
-                            modifier = Modifier.size(22.dp),
+                        HistoryTabsCapsule(
+                            pagerState = pagerState,
+                            backdrop = historyMiuixBackdrop,
+                            onSelect = { page ->
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(page)
+                                }
+                            },
                         )
                     }
                 },
-                modifier = Modifier.align(Alignment.TopCenter),
+                trailing = {
+                    GlassTopBarIconButton(
+                        onClick = onDeleteAll,
+                        icon = AppIcons.DeleteIcon,
+                        contentDescription = stringResource(
+                            id = R.string.title_history_delete,
+                        ),
+                    )
+                },
             )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .graphicsLayer {
-                        // Phase 138: the capsule rests below the
-                        // large title and rides the collapse up
-                        // until it pins under the bar.
-                        translationY = -collapseState.collapse *
-                            collapseState.collapseRangePx
-                    }
-                    .padding(
-                        start = 12.dp,
-                        top = statusBarTop + CollapseChromeDefaults.TopBarHeight +
-                            CollapseChromeDefaults.LargeTitleBlockHeight + 4.dp,
-                    ),
-            ) {
-                HistoryTabsCapsule(
-                    pagerState = pagerState,
-                    backdrop = historyMiuixBackdrop,
-                    onSelect = { page ->
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(page)
-                        }
-                    },
-                )
-            }
         }
     }
 

@@ -13,11 +13,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -72,7 +69,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
@@ -83,9 +79,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
 import androidx.compose.ui.platform.LocalDensity
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
@@ -183,10 +180,9 @@ fun FollowListPage(
     // band is now a fixed 48dp holding the history-style
     // glass filter capsule.
     val followListState = rememberLazyListState()
-    val statusBarTop = WindowInsets.statusBars
-        .asPaddingValues()
-        .calculateTopPadding()
-    val collapseState = rememberCollapseScrollState(followListState)
+    // Phase 378: stock GlassTopAppBar scroll behavior,
+    // fed to the bar and the list alike.
+    val followScrollBehavior = rememberGlassTopBarScrollBehavior()
     val followContentTop = topClearance +
         (if (showActions) FollowTabsBandHeight else 0.dp) +
         CollapseChromeDefaults.LargeTitleBlockHeight
@@ -270,6 +266,9 @@ fun FollowListPage(
                                 },
                                 lazyListState = followListState,
                                 topPadding = followContentTop,
+                                modifier = Modifier.nestedScroll(
+                                    followScrollBehavior.nestedScrollConnection,
+                                ),
                             )
                         }
 
@@ -277,41 +276,35 @@ fun FollowListPage(
                 }
         }
     }
-        CollapsingTopBar(
+        // Phase 378: stock glass bar; the filter capsule
+        // is pinned in bottomContent (48dp band, as before)
+        // when this is the signed-in user's own list.
+        GlassCollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_follow_list) +
                 "（$totalFollowNum）",
-            scrollState = collapseState,
-            extraChromeHeight = if (showActions) FollowTabsBandHeight else 0.dp,
-            extraChromeBelowTitle = true,
+            scrollBehavior = followScrollBehavior,
             onBack = { navigator.navigateUp() },
+            isContentScrolled = followListState.canScrollBackward,
             modifier = Modifier.align(Alignment.TopCenter),
-        )
-        if (showActions) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .graphicsLayer {
-                        // Phase 138: the capsule rests below the
-                        // large title and rides the collapse up
-                        // until it pins under the bar.
-                        translationY = -collapseState.collapse *
-                            collapseState.collapseRangePx
+            bottomContent = {
+                if (showActions) {
+                    Box(
+                        modifier = Modifier.padding(
+                            start = 12.dp,
+                            top = 4.dp,
+                            bottom = 4.dp,
+                        ),
+                    ) {
+                        FollowFilterCapsule(
+                            selected = filter,
+                            backdrop = dualBackdrops.miuix,
+                            onSelect = { filter = it },
+                        )
                     }
-                    .padding(
-                        start = 12.dp,
-                        top = statusBarTop +
-                            CollapseChromeDefaults.TopBarHeight +
-                            CollapseChromeDefaults.LargeTitleBlockHeight + 4.dp,
-                    ),
-            ) {
-                FollowFilterCapsule(
-                    selected = filter,
-                    backdrop = dualBackdrops.miuix,
-                    onSelect = { filter = it },
-                )
-            }
-        }
+                }
+            },
+        )
     }
 }
 
@@ -439,9 +432,14 @@ private fun FollowList(
     onClick: (FollowListBean.FollowUserBean) -> Unit,
     lazyListState: LazyListState = rememberLazyListState(),
     topPadding: Dp = 0.dp,
+    modifier: Modifier = Modifier,
 ) {
     val followBottomPadding = rememberLazyBottomPadding(lazyListState)
-    MyLazyColumn(state = lazyListState, contentPadding = PaddingValues(top = topPadding, bottom = followBottomPadding)) {
+    MyLazyColumn(
+        modifier = modifier,
+        state = lazyListState,
+        contentPadding = PaddingValues(top = topPadding, bottom = followBottomPadding),
+    ) {
         items(
             items = data,
             key = { it.id }

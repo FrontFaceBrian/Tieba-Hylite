@@ -1164,7 +1164,7 @@ private fun ImagePanel(
                         modifier = Modifier
                             .fillMaxHeight()
                             .aspectRatio(1f)
-                            .background(ExtendedTheme.colors.chip)
+                            .background(MiuixTheme.colorScheme.secondaryContainer)
                             .clickable {
                                 coroutineScope.emitGlobalEvent(
                                     GlobalEvent.StartSelectImages(
