@@ -38,10 +38,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.glass.GlassDialog
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.unit.DpSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -313,13 +310,23 @@ fun BaseDialog(
     content: @Composable (DialogScope.() -> Unit),
 ) {
     // Phase 357: the hand-rolled AnyPopDialog shell is replaced by
-    // Miuix GlassDialog (spec section 4). The dialog self-hosts in a
-    // transparent Miuix Scaffold (AboutPage precedent), so call sites
-    // need no popup host of their own. No page backdrop is threaded
+    // Miuix GlassDialog (spec section 4). No page backdrop is threaded
     // through the generic API, so backdrop=null takes GlassDialog's
     // opaque containerColor fallback with its scrim/motion/predictive
     // back. direction is retained for API compatibility; GlassDialog
     // picks bottom-sheet vs centered presentation from window size.
+    // Phase 362: no self-hosted Scaffold here. The 357 self-host
+    // (fillMaxSize MiuixScaffold) crashed wherever the dialog was
+    // composed inside a scrolling column (little-tail / app-icon
+    // settings rows live in SettingsScaffold's verticalScroll
+    // Column: infinite max height), and 358's
+    // renderInRootScaffold=false rendered it in that same nested
+    // host. GlassDialog only registers its state with the nearest
+    // Scaffold host (DialogLayout); the panel itself is drawn by
+    // the host, so composition location does not matter. Render in
+    // the root Scaffold (default), provided once per activity in
+    // BaseComposeActivity -- the same contract the working
+    // GlassBottomSheet usages rely on.
     var hostActive by remember { mutableStateOf(false) }
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(dialogState.show) {
@@ -332,33 +339,23 @@ fun BaseDialog(
     }
     if (hostActive) {
         val dialogScope = DialogScope(onDismiss = { visible = false })
-        MiuixScaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        ) { _ ->
-            GlassDialog(
-                show = visible,
-                backdrop = null,
-                onDismissRequest = {
-                    if (cancelable && cancelableOnTouchOutside) visible = false
-                },
-                onDismissFinished = {
-                    hostActive = false
-                    dialogState.show = false
-                    onDismiss?.invoke()
-                },
-                // Phase 358: render in the self-hosted scaffold, not the
-                // root one (existing glass usages all set this; the
-                // default crashed on open, e.g. little-tail setting).
-                renderInRootScaffold = false,
-                defaultWindowInsetsPadding = imePadding,
-                insideMargin = insideMargin,
-                modifier = modifier,
-            ) {
-                ProvideContentColor(color = ExtendedTheme.colors.text) {
-                    dialogScope.content()
-                }
+        GlassDialog(
+            show = visible,
+            backdrop = null,
+            onDismissRequest = {
+                if (cancelable && cancelableOnTouchOutside) visible = false
+            },
+            onDismissFinished = {
+                hostActive = false
+                dialogState.show = false
+                onDismiss?.invoke()
+            },
+            defaultWindowInsetsPadding = imePadding,
+            insideMargin = insideMargin,
+            modifier = modifier,
+        ) {
+            ProvideContentColor(color = ExtendedTheme.colors.text) {
+                dialogScope.content()
             }
         }
     }

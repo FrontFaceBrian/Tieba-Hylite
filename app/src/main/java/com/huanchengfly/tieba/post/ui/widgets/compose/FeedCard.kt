@@ -39,6 +39,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1191,6 +1193,16 @@ fun VideoPlayer(
 ) {
     val context = LocalContext.current
     val systemUIBarsTweaker = rememberSystemUIBarsTweaker()
+    // Phase 362: fullscreen orientation follows the video aspect
+    // ratio instead of forcing landscape (portrait videos were
+    // rotated sideways). The listener is created before the
+    // controller exists, so it reads the size through a holder
+    // filled in right after creation; by the time fullscreen is
+    // toggled the controller (and usually the real videoSize)
+    // is ready. Unknown size keeps the 16:9 default -> landscape.
+    val controllerHolder = remember {
+        mutableStateOf<DefaultVideoPlayerController?>(null)
+    }
     val videoPlayerController = rememberVideoPlayerController(
         source = VideoPlayerSource.Network(videoUrl),
         thumbnailUrl = thumbnailUrl,
@@ -1200,8 +1212,15 @@ fun VideoPlayer(
                 systemUIBarsTweaker.tweakStatusBarVisibility(!isFullScreen)
                 systemUIBarsTweaker.tweakNavigationBarVisibility(!isFullScreen)
                 if (isFullScreen) {
+                    val (width, height) =
+                        controllerHolder.value?.state?.value?.videoSize
+                            ?: (1920f to 1080f)
                     context.findActivity()?.requestedOrientation =
-                        ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        if (width >= height) {
+                            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        } else {
+                            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                        }
                 } else {
                     context.findActivity()?.requestedOrientation =
                         ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -1209,6 +1228,10 @@ fun VideoPlayer(
             }
         }
     )
+    SideEffect {
+        controllerHolder.value =
+            videoPlayerController as? DefaultVideoPlayerController
+    }
     val fullScreen by (videoPlayerController as DefaultVideoPlayerController).collect { isFullScreen }
     val videoPlayerContent =
         movableContentOf { isFullScreen: Boolean, playerModifier: Modifier ->

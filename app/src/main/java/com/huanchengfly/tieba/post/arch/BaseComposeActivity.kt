@@ -6,6 +6,7 @@ import android.os.Parcelable
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -24,6 +25,7 @@ import com.stoyanvuchev.systemuibarstweaker.SystemUIBarsTweaker
 import com.stoyanvuchev.systemuibarstweaker.rememberSystemUIBarsTweaker
 import com.huanchengfly.tieba.post.activities.BaseActivity
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToastHost
@@ -106,6 +108,20 @@ abstract class BaseComposeActivity : BaseActivity<Nothing>() {
                         // per activity, at the very root -- outside
                         // every page's backdrop recording layers.
                         TeakMorphMenuProvider {
+                            // Phase 362: root Miuix Scaffold as the
+                            // popup/dialog host for the whole
+                            // activity. GlassDialog/GlassBottomSheet
+                            // register with the outermost Scaffold
+                            // (renderInRootScaffold default); without
+                            // one here, dialogs composed inside page
+                            // scaffolds (or scrolling columns) had
+                            // no full-screen host. Transparent, no
+                            // bars, zero insets: layout unchanged.
+                            MiuixScaffold(
+                                modifier = Modifier.fillMaxSize(),
+                                containerColor = Color.Transparent,
+                                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                            ) { _ ->
                             Box(modifier = Modifier.fillMaxSize()) {
                                 Content()
                                 val morphController = LocalTeakMorphMenu.current
@@ -127,6 +143,7 @@ abstract class BaseComposeActivity : BaseActivity<Nothing>() {
                                     }
                                 }
                                 AppToastHost()
+                            }
                             }
                         }
                     }
