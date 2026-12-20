@@ -14,6 +14,7 @@ package com.huanchengfly.tieba.post.ui.page.settings.about
 
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -21,7 +22,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -70,8 +70,6 @@ import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.huanchengfly.tieba.post.BuildConfig
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.toastShort
-import com.huanchengfly.tieba.post.ui.common.hyperCardColors
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
@@ -91,7 +89,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -103,6 +101,7 @@ import androidx.compose.ui.unit.DpSize
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassCard
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -139,6 +138,14 @@ fun AboutPage(
     // page flings and collapses like every other page.
     val aboutScrollState = rememberScrollState()
     val topBarScrollBehavior = rememberGlassTopBarScrollBehavior()
+    // Phase 406: no large title; the compact "关于"
+    // still only appears once the page scrolls, as it
+    // did when the large title collapsed.
+    val aboutTitleAlpha by animateFloatAsState(
+        targetValue = if (aboutScrollState.value > 0) 1f else 0f,
+        animationSpec = tween(durationMillis = 300),
+        label = "about-title-alpha",
+    )
     // Phase 140: one shared animation clock for the glow
     // background and the header's flowing outline.
     val aboutTime = rememberAboutAnimationTime()
@@ -321,10 +328,9 @@ fun AboutPage(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(aboutViewportH)
-                                .padding(
-                                    top = topClearance +
-                                        CollapseChromeDefaults.LargeTitleBlockHeight,
-                                ),
+                                // Phase 406: compact bar only,
+                                // no large-title block to clear.
+                                .padding(top = topClearance),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             AboutIdentityHeader(
@@ -365,6 +371,8 @@ fun AboutPage(
             onBack = { navigator.navigateUp() },
             modifier = Modifier.align(Alignment.TopCenter),
             isContentScrolled = aboutScrollState.value > 0,
+            expandable = false,
+            titleAlpha = { aboutTitleAlpha },
         )
         (updateInfo?.let {
             Triple(it.version, it.body, it.apkUrl ?: it.url)
@@ -577,10 +585,19 @@ private fun AboutLinkCard(
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    MiuixCard(
+    // Phase 405: KernelSU-style about card -- a
+    // translucent fill the OS3 colour field shows
+    // through, no dividers between rows and no
+    // opaque theme-coloured container. GlassCard
+    // does not sample the backdrop, so it is safe
+    // inside the recorded content.
+    GlassCard(
         cornerRadius = 20.dp,
         insideMargin = androidx.compose.foundation.layout.PaddingValues(0.dp),
-        colors = hyperCardColors(),
+        colors = CardDefaults.defaultColors(
+            color = MiuixTheme.colorScheme.surfaceContainer
+                .copy(alpha = 0.42f),
+        ),
         pressFeedbackType = rememberCardPressFeedbackType(),
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -610,19 +627,16 @@ private fun AboutLinkCard(
                 }
             },
         )
-        AboutLinkDivider()
         AboutLinkRow(
             title = stringResource(id = R.string.source_code),
             summary = "FrontFaceBrian/Tieba-Hylite",
             onClick = { onOpen("https://github.com/FrontFaceBrian/Tieba-Hylite") },
         )
-        AboutLinkDivider()
         AboutLinkRow(
             title = stringResource(id = R.string.text_original_project),
             summary = "zzc10086/TiebaLite",
             onClick = { onOpen("https://github.com/zzc10086/TiebaLite") },
         )
-        AboutLinkDivider()
         AboutLinkRow(
             title = stringResource(id = R.string.text_open_source_license),
             summary = "GNU GPL v3",
@@ -667,17 +681,6 @@ private fun AboutLinkRow(
             modifier = Modifier.size(20.dp),
         )
     }
-}
-
-@Composable
-private fun AboutLinkDivider() {
-    Box(
-        modifier = Modifier
-            .padding(start = 16.dp)
-            .fillMaxWidth()
-            .height(0.5.dp)
-            .background(MiuixTheme.colorScheme.dividerLine),
-    )
 }
 
 /**

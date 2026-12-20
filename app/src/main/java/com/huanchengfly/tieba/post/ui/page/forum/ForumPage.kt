@@ -162,7 +162,29 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MenuScope
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
-import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.ColorProducer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.offset
+import top.yukonga.miuix.kmp.glass.GlassMotion
+import top.yukonga.miuix.kmp.glass.glass
+import top.yukonga.miuix.kmp.glass.glassShadow
+import top.yukonga.miuix.kmp.material.GlassDefaults as MiuixGlassDefaults
+import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.material.ShaderBrushCache
+import top.yukonga.miuix.kmp.material.drawGlassEdge
+import top.yukonga.miuix.kmp.utils.MiuixIndication
 import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
@@ -1392,8 +1414,7 @@ fun ForumPage(
                             // forum-top backdrop from outside the
                             // recorded subtree, so the dual
                             // recording layers are untouched.
-                            // Phase 399: GlassScrollableTabRow only
-                            // takes text labels and does not expose
+                            // Phase 399: the tab row does not expose
                             // per-pill anchors, so re-tapping the
                             // selected tab opens the morph glass
                             // dropdown (sort order, essence
@@ -1402,10 +1423,14 @@ fun ForumPage(
                             // Initial pointer pass (never consumed,
                             // so tab clicks and row scrolling are
                             // untouched).
-                            // The row's internal scroll state is not
-                            // exposed, so the Phase 356 fading edge
-                            // and auto-scroll-to-selected cannot be
-                            // driven from here.
+                            // Phase 402: tabs that re-tap into a
+                            // dropdown carry the CallOutMenu icon;
+                            // the original GlassScrollableTabRow
+                            // only takes text labels, so the row
+                            // is forked below (ForumGlassTabRow)
+                            // on the same defaults/material. The
+                            // Phase 356 fading edge and
+                            // auto-scroll-to-selected stay off.
                             val forumTabLabels = listOf(
                                 stringResource(id = R.string.tab_forum_latest),
                                 stringResource(id = R.string.tab_forum_hot),
@@ -1549,8 +1574,19 @@ fun ForumPage(
                                         }
                                     }
                             ) {
-                            GlassScrollableTabRow(
+                            ForumGlassTabRow(
                                 tabs = forumTabLabels,
+                                dropdownIndices = buildSet {
+                                    add(0)
+                                    if (goodClassifies.isNotEmpty()) {
+                                        add(2)
+                                    }
+                                    generalTabs.forEachIndexed { i, tab ->
+                                        if (tab.sort_menu.isNotEmpty()) {
+                                            add(i + 3)
+                                        }
+                                    }
+                                },
                                 selectedIndex = currentPage,
                                 onSelect = { index ->
                                     if (index != currentPage) {
@@ -1574,13 +1610,6 @@ fun ForumPage(
                                 } else {
                                     forumTopMiuixBackdrop
                                 },
-                                height = 44.dp,
-                                tabGap = 8.dp,
-                                minTabWidth = 64.dp,
-                                colors = GlassTabRowDefaults.primaryColors(
-                                    selectedContainerColor =
-                                        ExtendedTheme.colors.primary,
-                                ),
                             )
                             }
                     }
@@ -1606,6 +1635,275 @@ fun ForumPage(
             }
         }
     }
+    }
+}
+
+/**
+ * Phase 402: fork of Miuix GlassScrollableTabRow (0.9.5-rc06,
+ * Apache-2.0) with one change — tabs in [dropdownIndices] show a
+ * trailing CallOutMenu icon, since the original only takes text
+ * labels. Defaults, material, colours and the shadow-padding
+ * layout trick are the original's; surfaceAlpha is fixed at 1
+ * (the only call site never drove it).
+ */
+@Composable
+private fun ForumGlassTabRow(
+    tabs: List<String>,
+    dropdownIndices: Set<Int>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    backdrop: MiuixLayerBackdrop?,
+) {
+    if (tabs.isEmpty()) return
+    val height = 44.dp
+    val tabGap = 8.dp
+    val minTabWidth = 64.dp
+    val index = selectedIndex.coerceIn(0, tabs.lastIndex)
+    val shape = GlassTabRowDefaults.shape(height)
+    val stroke = GlassTabRowDefaults.stroke()
+    val material = GlassTabRowDefaults.material()
+    val colors = GlassTabRowDefaults.primaryColors(
+        selectedContainerColor = ExtendedTheme.colors.primary,
+    )
+    val rampState = animateFloatAsState(
+        targetValue = if (backdrop != null) 1f else 0f,
+        animationSpec = tween(450, easing = LinearEasing),
+        label = "forumGlassTabRamp",
+    )
+    val showGlass = backdrop != null && rampState.value > 0.001f
+    val shadow = GlassShadows.Float
+    val horizontalShadowPadding =
+        ((shadow.radius + kotlin.math.abs(shadow.offsetX)) /
+            MiuixGlassDefaults.SourceDensity).dp
+    val verticalShadowPadding = 20.dp
+
+    // Expand the scroll clip around the reported bounds so the
+    // shadow padding doesn't inset the tabs (original trick).
+    Box(
+        modifier = Modifier.layout { measurable, constraints ->
+            val horizontalPx = horizontalShadowPadding.roundToPx()
+            val verticalPx = verticalShadowPadding.roundToPx()
+            val placeable = measurable.measure(
+                constraints.copy(minHeight = 0)
+                    .offset(horizontal = horizontalPx * 2, vertical = verticalPx * 2),
+            )
+            val layoutWidth = (placeable.width - horizontalPx * 2).coerceAtLeast(0)
+            val layoutHeight = (placeable.height - verticalPx * 2).coerceAtLeast(0)
+            layout(layoutWidth, layoutHeight) {
+                placeable.placeRelative(-horizontalPx, -verticalPx)
+            }
+        },
+    ) {
+        Row(
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(
+                    horizontal = horizontalShadowPadding,
+                    vertical = verticalShadowPadding,
+                )
+                .height(height)
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(tabGap),
+        ) {
+            tabs.forEachIndexed { position, label ->
+                key(label) {
+                    val selected = position == index
+                    val hasDropdown = position in dropdownIndices
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val edgeBrushCache = remember { ShaderBrushCache() }
+                    val target = animateColorAsState(
+                        targetValue = if (selected) {
+                            colors.selectedContainerColor
+                        } else {
+                            colors.containerColor
+                        },
+                        animationSpec = GlassMotion.navContent(),
+                        label = "forumGlassTabContainer",
+                    )
+                    val contentColorState = animateColorAsState(
+                        targetValue = if (selected) {
+                            colors.selectedContentColor
+                        } else {
+                            colors.contentColor
+                        },
+                        animationSpec = GlassMotion.navContent(),
+                        label = "forumGlassTabContent",
+                    )
+                    val contentColorProducer =
+                        remember { ColorProducer { contentColorState.value } }
+                    val rim = animateFloatAsState(
+                        targetValue = if (selected) {
+                            0f
+                        } else {
+                            colors.restingStrokeAlpha
+                        },
+                        animationSpec = GlassMotion.navContentFloat(),
+                        label = "forumGlassTabRim",
+                    )
+
+                    fun containerColor(): Color {
+                        val settled = target.value
+                        return if (selected) {
+                            settled
+                        } else {
+                            lerp(
+                                colors.restingContainerColor,
+                                settled,
+                                if (backdrop != null) rampState.value else 0f,
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .widthIn(min = minTabWidth)
+                            .glassShadow(
+                                shape,
+                                shadow,
+                                if (backdrop != null) rampState.value else 1f,
+                            )
+                            .clip(shape)
+                            .drawBehind {
+                                if (!selected) {
+                                    drawRect(colors.restingContainerColor)
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (backdrop != null) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .graphicsLayer {
+                                        alpha = if (showGlass) rampState.value else 0f
+                                    }
+                                    .glass(
+                                        backdrop = backdrop,
+                                        shape = shape,
+                                        material = material,
+                                        stroke = stroke,
+                                        enabled = showGlass,
+                                        shading = false,
+                                    ),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .widthIn(min = minTabWidth)
+                                .drawBehind {
+                                    val settled = target.value
+                                    val currentRamp =
+                                        if (backdrop != null) rampState.value else 0f
+                                    if (selected) {
+                                        drawRect(settled)
+                                    } else if (settled.alpha > 0f) {
+                                        val fillAlpha =
+                                            if (settled != colors.containerColor) {
+                                                1f
+                                            } else {
+                                                currentRamp
+                                            }
+                                        if (fillAlpha > 0f) {
+                                            drawRect(
+                                                settled.copy(
+                                                    alpha = settled.alpha * fillAlpha,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
+                                .drawWithContent {
+                                    drawContent()
+                                    val currentRamp =
+                                        if (backdrop != null) rampState.value else 0f
+                                    val restingRim =
+                                        (1f - currentRamp) * rim.value
+                                    if (restingRim > 0.001f) {
+                                        drawGlassEdge(
+                                            shape,
+                                            stroke,
+                                            MiuixGlassDefaults.Style,
+                                            containerColor(),
+                                            restingRim,
+                                            brushCache = edgeBrushCache,
+                                        )
+                                    }
+                                }
+                                .selectable(
+                                    selected = selected,
+                                    onClick = { onSelect(position) },
+                                    role = Role.Tab,
+                                    interactionSource = interactionSource,
+                                    indication = remember { MiuixIndication() },
+                                )
+                                .padding(
+                                    start = GlassTabRowDefaults.TabPaddingHorizontal,
+                                    end = if (hasDropdown) {
+                                        10.dp
+                                    } else {
+                                        GlassTabRowDefaults.TabPaddingHorizontal
+                                    },
+                                    top = GlassTabRowDefaults.TabPaddingVertical,
+                                    bottom = GlassTabRowDefaults.TabPaddingVertical,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            // Reserve the selected (subtitle) width
+                            // so pills don't resize on selection,
+                            // as the original does.
+                            if (!selected) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.alpha(0f),
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MiuixTheme.textStyles.subtitle,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (hasDropdown) {
+                                        Spacer(Modifier.width(2.dp))
+                                        Icon(
+                                            imageVector = AppIcons.CallOutMenuIcon,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(width = 10.dp, height = 18.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = contentColorProducer,
+                                    style = if (selected) {
+                                        MiuixTheme.textStyles.subtitle
+                                    } else {
+                                        MiuixTheme.textStyles.body2
+                                    },
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (hasDropdown) {
+                                    Spacer(Modifier.width(2.dp))
+                                    Icon(
+                                        imageVector = AppIcons.CallOutMenuIcon,
+                                        contentDescription = null,
+                                        tint = contentColorState.value,
+                                        modifier = Modifier.size(width = 10.dp, height = 18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

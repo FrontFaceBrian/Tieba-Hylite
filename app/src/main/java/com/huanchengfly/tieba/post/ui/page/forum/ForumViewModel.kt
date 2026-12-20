@@ -322,9 +322,10 @@ sealed interface ForumUiEvent : UiEvent {
         ) : Like
     }
 }
-// TEMP diagnostic (phase 395/396): find the forum head/banner image field.
-// Round 2: deep-scan data/forum unknownFields, filter round-1 noise and
-// already-seen images, show only unseen image candidates in full.
+// TEMP diagnostic (phase 395/396/401): find the forum head/banner image field.
+// Round 3: FrsPage switched to the V22 channel (see MixedTiebaApiImpl);
+// keep the round-2 unseen-image scan, plus activity_head values and the
+// data unknown field-number list to compare against the V12 response.
 // Remove after report.
 private val HEAD_DIAG_NOISE = listOf(
     "w%3d120",            // avatar thumbnails
@@ -341,9 +342,54 @@ private fun buildHeadDiag(data: FrsPageResponseData): String {
     val found = linkedMapOf<String, String>()
     scanUnknown("data", data.unknownFields.toByteArray(), 0, found)
     data.forum?.let { scanUnknown("forum", it.unknownFields.toByteArray(), 0, found) }
-    val lines = mutableListOf("头图诊断2 未看过图片候选=${found.size}（长按可复制）")
+    val head = data.activity_head
+    val lines = mutableListOf(
+        "头图诊断3 V22 未看过图片候选=${found.size}（长按可复制）",
+        "activity_head type=${head?.activity_type} title=${head?.activity_title} " +
+            "imgs=${head?.head_imgs?.size ?: 0} pull_down_pic_android=${head?.pull_down_pic_android}",
+    )
+    head?.head_imgs?.forEachIndexed { i, img ->
+        lines += "head_imgs[$i] img_url=${img.img_url} cover_url=${img.cover_url} pc_url=${img.pc_url}"
+    }
+    lines += "data unknown字段号=${unknownFieldNos(data.unknownFields.toByteArray())}"
     found.forEach { (url, path) -> lines += "$path=$url" }
     return lines.joinToString("\n")
+}
+
+// TEMP diagnostic (phase 401): top-level unknown field numbers, in order.
+private fun unknownFieldNos(bytes: ByteArray): String {
+    val nos = mutableListOf<Int>()
+    var pos = 0
+    fun varint(): Long? {
+        var result = 0L
+        var shift = 0
+        while (pos < bytes.size && shift < 64) {
+            val b = bytes[pos++].toInt() and 0xFF
+            result = result or ((b and 0x7F).toLong() shl shift)
+            if (b and 0x80 == 0) return result
+            shift += 7
+        }
+        return null
+    }
+    while (pos < bytes.size) {
+        val tag = varint() ?: break
+        val fieldNo = (tag ushr 3).toInt()
+        if (fieldNo <= 0) break
+        nos += fieldNo
+        when ((tag and 7).toInt()) {
+            0 -> varint() ?: break
+            1 -> pos += 8
+            5 -> pos += 4
+            2 -> {
+                val len = varint()?.toInt() ?: break
+                if (len < 0) break
+                pos += len
+            }
+            else -> break
+        }
+        if (pos > bytes.size) break
+    }
+    return nos.joinToString(",")
 }
 
 private fun scanUnknown(

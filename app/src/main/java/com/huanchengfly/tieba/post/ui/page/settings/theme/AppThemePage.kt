@@ -43,7 +43,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
@@ -54,6 +53,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.state.ToggleableState
 import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.ColorPicker
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -92,9 +92,6 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.github.panpf.sketch.compose.AsyncImage
 import com.github.panpf.sketch.fetch.newFileUri
 import com.github.panpf.sketch.fetch.newResourceUri
-import com.godaddy.android.colorpicker.HsvColor
-import com.godaddy.android.colorpicker.harmony.ColorHarmonyMode
-import com.godaddy.android.colorpicker.harmony.HarmonyColorPicker
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.components.dialogs.CustomThemeDialog
@@ -203,197 +200,6 @@ fun AppThemePage(
         ),
         defaultValue = false
     )
-
-    Dialog(
-        dialogState = customPrimaryColorDialogState,
-        title = {
-            Text(
-                text = stringResource(id = R.string.title_custom_theme),
-                style = MiuixTheme.textStyles.title3.copy(
-                    fontWeight = FontWeight.Bold
-                ),
-            )
-        },
-        buttons = {
-            DialogPositiveButton(
-                text = stringResource(id = R.string.button_finish),
-                onClick = {
-                    customStatusBarFontDark = customStatusBarFontDark || !customToolbarPrimaryColor
-                    context.appPreferences.toolbarPrimaryColor = customToolbarPrimaryColor
-                    context.appPreferences.customStatusBarFontDark = customStatusBarFontDark
-                    // Phase 90: the custom color, the dynamic-theme
-                    // opt-out and the theme switch are one atomic
-                    // engine write now.
-                    ThemeUtil.switchToCustomTheme(
-                        CustomThemeDialog.toString(customPrimaryColor.toArgb())
-                    )
-                }
-            )
-            DialogNegativeButton(
-                text = stringResource(id = R.string.button_cancel),
-                onClick = {
-                    customPrimaryColor = Color(
-                        App.ThemeDelegate.getColorByAttr(
-                            context,
-                            R.attr.colorPrimary,
-                            ThemeUtil.THEME_CUSTOM
-                        )
-                    )
-                }
-            )
-        }
-    ) {
-        var useInput by remember { mutableStateOf(false) }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            AnimatedContent(
-                targetState = useInput,
-                label = "",
-                modifier = Modifier
-                    .wrapContentHeight()
-                    .animateContentSize()
-            ) { input ->
-                if (input) {
-                    var inputHexColor by remember { mutableStateOf(customPrimaryColor.toHexString()) }
-                    val lastValidColor by produceState(
-                        initialValue = customPrimaryColor,
-                        inputHexColor
-                    ) {
-                        if ("^#([0-9a-fA-F]{6})$".toRegex().matches(inputHexColor)) {
-                            value = Color(inputHexColor.toColorInt())
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Spacer(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(lastValidColor)
-                        )
-                        // Miuix TextField: filled container instead of
-                        // the Material outline; the focused border
-                        // (and cursor, which follows it) keeps the
-                        // theme primary.
-                        TextField(
-                            value = inputHexColor,
-                            onValueChange = {
-                                if ("^#([0-9a-fA-F]{0,6})$".toRegex().matches(it)) {
-                                    inputHexColor = it
-                                }
-                            },
-                            singleLine = true,
-                            maxLines = 1,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            modifier = Modifier.weight(1f),
-                            colors = TextFieldDefaults.textFieldColors(
-                                borderColor = ExtendedTheme.colors.primary,
-                                labelColor = ExtendedTheme.colors.primary
-                            )
-                        )
-                        IconButton(
-                            onClick = {
-                                customPrimaryColor = Color(inputHexColor.toColorInt())
-                                useInput = false
-                            }
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.CheckIcon,
-                                contentDescription = stringResource(id = R.string.button_sure_default)
-                            )
-                        }
-                    }
-                } else {
-                    Box {
-                        HarmonyColorPicker(
-                            harmonyMode = ColorHarmonyMode.ANALOGOUS,
-                            color = HsvColor.from(customPrimaryColor),
-                            onColorChanged = {
-                                customPrimaryColor = it.toColor()
-                            },
-                            modifier = Modifier.sizeIn(maxWidth = 320.dp, maxHeight = 320.dp)
-                        )
-
-                        IconButton(
-                            onClick = { useInput = true },
-                            modifier = Modifier.align(Alignment.TopEnd)
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.BorderColorIcon,
-                                contentDescription = stringResource(id = R.string.desc_input_color)
-                            )
-                        }
-                    }
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {
-                            customToolbarPrimaryColor =
-                                !customToolbarPrimaryColor
-                        }
-                    )
-            ) {
-                Checkbox(
-                    state = if (customToolbarPrimaryColor) {
-                        ToggleableState.On
-                    } else {
-                        ToggleableState.Off
-                    },
-                    onClick = {
-                        customToolbarPrimaryColor = !customToolbarPrimaryColor
-                    },
-                )
-                Text(text = stringResource(id = R.string.tip_toolbar_primary_color), style = MiuixTheme.textStyles.body2)
-            }
-
-            if (customToolbarPrimaryColor) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {
-                                customStatusBarFontDark =
-                                    !customStatusBarFontDark
-                            }
-                        )
-                ) {
-                    Checkbox(
-                        state = if (customStatusBarFontDark) {
-                            ToggleableState.On
-                        } else {
-                            ToggleableState.Off
-                        },
-                        onClick = {
-                            customStatusBarFontDark = !customStatusBarFontDark
-                        },
-                    )
-                    Text(text = stringResource(id = R.string.tip_status_bar_font), style = MiuixTheme.textStyles.body2)
-                }
-            }
-        }
-    }
 
     // Phase 384: theme page rebuilt after the Miuix example
     // ThemeSettingsPage (user screenshot): light/dark preview
@@ -778,6 +584,211 @@ fun AppThemePage(
                         ThemeUtil.setUseDynamicTheme(false)
                     },
                 )
+            }
+        }
+        // Phase 407: custom accent dialog composed inside
+        // SettingsScaffold so it samples the recorded column
+        // (true-glass panel, 364); it previously sat outside
+        // and fell back to the opaque container. GlassDialog
+        // only registers state with the root host (362), so
+        // composing it in the scroll column is safe.
+        Dialog(
+            dialogState = customPrimaryColorDialogState,
+            backdrop = backdrop,
+            title = {
+                Text(
+                    text = stringResource(id = R.string.title_custom_theme),
+                    style = MiuixTheme.textStyles.title3.copy(
+                        fontWeight = FontWeight.Bold
+                    ),
+                )
+            },
+            buttons = {
+                DialogPositiveButton(
+                    text = stringResource(id = R.string.button_finish),
+                    onClick = {
+                        customStatusBarFontDark = customStatusBarFontDark || !customToolbarPrimaryColor
+                        context.appPreferences.toolbarPrimaryColor = customToolbarPrimaryColor
+                        context.appPreferences.customStatusBarFontDark = customStatusBarFontDark
+                        // Phase 90: the custom color, the dynamic-theme
+                        // opt-out and the theme switch are one atomic
+                        // engine write now.
+                        ThemeUtil.switchToCustomTheme(
+                            CustomThemeDialog.toString(customPrimaryColor.toArgb())
+                        )
+                    }
+                )
+                DialogNegativeButton(
+                    text = stringResource(id = R.string.button_cancel),
+                    onClick = {
+                        customPrimaryColor = Color(
+                            App.ThemeDelegate.getColorByAttr(
+                                context,
+                                R.attr.colorPrimary,
+                                ThemeUtil.THEME_CUSTOM
+                            )
+                        )
+                    }
+                )
+            }
+        ) {
+            var useInput by remember { mutableStateOf(false) }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AnimatedContent(
+                    targetState = useInput,
+                    label = "",
+                    modifier = Modifier
+                        .wrapContentHeight()
+                        .animateContentSize()
+                ) { input ->
+                    if (input) {
+                        var inputHexColor by remember { mutableStateOf(customPrimaryColor.toHexString()) }
+                        val lastValidColor by produceState(
+                            initialValue = customPrimaryColor,
+                            inputHexColor
+                        ) {
+                            if ("^#([0-9a-fA-F]{6})$".toRegex().matches(inputHexColor)) {
+                                value = Color(inputHexColor.toColorInt())
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Spacer(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(lastValidColor)
+                            )
+                            // Miuix TextField: filled container instead of
+                            // the Material outline; the focused border
+                            // (and cursor, which follows it) keeps the
+                            // theme primary.
+                            TextField(
+                                value = inputHexColor,
+                                onValueChange = {
+                                    if ("^#([0-9a-fA-F]{0,6})$".toRegex().matches(it)) {
+                                        inputHexColor = it
+                                    }
+                                },
+                                singleLine = true,
+                                maxLines = 1,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                modifier = Modifier.weight(1f),
+                                colors = TextFieldDefaults.textFieldColors(
+                                    borderColor = ExtendedTheme.colors.primary,
+                                    labelColor = ExtendedTheme.colors.primary
+                                )
+                            )
+                            IconButton(
+                                onClick = {
+                                    customPrimaryColor = Color(inputHexColor.toColorInt())
+                                    useInput = false
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.CheckIcon,
+                                    contentDescription = stringResource(id = R.string.button_sure_default)
+                                )
+                            }
+                        }
+                    } else {
+                        Box {
+                            // Phase 407: stock Miuix ColorPicker
+                            // (HSV sliders + preview) replaces the
+                            // third-party harmony wheel. Alpha is
+                            // stripped: the accent seed must stay
+                            // opaque, so the alpha slider has no
+                            // effect on the stored color.
+                            ColorPicker(
+                                color = customPrimaryColor,
+                                onColorChanged = {
+                                    customPrimaryColor =
+                                        it.copy(alpha = 1f)
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = 48.dp)
+                            )
+
+                            IconButton(
+                                onClick = { useInput = true },
+                                modifier = Modifier.align(Alignment.TopEnd)
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.BorderColorIcon,
+                                    contentDescription = stringResource(id = R.string.desc_input_color)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {
+                                customToolbarPrimaryColor =
+                                    !customToolbarPrimaryColor
+                            }
+                        )
+                ) {
+                    Checkbox(
+                        state = if (customToolbarPrimaryColor) {
+                            ToggleableState.On
+                        } else {
+                            ToggleableState.Off
+                        },
+                        onClick = {
+                            customToolbarPrimaryColor = !customToolbarPrimaryColor
+                        },
+                    )
+                    Text(text = stringResource(id = R.string.tip_toolbar_primary_color), style = MiuixTheme.textStyles.body2)
+                }
+
+                if (customToolbarPrimaryColor) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {
+                                    customStatusBarFontDark =
+                                        !customStatusBarFontDark
+                                }
+                            )
+                    ) {
+                        Checkbox(
+                            state = if (customStatusBarFontDark) {
+                                ToggleableState.On
+                            } else {
+                                ToggleableState.Off
+                            },
+                            onClick = {
+                                customStatusBarFontDark = !customStatusBarFontDark
+                            },
+                        )
+                        Text(text = stringResource(id = R.string.tip_status_bar_font), style = MiuixTheme.textStyles.body2)
+                    }
+                }
             }
         }
     }

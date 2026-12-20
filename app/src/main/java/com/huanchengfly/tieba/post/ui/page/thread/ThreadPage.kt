@@ -51,11 +51,10 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTextStyle
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.DropdownDefaults
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.basic.Surface
@@ -174,6 +173,9 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassTopBarIconButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
 import com.huanchengfly.tieba.post.ui.widgets.compose.HorizontalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.ListMenuItem
@@ -490,14 +492,9 @@ private fun ThreadLoadMoreIndicator(
             ProvideTextStyle(value = MiuixTheme.textStyles.body2) {
                 when {
                     isLoading -> {
-                        CircularProgressIndicator(
+                        InfiniteProgressIndicator(
+                            color = ExtendedTheme.colors.primary,
                             size = 24.dp,
-                            strokeWidth = 3.dp,
-                            colors = ProgressIndicatorDefaults.progressIndicatorColors(
-                                foregroundColor = ExtendedTheme.colors.primary,
-                                // Material indicator had a transparent track.
-                                backgroundColor = Color.Transparent
-                            )
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -768,6 +765,8 @@ fun ThreadPage(
     }
 
     val lazyListState = rememberLazyListState()
+    // Phase 403: stock GlassTopAppBar scroll driving.
+    val threadTopBarScrollBehavior = rememberGlassTopBarScrollBehavior()
     // Material purge: the "more" menu sheet is a Miuix
     // GlassBottomSheet now (was Material ModalBottomSheetLayout
     // wrapping the whole scaffold). Session/show split mirrors
@@ -1484,6 +1483,10 @@ fun ThreadPage(
                     // and still sample this list backdrop.
                     modifier = Modifier
                         .fillMaxSize()
+                        .nestedScroll(
+                            threadTopBarScrollBehavior
+                                .nestedScrollConnection
+                        )
                         .miuixLayerBackdrop(threadMiuixBackdrop)
                         .padding(paddingValues),
                     // Phase 214: the refresh header parks at
@@ -1760,44 +1763,36 @@ fun ThreadPage(
 
                     }
                 }
-                // Phase 81: progressive blur edge under the
-                // floating glass top row.
-                ProgressiveBlurEdge(
+                // Phase 403: stock GlassTopAppBar (373 wrapper,
+                // as forum page 400) — progressiveBlur band and
+                // GlassIconButton back button are stock; the
+                // forum capsule stays in the leading slot (stock
+                // title is plain centred text, not tappable).
+                // Sibling of the recorded list container, so no
+                // self-sampling; performance mode falls back to
+                // the wrapper's solid fill. Material floats in
+                // once the list scrolls (canScrollBackward).
+                GlassCollapsingTopBar(
                     backdrop = threadMiuixBackdrop,
-                    isTop = true,
-                    height = threadTopClearance,
+                    title = "",
+                    scrollBehavior = threadTopBarScrollBehavior,
+                    onBack = null,
+                    expandable = false,
+                    isContentScrolled =
+                        lazyListState.canScrollBackward,
                     modifier = Modifier.align(Alignment.TopCenter),
-                )
-                // Phase 42: floating glass top bar, mirroring the
-                // forum page — a glass back button and a glass forum
-                // capsule over the scrolling content.
-                val threadGlassTint = glassTintColor(GlassDefaults.GlassTintAlpha)
-                val threadBlurPx = with(LocalDensity.current) {
-                    20.dp.toPx()
-                }
-                val threadLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-                val threadLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ThreadGlassButton(
-                        backdrop = threadMiuixBackdrop,
-                        onClick = { navigator.navigateUp() },
+                    leading = {
+                    Row(
+                        verticalAlignment =
+                            Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector =
-                                AppIcons.ArrowBackIcon,
-                            contentDescription = stringResource(
-                                id = R.string.button_back
-                            ),
-                            tint = glassContentColor(),
-                        )
-                    }
+                    GlassTopBarIconButton(
+                        onClick = { navigator.navigateUp() },
+                        icon = AppIcons.ArrowBackIcon,
+                        contentDescription = stringResource(
+                            id = R.string.button_back
+                        ),
+                    )
                     val topForum = forum
                     if (topForum != null) {
                         val topForumName = topForum.get { name }
@@ -1848,7 +1843,9 @@ fun ThreadPage(
                             }
                         }
                     }
-                }
+                    }
+                    },
+                )
                 // Phase 70: the sort bar floats as a glass
                 // capsule in the forum-capsule style, parked
                 // under the top row. It used to be a sticky
@@ -2339,33 +2336,6 @@ private fun TopBar(
             }
         },
     )
-}
-
-@Composable
-private fun ThreadGlassButton(
-    backdrop: MiuixLayerBackdrop,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val tint = glassTintColor(GlassDefaults.GlassTintAlpha)
-    val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
-    Box(
-        modifier = modifier
-            .size(40.dp)
-            .shadow(6.dp, G2Capsule, clip = false)
-            .clip(G2Capsule)
-            .miuixRecipeGlass(
-                backdrop = backdrop,
-                shape = G2Capsule,
-            )
-            .debounceClickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        content()
-    }
 }
 
 @Composable

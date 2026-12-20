@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
@@ -35,8 +34,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -165,14 +163,12 @@ fun DefaultIndicator(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isLoading) {
-                CircularProgressIndicator(
+                // Phase 404: Miuix InfiniteProgressIndicator
+                // (orbiting dot, HyperOS loading style) replaces
+                // the circular arc spinner; capsule + text kept.
+                InfiniteProgressIndicator(
+                    color = ExtendedTheme.colors.primary,
                     size = 24.dp,
-                    strokeWidth = 3.dp,
-                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
-                        foregroundColor = ExtendedTheme.colors.primary,
-                        // Material indicator had a transparent track.
-                        backgroundColor = Color.Transparent
-                    )
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(text = loadingText, style = MiuixTheme.textStyles.body2, modifier = Modifier.padding(horizontal = 8.dp))

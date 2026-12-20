@@ -17,8 +17,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTextStyle
@@ -431,14 +430,9 @@ private fun TopicLoadMoreIndicator(
             ProvideTextStyle(value = MiuixTheme.textStyles.footnote1) {
                 when {
                     isLoading -> {
-                        CircularProgressIndicator(
+                        InfiniteProgressIndicator(
+                            color = ExtendedTheme.colors.primary,
                             size = 24.dp,
-                            strokeWidth = 3.dp,
-                            colors = ProgressIndicatorDefaults.progressIndicatorColors(
-                                foregroundColor = ExtendedTheme.colors.primary,
-                                // Material indicator had a transparent track.
-                                backgroundColor = Color.Transparent
-                            )
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(

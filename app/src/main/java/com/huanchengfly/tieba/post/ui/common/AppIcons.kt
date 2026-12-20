@@ -10,6 +10,7 @@ import top.yukonga.miuix.kmp.icon.symbol.AuthenticityCheck
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.Battery
 import top.yukonga.miuix.kmp.icon.symbol.Blocklist
+import top.yukonga.miuix.kmp.icon.symbol.CallOutMenu
 import top.yukonga.miuix.kmp.icon.symbol.Camera1
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Clear
@@ -92,6 +93,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.icon.symbol.CollapseList
 import top.yukonga.miuix.kmp.icon.symbol.NewWindow
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
 
 /**
@@ -121,6 +123,8 @@ object AppIcons {
     val BugReportIcon: ImageVector by lazy { MiuixIcons.Symbol.Feedback1.toImageVector() }
     val CalendarViewDayIcon: ImageVector by lazy { MiuixIcons.Symbol.Schedule.toImageVector() }
     val CancelIcon: ImageVector by lazy { MiuixIcons.Symbol.Close2.toImageVector() }
+    // Phase 402: dropdown affordance, Light weight as in Miuix DropdownArrowEndAction.
+    val CallOutMenuIcon: ImageVector by lazy { MiuixIcons.Symbol.CallOutMenu.toImageVector(weight = SymbolWeights.Light) }
     val ChatBubbleIcon: ImageVector by lazy { MiuixIcons.Symbol.Messages.toImageVector() }
     val ChatBubbleOutlineIcon: ImageVector by lazy { MiuixIcons.Symbol.NewMessage.toImageVector() }
     val CheckCircleIcon: ImageVector by lazy { MiuixIcons.Symbol.AuthenticityCheck.toImageVector() }

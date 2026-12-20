@@ -61,6 +61,12 @@ fun GlassCollapsingTopBar(
     // Phase 375: title-less bars (home tab) keep the compact
     // row only; leading replaces the back button slot.
     expandable: Boolean = true,
+    // Phase 406: draw-phase title opacity. Pages that
+    // drop the large title (expandable = false) can
+    // still keep the compact title hidden until the
+    // content scrolls, matching the old collapse
+    // appearance instead of showing it from the start.
+    titleAlpha: () -> Float = { 1f },
     leading: (@Composable () -> Unit)? = null,
     // Phase 378: tab band pinned below the title inside
     // the bar (stock bottomContent); it rides the collapse
@@ -107,6 +113,7 @@ fun GlassCollapsingTopBar(
             subtitle = subtitle,
             scrollBehavior = scrollBehavior,
             expandable = expandable,
+            titleAlpha = titleAlpha,
             bandBrush = bandBrush,
             progressiveBlur = effectiveBackdrop != null,
             fill = fill,
@@ -124,6 +131,7 @@ fun GlassCollapsingTopBar(
             subtitle = subtitle,
             scrollBehavior = scrollBehavior,
             expandable = expandable,
+            titleAlpha = titleAlpha,
             bandBrush = bandBrush,
             progressiveBlur = effectiveBackdrop != null,
             fill = fill,
