@@ -90,7 +90,9 @@ fun GeneralTabListPage(
     topPadding: Dp = 0.dp,
     // Phase 40: hoisted so the forum page can follow this list's
     // scroll offset for the collapsing header.
-    lazyListState: LazyListState = rememberLazyListState()
+    lazyListState: LazyListState = rememberLazyListState(),
+    // Phase 428: flat forum header, first list item.
+    headerContent: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -241,6 +243,7 @@ fun GeneralTabListPage(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         ThreadList(
+                            headerContent = headerContent,
                             subTabList = navTabInfo.sub_tab_list,
                             topPadding = topPadding,
                             state = lazyListState,
@@ -320,6 +323,8 @@ private fun ThreadList(
     onItemReplyClicked: (ThreadInfo) -> Unit,
     onAgree: (ThreadInfo) -> Unit,
     onUserClicked: (User) -> Unit,
+    // Phase 428: flat forum header as the list's first item.
+    headerContent: (@Composable () -> Unit)? = null,
 ) {
     val windowSizeClass = LocalWindowSizeClass.current
     val itemFraction = when (windowSizeClass.widthSizeClass) {
@@ -330,11 +335,20 @@ private fun ThreadList(
         state = state,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            top = topPadding,
+            // Phase 428: in-list header carries top clearance.
+            top = if (headerContent == null) topPadding else 0.dp,
             bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        if (headerContent != null) {
+            item(key = "ForumHeader", contentType = "ForumHeader") {
+                headerContent()
+            }
+            item(key = "ForumHeaderGap", contentType = "ForumHeaderGap") {
+                Spacer(modifier = Modifier.height(78.dp))
+            }
+        }
         if (subTabList.isNotEmpty()) {
             item(key = "sub_tabs", contentType = "sub_tabs") {
                 val subTabRowState = rememberLazyListState()

@@ -169,6 +169,9 @@ private fun ThreadList(
     onOpenForumRule: (() -> Unit)? = null,
     onOriginThreadClicked: (OriginThreadInfo) -> Unit = {},
     onUserClicked: (User) -> Unit = {},
+    // Phase 428: flat forum header as the list's first item,
+    // scrolling in the same container as the cards.
+    headerContent: (@Composable () -> Unit)? = null,
 ) {
     val windowSizeClass = LocalWindowSizeClass.current
     val itemFraction = when (windowSizeClass.widthSizeClass) {
@@ -180,10 +183,22 @@ private fun ThreadList(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(
-            top = topPadding,
+            // Phase 428: with an in-list header the header
+            // itself carries the top clearance; topPadding
+            // then only positions skeleton/refresh.
+            top = if (headerContent == null) topPadding else 0.dp,
             bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         )
     ) {
+        if (headerContent != null) {
+            item(key = "ForumHeader", contentType = "ForumHeader") {
+                headerContent()
+            }
+            // Gap the floating tab plate rests in at the top.
+            item(key = "ForumHeaderGap", contentType = "ForumHeaderGap") {
+                Spacer(modifier = Modifier.height(78.dp))
+            }
+        }
         if (!forumRuleTitle.isNullOrEmpty()) {
             item(key = "ForumRule") {
                 // Phase 36: the forum-rule row gets the same card as
@@ -278,7 +293,9 @@ fun ForumThreadListPage(
     lazyListState: LazyListState = rememberLazyListState(),
     // Phase 39: extra top inset so the first card clears the
     // floating glass tab bar on the forum page.
-    topPadding: Dp = 0.dp
+    topPadding: Dp = 0.dp,
+    // Phase 428: flat forum header, first list item.
+    headerContent: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -402,7 +419,10 @@ fun ForumThreadListPage(
             topPadding = topPadding
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                if (dataDelivered && !(threadList.isEmpty() && isRefreshing)) {
+                // Phase 428: with an in-list header keep the list
+                    // composed while empty-refreshing, or the
+                    // header would vanish with the cards.
+                    if (dataDelivered && (headerContent != null || !(threadList.isEmpty() && isRefreshing))) {
                     LoadMoreLayout(
                         isLoading = isLoadingMore,
                         onLoadMore = {
@@ -458,6 +478,7 @@ fun ForumThreadListPage(
                             onOpenForumRule = {
                                 navigator.navigate(ForumRuleDetailPageDestination(forumId))
                             },
+                            headerContent = headerContent,
                             onOriginThreadClicked = {
                                 navigator.navigate(
                                     ThreadPageDestination(

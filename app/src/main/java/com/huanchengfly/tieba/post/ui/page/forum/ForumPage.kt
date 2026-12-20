@@ -187,6 +187,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.offset
@@ -226,6 +227,9 @@ import com.huanchengfly.tieba.post.utils.HistoryUtil
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.TiebaUtil
+import com.huanchengfly.tieba.post.utils.ThemeUtil
+import com.stoyanvuchev.systemuibarstweaker.SystemBarStyle
+import com.stoyanvuchev.systemuibarstweaker.rememberSystemUIBarsTweaker
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.requestPinShortcut
 import com.ramcosta.composedestinations.annotation.DeepLink
@@ -329,6 +333,72 @@ private fun rememberAvatarGradientColors(avatarUrl: String?): Pair<Color, Color>
         }
     }
     return colors
+}
+
+// Phase 430: head-image top luminance, cached per URL
+// like the avatar gradient above, so the top-bar icons
+// can adapt black/white to the banner they float over
+// before the glass material floats in.
+private val headImageTopLuminanceCache =
+    ConcurrentHashMap<String, Float>()
+
+/**
+ * Mean relative luminance of the head image's top strip
+ * (the part under the status / top bar in flat style),
+ * sampled off the main thread. Null while loading or on
+ * any failure (caller keeps the theme icon colour).
+ * The displayed image is centre-cropped, so the strip is
+ * an approximation of what sits under the bar.
+ */
+@Composable
+private fun rememberHeadImageTopLuminance(url: String?): Float? {
+    val context = LocalContext.current
+    val luminance by produceState<Float?>(
+        initialValue = url?.let { headImageTopLuminanceCache[it] },
+        url,
+    ) {
+        if (url.isNullOrBlank()) return@produceState
+        headImageTopLuminanceCache[url]?.let {
+            value = it
+            return@produceState
+        }
+        value = withContext(Dispatchers.Default) {
+            runCatching {
+                val result = DisplayRequest(context, url).execute()
+                if (result !is DisplayResult.Success) return@runCatching null
+                val bitmap = ImageUtil.drawableToBitmap(result.drawable)
+                val scaled = if (bitmap.width > 64) {
+                    android.graphics.Bitmap.createScaledBitmap(
+                        bitmap,
+                        64,
+                        (64f * bitmap.height / bitmap.width)
+                            .toInt().coerceAtLeast(1),
+                        true,
+                    )
+                } else {
+                    bitmap
+                }
+                val stripRows = (scaled.height * 0.3f)
+                    .toInt().coerceAtLeast(1)
+                var sum = 0.0
+                var count = 0
+                for (y in 0 until stripRows) {
+                    for (x in 0 until scaled.width) {
+                        sum += Color(scaled.getPixel(x, y)).luminance()
+                        count++
+                    }
+                }
+                if (count == 0) return@runCatching null
+                val mean = (sum / count).toFloat()
+                if (headImageTopLuminanceCache.size > 64) {
+                    headImageTopLuminanceCache.clear()
+                }
+                headImageTopLuminanceCache[url] = mean
+                mean
+            }.getOrNull()
+        }
+    }
+    return luminance
 }
 
 @Composable
@@ -639,12 +709,15 @@ private fun ForumHeader(
                         Spacer(modifier = Modifier.weight(1f))
                         val btnEnabled =
                             (forum.is_like != 1) || (forum.sign_in_info?.user_info?.is_sign_in != 1)
+                        // Phase 429: longer pill (wider margin +
+                        // minimum width) per user request.
                         MiuixButton(
                             onClick = onBtnClick,
                             enabled = btnEnabled,
                             cornerRadius = 100.dp,
                             colors = MiuixButtonDefaults.buttonColorsPrimary(),
-                            insideMargin = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                            insideMargin = PaddingValues(horizontal = 28.dp, vertical = 8.dp),
+                            modifier = Modifier.widthIn(min = 112.dp),
                         ) {
                             val text = when {
                                 forum.is_like != 1 -> stringResource(id = R.string.button_follow)
@@ -1007,7 +1080,16 @@ fun ForumPage(
     // withdraws both when the page leaves, so the menu can never
     // linger over another page holding a stale anchor.
     val forumMorphState = rememberTeakMorphMenuState()
-    ProvideTeakMorphBackdrop(forumMiuixBackdrop)
+    // Phase 429: publish the OUTER recording, not the pager-only
+    // one. forumMiuixBackdrop records just the pager, so the
+    // card-style overlay header (head image + info, a sibling of
+    // the pager) was never in the sample and the top-bar overflow
+    // popup over it showed plain background instead of the header.
+    // forumTopMiuixBackdrop records pager + overlay header (flat
+    // header is in-list, inside both). The popup panel is drawn
+    // by the root overlay outside both recording subtrees, so no
+    // self-sampling -- same channel dialogs already use (392).
+    ProvideTeakMorphBackdrop(forumTopMiuixBackdrop)
     // Phase 156: the new-thread composer state -- the FAB /
     // AddThread event opens it in place instead of
     // navigating to the full reply page.
@@ -1398,8 +1480,97 @@ fun ForumPage(
                 // until collapse floats its material in.
                 var flatBannerVisible by remember { mutableStateOf(false) }
                 val flatExtended = flatHeader && flatBannerVisible
+                // Phase 428: flat header is the list's first
+                // item and carries its own top clearance
+                // (banner extension, or padding when there is
+                // no banner), so formulas treat its measured
+                // height as starting at y=0. Card style keeps
+                // the clearance inset for the overlay card.
                 val headerTopInset =
-                    if (flatExtended) 0.dp else forumTopClearance
+                    if (flatHeader) 0.dp else forumTopClearance
+                // Phase 428: flat header content for the tab
+                // lists' first item -- head image + info in
+                // the same container as the post cards, so
+                // they scroll together with no offset-derived
+                // alignment (the jump the overlay had). Fade
+                // and measured height still feed the tab
+                // plate / capsule / top-bar derivations.
+                val flatHeaderContent: (@Composable () -> Unit)? =
+                    if (flatHeader) {
+                        {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        top = if (flatExtended) {
+                                            0.dp
+                                        } else {
+                                            forumTopClearance
+                                        }
+                                    )
+                                    .graphicsLayer {
+                                        alpha = if (headerHeight > 0f) {
+                                            (1f - (-collapseAnimValue / headerHeight)
+                                                .coerceIn(0f, 1f))
+                                                .coerceIn(0f, 1f)
+                                        } else {
+                                            1f
+                                        }
+                                    }
+                                    .onSizeChanged {
+                                        headerHeight = it.height.toFloat()
+                                    }
+                            ) {
+                                forumInfo?.let { holder ->
+                                    ForumHeader(
+                                        forumInfoImmutableHolder = holder,
+                                        onOpenForumInfo = {
+                                            navigator.navigate(
+                                                ForumDetailPageDestination(
+                                                    forumId = holder.get { this.id }
+                                                )
+                                            )
+                                        },
+                                        onBtnClick = {
+                                            val (forum) = holder
+                                            when {
+                                                forum.is_like != 1 -> viewModel.send(
+                                                    ForumUiIntent.Like(
+                                                        forum.id,
+                                                        forum.name,
+                                                        tbs ?: account!!.tbs
+                                                    )
+                                                )
+                                                forum.sign_in_info?.user_info?.is_sign_in != 1 -> {
+                                                    viewModel.send(
+                                                        ForumUiIntent.SignIn(
+                                                            forum.id,
+                                                            forum.name,
+                                                            tbs ?: account!!.tbs
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        headImageUrl = headImageUrl,
+                                        headImageResolved = headImageResolved,
+                                        flat = true,
+                                        bannerTopExtension = if (flatExtended) {
+                                            forumTopClearance
+                                        } else {
+                                            0.dp
+                                        },
+                                        onBannerPresenceChanged = {
+                                            flatBannerVisible = it
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        null
+                    }
                 var isFakeLoading by remember { mutableStateOf(false) }
                 LaunchedEffect(isFakeLoading) {
                     if (isFakeLoading) {
@@ -1481,7 +1652,8 @@ fun ForumPage(
                                             // + a real gap above the
                                             // first card (forum rule);
                                             // at 64 they touched.
-                                            topPadding = headerTopInset + with(density) { headerHeight.toDp() } + 78.dp
+                                            topPadding = headerTopInset + with(density) { headerHeight.toDp() } + 78.dp,
+                                            headerContent = flatHeaderContent
                                         )
                                         else -> {
                                             val tabIndex = pageIndex - 3
@@ -1499,6 +1671,7 @@ fun ForumPage(
                                                     navTabInfo = generalTabs[tabIndex],
                                                     viewModel = pageViewModel(key = "general_tab_$tabIndex"),
                                                     topPadding = headerTopInset + with(density) { headerHeight.toDp() } + 78.dp,
+                                                    headerContent = flatHeaderContent,
                                                 )
                                             }
                                         }
@@ -1535,6 +1708,10 @@ fun ForumPage(
                             val fadeBlurPx = with(density) { 20.dp.toPx() }
                             val fadeLensHeightPx = with(density) { 20.dp.toPx() }
                             val fadeLensAmountPx = with(density) { 32.dp.toPx() }
+                            // Phase 428: overlay header is
+                            // card-style only; flat renders
+                            // in-list (flatHeaderContent).
+                            if (!flatHeader) {
                             Box(
                                 modifier = Modifier
                                     .offset {
@@ -1628,6 +1805,7 @@ fun ForumPage(
                                     }
                                 }
                             }
+                            }
                     }
                     // Phase 400: stock Miuix GlassTopAppBar +
                     // GlassIconButton (373 wrapper), replacing
@@ -1664,6 +1842,98 @@ fun ForumPage(
                     val isTopBarScrolled by remember {
                         derivedStateOf { collapseProgress() > 0.01f }
                     }
+                    // Phase 430: before the button material
+                    // floats in, the top-bar icons sit bare
+                    // over the banner (flat style extends it
+                    // under the bar), so tint them black or
+                    // white by the banner's top luminance;
+                    // once scrolled (material in) they return
+                    // to the theme colour. Card style never
+                    // overlaps the banner before the material
+                    // (the card starts below the clearance),
+                    // so it keeps the theme colour throughout.
+                    // The status-bar icons follow the same
+                    // rule; the theme style is restored when
+                    // not adapting and on dispose, since the
+                    // activity root only reapplies it on its
+                    // own recomposition.
+                    val headTopLuminance =
+                        rememberHeadImageTopLuminance(
+                            if (flatExtended) headImageUrl else null
+                        )
+                    val bannerGradient =
+                        rememberAvatarGradientColors(
+                            if (flatExtended &&
+                                headImageUrl.isNullOrBlank() &&
+                                headImageResolved
+                            ) {
+                                forumInfo?.get { avatar }
+                            } else {
+                                null
+                            }
+                        )
+                    val bannerTopLuminance: Float? = when {
+                        !flatExtended -> null
+                        !headImageUrl.isNullOrBlank() ->
+                            // 0.88 discounts the phase-422 top
+                            // scrim over the icon/status zone.
+                            headTopLuminance?.times(0.88f)
+                        bannerGradient != null -> {
+                            val night =
+                                ExtendedTheme.colors.isNightMode
+                            val start = lerp(
+                                bannerGradient.first,
+                                forumPageBackground,
+                                if (night) 0.45f else 0.2f,
+                            )
+                            val end = lerp(
+                                bannerGradient.second,
+                                forumPageBackground,
+                                if (night) 0.55f else 0.35f,
+                            )
+                            (start.luminance() + end.luminance()) / 2f
+                        }
+                        else -> null
+                    }
+                    val adaptTopBarIcons =
+                        bannerTopLuminance != null && !isTopBarScrolled
+                    val bannerIsLight =
+                        (bannerTopLuminance ?: 0f) > 0.22f
+                    val topBarIconTint by animateColorAsState(
+                        targetValue = if (adaptTopBarIcons) {
+                            if (bannerIsLight) Color.Black
+                            else Color.White
+                        } else {
+                            glassContentColor()
+                        },
+                        animationSpec = tween(300),
+                        label = "forumTopBarIconTint",
+                    )
+                    val systemUIBarsTweaker =
+                        rememberSystemUIBarsTweaker()
+                    SideEffect {
+                        systemUIBarsTweaker.tweakStatusBarStyle(
+                            SystemBarStyle(
+                                color = Color.Transparent,
+                                darkIcons = if (adaptTopBarIcons) {
+                                    bannerIsLight
+                                } else {
+                                    ThemeUtil.isStatusBarFontDark()
+                                },
+                            )
+                        )
+                    }
+                    DisposableEffect(systemUIBarsTweaker) {
+                        onDispose {
+                            systemUIBarsTweaker.tweakStatusBarStyle(
+                                SystemBarStyle(
+                                    color = Color.Transparent,
+                                    darkIcons =
+                                        ThemeUtil.isStatusBarFontDark(),
+                                )
+                            )
+                        }
+                    }
                     GlassCollapsingTopBar(
                         backdrop = forumTopMiuixBackdrop,
                         title = "",
@@ -1682,6 +1952,7 @@ fun ForumPage(
                                         forumNavigator.navigateUp()
                                     },
                                     icon = AppIcons.ArrowBackIcon,
+                                    tint = topBarIconTint,
                                     contentDescription = stringResource(
                                         id = R.string.button_back
                                     ),
@@ -1758,6 +2029,7 @@ fun ForumPage(
                                         lastSearchClickTime = currentTime
                                     },
                                     icon = AppIcons.SearchIcon,
+                                        tint = topBarIconTint,
                                     contentDescription = stringResource(
                                         id = R.string.btn_search_in_forum
                                     ),
@@ -1776,6 +2048,7 @@ fun ForumPage(
                                         )
                                     },
                                     icon = AppIcons.ChatBubbleIcon,
+                                        tint = topBarIconTint,
                                     contentDescription = "群聊",
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -1841,6 +2114,7 @@ fun ForumPage(
                                 GlassTopBarIconButton(
                                     onClick = openMenu,
                                     icon = AppIcons.MoreVertIcon,
+                                    tint = topBarIconTint,
                                     contentDescription = stringResource(
                                         id = R.string.btn_more
                                     ),
