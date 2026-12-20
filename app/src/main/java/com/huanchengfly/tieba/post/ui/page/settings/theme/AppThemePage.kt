@@ -714,7 +714,13 @@ fun AppThemePage(
             // applies in dark mode). A selection still on
             // the AMOLED slot from 384 reads as on and is
             // normalized by setPureBlackBackground on the
-            // first toggle.
+            // first toggle. Phase 398: in light mode the
+            // row is disabled (faded, no toggle) since the
+            // overlay only applies in dark; the stored
+            // preference is left untouched and the row
+            // re-enables in dark. The row has no icon
+            // (384), so the stock disabled colors fade
+            // title/summary/switch together.
             SwitchPreference(
                 title = stringResource(
                     id = R.string.title_pure_black_background
@@ -728,6 +734,7 @@ fun AppThemePage(
                 onCheckedChange = {
                     ThemeUtil.setPureBlackBackground(it)
                 },
+                enabled = effectiveDark,
             )
         }
         SettingsGroup(

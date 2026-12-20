@@ -322,36 +322,38 @@ sealed interface ForumUiEvent : UiEvent {
         ) : Like
     }
 }
-// TEMP diagnostic (phase 395): find the forum head/banner image field.
-// Known proto candidates plus unknown-field URL scan; remove after report.
+// TEMP diagnostic (phase 395/396): find the forum head/banner image field.
+// Round 2: deep-scan data/forum unknownFields, filter round-1 noise and
+// already-seen images, show only unseen image candidates in full.
+// Remove after report.
+private val HEAD_DIAG_NOISE = listOf(
+    "w%3d120",            // avatar thumbnails
+    "tieba-ares",         // /mis/ operation images
+    "frsshare",
+    "xpage",
+    "celebrity",
+    "56128243ad4bd113e709d84a55afa40f4afb050d", // forum#73 transparent 1080x600, not head
+    "77094b36acaf2eddbc876ec5cb1001e9390193a3", // f_share_img 238x238
+)
+
 private fun buildHeadDiag(data: FrsPageResponseData): String {
-    val lines = mutableListOf<String>()
-    fun add(label: String, value: String?) {
-        if (!value.isNullOrEmpty()) lines += "$label=" + value.take(90)
-    }
-    val head = data.activity_head
-    lines += "头图诊断 activity_head=" + (head?.let { "type=${it.activity_type} title=${it.activity_title} imgs=${it.head_imgs.size}" } ?: "null")
-    head?.head_imgs?.forEachIndexed { i, img ->
-        add("head_imgs[$i].img_url", img.img_url)
-        add("head_imgs[$i].cover_url", img.cover_url)
-        add("head_imgs[$i].pc_url", img.pc_url)
-    }
-    add("pull_down_pic_android", head?.pull_down_pic_android)
-    add("forum.avatar", data.forum?.avatar)
-    add("forum.f_share_img", data.forum?.f_share_img)
-    scanUnknown("data", data.unknownFields.toByteArray(), 0, lines)
-    data.forum?.let { scanUnknown("forum", it.unknownFields.toByteArray(), 0, lines) }
-    head?.let { scanUnknown("activity_head", it.unknownFields.toByteArray(), 0, lines) }
-    head?.head_imgs?.forEachIndexed { i, img ->
-        scanUnknown("head_imgs[$i]", img.unknownFields.toByteArray(), 0, lines)
-    }
-    return lines.take(30).joinToString("\n")
+    // url -> first field path, deduped
+    val found = linkedMapOf<String, String>()
+    scanUnknown("data", data.unknownFields.toByteArray(), 0, found)
+    data.forum?.let { scanUnknown("forum", it.unknownFields.toByteArray(), 0, found) }
+    val lines = mutableListOf("头图诊断2 未看过图片候选=${found.size}（长按可复制）")
+    found.forEach { (url, path) -> lines += "$path=$url" }
+    return lines.joinToString("\n")
 }
 
-private fun scanUnknown(path: String, bytes: ByteArray, depth: Int, out: MutableList<String>) {
-    if (bytes.isEmpty() || out.size > 40) return
+private fun scanUnknown(
+    path: String,
+    bytes: ByteArray,
+    depth: Int,
+    out: MutableMap<String, String>,
+) {
+    if (bytes.isEmpty() || depth > 6) return
     var pos = 0
-    val fieldNos = mutableListOf<Int>()
     fun varint(): Long? {
         var result = 0L
         var shift = 0
@@ -367,7 +369,6 @@ private fun scanUnknown(path: String, bytes: ByteArray, depth: Int, out: Mutable
         val tag = varint() ?: return
         val fieldNo = (tag ushr 3).toInt()
         if (fieldNo <= 0) return
-        fieldNos += fieldNo
         when ((tag and 7).toInt()) {
             0 -> varint() ?: return
             1 -> pos += 8
@@ -380,19 +381,27 @@ private fun scanUnknown(path: String, bytes: ByteArray, depth: Int, out: Mutable
                 val text = runCatching { String(payload, Charsets.UTF_8) }.getOrNull()
                 val printable = text != null && text.isNotEmpty() &&
                     text.all { it.code in 32..126 }
-                if (printable && (text!!.contains("http") || text.contains(".jpg") ||
-                        text.contains(".png") || text.contains(".webp"))
-                ) {
-                    out += "$path.unknown#$fieldNo=" + text.take(90)
-                } else if (!printable && depth < 2 && len > 2) {
+                if (text != null && text.contains("http")) {
+                    // Extract every URL in the string (may be JSON-embedded,
+                    // possibly with escaped slashes or surrounding CJK text).
+                    Regex("https?://[^\\s\"'<>\\\\]+")
+                        .findAll(text.replace("\\/", "/")).forEach { m ->
+                        val url = m.value.trimEnd(')', ']', '}', ',')
+                        val lower = url.lowercase()
+                        val isImage = lower.contains("imgsrc.baidu.com") ||
+                            lower.contains("tiebapic.baidu.com") ||
+                            listOf(".jpg", ".jpeg", ".png", ".webp", ".gif")
+                                .any { lower.contains(it) }
+                        if (isImage && HEAD_DIAG_NOISE.none { lower.contains(it) }) {
+                            out.putIfAbsent(url, "$path#$fieldNo")
+                        }
+                    }
+                } else if (!printable && len > 2) {
                     scanUnknown("$path#$fieldNo", payload, depth + 1, out)
                 }
             }
             else -> return
         }
         if (pos > bytes.size) return
-    }
-    if (depth == 0 && fieldNos.isNotEmpty()) {
-        out += "$path unknown字段号=" + fieldNos.distinct().joinToString(",")
     }
 }

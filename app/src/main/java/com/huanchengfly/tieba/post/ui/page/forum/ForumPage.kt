@@ -15,7 +15,6 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -32,6 +30,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlin.math.roundToInt
@@ -168,6 +167,9 @@ import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassTopBarIconButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
@@ -177,7 +179,12 @@ import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar as MiuixSmallTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.picker.ListSinglePicker
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
@@ -403,12 +410,14 @@ private fun ForumHeader(
 //            )
 //        }
         if (headDiag.isNotEmpty()) {
-            Text(
-                text = headDiag,
-                style = MiuixTheme.textStyles.footnote2,
-                color = ExtendedTheme.colors.textSecondary,
-                modifier = Modifier.padding(top = 8.dp)
-            )
+            SelectionContainer {
+                Text(
+                    text = headDiag,
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = ExtendedTheme.colors.textSecondary,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
         }
       }
     }
@@ -595,6 +604,13 @@ fun ForumPage(
     val forumTopMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(forumPageBackground, wallpaperSource)
     }
+    // Phase 400: stock GlassTopAppBar scroll behavior; its
+    // nested-scroll connection is attached to the pager below
+    // (ancestor of every tab list). expandable=false pins the
+    // bar height, so the connection only tracks content
+    // offset / overscroll for the material float; the header
+    // card collapse keeps its own snapshotFlow choreography.
+    val forumTopBarScrollBehavior = rememberGlassTopBarScrollBehavior()
     // Phase 59/61: glass morph menu (top-bar overflow) on the
     // activity-global controller; the page only keeps its anchor
     // state and publishes its Miuix backdrop. ProvideTeakMorphBackdrop
@@ -966,6 +982,10 @@ fun ForumPage(
                                 LazyLoadHorizontalPager(
                                     state = pagerState,
                                     modifier = Modifier.fillMaxSize()
+                                    .nestedScroll(
+                                        forumTopBarScrollBehavior
+                                            .nestedScrollConnection
+                                    )
                                     .miuixLayerBackdrop(forumMiuixBackdrop),
                                     key = { it },
                                     verticalAlignment = Alignment.Top,
@@ -1128,18 +1148,30 @@ fun ForumPage(
                                 }
                             }
                     }
-                    // Phase 39: floating glass controls. Round glass
-                    // buttons (back / search / more), a forum-name glass
-                    // capsule that fades in as the header card collapses
-                    // into it, and a glass tab bar that rides the
-                    // collapse up under the buttons. No permanent blur
-                    // band across the top.
+                    // Phase 400: stock Miuix GlassTopAppBar +
+                    // GlassIconButton (373 wrapper), replacing
+                    // the hand-rolled floating row and the
+                    // self-drawn ProgressiveBlurEdge band. The
+                    // bar is a sibling of the recorded content
+                    // box above and samples forumTopMiuixBackdrop
+                    // from outside the recording subtree; the
+                    // dual recording layers are untouched and
+                    // nothing here records, so no self-sampling.
+                    // Title-less compact bar: the forum-name
+                    // capsule (fades in as the header card
+                    // collapses, tap opens forum detail) rides
+                    // in the leading slot next to the back
+                    // button, as the stock title is text-only,
+                    // centred and not clickable. Material /
+                    // progressive band float in once the header
+                    // starts collapsing (isContentScrolled),
+                    // instead of the old always-glass buttons
+                    // with a continuously faded band.
+                    // Performance mode: the wrapper drops the
+                    // backdrop, band and shadow for the solid
+                    // fill, as on the 373 pages.
                     val forumNavigator = LocalNavigator.current
                     val forumDensity = LocalDensity.current
-                    val forumBlurPx = with(forumDensity) { 20.dp.toPx() }
-                    val forumLensHeightPx = with(forumDensity) { 16.dp.toPx() }
-                    val forumLensAmountPx = with(forumDensity) { 28.dp.toPx() }
-                    val forumGlassTint = glassTintColor(GlassDefaults.GlassTintAlpha)
                     val collapseProgress = {
                         if (headerHeight > 0f) {
                             (-collapseAnimValue / headerHeight)
@@ -1148,146 +1180,137 @@ fun ForumPage(
                             0f
                         }
                     }
-                    val showBlurEdge by remember {
+                    val isTopBarScrolled by remember {
                         derivedStateOf { collapseProgress() > 0.01f }
                     }
-                    // Phase 39.3: the progressive blur behind the top
-                    // row fades in only as the header collapses, so it
-                    // is not a permanent band; the list now scrolls
-                    // all the way up underneath it.
-                    if (showBlurEdge) {
-                        ProgressiveBlurEdge(
-                            backdrop = forumTopMiuixBackdrop,
-                            isTop = true,
-                            height = forumTopClearance,
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .graphicsLayer { alpha = collapseProgress() },
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ForumGlassButton(
-                            backdrop = forumTopMiuixBackdrop,
-                            onClick = { forumNavigator.navigateUp() },
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.ArrowBackIcon,
-                                contentDescription = stringResource(id = R.string.button_back),
-                                tint = glassContentColor(),
-                            )
-                        }
-                        // Phase 41.5: the name capsule simply fades
-                        // in as the header card fades out — no morph.
-                        val capsuleClickable by remember {
-                            derivedStateOf { collapseProgress() > 0.5f }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .padding(start = 8.dp)
-                                .height(40.dp)
-                                .widthIn(max = 180.dp)
-                                .graphicsLayer {
-                                    alpha = ((collapseProgress() - 0.35f) / 0.65f)
-                                        .coerceIn(0f, 1f)
-                                }
-                                .clip(G2Capsule)
-                                .miuixRecipeGlass(
-                                    backdrop = forumTopMiuixBackdrop,
-                                    shape = G2Capsule,
-                                )
-                                .clickable(enabled = capsuleClickable) {
-                                    forumInfo?.let { holder ->
-                                        forumNavigator.navigate(
-                                            ForumDetailPageDestination(
-                                                forumId = holder.get { this.id })
-                                        )
-                                    }
-                                }
-                                .padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    id = R.string.title_forum,
-                                    forumName
-                                ),
-                                style = MiuixTheme.textStyles.subtitle.copy(
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                                color = glassContentColor(),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Spacer(modifier = Modifier.weight(1f))
-                        val overlayForumId = forumInfo?.get { id }
-                        if (overlayForumId != null) {
-                            var lastSearchClickTime by remember {
-                                mutableLongStateOf(0L)
-                            }
-                            ForumGlassButton(
-                                backdrop = forumTopMiuixBackdrop,
-                                onClick = {
-                                    val currentTime = System.currentTimeMillis()
-                                    if (currentTime - lastSearchClickTime >= 500L) {
-                                        forumNavigator.navigate(
-                                            ForumSearchPostPageDestination(
-                                                forumName,
-                                                overlayForumId
-                                            )
-                                        )
-                                    }
-                                    lastSearchClickTime = currentTime
-                                },
-                                modifier = Modifier.padding(start = 8.dp),
+                    GlassCollapsingTopBar(
+                        backdrop = forumTopMiuixBackdrop,
+                        title = "",
+                        scrollBehavior = forumTopBarScrollBehavior,
+                        onBack = null,
+                        expandable = false,
+                        isContentScrolled = isTopBarScrolled,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        leading = {
+                            Row(
+                                verticalAlignment =
+                                    Alignment.CenterVertically,
                             ) {
-                                Icon(
-                                    imageVector = AppIcons.SearchIcon,
+                                GlassTopBarIconButton(
+                                    onClick = {
+                                        forumNavigator.navigateUp()
+                                    },
+                                    icon = AppIcons.ArrowBackIcon,
+                                    contentDescription = stringResource(
+                                        id = R.string.button_back
+                                    ),
+                                )
+                                // Phase 41.5: the name capsule
+                                // simply fades in as the header
+                                // card fades out — no morph.
+                                val capsuleClickable by remember {
+                                    derivedStateOf {
+                                        collapseProgress() > 0.5f
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .padding(start = 8.dp)
+                                        .height(40.dp)
+                                        .widthIn(max = 160.dp) // stock buttons are 44dp (was 40)
+                                        .graphicsLayer {
+                                            alpha = ((collapseProgress() - 0.35f) / 0.65f)
+                                                .coerceIn(0f, 1f)
+                                        }
+                                        .clip(G2Capsule)
+                                        .miuixRecipeGlass(
+                                            backdrop =
+                                                forumTopMiuixBackdrop,
+                                            shape = G2Capsule,
+                                        )
+                                        .clickable(
+                                            enabled = capsuleClickable
+                                        ) {
+                                            forumInfo?.let { holder ->
+                                                forumNavigator.navigate(
+                                                    ForumDetailPageDestination(
+                                                        forumId = holder.get { this.id })
+                                                )
+                                            }
+                                        }
+                                        .padding(horizontal = 14.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            id = R.string.title_forum,
+                                            forumName
+                                        ),
+                                        style = MiuixTheme.textStyles.subtitle.copy(
+                                            fontWeight = FontWeight.Medium,
+                                        ),
+                                        color = glassContentColor(),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        },
+                        trailing = {
+                            val overlayForumId = forumInfo?.get { id }
+                            if (overlayForumId != null) {
+                                var lastSearchClickTime by remember {
+                                    mutableLongStateOf(0L)
+                                }
+                                GlassTopBarIconButton(
+                                    onClick = {
+                                        val currentTime =
+                                            System.currentTimeMillis()
+                                        if (currentTime - lastSearchClickTime >= 500L) {
+                                            forumNavigator.navigate(
+                                                ForumSearchPostPageDestination(
+                                                    forumName,
+                                                    overlayForumId
+                                                )
+                                            )
+                                        }
+                                        lastSearchClickTime = currentTime
+                                    },
+                                    icon = AppIcons.SearchIcon,
                                     contentDescription = stringResource(
                                         id = R.string.btn_search_in_forum
                                     ),
-                                    tint = glassContentColor(),
                                 )
-                            }
-                        }
-                        // Phase 286: chatroom entry between
-                        // search and the more menu.
-                        if (overlayForumId != null) {
-                            ForumGlassButton(
-                                backdrop = forumTopMiuixBackdrop,
-                                onClick = {
-                                    forumNavigator.navigate(
-                                        ChatroomListPageDestination(
-                                            overlayForumId,
-                                            forumName,
+                                Spacer(modifier = Modifier.width(8.dp))
+                                // Phase 286: chatroom entry
+                                // between search and the more
+                                // menu.
+                                GlassTopBarIconButton(
+                                    onClick = {
+                                        forumNavigator.navigate(
+                                            ChatroomListPageDestination(
+                                                overlayForumId,
+                                                forumName,
+                                            )
                                         )
-                                    )
-                                },
-                                modifier = Modifier.padding(start = 8.dp),
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.ChatBubbleIcon,
+                                    },
+                                    icon = AppIcons.ChatBubbleIcon,
                                     contentDescription = "群聊",
-                                    tint = glassContentColor(),
                                 )
+                                Spacer(modifier = Modifier.width(8.dp))
                             }
-                        }
-                        Box(modifier = Modifier.padding(start = 8.dp)) {
-                            val morphController = LocalTeakMorphMenu.current
-                            val shareText = stringResource(id = R.string.title_share)
-                            val sendToDesktopText =
-                                stringResource(id = R.string.title_send_to_desktop)
-                            val unfollowText = stringResource(id = R.string.title_unfollow)
+                            val morphController =
+                                LocalTeakMorphMenu.current
+                            val shareText =
+                                stringResource(id = R.string.title_share)
+                            val sendToDesktopText = stringResource(
+                                id = R.string.title_send_to_desktop
+                            )
+                            val unfollowText =
+                                stringResource(id = R.string.title_unfollow)
                             TeakMorphMenuAnchor(
                                 state = forumMorphState,
-                                cornerRadius = 20.dp,
+                                cornerRadius = 22.dp,
                                 autoOpen = false,
                                 onClick = {
                                     morphController?.show(
@@ -1334,21 +1357,16 @@ fun ForumPage(
                                     )
                                 },
                             ) { openMenu ->
-                                ForumGlassButton(
-                                    backdrop = forumTopMiuixBackdrop,
+                                GlassTopBarIconButton(
                                     onClick = openMenu,
-                                ) {
-                                    Icon(
-                                        imageVector = AppIcons.MoreVertIcon,
-                                        contentDescription = stringResource(
-                                            id = R.string.btn_more
-                                        ),
-                                        tint = glassContentColor(),
-                                    )
-                                }
+                                    icon = AppIcons.MoreVertIcon,
+                                    contentDescription = stringResource(
+                                        id = R.string.btn_more
+                                    ),
+                                )
                             }
-                        }
-                    }
+                        },
+                    )
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -1374,14 +1392,16 @@ fun ForumPage(
                             // forum-top backdrop from outside the
                             // recorded subtree, so the dual
                             // recording layers are untouched.
-                            // GlassScrollableTabRow only takes text
-                            // labels, so the dropdown menus that
-                            // used to hang off the latest / essence
-                            // / general tabs (sort order, essence
-                            // classification) now open as a true-
-                            // glass picker dialog when the already
-                            // selected tab is tapped again; the
-                            // dropdown arrow is gone with them.
+                            // Phase 399: GlassScrollableTabRow only
+                            // takes text labels and does not expose
+                            // per-pill anchors, so re-tapping the
+                            // selected tab opens the morph glass
+                            // dropdown (sort order, essence
+                            // classification, general sort) anchored
+                            // at the tap point captured below in the
+                            // Initial pointer pass (never consumed,
+                            // so tab clicks and row scrolling are
+                            // untouched).
                             // The row's internal scroll state is not
                             // exposed, so the Phase 356 fading edge
                             // and auto-scroll-to-selected cannot be
@@ -1399,61 +1419,46 @@ fun ForumPage(
                                     )
                                 )
                             }
-                            val sortPickerDialogState = rememberDialogState()
-                            val goodPickerDialogState = rememberDialogState()
-                            val generalPickerDialogState = rememberDialogState()
                             val generalSortIndices = remember {
                                 mutableStateMapOf<Int, Int>()
                             }
-                            var generalPickerTabIndex by remember {
-                                mutableIntStateOf(-1)
+                            val tabMorphController =
+                                LocalTeakMorphMenu.current
+                            val tabMorphState = remember {
+                                TeakMorphMenuState()
                             }
-                            val tabPerformanceMode = rememberGlassPerformanceMode()
-                            GlassScrollableTabRow(
-                                tabs = forumTabLabels,
-                                selectedIndex = currentPage,
-                                onSelect = { index ->
-                                    if (index != currentPage) {
-                                        coroutineScope.launch {
-                                            pagerState.animateScrollToPage(index)
-                                        }
-                                    } else {
-                                        when {
-                                            index == 0 ->
-                                                sortPickerDialogState.show()
-                                            index == 2 &&
-                                                goodClassifies.isNotEmpty() ->
-                                                goodPickerDialogState.show()
-                                            index >= 3 &&
-                                                generalTabs
-                                                    .getOrNull(index - 3)
-                                                    ?.sort_menu
-                                                    ?.isNotEmpty() == true -> {
-                                                generalPickerTabIndex = index
-                                                generalPickerDialogState.show()
-                                            }
-                                        }
-                                    }
-                                },
-                                backdrop = if (tabPerformanceMode) {
-                                    null
-                                } else {
-                                    forumTopMiuixBackdrop
-                                },
-                                height = 44.dp,
-                                tabGap = 8.dp,
-                                minTabWidth = 64.dp,
-                                colors = GlassTabRowDefaults.primaryColors(
-                                    selectedContainerColor =
-                                        ExtendedTheme.colors.primary,
-                                ),
+                            var tabRowWindowOffset by remember {
+                                mutableStateOf(Offset.Zero)
+                            }
+                            var tabTapPosition by remember {
+                                mutableStateOf(Offset.Zero)
+                            }
+                            val sortMenuTitles = persistentListOf(
+                                stringResource(id = R.string.title_sort_by_reply),
+                                stringResource(id = R.string.title_sort_by_send)
                             )
-                            Dialog(dialogState = sortPickerDialogState) {
+                            fun openTabDropdown(
+                                content: @androidx.compose.runtime.Composable
+                                    androidx.compose.foundation.layout.ColumnScope.(
+                                        dismiss: (after: () -> Unit) -> Unit
+                                    ) -> Unit,
+                            ) {
+                                tabMorphController?.showContent(
+                                    state = tabMorphState,
+                                    showAnchorCopy = false,
+                                    point = tabRowWindowOffset +
+                                        tabTapPosition,
+                                ) { dismiss ->
+                                    ProvideContentColor(
+                                        color = ExtendedTheme.colors.text
+                                    ) {
+                                        content(dismiss)
+                                    }
+                                }
+                            }
+                            fun openSortDropdown() = openTabDropdown { dismiss ->
                                 ListSinglePicker(
-                                    itemTitles = persistentListOf(
-                                        stringResource(id = R.string.title_sort_by_reply),
-                                        stringResource(id = R.string.title_sort_by_send)
-                                    ),
+                                    itemTitles = sortMenuTitles,
                                     itemValues = persistentListOf(0, 1),
                                     selectedPosition = currentSortType,
                                     onItemSelected = { _, _, value, changed ->
@@ -1470,61 +1475,114 @@ fun ForumPage(
                                                 )
                                             }
                                         }
-                                        dismiss()
+                                        dismiss {}
                                     }
                                 )
                             }
-                            if (goodClassifies.isNotEmpty()) {
-                                Dialog(dialogState = goodPickerDialogState) {
-                                    ListSinglePicker(
-                                        itemTitles = goodClassifies.map { it.get { class_name } }.toImmutableList(),
-                                        itemValues = goodClassifies.map { it.get { class_id } }.toImmutableList(),
-                                        selectedPosition = goodClassifies.indexOfFirst {
-                                            it.get { class_id } == (goodClassifyId ?: 0)
-                                        }.coerceAtLeast(0),
-                                        onItemSelected = { _, _, value, changed ->
-                                            if (changed) {
-                                                coroutineScope.launch {
-                                                    emitGlobalEvent(
-                                                        ForumThreadListUiEvent.Refresh(
-                                                            isGood = true,
-                                                            sortType = -1,
-                                                            goodClassifyId = value
-                                                        )
+                            fun openGoodDropdown() = openTabDropdown { dismiss ->
+                                ListSinglePicker(
+                                    itemTitles = goodClassifies.map { it.get { class_name } }.toImmutableList(),
+                                    itemValues = goodClassifies.map { it.get { class_id } }.toImmutableList(),
+                                    selectedPosition = goodClassifies.indexOfFirst {
+                                        it.get { class_id } == (goodClassifyId ?: 0)
+                                    }.coerceAtLeast(0),
+                                    onItemSelected = { _, _, value, changed ->
+                                        if (changed) {
+                                            coroutineScope.launch {
+                                                emitGlobalEvent(
+                                                    ForumThreadListUiEvent.Refresh(
+                                                        isGood = true,
+                                                        sortType = -1,
+                                                        goodClassifyId = value
                                                     )
+                                                )
+                                            }
+                                        }
+                                        dismiss {}
+                                    }
+                                )
+                            }
+                            fun openGeneralDropdown(tabIndex: Int) {
+                                val pickerTab = generalTabs
+                                    .getOrNull(tabIndex - 3)
+                                    ?.takeIf { it.sort_menu.isNotEmpty() }
+                                    ?: return
+                                openTabDropdown { dismiss ->
+                                    ListSinglePicker(
+                                        itemTitles = pickerTab.sort_menu.map { it.text }.toImmutableList(),
+                                        itemValues = pickerTab.sort_menu.map { it.source_id }.toImmutableList(),
+                                        selectedPosition =
+                                            generalSortIndices[tabIndex] ?: 0,
+                                        onItemSelected = { position, _, value, changed ->
+                                            if (changed) {
+                                                generalSortIndices[tabIndex] =
+                                                    position
+                                                coroutineScope.launch {
+                                                    emitGlobalEvent(GeneralTabListUiEvent.Refresh(sortType = value))
                                                 }
                                             }
-                                            dismiss()
+                                            dismiss {}
                                         }
                                     )
                                 }
                             }
-                            generalTabs.getOrNull(generalPickerTabIndex - 3)
-                                ?.takeIf { it.sort_menu.isNotEmpty() }
-                                ?.let { pickerTab ->
-                                    Dialog(
-                                        dialogState = generalPickerDialogState
-                                    ) {
-                                        ListSinglePicker(
-                                            itemTitles = pickerTab.sort_menu.map { it.text }.toImmutableList(),
-                                            itemValues = pickerTab.sort_menu.map { it.source_id }.toImmutableList(),
-                                            selectedPosition =
-                                                generalSortIndices[generalPickerTabIndex]
-                                                    ?: 0,
-                                            onItemSelected = { position, _, value, changed ->
-                                                if (changed) {
-                                                    generalSortIndices[
-                                                        generalPickerTabIndex
-                                                    ] = position
-                                                    coroutineScope.launch {
-                                                        emitGlobalEvent(GeneralTabListUiEvent.Refresh(sortType = value))
-                                                    }
-                                                }
-                                                dismiss()
-                                            }
-                                        )
+                            val tabPerformanceMode = rememberGlassPerformanceMode()
+                            Box(
+                                modifier = Modifier
+                                    .onGloballyPositioned {
+                                        tabRowWindowOffset =
+                                            it.positionInWindow()
                                     }
-                                }
+                                    .pointerInput(Unit) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                val event = awaitPointerEvent(
+                                                    PointerEventPass.Initial
+                                                )
+                                                event.changes
+                                                    .firstOrNull { it.pressed }
+                                                    ?.let {
+                                                        tabTapPosition =
+                                                            it.position
+                                                    }
+                                            }
+                                        }
+                                    }
+                            ) {
+                            GlassScrollableTabRow(
+                                tabs = forumTabLabels,
+                                selectedIndex = currentPage,
+                                onSelect = { index ->
+                                    if (index != currentPage) {
+                                        coroutineScope.launch {
+                                            pagerState.animateScrollToPage(index)
+                                        }
+                                    } else {
+                                        when {
+                                            index == 0 ->
+                                                openSortDropdown()
+                                            index == 2 &&
+                                                goodClassifies.isNotEmpty() ->
+                                                openGoodDropdown()
+                                            index >= 3 ->
+                                                openGeneralDropdown(index)
+                                        }
+                                    }
+                                },
+                                backdrop = if (tabPerformanceMode) {
+                                    null
+                                } else {
+                                    forumTopMiuixBackdrop
+                                },
+                                height = 44.dp,
+                                tabGap = 8.dp,
+                                minTabWidth = 64.dp,
+                                colors = GlassTabRowDefaults.primaryColors(
+                                    selectedContainerColor =
+                                        ExtendedTheme.colors.primary,
+                                ),
+                            )
+                            }
                     }
                     // Phase 61: the morph menu host lives at the
                     // activity root now (BaseComposeActivity); this
@@ -1631,25 +1689,17 @@ fun LoadingPlaceholder(
                 FeedCardPlaceholder()
             }
         }
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ForumGlassButton(
-                backdrop = null,
-                onClick = { navigator.navigateUp() },
-            ) {
-                Icon(
-                    imageVector = AppIcons.ArrowBackIcon,
-                    contentDescription = stringResource(id = R.string.button_back),
-                    tint = glassContentColor(),
-                )
-            }
-            Spacer(modifier = Modifier.weight(1f))
+        // Phase 400: mirror the loaded page's stock bar; no
+        // backdrop yet, so the buttons use the solid fill and
+        // the material is pinned shown.
+        GlassCollapsingTopBar(
+            backdrop = null,
+            title = "",
+            onBack = { navigator.navigateUp() },
+            expandable = false,
+            alwaysShowMaterial = true,
+            modifier = Modifier.align(Alignment.TopCenter),
+            trailing = {
             val placeholderMenuState = rememberMenuState()
             ClickMenu(
                 menuContent = {
@@ -1671,7 +1721,7 @@ fun LoadingPlaceholder(
                 menuState = placeholderMenuState,
                 triggerShape = CircleShape,
             ) {
-                ForumGlassCircle(backdrop = null) {
+                ForumGlassCircle(backdrop = null, size = 44.dp) {
                     Icon(
                         imageVector = AppIcons.MoreVertIcon,
                         contentDescription = stringResource(id = R.string.btn_more),
@@ -1679,7 +1729,8 @@ fun LoadingPlaceholder(
                     )
                 }
             }
-        }
+            },
+        )
     }
 }
 
