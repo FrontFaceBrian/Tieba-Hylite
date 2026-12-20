@@ -273,16 +273,34 @@ fun PermissionSettingDialogM2(
     }
     // Phase 246: Miuix glass sheet instead of the legacy
     // ConfirmDialog. The local Miuix Scaffold is only the
-    // popup host (ThreadPage sheet pattern); the sheet stays
-    // composed with show= so its exit animation completes.
+    // popup host (ThreadPage sheet pattern).
+    // Phase 360: host only while showing -- an always-composed
+    // full-size transparent scaffold after the content (357)
+    // swallowed every touch on the profile page.
+    var hostActive by remember { mutableStateOf(false) }
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(dialogState.show) {
+        if (dialogState.show) {
+            hostActive = true
+            visible = true
+        } else if (visible) {
+            visible = false
+        }
+    }
+    if (!hostActive) return
     MiuixScaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { _ ->
         GlassBottomSheet(
-            show = dialogState.show,
+            show = visible,
+            renderInRootScaffold = false,
             onDismissRequest = {
+                visible = false
+            },
+            onDismissFinished = {
+                hostActive = false
                 dialogState.show = false
                 onDismissRequest?.invoke()
             },

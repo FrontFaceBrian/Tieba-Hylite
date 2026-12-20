@@ -80,7 +80,8 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.components.dialogs.CustomThemeDialog
 import com.huanchengfly.tieba.post.goToActivity
 import com.huanchengfly.tieba.post.rememberPreferenceAsMutableState
-import com.huanchengfly.tieba.post.rememberPreferenceAsState
+import com.huanchengfly.tieba.post.collectPreferenceAsState
+import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.dynamicTonalPalette
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
@@ -127,7 +128,7 @@ fun AppThemePage(
     val themeNames = stringArrayResource(id = R.array.themeNames)
     val currentTheme by remember { ThemeUtil.themeState }
     val themeSelection by remember { ThemeUtil.themeSelectionState }
-    val isDynamicTheme by rememberPreferenceAsState(
+    val isDynamicTheme by context.dataStore.collectPreferenceAsState(
         key = booleanPreferencesKey("useDynamicColorTheme"),
         defaultValue = false
     )

@@ -55,7 +55,8 @@ import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
-import com.huanchengfly.tieba.post.rememberPreferenceAsState
+import com.huanchengfly.tieba.post.collectPreferenceAsState
+import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowHeightSizeClass
@@ -153,11 +154,11 @@ fun MainPage(
         }
     }
 
-    val hideExplore by rememberPreferenceAsState(
+    val hideExplore by LocalContext.current.dataStore.collectPreferenceAsState(
         key = booleanPreferencesKey("hideExplore"),
         defaultValue = LocalContext.current.appPreferences.hideExplore
     )
-    val defaultStart by rememberPreferenceAsState(
+    val defaultStart by LocalContext.current.dataStore.collectPreferenceAsState(
         key = intPreferencesKey("defaultStart"),
         defaultValue = LocalContext.current.appPreferences.defaultStart
     )

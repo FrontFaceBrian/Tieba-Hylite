@@ -348,6 +348,10 @@ fun BaseDialog(
                     dialogState.show = false
                     onDismiss?.invoke()
                 },
+                // Phase 358: render in the self-hosted scaffold, not the
+                // root one (existing glass usages all set this; the
+                // default crashed on open, e.g. little-tail setting).
+                renderInRootScaffold = false,
                 defaultWindowInsetsPadding = imePadding,
                 insideMargin = insideMargin,
                 modifier = modifier,
