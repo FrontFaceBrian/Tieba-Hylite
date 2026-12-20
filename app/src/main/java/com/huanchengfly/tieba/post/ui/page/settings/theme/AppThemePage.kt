@@ -33,10 +33,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.Checkbox
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material.OutlinedTextField
+import androidx.compose.ui.state.ToggleableState
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TextFieldDefaults
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
@@ -45,8 +47,6 @@ import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
-import androidx.compose.material.Text
-import androidx.compose.material.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,7 +93,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
@@ -226,20 +226,24 @@ fun AppThemePage(
                                 .clip(CircleShape)
                                 .background(lastValidColor)
                         )
-                        OutlinedTextField(
+                        // Miuix TextField: filled container instead of
+                        // the Material outline; the focused border
+                        // (and cursor, which follows it) keeps the
+                        // theme primary.
+                        TextField(
                             value = inputHexColor,
                             onValueChange = {
                                 if ("^#([0-9a-fA-F]{0,6})$".toRegex().matches(it)) {
                                     inputHexColor = it
                                 }
                             },
+                            singleLine = true,
                             maxLines = 1,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             modifier = Modifier.weight(1f),
-                            colors = TextFieldDefaults.outlinedTextFieldColors(
-                                cursorColor = ExtendedTheme.colors.primary,
-                                focusedBorderColor = ExtendedTheme.colors.primary,
-                                focusedLabelColor = ExtendedTheme.colors.primary
+                            colors = TextFieldDefaults.textFieldColors(
+                                borderColor = ExtendedTheme.colors.primary,
+                                labelColor = ExtendedTheme.colors.primary
                             )
                         )
                         IconButton(
@@ -293,9 +297,13 @@ fun AppThemePage(
                     )
             ) {
                 Checkbox(
-                    checked = customToolbarPrimaryColor,
-                    onCheckedChange = {
-                        customToolbarPrimaryColor = it
+                    state = if (customToolbarPrimaryColor) {
+                        ToggleableState.On
+                    } else {
+                        ToggleableState.Off
+                    },
+                    onClick = {
+                        customToolbarPrimaryColor = !customToolbarPrimaryColor
                     },
                 )
                 Text(text = stringResource(id = R.string.tip_toolbar_primary_color))
@@ -317,9 +325,13 @@ fun AppThemePage(
                         )
                 ) {
                     Checkbox(
-                        checked = customStatusBarFontDark,
-                        onCheckedChange = {
-                            customStatusBarFontDark = it
+                        state = if (customStatusBarFontDark) {
+                            ToggleableState.On
+                        } else {
+                            ToggleableState.Off
+                        },
+                        onClick = {
+                            customStatusBarFontDark = !customStatusBarFontDark
                         },
                     )
                     Text(text = stringResource(id = R.string.tip_status_bar_font))

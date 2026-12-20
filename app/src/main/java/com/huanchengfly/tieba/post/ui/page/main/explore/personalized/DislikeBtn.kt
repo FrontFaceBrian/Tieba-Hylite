@@ -13,10 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -78,7 +78,8 @@ fun Dislike(
                 ) {
                     Text(
                         text = stringResource(id = R.string.title_dislike),
-                        style = MaterialTheme.typography.subtitle1,
+                        style = MiuixTheme.textStyles.headline2,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(modifier = Modifier.width(32.dp))
@@ -95,7 +96,7 @@ fun Dislike(
                         color = ExtendedTheme.colors.onAccent,
                         textAlign = TextAlign.Center,
                         fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.subtitle2,
+                        style = MiuixTheme.textStyles.subtitle,
                     )
                 }
                 VerticalGrid(
@@ -138,7 +139,7 @@ fun Dislike(
                             color = contentColor,
                             textAlign = TextAlign.Center,
                             fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.subtitle2,
+                            style = MiuixTheme.textStyles.subtitle,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -150,7 +151,9 @@ fun Dislike(
     ) {
         IconButton(
             onClick = { menuState.expanded = true },
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(24.dp),
+            minWidth = 24.dp,
+            minHeight = 24.dp,
         ) {
             Icon(
                 imageVector = AppIcons.KeyboardArrowDownIcon,

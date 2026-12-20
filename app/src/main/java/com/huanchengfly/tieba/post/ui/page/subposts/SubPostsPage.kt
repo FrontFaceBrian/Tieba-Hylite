@@ -4,7 +4,7 @@ import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import com.huanchengfly.tieba.post.ui.common.theme.compose.loadMoreIndicator
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import androidx.compose.material.Surface
+import top.yukonga.miuix.kmp.basic.Surface
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -52,12 +52,11 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material.ProvideTextStyle
-import androidx.compose.material.Text
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTextStyle
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
+import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -160,7 +159,7 @@ fun SubPostsPage(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterialApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SubPostsContent(
     viewModel: SubPostsViewModel,
@@ -1101,29 +1100,52 @@ private fun ParentFloorRow(
         menuState = menuState,
         indication = null,
         menuContent = {
-            if (onMenuCopyClick != null) {
-                DropdownMenuItem(
-                    onClick = {
-                        onMenuCopyClick(contentRenders.joinToString("\n") { it.toString() })
+            val showCopy = onMenuCopyClick != null
+            val showReply = account != null && !context.appPreferences.hideReply
+            val showReport = account != null
+            val showDelete = canDelete(post) && onMenuDeleteClick != null
+            val replyIndex = if (showCopy) 1 else 0
+            val reportIndex = replyIndex + if (showReply) 1 else 0
+            val deleteIndex = reportIndex + if (showReport) 1 else 0
+            val menuItemCount = deleteIndex + if (showDelete) 1 else 0
+            val menuColors = DropdownDefaults.dropdownColors(
+                containerColor = Color.Transparent,
+                selectedContainerColor = Color.Transparent,
+            )
+            if (showCopy) {
+                DropdownImpl(
+                    text = stringResource(id = R.string.menu_copy),
+                    optionSize = menuItemCount,
+                    isSelected = false,
+                    index = 0,
+                    dropdownColors = menuColors,
+                    onSelectedIndexChange = {
+                        onMenuCopyClick!!(contentRenders.joinToString("\n") { it.toString() })
                         menuState.expanded = false
                     }
-                ) {
-                    Text(text = stringResource(id = R.string.menu_copy), style = MiuixTheme.textStyles.footnote1)
-                }
+                )
             }
-            if (account != null) {
-                if (!context.appPreferences.hideReply) {
-                    DropdownMenuItem(
-                        onClick = {
-                            onReplyClick(post)
-                            menuState.expanded = false
-                        }
-                    ) {
-                        Text(text = stringResource(id = R.string.btn_reply), style = MiuixTheme.textStyles.footnote1)
+            if (showReply) {
+                DropdownImpl(
+                    text = stringResource(id = R.string.btn_reply),
+                    optionSize = menuItemCount,
+                    isSelected = false,
+                    index = replyIndex,
+                    dropdownColors = menuColors,
+                    onSelectedIndexChange = {
+                        onReplyClick(post)
+                        menuState.expanded = false
                     }
-                }
-                DropdownMenuItem(
-                    onClick = {
+                )
+            }
+            if (showReport) {
+                DropdownImpl(
+                    text = stringResource(id = R.string.title_report),
+                    optionSize = menuItemCount,
+                    isSelected = false,
+                    index = reportIndex,
+                    dropdownColors = menuColors,
+                    onSelectedIndexChange = {
                         coroutineScope.launch {
                             TiebaUtil.reportPost(
                                 context,
@@ -1133,19 +1155,20 @@ private fun ParentFloorRow(
                         }
                         menuState.expanded = false
                     }
-                ) {
-                    Text(text = stringResource(id = R.string.title_report), style = MiuixTheme.textStyles.footnote1)
-                }
+                )
             }
-            if (canDelete(post) && onMenuDeleteClick != null) {
-                DropdownMenuItem(
-                    onClick = {
-                        onMenuDeleteClick()
+            if (showDelete) {
+                DropdownImpl(
+                    text = stringResource(id = R.string.title_delete),
+                    optionSize = menuItemCount,
+                    isSelected = false,
+                    index = deleteIndex,
+                    dropdownColors = menuColors,
+                    onSelectedIndexChange = {
+                        onMenuDeleteClick!!()
                         menuState.expanded = false
                     }
-                ) {
-                    Text(text = stringResource(id = R.string.title_delete), style = MiuixTheme.textStyles.footnote1)
-                }
+                )
             }
         },
         onClick = { onReplyClick(post) }.takeUnless { context.appPreferences.hideReply || account == null }
@@ -1254,29 +1277,52 @@ private fun SubPostItem(
             menuState = menuState,
             indication = null,
             menuContent = {
-                if (onMenuCopyClick != null) {
-                    DropdownMenuItem(
-                        onClick = {
-                            onMenuCopyClick(contentRenders.joinToString("\n") { it.toString() })
+                val showCopy = onMenuCopyClick != null
+                val showReply = account != null && !context.appPreferences.hideReply
+                val showReport = account != null
+                val showDelete = canDelete(subPost.get()) && onMenuDeleteClick != null
+                val replyIndex = if (showCopy) 1 else 0
+                val reportIndex = replyIndex + if (showReply) 1 else 0
+                val deleteIndex = reportIndex + if (showReport) 1 else 0
+                val menuItemCount = deleteIndex + if (showDelete) 1 else 0
+                val menuColors = DropdownDefaults.dropdownColors(
+                    containerColor = Color.Transparent,
+                    selectedContainerColor = Color.Transparent,
+                )
+                if (showCopy) {
+                    DropdownImpl(
+                        text = stringResource(id = R.string.menu_copy),
+                        optionSize = menuItemCount,
+                        isSelected = false,
+                        index = 0,
+                        dropdownColors = menuColors,
+                        onSelectedIndexChange = {
+                            onMenuCopyClick!!(contentRenders.joinToString("\n") { it.toString() })
                             menuState.expanded = false
                         }
-                    ) {
-                        Text(text = stringResource(id = R.string.menu_copy), style = MiuixTheme.textStyles.footnote1)
-                    }
+                    )
                 }
-                if (account != null) {
-                    if (!context.appPreferences.hideReply) {
-                        DropdownMenuItem(
-                            onClick = {
-                                onReplyClick(subPost.get())
-                                menuState.expanded = false
-                            }
-                        ) {
-                            Text(text = stringResource(id = R.string.btn_reply), style = MiuixTheme.textStyles.footnote1)
+                if (showReply) {
+                    DropdownImpl(
+                        text = stringResource(id = R.string.btn_reply),
+                        optionSize = menuItemCount,
+                        isSelected = false,
+                        index = replyIndex,
+                        dropdownColors = menuColors,
+                        onSelectedIndexChange = {
+                            onReplyClick(subPost.get())
+                            menuState.expanded = false
                         }
-                    }
-                    DropdownMenuItem(
-                        onClick = {
+                    )
+                }
+                if (showReport) {
+                    DropdownImpl(
+                        text = stringResource(id = R.string.title_report),
+                        optionSize = menuItemCount,
+                        isSelected = false,
+                        index = reportIndex,
+                        dropdownColors = menuColors,
+                        onSelectedIndexChange = {
                             coroutineScope.launch {
                                 TiebaUtil.reportPost(
                                     context,
@@ -1286,19 +1332,20 @@ private fun SubPostItem(
                             }
                             menuState.expanded = false
                         }
-                    ) {
-                        Text(text = stringResource(id = R.string.title_report), style = MiuixTheme.textStyles.footnote1)
-                    }
+                    )
                 }
-                if (canDelete(subPost.get()) && onMenuDeleteClick != null) {
-                    DropdownMenuItem(
-                        onClick = {
-                            onMenuDeleteClick(subPost.get())
+                if (showDelete) {
+                    DropdownImpl(
+                        text = stringResource(id = R.string.title_delete),
+                        optionSize = menuItemCount,
+                        isSelected = false,
+                        index = deleteIndex,
+                        dropdownColors = menuColors,
+                        onSelectedIndexChange = {
+                            onMenuDeleteClick!!(subPost.get())
                             menuState.expanded = false
                         }
-                    ) {
-                        Text(text = stringResource(id = R.string.title_delete), style = MiuixTheme.textStyles.footnote1)
-                    }
+                    )
                 }
             },
             onClick = { onReplyClick(subPost.get()) }.takeUnless { context.appPreferences.hideReply || account == null }
@@ -1418,7 +1465,7 @@ private fun SubPostsLoadMoreIndicator(
     willLoad: Boolean,
 ) {
     Surface(
-        elevation = 8.dp,
+        shadowElevation = 8.dp,
         shape = RoundedCornerShape(100),
         color = ExtendedTheme.colors.loadMoreIndicator,
         contentColor = ExtendedTheme.colors.text

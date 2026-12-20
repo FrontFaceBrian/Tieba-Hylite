@@ -16,11 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ContentAlpha
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Icon
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,7 +76,6 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
-@OptIn(ExperimentalMaterialApi::class)
 @Destination
 @Composable
 fun HotPage(
@@ -169,13 +165,14 @@ fun HotPage(
                                 ) {
                                     Text(
                                         text = "${index + 1}",
+                                        style = MiuixTheme.textStyles.body2,
                                         fontWeight = FontWeight.Bold,
                                         color = when (index) {
                                             0 -> RedA700
                                             1 -> OrangeA700
                                             2 -> Yellow
-                                            else -> MaterialTheme.colors.onBackground.copy(
-                                                ContentAlpha.medium
+                                            else -> ExtendedTheme.colors.text.copy(
+                                                alpha = 0.6f
                                             )
                                         },
                                         fontFamily = FontFamily(
@@ -189,6 +186,7 @@ fun HotPage(
                                     )
                                     Text(
                                         text = item.get { topicName },
+                                        style = MiuixTheme.textStyles.body2,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
@@ -230,6 +228,7 @@ fun HotPage(
                                     ) {
                                         Text(
                                             text = stringResource(id = R.string.tip_more_topic),
+                                            style = MiuixTheme.textStyles.body2,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Icon(
@@ -366,8 +365,8 @@ fun HotPage(
                                         0 -> RedA700
                                         1 -> OrangeA700
                                         2 -> Yellow
-                                        else -> MaterialTheme.colors.onBackground.copy(
-                                            ContentAlpha.medium
+                                        else -> ExtendedTheme.colors.text.copy(
+                                            alpha = 0.6f
                                         )
                                     }
                                     Text(
@@ -381,7 +380,7 @@ fun HotPage(
                                             id = R.string.hot_num,
                                             item.get { hotNum }.getShortNumString()
                                         ),
-                                        style = MaterialTheme.typography.caption,
+                                        style = MiuixTheme.textStyles.footnote1,
                                         color = color
                                     )
                                 }
@@ -426,21 +425,22 @@ private fun ThreadListItemPlaceholder() {
                     .padding(top = 3.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .wrapContentSize()
-                    .placeholder(visible = true, color = MaterialTheme.colors.surface)
+                    .placeholder(visible = true, color = ExtendedTheme.colors.card)
                     .padding(vertical = 1.dp, horizontal = 4.dp)
             )
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
                     text = "",
+                    style = MiuixTheme.textStyles.body2,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .placeholder(visible = true, color = MaterialTheme.colors.surface)
+                        .placeholder(visible = true, color = ExtendedTheme.colors.card)
                 )
                 Text(
                     text = stringResource(id = R.string.hot_num, "666"),
-                    style = MaterialTheme.typography.caption,
+                    style = MiuixTheme.textStyles.footnote1,
                     color = ExtendedTheme.colors.textSecondary,
-                    modifier = Modifier.placeholder(visible = true, color = MaterialTheme.colors.surface)
+                    modifier = Modifier.placeholder(visible = true, color = ExtendedTheme.colors.card)
                 )
             }
         }
@@ -480,14 +480,14 @@ private fun ChipHeader(
     modifier: Modifier = Modifier
 ) {
     Text(
-        color = if (invert) MaterialTheme.colors.onSecondary else ExtendedTheme.colors.onChip,
+        color = if (invert) ExtendedTheme.colors.onPrimary else ExtendedTheme.colors.onChip,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         text = text,
         modifier = Modifier
             .clip(RoundedCornerShape(100))
             .then(modifier)
-            .background(color = if (invert) MaterialTheme.colors.secondary else ExtendedTheme.colors.chip)
+            .background(color = if (invert) ExtendedTheme.colors.primary else ExtendedTheme.colors.chip)
             .padding(horizontal = 16.dp, vertical = 4.dp)
     )
 }

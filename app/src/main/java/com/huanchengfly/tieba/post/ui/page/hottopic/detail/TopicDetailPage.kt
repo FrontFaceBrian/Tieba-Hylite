@@ -17,12 +17,11 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.ProvideTextStyle
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTextStyle
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,9 +43,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.TopicInfoBean
 import com.huanchengfly.tieba.post.api.models.protos.hasAgree
@@ -104,7 +103,6 @@ import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 
-@OptIn(ExperimentalMaterialApi::class)
 @Destination
 @Composable
 fun TopicDetailPage(
@@ -393,7 +391,9 @@ private fun TopicToolbar(
                 text = stringResource(
                     id = R.string.title_topic,
                     topicName
-                )
+                ),
+                style = MiuixTheme.textStyles.title4,
+                fontWeight = FontWeight.Bold
             )
         },
         navigationIcon = {
@@ -413,7 +413,7 @@ private fun TopicLoadMoreIndicator(
     hasMore: Boolean,
 ) {
     Surface(
-        elevation = 8.dp,
+        shadowElevation = 8.dp,
         shape = RoundedCornerShape(100),
         color = ExtendedTheme.colors.loadMoreIndicator,
         contentColor = ExtendedTheme.colors.text
@@ -425,17 +425,22 @@ private fun TopicLoadMoreIndicator(
                 .animateContentSize(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ProvideTextStyle(value = MaterialTheme.typography.body2.copy(fontSize = 13.sp)) {
+            ProvideTextStyle(value = MiuixTheme.textStyles.footnote1) {
                 when {
                     isLoading -> {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
+                            size = 24.dp,
                             strokeWidth = 3.dp,
-                            color = ExtendedTheme.colors.primary
+                            colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                                foregroundColor = ExtendedTheme.colors.primary,
+                                // Material indicator had a transparent track.
+                                backgroundColor = Color.Transparent
+                            )
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(id = R.string.text_loading),
+                            style = MiuixTheme.textStyles.footnote1,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
@@ -443,6 +448,7 @@ private fun TopicLoadMoreIndicator(
                     loadMoreEnd -> {
                         Text(
                             text = stringResource(id = R.string.no_more),
+                            style = MiuixTheme.textStyles.footnote1,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
@@ -452,6 +458,7 @@ private fun TopicLoadMoreIndicator(
                             text = if (willLoad) stringResource(id = R.string.release_to_load) else stringResource(
                                 id = R.string.pull_to_load
                             ),
+                            style = MiuixTheme.textStyles.footnote1,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
@@ -461,6 +468,7 @@ private fun TopicLoadMoreIndicator(
                             text = if (willLoad) stringResource(id = R.string.release_to_load_latest_posts) else stringResource(
                                 id = R.string.pull_to_load_latest_posts
                             ),
+                            style = MiuixTheme.textStyles.footnote1,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
@@ -487,7 +495,7 @@ private fun TopicHeader(
                 data = topicInfo.topicImage,
                 size = Sizes.Large,
                 contentDescription = topicInfo.topicDesc,
-                shape = MaterialTheme.shapes.small
+                shape = RoundedCornerShape(4.dp)
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -495,13 +503,14 @@ private fun TopicHeader(
             ) {
                 Text(
                     text = stringResource(id = R.string.title_topic, topicInfo.topicName),
-                    style = MaterialTheme.typography.body1,
+                    style = MiuixTheme.textStyles.headline2,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = stringResource(id = R.string.topic_index, topicInfo.idxNum),
-                    style = MaterialTheme.typography.caption,
+                    style = MiuixTheme.textStyles.footnote2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -509,7 +518,7 @@ private fun TopicHeader(
                     text = stringResource(
                         id = R.string.hot_num, topicInfo.discussNum.getShortNumString()
                     ),
-                    style = MaterialTheme.typography.caption,
+                    style = MiuixTheme.textStyles.footnote2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

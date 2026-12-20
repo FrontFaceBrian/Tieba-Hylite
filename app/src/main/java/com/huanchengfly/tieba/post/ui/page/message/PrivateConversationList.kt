@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.Text as MaterialText
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
+import top.yukonga.miuix.kmp.basic.DropdownImpl
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -324,8 +325,8 @@ private fun previewOf(context: Context, msg: ImMessage): String =
  * Phase 158: one conversation row. The long-press menu is the
  * home page's forum-item pattern -- a LongClickMenu (the morph
  * glass menu when the activity host is present) wrapping a
- * plain Tilt card; menu rows are material DropdownMenuItems
- * that close via menuState.
+ * plain Tilt card; menu rows are DropdownImpl rows (transparent
+ * background on the glass menu) that close via menuState.
  */
 @Composable
 private fun ConversationItem(
@@ -341,32 +342,38 @@ private fun ConversationItem(
         indication = null,
         shape = RoundedCornerShape(20.dp),
         menuContent = {
-            DropdownMenuItem(
-                onClick = {
+            val colors = DropdownDefaults.dropdownColors(
+                containerColor = Color.Transparent,
+                selectedContainerColor = Color.Transparent,
+            )
+            DropdownImpl(
+                text = stringResource(
+                    id = if (conv.pinned) {
+                        R.string.menu_top_del
+                    } else {
+                        R.string.menu_top
+                    }
+                ),
+                optionSize = 2,
+                isSelected = false,
+                index = 0,
+                dropdownColors = colors,
+                onSelectedIndexChange = {
                     onTogglePin()
                     menuState.expanded = false
-                }
-            ) {
-                MaterialText(
-                    text = stringResource(
-                        id = if (conv.pinned) {
-                            R.string.menu_top_del
-                        } else {
-                            R.string.menu_top
-                        }
-                    )
-                )
-            }
-            DropdownMenuItem(
-                onClick = {
+                },
+            )
+            DropdownImpl(
+                text = stringResource(id = R.string.title_delete),
+                optionSize = 2,
+                isSelected = false,
+                index = 1,
+                dropdownColors = colors,
+                onSelectedIndexChange = {
                     onDelete()
                     menuState.expanded = false
-                }
-            ) {
-                MaterialText(
-                    text = stringResource(id = R.string.title_delete)
-                )
-            }
+                },
+            )
         },
         menuState = menuState,
         onClick = onClick,

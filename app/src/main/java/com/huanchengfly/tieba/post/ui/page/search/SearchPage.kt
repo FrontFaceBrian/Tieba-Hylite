@@ -38,21 +38,15 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.ContentAlpha
-import androidx.compose.material.Icon
+import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.InputField as MiuixInputField
 import top.yukonga.miuix.kmp.basic.SearchBar as MiuixSearchBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.ProvideTextStyle
-import androidx.compose.material.Tab
-import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -228,7 +222,7 @@ fun SearchPage(
                 SearchPageItem(
                     id = "forum",
                     text = { selected ->
-                        MiuixText(
+                        Text(
                             text = stringResource(id = R.string.title_search_forum),
                             fontSize = 15.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
@@ -244,7 +238,7 @@ fun SearchPage(
                 SearchPageItem(
                     id = "thread",
                     text = { selected ->
-                        MiuixText(
+                        Text(
                             text = stringResource(id = R.string.title_search_thread),
                             fontSize = 15.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
@@ -274,7 +268,7 @@ fun SearchPage(
                 SearchPageItem(
                     id = "user",
                     text = { selected ->
-                        MiuixText(
+                        Text(
                             text = stringResource(id = R.string.title_search_user),
                             fontSize = 15.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
@@ -413,6 +407,7 @@ fun SearchPage(
                     placeholder = {
                         Text(
                             text = stringResource(id = R.string.hint_search),
+                            style = MiuixTheme.textStyles.body2,
                             color = glassContentColor().copy(alpha = 0.55f)
                         )
                     },
@@ -474,7 +469,7 @@ private fun SearchSuggestionList(
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
 
-                    MiuixText(
+                    Text(
                         text = it,
                         fontSize = 15.sp,
                         modifier = Modifier.weight(1f),
@@ -665,7 +660,7 @@ private fun SearchHistoryList(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MiuixText(
+            Text(
                 text = stringResource(id = R.string.title_search_history),
                 modifier = Modifier
                     .weight(1f),
@@ -674,7 +669,7 @@ private fun SearchHistoryList(
                 color = MiuixTheme.colorScheme.onSurface
             )
             if (hasItem) {
-                MiuixText(
+                Text(
                     text = stringResource(id = R.string.button_clear_all),
                     modifier = Modifier.debounceClickable(onClick = onClear),
                     fontSize = 13.sp,
@@ -700,7 +695,7 @@ private fun SearchHistoryList(
                         .background(MiuixTheme.colorScheme.surfaceContainer)
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    MiuixText(
+                    Text(
                         text = searchHistory.content,
                         fontSize = 13.sp,
                         color = MiuixTheme.colorScheme.onSurface
@@ -726,7 +721,7 @@ private fun SearchHistoryList(
                         modifier = Modifier.size(16.dp),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
-                    MiuixText(
+                    Text(
                         text = stringResource(
                             id = if (expanded) R.string.button_expand_less_history else R.string.button_expand_more_history
                         ),
@@ -744,7 +739,7 @@ private fun SearchHistoryList(
                     .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
-                MiuixText(
+                Text(
                     text = stringResource(id = R.string.tip_empty),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontSize = 14.sp
@@ -769,7 +764,9 @@ private fun SearchTopBar(
         placeholder = {
             Text(
                 text = stringResource(id = R.string.hint_search),
-                color = ExtendedTheme.colors.onTopBarSurface.copy(alpha = ContentAlpha.medium)
+                style = MiuixTheme.textStyles.body2,
+                // Material ContentAlpha.medium was 0.6f.
+                color = ExtendedTheme.colors.onTopBarSurface.copy(alpha = 0.6f)
             )
         },
         prependIcon = {

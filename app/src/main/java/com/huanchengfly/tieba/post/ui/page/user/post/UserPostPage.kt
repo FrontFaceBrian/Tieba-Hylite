@@ -16,9 +16,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -57,6 +55,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCardPlaceholder
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
@@ -73,7 +72,6 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun UserPostPage(
     uid: Long,
@@ -169,7 +167,7 @@ fun UserPostPage(
             ) {
                 if (hidePost) {
                     TipScreen(
-                        title = { Text(text = stringResource(id = R.string.title_user_hide_post)) },
+                        title = { Text(text = stringResource(id = R.string.title_user_hide_post), style = LocalTextStyle.current) },
                         image = {
                             val composition by rememberLottieComposition(
                                 LottieCompositionSpec.RawRes(
@@ -189,7 +187,7 @@ fun UserPostPage(
                     )
                 } else {
                     TipScreen(
-                        title = { Text(text = stringResource(id = R.string.title_empty)) },
+                        title = { Text(text = stringResource(id = R.string.title_empty), style = LocalTextStyle.current) },
                         image = {
                             val composition by rememberLottieComposition(
                                 LottieCompositionSpec.RawRes(
@@ -207,7 +205,7 @@ fun UserPostPage(
                         actions = {
                             if (canReload) {
                                 Button(onClick = { reload() }) {
-                                    Text(text = stringResource(id = R.string.btn_refresh))
+                                    Text(text = stringResource(id = R.string.btn_refresh), style = LocalTextStyle.current)
                                 }
                             }
                         },
@@ -388,7 +386,7 @@ fun UserPostItem(
                         ) {
                             Text(
                                 text = it.contentText,
-                                style = MaterialTheme.typography.body1,
+                                style = MiuixTheme.textStyles.body2,
                                 color = ExtendedTheme.colors.text,
                             )
 
@@ -397,7 +395,7 @@ fun UserPostItem(
                                     LocalContext.current,
                                     it.createTime
                                 ),
-                                style = MaterialTheme.typography.caption,
+                                style = MiuixTheme.textStyles.footnote2,
                                 color = ExtendedTheme.colors.textSecondary,
                             )
                         }
@@ -415,7 +413,7 @@ fun UserPostItem(
                             onClickOriginThread(item.get { thread_id })
                         }
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.body2,
+                    style = MiuixTheme.textStyles.body2,
                 )
             },
             modifier = modifier,

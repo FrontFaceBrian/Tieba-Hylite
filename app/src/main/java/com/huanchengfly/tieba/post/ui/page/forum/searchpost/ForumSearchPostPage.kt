@@ -25,12 +25,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.ContentAlpha
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Icon
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,7 +48,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
@@ -78,7 +73,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.RectangleShape
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
@@ -104,7 +98,6 @@ import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
@@ -146,19 +139,19 @@ private fun SearchHistoryList(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MiuixText(
+            Text(
                 text = stringResource(id = R.string.title_search_history),
                 modifier = Modifier
                     .weight(1f),
-                fontSize = 15.sp,
+                style = MiuixTheme.textStyles.headline2,
                 fontWeight = FontWeight.Bold,
                 color = MiuixTheme.colorScheme.onSurface
             )
             if (hasItem) {
-                MiuixText(
+                Text(
                     text = stringResource(id = R.string.button_clear_all),
                     modifier = Modifier.debounceClickable(onClick = onClear),
-                    fontSize = 13.sp,
+                    style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             }
@@ -181,9 +174,9 @@ private fun SearchHistoryList(
                         .background(MiuixTheme.colorScheme.surfaceContainer)
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    MiuixText(
+                    Text(
                         text = searchHistory.content,
-                        fontSize = 13.sp,
+                        style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurface
                     )
                 }
@@ -207,11 +200,11 @@ private fun SearchHistoryList(
                         modifier = Modifier.size(16.dp),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
-                    MiuixText(
+                    Text(
                         text = stringResource(
                             id = if (expanded) R.string.button_expand_less_history else R.string.button_expand_more_history
                         ),
-                        fontSize = 13.sp,
+                        style = MiuixTheme.textStyles.footnote1,
                         fontWeight = FontWeight.Bold,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
@@ -225,17 +218,17 @@ private fun SearchHistoryList(
                     .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
-                MiuixText(
+                Text(
                     text = stringResource(id = R.string.tip_empty),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontSize = 14.sp
+                    style = MiuixTheme.textStyles.body2
                 )
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterialApi::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Destination
 @Composable
 fun ForumSearchPostPage(
@@ -605,6 +598,7 @@ fun ForumSearchPostPage(
                                     id = R.string.hint_search_in_ba,
                                     forumName
                                 ),
+                                style = MiuixTheme.textStyles.body2,
                                 color = glassContentColor().copy(alpha = 0.55f)
                             )
                         },
@@ -713,7 +707,7 @@ private fun ForumSearchSortFilterBar(
             ) {
                 Text(
                     text = sortTypeMapping[currentSortType] ?: "",
-                    fontSize = 13.sp,
+                    style = MiuixTheme.textStyles.footnote1,
                     fontWeight = FontWeight.Bold
                 )
                 Icon(
@@ -820,14 +814,14 @@ private fun ForumSearchFilterSegments(
                 ) {
                     Text(
                         text = filterTypeMapping[type] ?: "",
-                        fontSize = 13.sp,
+                        style = MiuixTheme.textStyles.footnote1,
                         fontWeight = if (isSelected) {
                             FontWeight.SemiBold
                         } else {
                             FontWeight.Normal
                         },
                         color = if (isSelected) {
-                            MaterialTheme.colors.onPrimary
+                            MiuixTheme.colorScheme.onPrimary
                         } else {
                             glassContentColor().copy(alpha = 0.6f)
                         },

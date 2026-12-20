@@ -32,9 +32,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -80,6 +77,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
@@ -109,7 +108,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackT
 private enum class FollowListFilter { All, Mutual }
 
 @Destination
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun FollowListPage(
     uid: Long = 0,
@@ -424,7 +422,7 @@ private fun FollowFilterCapsule(
                         fontSize = 13.sp,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (isSelected) {
-                            MaterialTheme.colors.onPrimary
+                            ExtendedTheme.colors.onPrimary
                         } else {
                             glassContentColor().copy(alpha = 0.6f)
                         },
@@ -511,7 +509,7 @@ private fun FollowListItem(
                     item.name.orEmpty(),
                     item.nameShow
                 ),
-                style = MaterialTheme.typography.subtitle1,
+                style = MiuixTheme.textStyles.subtitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -519,7 +517,7 @@ private fun FollowListItem(
             if (!subText.isNullOrBlank()) {
                 Text(
                     text = subText,
-                    style = MaterialTheme.typography.body2,
+                    style = MiuixTheme.textStyles.body2,
                     color = ExtendedTheme.colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

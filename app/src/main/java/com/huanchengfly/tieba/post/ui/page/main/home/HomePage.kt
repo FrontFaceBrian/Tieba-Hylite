@@ -34,11 +34,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.basic.DropdownDefaults
 import top.yukonga.miuix.kmp.basic.DropdownImpl
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Icon
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -90,6 +87,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyVerticalGrid
@@ -150,7 +148,6 @@ import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
-import androidx.compose.material.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
@@ -465,7 +462,6 @@ private fun ForumItem(
 }
 
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun HomePage(
     viewModel: HomeViewModel = pageViewModel(),
@@ -534,7 +530,8 @@ fun HomePage(
             text = stringResource(
                 id = R.string.title_dialog_unfollow_forum,
                 unfollowForum?.forumName.orEmpty()
-            )
+            ),
+            style = LocalTextStyle.current,
         )
     }
 
@@ -954,9 +951,9 @@ fun EmptyScreen(
     TipScreen(
         title = {
             if (!loggedIn) {
-                Text(text = stringResource(id = R.string.title_empty_login))
+                Text(text = stringResource(id = R.string.title_empty_login), style = LocalTextStyle.current)
             } else {
-                Text(text = stringResource(id = R.string.title_empty))
+                Text(text = stringResource(id = R.string.title_empty), style = LocalTextStyle.current)
             }
         },
         image = {
@@ -973,7 +970,7 @@ fun EmptyScreen(
             if (!loggedIn) {
                 Text(
                     text = stringResource(id = R.string.home_empty_login),
-                    style = MaterialTheme.typography.body1,
+                    style = MiuixTheme.textStyles.body1,
                     color = ExtendedTheme.colors.textSecondary,
                     textAlign = TextAlign.Center
                 )
@@ -988,7 +985,7 @@ fun EmptyScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                 ) {
-                    Text(text = stringResource(id = R.string.button_login))
+                    Text(text = stringResource(id = R.string.button_login), style = LocalTextStyle.current)
                 }
             }
             if (canOpenExplore) {
@@ -997,7 +994,7 @@ fun EmptyScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                 ) {
-                    Text(text = stringResource(id = R.string.button_go_to_explore))
+                    Text(text = stringResource(id = R.string.button_go_to_explore), style = LocalTextStyle.current)
                 }
             }
         },

@@ -821,6 +821,10 @@ private fun FeedCardLongPressMenu(
                     text = stringResource(id = R.string.title_report),
                     optionSize = menuItemCount,
                     isSelected = false,
+                    dropdownColors = DropdownDefaults.dropdownColors(
+                        containerColor = Color.Transparent,
+                        selectedContainerColor = Color.Transparent,
+                    ),
                     index = 2,
                     onSelectedIndexChange = {
                         menuState.expanded = false

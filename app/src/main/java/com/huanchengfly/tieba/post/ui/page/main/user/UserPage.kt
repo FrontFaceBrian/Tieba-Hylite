@@ -26,9 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Icon
-import androidx.compose.material.Scaffold
+import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +70,8 @@ import com.huanchengfly.tieba.post.ui.page.settings.SettingsCustomRow
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
+import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
@@ -314,7 +314,6 @@ private fun ProfileCard(
     }
 }
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun UserPage(
     viewModel: UserViewModel = pageViewModel<UserUiIntent, UserViewModel>(
@@ -351,12 +350,12 @@ fun UserPage(
         confirmText = stringResource(id = R.string.btn_keep_following),
         cancelText = stringResource(id = R.string.btn_close_following)
     ) {
-        Text(text = stringResource(id = R.string.message_dialog_follow_system_night))
+        Text(text = stringResource(id = R.string.message_dialog_follow_system_night), style = LocalTextStyle.current)
     }
 
     val topClearance = WindowInsets.statusBars.asPaddingValues()
         .calculateTopPadding() + 16.dp
-    Scaffold(
+    MyScaffold(
         backgroundColor = Color.Transparent,
         modifier = Modifier.fillMaxSize()
     ) { contentPaddings ->

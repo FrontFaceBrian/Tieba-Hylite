@@ -14,10 +14,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
@@ -93,17 +94,18 @@ private fun CopyTextPageContent(
                 ) {
                     Text(
                         text = stringResource(id = R.string.title_copy),
-                        style = MaterialTheme.typography.h6,
+                        style = MiuixTheme.textStyles.title4,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = stringResource(id = R.string.tip_copy_text),
-                        style = MaterialTheme.typography.caption
+                        style = MiuixTheme.textStyles.footnote2
                     )
                 }
             },
             navigationIcon = {
-                IconButton(onClick = onCancel) {
+                // Material IconButton was 48dp; Miuix default is 40dp.
+                IconButton(onClick = onCancel, minWidth = 48.dp, minHeight = 48.dp) {
                     Icon(
                         imageVector = AppIcons.CloseIcon,
                         contentDescription = stringResource(id = R.string.btn_close)
@@ -130,7 +132,7 @@ private fun CopyTextPageContent(
                     Text(
                         text = text,
                         modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.body1
+                        style = MiuixTheme.textStyles.body2
                     )
                 }
             }
@@ -141,7 +143,7 @@ private fun CopyTextPageContent(
                     onCancel()
                 }
             ) {
-                Text(text = stringResource(id = R.string.btn_copy_all))
+                Text(text = stringResource(id = R.string.btn_copy_all), style = MiuixTheme.textStyles.button.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.15.sp))
             }
             Button(
                 modifier = Modifier.fillMaxWidth(),
@@ -153,7 +155,7 @@ private fun CopyTextPageContent(
                     contentColor = ExtendedTheme.colors.text
                 )
             ) {
-                Text(text = stringResource(id = R.string.btn_close))
+                Text(text = stringResource(id = R.string.btn_close), style = MiuixTheme.textStyles.button.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.15.sp))
             }
         }
     }

@@ -11,8 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +38,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmoticonText
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.page.main.FloatingBarClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
@@ -55,7 +55,6 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import kotlinx.collections.immutable.persistentListOf
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun NotificationsListPage(
     type: NotificationsType,
@@ -132,7 +131,8 @@ fun NotificationsListPage(
                             blockedTip = {
                                 BlockTip {
                                     Text(
-                                        text = stringResource(id = R.string.tip_blocked_message)
+                                        text = stringResource(id = R.string.tip_blocked_message),
+                                        style = LocalTextStyle.current,
                                     )
                                 }
                             },
@@ -178,7 +178,8 @@ fun NotificationsListPage(
                                         name = {
                                             Text(
                                                 text = info.replyer.nameShow ?: info.replyer.name
-                                                ?: ""
+                                                ?: "",
+                                                style = LocalTextStyle.current,
                                             )
                                         },
                                         onClick = {
@@ -189,7 +190,8 @@ fun NotificationsListPage(
                                                 text = DateTimeUtils.getRelativeTimeString(
                                                     LocalContext.current,
                                                     info.time!!
-                                                )
+                                                ),
+                                                style = LocalTextStyle.current,
                                             )
                                         },
                                     ) {}

@@ -21,11 +21,13 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
+import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -47,6 +49,7 @@ import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFrom
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
@@ -183,12 +186,21 @@ private fun HistoryItem(
     ) {
     LongClickMenu(
         menuContent = {
-            DropdownMenuItem(onClick = {
-                onDelete(info)
-                menuState.expanded = false
-            }) {
-                Text(text = stringResource(id = R.string.title_delete))
-            }
+            // Glass menu: transparent row background, same as HomePage.
+            DropdownImpl(
+                text = stringResource(id = R.string.title_delete),
+                optionSize = 1,
+                isSelected = false,
+                index = 0,
+                dropdownColors = DropdownDefaults.dropdownColors(
+                    containerColor = Color.Transparent,
+                    selectedContainerColor = Color.Transparent,
+                ),
+                onSelectedIndexChange = {
+                    onDelete(info)
+                    menuState.expanded = false
+                },
+            )
         },
         menuState = menuState,
         onClick = { onClick(info) }
@@ -209,7 +221,8 @@ private fun HistoryItem(
                 name = {
                     Text(
                         text = (if (info.type == HistoryUtil.TYPE_THREAD) info.username else info.title)
-                            ?: ""
+                            ?: "",
+                        style = LocalTextStyle.current,
                     )
                 },
             ) {

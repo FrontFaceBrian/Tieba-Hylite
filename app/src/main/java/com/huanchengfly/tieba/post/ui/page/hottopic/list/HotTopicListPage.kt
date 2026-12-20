@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ContentAlpha
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,7 +31,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.Scaffold
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.protos.topicList.NewTopicList
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
@@ -41,11 +38,10 @@ import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.OrangeA700
 import com.huanchengfly.tieba.post.ui.common.theme.compose.RedA700
-import com.huanchengfly.tieba.post.ui.common.theme.compose.Shapes
 import com.huanchengfly.tieba.post.ui.common.theme.compose.White
 import com.huanchengfly.tieba.post.ui.common.theme.compose.Yellow
 import com.huanchengfly.tieba.post.ui.page.destinations.TopicDetailPageDestination
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
+import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.NetworkImage
@@ -81,12 +77,12 @@ private fun TopicImage(
         Modifier
             .fillMaxWidth()
             .aspectRatio(2.39f)
-            .clip(Shapes.medium)
+            .clip(RoundedCornerShape(12.dp))
     } else {
         Modifier
             .size(Sizes.Medium)
             .aspectRatio(1f)
-            .clip(Shapes.small)
+            .clip(RoundedCornerShape(4.dp))
     }
     Box(
         modifier = boxModifier
@@ -102,7 +98,7 @@ private fun TopicImage(
             text = "${index + 1}",
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colors.background,
+            color = MiuixTheme.colorScheme.background,
             fontFamily = FontFamily(
                 Typeface.createFromAsset(
                     LocalContext.current.assets,
@@ -115,7 +111,7 @@ private fun TopicImage(
                         0 -> RedA700
                         1 -> OrangeA700
                         2 -> Yellow
-                        else -> MaterialTheme.colors.onBackground.copy(ContentAlpha.medium)
+                        else -> MiuixTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                     }
                 )
                 .padding(4.dp)
@@ -133,7 +129,7 @@ private fun TopicBody(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = item.topic_name, style = MaterialTheme.typography.subtitle1)
+            Text(text = item.topic_name, style = MiuixTheme.textStyles.headline2, fontWeight = FontWeight.Bold)
             when (item.topic_tag) {
                 2 -> Text(
                     text = stringResource(id = R.string.topic_tag_hot),
@@ -160,17 +156,16 @@ private fun TopicBody(
             text = item.topic_desc,
             maxLines = if (index < 3) 3 else 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.body2
+            style = MiuixTheme.textStyles.body2
         )
         Text(
             text = stringResource(id = R.string.hot_num, item.discuss_num.getShortNumString()),
-            style = MaterialTheme.typography.caption,
+            style = MiuixTheme.textStyles.footnote1,
             color = ExtendedTheme.colors.textSecondary
         )
     }
 }
 
-@OptIn(ExperimentalMaterialApi::class)
 @Destination
 @Composable
 fun HotTopicListPage(
@@ -196,7 +191,7 @@ fun HotTopicListPage(
     val topicCollapseState = rememberCollapseScrollState(topicListState)
     val topicBottomPadding = rememberLazyBottomPadding(topicListState, min = 16.dp)
     Box(modifier = Modifier.fillMaxSize()) {
-    Scaffold(
+    MyScaffold(
         backgroundColor = Color.Transparent,
     ) { contentPaddings ->
         HyperPullRefreshBox(

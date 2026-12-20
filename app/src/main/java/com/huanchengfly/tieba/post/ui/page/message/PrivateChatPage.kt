@@ -30,8 +30,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -672,7 +672,11 @@ fun PrivateChatPage(
                                 .background(MiuixTheme.colorScheme.surfaceContainer),
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        IconButton(onClick = { pendingImageUri = null }) {
+                        IconButton(
+                            onClick = { pendingImageUri = null },
+                            minWidth = 48.dp,
+                            minHeight = 48.dp,
+                        ) {
                             Icon(
                                 imageVector = AppIcons.CloseIcon,
                                 contentDescription = stringResource(id = R.string.button_cancel),
@@ -695,6 +699,8 @@ fun PrivateChatPage(
                             )
                         }
                     },
+                    minWidth = 48.dp,
+                    minHeight = 48.dp,
                 ) {
                     Icon(
                         imageVector = AppIcons.ImageIcon,

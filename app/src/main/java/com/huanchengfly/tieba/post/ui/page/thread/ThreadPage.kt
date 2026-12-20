@@ -48,18 +48,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.appendInlineContent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Icon
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.ModalBottomSheetLayout
-import androidx.compose.material.ModalBottomSheetValue
-import androidx.compose.material.ProvideTextStyle
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTextStyle
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
+import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.SnackbarResult
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
@@ -67,7 +66,6 @@ import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
-import androidx.compose.material.rememberModalBottomSheetState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -395,7 +393,6 @@ private fun BottomBarPlaceholder() {
     }
 }
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 private fun ToggleButton(
     text: @Composable (() -> Unit),
@@ -477,7 +474,7 @@ private fun ThreadLoadMoreIndicator(
     hasMore: Boolean,
 ) {
     Surface(
-        elevation = 8.dp,
+        shadowElevation = 8.dp,
         shape = RoundedCornerShape(100),
         color = ExtendedTheme.colors.loadMoreIndicator,
         contentColor = ExtendedTheme.colors.text
@@ -493,13 +490,18 @@ private fun ThreadLoadMoreIndicator(
                 when {
                     isLoading -> {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
+                            size = 24.dp,
                             strokeWidth = 3.dp,
-                            color = ExtendedTheme.colors.primary
+                            colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                                foregroundColor = ExtendedTheme.colors.primary,
+                                // Material indicator had a transparent track.
+                                backgroundColor = Color.Transparent
+                            )
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(id = R.string.text_loading),
+                            style = MiuixTheme.textStyles.body2,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
@@ -507,6 +509,7 @@ private fun ThreadLoadMoreIndicator(
                     loadMoreEnd -> {
                         Text(
                             text = stringResource(id = R.string.no_more),
+                            style = MiuixTheme.textStyles.body2,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
@@ -516,6 +519,7 @@ private fun ThreadLoadMoreIndicator(
                             text = if (willLoad) stringResource(id = R.string.release_to_load) else stringResource(
                                 id = R.string.pull_to_load
                             ),
+                            style = MiuixTheme.textStyles.body2,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
@@ -525,6 +529,7 @@ private fun ThreadLoadMoreIndicator(
                             text = if (willLoad) stringResource(id = R.string.release_to_load_latest_posts) else stringResource(
                                 id = R.string.pull_to_load_latest_posts
                             ),
+                            style = MiuixTheme.textStyles.body2,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
@@ -534,7 +539,7 @@ private fun ThreadLoadMoreIndicator(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterialApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Destination(
     deepLinks = [
         DeepLink(uriPattern = "tblite://thread/{threadId}"),
@@ -762,10 +767,20 @@ fun ThreadPage(
     }
 
     val lazyListState = rememberLazyListState()
-    val bottomSheetState = rememberModalBottomSheetState(
-        initialValue = ModalBottomSheetValue.Hidden,
-        skipHalfExpanded = true
-    )
+    // Material purge: the "more" menu sheet is a Miuix
+    // GlassBottomSheet now (was Material ModalBottomSheetLayout
+    // wrapping the whole scaffold). Session/show split mirrors
+    // the sub-posts sheet below: the sheet is only composed
+    // while a session is active, and show flips one frame
+    // after the session starts so the enter animation plays.
+    var threadMenuSheetSession by rememberSaveable { mutableStateOf(false) }
+    var threadMenuSheetShow by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(threadMenuSheetSession) {
+        if (threadMenuSheetSession) {
+            withFrameNanos { }
+            threadMenuSheetShow = true
+        }
+    }
     val lastVisibilityPost by remember {
         derivedStateOf {
             data.firstOrNull { (post) ->
@@ -782,18 +797,21 @@ fun ThreadPage(
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val openBottomSheet = {
-        coroutineScope.launch {
-            bottomSheetState.show()
+        // Re-opening mid-close: the session is still composed,
+        // so flip show back instead of waiting for a session
+        // change that will not come.
+        if (threadMenuSheetSession) {
+            threadMenuSheetShow = true
+        } else {
+            threadMenuSheetSession = true
         }
     }
     val closeBottomSheet = {
-        coroutineScope.launch {
-            bottomSheetState.hide()
-        }
+        threadMenuSheetShow = false
     }
 
     MyBackHandler(
-        enabled = bottomSheetState.isVisible,
+        enabled = threadMenuSheetShow,
         currentScreen = ThreadPageDestination
     ) {
         closeBottomSheet()
@@ -882,10 +900,10 @@ fun ThreadPage(
             }
         }
     ) {
-        Text(text = stringResource(R.string.message_update_collect_mark, readFloorBeforeBack))
+        Text(text = stringResource(R.string.message_update_collect_mark, readFloorBeforeBack), style = MiuixTheme.textStyles.body1)
     }
     MyBackHandler(
-        enabled = isCollected && !bottomSheetState.isVisible && !updateCollectMarkDialogState.show,
+        enabled = isCollected && !threadMenuSheetShow && !updateCollectMarkDialogState.show,
         currentScreen = ThreadPageDestination
     ) {
         readFloorBeforeBack = lastVisibilityPost?.get { floor } ?: 0
@@ -933,7 +951,8 @@ fun ThreadPage(
                 id = R.string.message_confirm_delete,
                 if (deletePost == null) stringResource(id = R.string.this_thread)
                 else stringResource(id = R.string.tip_post_floor, deletePost!!.get { floor })
-            )
+            ),
+            style = MiuixTheme.textStyles.body1
         )
     }
 
@@ -952,14 +971,15 @@ fun ThreadPage(
         },
         dialogState = jumpToPageDialogState,
         onValueChange = { newVal, _ -> "^[0-9]*$".toRegex().matches(newVal) },
-        title = { Text(text = stringResource(id = R.string.title_jump_page)) },
+        title = { Text(text = stringResource(id = R.string.title_jump_page), style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold)) },
         content = {
             Text(
                 text = stringResource(
                     id = R.string.tip_jump_page,
                     currentPageMax,
                     totalPage
-                )
+                ),
+                style = MiuixTheme.textStyles.body1
             )
         }
     )
@@ -1032,12 +1052,12 @@ fun ThreadPage(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .background(
-                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.05f),
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.05f),
                     shape = RoundedCornerShape(12.dp)
                 )
                 .border(
                     width = 1.dp,
-                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.1f),
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.1f),
                     shape = RoundedCornerShape(12.dp)
                 )
                 .padding(16.dp)
@@ -1052,17 +1072,17 @@ fun ThreadPage(
                     text = pollInfo.title.ifEmpty { "投票" },
                     style = MiuixTheme.textStyles.headline2,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colors.onSurface,
+                    color = MiuixTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
 
                 Text(
                     text = if (pollInfo.is_multi == 1) "多选" else "单选",
                     style = MiuixTheme.textStyles.footnote2,
-                    color = MaterialTheme.colors.primary,
+                    color = MiuixTheme.colorScheme.primary,
                     modifier = Modifier
                         .background(
-                            MaterialTheme.colors.primary.copy(alpha = 0.1f),
+                            MiuixTheme.colorScheme.primary.copy(alpha = 0.1f),
                             RoundedCornerShape(4.dp)
                         )
                         .padding(horizontal = 6.dp, vertical = 2.dp)
@@ -1074,7 +1094,7 @@ fun ThreadPage(
                 Text(
                     text = pollInfo.tips,
                     style = MiuixTheme.textStyles.footnote1,
-                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f)
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )
             }
 
@@ -1093,9 +1113,9 @@ fun ThreadPage(
                 val isHighlighted =
                     selectedIds.contains(option.id) || (pollInfo.is_polled == 1 && isUserVotedOption)
                 val itemBackground =
-                    if (isHighlighted) MaterialTheme.colors.primary.copy(alpha = 0.08f) else MaterialTheme.colors.surface
+                    if (isHighlighted) MiuixTheme.colorScheme.primary.copy(alpha = 0.08f) else MiuixTheme.colorScheme.surfaceContainer
                 val itemBorderColor =
-                    if (isHighlighted) MaterialTheme.colors.primary.copy(alpha = 0.7f) else MaterialTheme.colors.surface.copy(
+                    if (isHighlighted) MiuixTheme.colorScheme.primary.copy(alpha = 0.7f) else MiuixTheme.colorScheme.surfaceContainer.copy(
                         alpha = 0.15f
                     )
 
@@ -1125,7 +1145,7 @@ fun ThreadPage(
                             modifier = Modifier
                                 .fillMaxHeight()
                                 .fillMaxWidth(animatedProgress)
-                                .background(MaterialTheme.colors.primary.copy(alpha = 0.15f))
+                                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.15f))
                         )
                     }
 
@@ -1138,7 +1158,7 @@ fun ThreadPage(
                         Text(
                             text = option.text,
                             style = MiuixTheme.textStyles.body2,
-                            color = if (isHighlighted) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface,
+                            color = if (isHighlighted) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
                             fontWeight = if (isHighlighted) FontWeight.Medium else FontWeight.Normal,
                             modifier = Modifier.weight(1f)
                         )
@@ -1147,7 +1167,7 @@ fun ThreadPage(
                             Text(
                                 text = "${option.num}票 (${(ratio * 100).toInt()}%)",
                                 style = MiuixTheme.textStyles.footnote1,
-                                color = MaterialTheme.colors.onSurface,
+                                color = MiuixTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -1166,7 +1186,7 @@ fun ThreadPage(
                 Text(
                     text = "共有 ${pollInfo.total_num} 人参与",
                     style = MiuixTheme.textStyles.footnote1,
-                    color = MaterialTheme.colors.onSurface
+                    color = MiuixTheme.colorScheme.onSurface
                 )
 
                 if (!showResult) {
@@ -1174,8 +1194,8 @@ fun ThreadPage(
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
                             .background(
-                                if (selectedIds.isNotEmpty()) MaterialTheme.colors.primary
-                                else MaterialTheme.colors.primary.copy(alpha = 0.4f)
+                                if (selectedIds.isNotEmpty()) MiuixTheme.colorScheme.primary
+                                else MiuixTheme.colorScheme.primary.copy(alpha = 0.4f)
                             )
                             .debounceClickable(
                                 enabled = selectedIds.isNotEmpty(),
@@ -1187,7 +1207,7 @@ fun ThreadPage(
                     ) {
                         Text(
                             text = "投票",
-                            color = MaterialTheme.colors.onPrimary,
+                            color = MiuixTheme.colorScheme.onPrimary,
                             style = MiuixTheme.textStyles.body2,
                             fontWeight = FontWeight.Medium
                         )
@@ -1196,7 +1216,7 @@ fun ThreadPage(
                     Text(
                         text = if (isTimeExpired) "投票已截止" else "已参与投票",
                         style = MiuixTheme.textStyles.footnote1,
-                        color = if (isTimeExpired) MaterialTheme.colors.error else MaterialTheme.colors.primary,
+                        color = if (isTimeExpired) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -1415,133 +1435,11 @@ fun ThreadPage(
                 )
             }
         ) {
-            // HyperOS 4 shell fix (phase 2.1): the bottom-sheet layout now
-            // wraps the whole scaffold, so the "more" sheet anchors to the
-            // real screen bottom and covers the floating capsule bar when
-            // open. It used to live inside the scaffold content, which
-            // confined the sheet above the bottom-bar slot and let it
-            // peek out under the capsule.
-            ModalBottomSheetLayout(
-                sheetState = bottomSheetState,
-                sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                sheetBackgroundColor = ExtendedTheme.colors.windowBackground,
-                sheetContent = {
-                ThreadMenu(
-                    isSeeLz = isSeeLz,
-                    isCollected = isCollected,
-                    isImmersiveMode = isImmersiveMode,
-                    isDesc = curSortType == ThreadSortType.SORT_TYPE_DESC,
-                    canDelete = { author?.get { id } == user.get { id } },
-                    onSeeLzClick = {
-                        if (!bottomSheetState.isVisible) return@ThreadMenu
-                        viewModel.send(
-                            ThreadUiIntent.LoadFirstPage(
-                                threadId,
-                                forumId,
-                                !isSeeLz,
-                                curSortType
-                            )
-                        )
-                        closeBottomSheet()
-                    },
-                    onCollectClick = {
-                        if (!bottomSheetState.isVisible) return@ThreadMenu
-                        if (isCollected) {
-                            val fid = forum?.get { id } ?: forumId
-                            val tbs = anti?.get { tbs }
-                            if (fid != null) {
-                                viewModel.send(
-                                    ThreadUiIntent.RemoveFavorite(
-                                        threadId,
-                                        fid,
-                                        tbs
-                                    )
-                                )
-                            }
-                        } else {
-                            val readItem = lastVisibilityPost
-                            if (readItem != null) {
-                                viewModel.send(
-                                    ThreadUiIntent.AddFavorite(
-                                        threadId,
-                                        readItem.get { id },
-                                        readItem.get { floor }
-                                    )
-                                )
-                            }
-                        }
-                        closeBottomSheet()
-                    },
-                    onImmersiveModeClick = {
-                        if (!bottomSheetState.isVisible) return@ThreadMenu
-                        if (!isImmersiveMode && !isSeeLz) {
-                            viewModel.send(
-                                ThreadUiIntent.LoadFirstPage(
-                                    threadId,
-                                    forumId,
-                                    true,
-                                    curSortType
-                                )
-                            )
-                        }
-                        viewModel.send(ThreadUiIntent.ToggleImmersiveMode(!isImmersiveMode))
-                        closeBottomSheet()
-                    },
-                    onDescClick = {
-                        if (!bottomSheetState.isVisible) return@ThreadMenu
-                        viewModel.send(
-                            ThreadUiIntent.LoadFirstPage(
-                                threadId,
-                                forumId,
-                                isSeeLz,
-                                if (curSortType != ThreadSortType.SORT_TYPE_DESC) ThreadSortType.SORT_TYPE_DESC else ThreadSortType.SORT_TYPE_DEFAULT
-                            )
-                        )
-                        closeBottomSheet()
-                    },
-                    onJumpPageClick = {
-                        closeBottomSheet()
-                        jumpToPageDialogState.show()
-                    },
-                    onShareClick = {
-                        TiebaUtil.shareText(
-                            context,
-                            "https://tieba.baidu.com/p/$threadId",
-                            threadTitle
-                        )
-                    },
-                    onCopyLinkClick = {
-                        TiebaUtil.copyText(
-                            context,
-                            "https://tieba.baidu.com/p/$threadId?see_lz=${isSeeLz.booleanToString()}"
-                        )
-                    },
-                    onReportClick = {
-                        val firstPostId =
-                            thread?.get { firstPostId }.takeIf { it != 0L }
-                                ?: firstPost?.get { id }
-                                ?: 0L
-                        coroutineScope.launch {
-                            TiebaUtil.reportPost(
-                                context,
-                                navigator,
-                                firstPostId.toString()
-                            )
-                        }
-                    },
-                    onDeleteClick = {
-                        deletePost = null
-                        confirmDeleteDialogState.show()
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp)
-                        .defaultMinSize(minHeight = 1.dp)
-                )
-                },
-                scrimColor = Color.Transparent,
-                modifier = Modifier.fillMaxSize()
-            ) {
+            // Material purge: the "more" menu is a GlassBottomSheet
+            // overlay composed after the bottom bar below (see
+            // threadMenuSheetSession), so it anchors to the real
+            // screen bottom and covers the floating capsule bar
+            // when open, as the old ModalBottomSheetLayout did.
             // Phase 5: record the thread content as a backdrop so the reply
             // capsule can render real frosted glass over it (Kyant
             // Backdrop). Seeded with the theme background so unpainted
@@ -1802,7 +1700,7 @@ fun ThreadPage(
                                     item(key = "EmptyTip") {
                                         Container {
                                             TipScreen(
-                                                title = { Text(text = stringResource(id = R.string.title_empty)) },
+                                                title = { Text(text = stringResource(id = R.string.title_empty), style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)) },
                                                 image = {
                                                     val composition by rememberLottieComposition(
                                                         LottieCompositionSpec.RawRes(R.raw.lottie_empty_box)
@@ -1818,7 +1716,7 @@ fun ThreadPage(
                                                 actions = {
                                                     if (canReload) {
                                                         Button(onClick = { reload() }) {
-                                                            Text(text = stringResource(id = R.string.btn_refresh))
+                                                            Text(text = stringResource(id = R.string.btn_refresh), style = MiuixTheme.textStyles.body2, fontWeight = FontWeight.Medium)
                                                         }
                                                     }
                                                 },
@@ -2140,7 +2038,7 @@ fun ThreadPage(
                         )
                     },
                     onClickMore = {
-                        if (bottomSheetState.isVisible) {
+                        if (threadMenuSheetShow) {
                             closeBottomSheet()
                         } else {
                             openBottomSheet()
@@ -2157,6 +2055,140 @@ fun ThreadPage(
                         )
                 )
                 }
+                // Material purge: glass "more" menu sheet, same
+                // hosting as the sub-posts sheet below (own
+                // transparent Miuix Scaffold as popup host,
+                // glass sampling the page backdrop from outside
+                // the recorded subtree).
+                if (threadMenuSheetSession) {
+                MiuixScaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = Color.Transparent,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                ) { _ ->
+                    GlassBottomSheet(
+                        show = threadMenuSheetShow,
+                        onDismissRequest = { threadMenuSheetShow = false },
+                        onDismissFinished = { threadMenuSheetSession = false },
+                        backdrop = threadMiuixBackdrop,
+                        insideMargin = DpSize(0.dp, 0.dp),
+                    ) { _ ->
+                ThreadMenu(
+                    isSeeLz = isSeeLz,
+                    isCollected = isCollected,
+                    isImmersiveMode = isImmersiveMode,
+                    isDesc = curSortType == ThreadSortType.SORT_TYPE_DESC,
+                    canDelete = { author?.get { id } == user.get { id } },
+                    onSeeLzClick = {
+                        if (!threadMenuSheetShow) return@ThreadMenu
+                        viewModel.send(
+                            ThreadUiIntent.LoadFirstPage(
+                                threadId,
+                                forumId,
+                                !isSeeLz,
+                                curSortType
+                            )
+                        )
+                        closeBottomSheet()
+                    },
+                    onCollectClick = {
+                        if (!threadMenuSheetShow) return@ThreadMenu
+                        if (isCollected) {
+                            val fid = forum?.get { id } ?: forumId
+                            val tbs = anti?.get { tbs }
+                            if (fid != null) {
+                                viewModel.send(
+                                    ThreadUiIntent.RemoveFavorite(
+                                        threadId,
+                                        fid,
+                                        tbs
+                                    )
+                                )
+                            }
+                        } else {
+                            val readItem = lastVisibilityPost
+                            if (readItem != null) {
+                                viewModel.send(
+                                    ThreadUiIntent.AddFavorite(
+                                        threadId,
+                                        readItem.get { id },
+                                        readItem.get { floor }
+                                    )
+                                )
+                            }
+                        }
+                        closeBottomSheet()
+                    },
+                    onImmersiveModeClick = {
+                        if (!threadMenuSheetShow) return@ThreadMenu
+                        if (!isImmersiveMode && !isSeeLz) {
+                            viewModel.send(
+                                ThreadUiIntent.LoadFirstPage(
+                                    threadId,
+                                    forumId,
+                                    true,
+                                    curSortType
+                                )
+                            )
+                        }
+                        viewModel.send(ThreadUiIntent.ToggleImmersiveMode(!isImmersiveMode))
+                        closeBottomSheet()
+                    },
+                    onDescClick = {
+                        if (!threadMenuSheetShow) return@ThreadMenu
+                        viewModel.send(
+                            ThreadUiIntent.LoadFirstPage(
+                                threadId,
+                                forumId,
+                                isSeeLz,
+                                if (curSortType != ThreadSortType.SORT_TYPE_DESC) ThreadSortType.SORT_TYPE_DESC else ThreadSortType.SORT_TYPE_DEFAULT
+                            )
+                        )
+                        closeBottomSheet()
+                    },
+                    onJumpPageClick = {
+                        closeBottomSheet()
+                        jumpToPageDialogState.show()
+                    },
+                    onShareClick = {
+                        TiebaUtil.shareText(
+                            context,
+                            "https://tieba.baidu.com/p/$threadId",
+                            threadTitle
+                        )
+                    },
+                    onCopyLinkClick = {
+                        TiebaUtil.copyText(
+                            context,
+                            "https://tieba.baidu.com/p/$threadId?see_lz=${isSeeLz.booleanToString()}"
+                        )
+                    },
+                    onReportClick = {
+                        val firstPostId =
+                            thread?.get { firstPostId }.takeIf { it != 0L }
+                                ?: firstPost?.get { id }
+                                ?: 0L
+                        coroutineScope.launch {
+                            TiebaUtil.reportPost(
+                                context,
+                                navigator,
+                                firstPostId.toString()
+                            )
+                        }
+                    },
+                    onDeleteClick = {
+                        deletePost = null
+                        confirmDeleteDialogState.show()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp)
+                        .defaultMinSize(minHeight = 1.dp)
+                )
+                    }
+                }
+                }
+
                 // Phase 75: glass sub-posts sheet (Miuix
                 // GlassBottomSheet, SheetMotion.Glass motion).
                 // Phase 75.1: composed only while a sheet
@@ -2255,7 +2287,6 @@ fun ThreadPage(
                     ),
                     backdrop = threadMiuixBackdrop
                 )
-            }
             }
         }
     }
@@ -2512,63 +2543,93 @@ fun PostCard(
                     onReplyClick(post)
                 }.takeIf { !context.appPreferences.hideReply && account != null },
                 menuContent = {
-                    if (onMenuCopyClick != null) {
-                        DropdownMenuItem(
-                            onClick = {
+                    val showCopy = onMenuCopyClick != null
+                    val showReply = account != null && !context.appPreferences.hideReply
+                    val showReport = account != null
+                    val showFavorite = account != null && onMenuFavoriteClick != null
+                    val showDelete = account != null &&
+                        (canDelete(post) || threadAuthorId == account.uid.toLong()) &&
+                        onMenuDeleteClick != null
+                    val replyIndex = if (showCopy) 1 else 0
+                    val reportIndex = replyIndex + if (showReply) 1 else 0
+                    val favoriteIndex = reportIndex + if (showReport) 1 else 0
+                    val deleteIndex = favoriteIndex + if (showFavorite) 1 else 0
+                    val menuItemCount = deleteIndex + if (showDelete) 1 else 0
+                    val menuColors = DropdownDefaults.dropdownColors(
+                        containerColor = Color.Transparent,
+                        selectedContainerColor = Color.Transparent,
+                    )
+                    if (showCopy) {
+                        DropdownImpl(
+                            text = stringResource(id = R.string.menu_copy),
+                            optionSize = menuItemCount,
+                            isSelected = false,
+                            index = 0,
+                            dropdownColors = menuColors,
+                            onSelectedIndexChange = {
                                 val copyText =
                                     if (post.floor == 1) post.title + "\n" + post.content.plainText else post.content.plainText
-                                onMenuCopyClick(copyText)
+                                onMenuCopyClick!!(copyText)
                                 menuState.expanded = false
                             }
-                        ) {
-                            Text(text = stringResource(id = R.string.menu_copy))
-                        }
+                        )
                     }
-                    if (account != null) {
-                        if (!context.appPreferences.hideReply) {
-                            DropdownMenuItem(
-                                onClick = {
-                                    onReplyClick(post)
-                                    menuState.expanded = false
-                                }
-                            ) {
-                                Text(text = stringResource(id = R.string.btn_reply))
+                    if (showReply) {
+                        DropdownImpl(
+                            text = stringResource(id = R.string.btn_reply),
+                            optionSize = menuItemCount,
+                            isSelected = false,
+                            index = replyIndex,
+                            dropdownColors = menuColors,
+                            onSelectedIndexChange = {
+                                onReplyClick(post)
+                                menuState.expanded = false
                             }
-                        }
-                        DropdownMenuItem(
-                            onClick = {
+                        )
+                    }
+                    if (showReport) {
+                        DropdownImpl(
+                            text = stringResource(id = R.string.title_report),
+                            optionSize = menuItemCount,
+                            isSelected = false,
+                            index = reportIndex,
+                            dropdownColors = menuColors,
+                            onSelectedIndexChange = {
                                 coroutineScope.launch {
                                     TiebaUtil.reportPost(context, navigator, post.id.toString())
                                 }
                                 menuState.expanded = false
                             }
-                        ) {
-                            Text(text = stringResource(id = R.string.title_report))
-                        }
-                        if (onMenuFavoriteClick != null) {
-                            DropdownMenuItem(
-                                onClick = {
-                                    onMenuFavoriteClick(post)
-                                    menuState.expanded = false
-                                }
-                            ) {
-                                if (isCollected(post)) {
-                                    Text(text = stringResource(id = R.string.title_collect_on))
-                                } else {
-                                    Text(text = stringResource(id = R.string.title_collect_floor))
-                                }
+                        )
+                    }
+                    if (showFavorite) {
+                        DropdownImpl(
+                            text = stringResource(
+                                id = if (isCollected(post)) R.string.title_collect_on
+                                else R.string.title_collect_floor
+                            ),
+                            optionSize = menuItemCount,
+                            isSelected = false,
+                            index = favoriteIndex,
+                            dropdownColors = menuColors,
+                            onSelectedIndexChange = {
+                                onMenuFavoriteClick!!(post)
+                                menuState.expanded = false
                             }
-                        }
-                        if ((canDelete(post) || threadAuthorId == account.uid.toLong()) && onMenuDeleteClick != null) {
-                            DropdownMenuItem(
-                                onClick = {
-                                    onMenuDeleteClick(post)
-                                    menuState.expanded = false
-                                }
-                            ) {
-                                Text(text = stringResource(id = R.string.title_delete))
+                        )
+                    }
+                    if (showDelete) {
+                        DropdownImpl(
+                            text = stringResource(id = R.string.title_delete),
+                            optionSize = menuItemCount,
+                            isSelected = false,
+                            index = deleteIndex,
+                            dropdownColors = menuColors,
+                            onSelectedIndexChange = {
+                                onMenuDeleteClick!!(post)
+                                menuState.expanded = false
                             }
-                        }
+                        )
                     }
                 }
             ) {
@@ -2790,39 +2851,65 @@ private fun SubPostItem(
     LongClickMenu(
         menuState = menuState,
         menuContent = {
-            if (onMenuCopyClick != null) {
-                DropdownMenuItem(
-                    onClick = {
-                        onMenuCopyClick(subPostList.get())
+            val showCopy = onMenuCopyClick != null
+            val showReply = LocalAccount.current != null && !context.appPreferences.hideReply
+            val showReport = LocalAccount.current != null
+            // copy? + view-sub-posts (always) + reply? + report?
+            val viewIndex = if (showCopy) 1 else 0
+            val replyIndex = viewIndex + 1
+            val reportIndex = replyIndex + if (showReply) 1 else 0
+            val menuItemCount = reportIndex + if (showReport) 1 else 0
+            val menuColors = DropdownDefaults.dropdownColors(
+                containerColor = Color.Transparent,
+                selectedContainerColor = Color.Transparent,
+            )
+            if (showCopy) {
+                DropdownImpl(
+                    text = stringResource(id = R.string.menu_copy),
+                    optionSize = menuItemCount,
+                    isSelected = false,
+                    index = 0,
+                    dropdownColors = menuColors,
+                    onSelectedIndexChange = {
+                        onMenuCopyClick!!(subPostList.get())
                         menuState.expanded = false
                     }
-                ) {
-                    Text(text = stringResource(id = R.string.menu_copy))
-                }
+                )
             }
             // Phase 73: jump from any sub-post straight into
             // the sub-posts page.
-            DropdownMenuItem(
-                onClick = {
+            DropdownImpl(
+                text = stringResource(id = R.string.menu_view_sub_posts),
+                optionSize = menuItemCount,
+                isSelected = false,
+                index = viewIndex,
+                dropdownColors = menuColors,
+                onSelectedIndexChange = {
                     onOpenSubPosts(subPostList.get { id })
                     menuState.expanded = false
                 }
-            ) {
-                Text(text = stringResource(id = R.string.menu_view_sub_posts))
-            }
-            if (LocalAccount.current != null) {
-                if (!context.appPreferences.hideReply) {
-                    DropdownMenuItem(
-                        onClick = {
-                            onReplyClick?.invoke(subPostList.get())
-                            menuState.expanded = false
-                        }
-                    ) {
-                        Text(text = stringResource(id = R.string.title_reply))
+            )
+            if (showReply) {
+                DropdownImpl(
+                    text = stringResource(id = R.string.title_reply),
+                    optionSize = menuItemCount,
+                    isSelected = false,
+                    index = replyIndex,
+                    dropdownColors = menuColors,
+                    onSelectedIndexChange = {
+                        onReplyClick?.invoke(subPostList.get())
+                        menuState.expanded = false
                     }
-                }
-                DropdownMenuItem(
-                    onClick = {
+                )
+            }
+            if (showReport) {
+                DropdownImpl(
+                    text = stringResource(id = R.string.title_report),
+                    optionSize = menuItemCount,
+                    isSelected = false,
+                    index = reportIndex,
+                    dropdownColors = menuColors,
+                    onSelectedIndexChange = {
                         coroutineScope.launch {
                             TiebaUtil.reportPost(
                                 context,
@@ -2832,9 +2919,7 @@ private fun SubPostItem(
                         }
                         menuState.expanded = false
                     }
-                ) {
-                    Text(text = stringResource(id = R.string.title_report))
-                }
+                )
             }
         },
         shape = RoundedCornerShape(0),
@@ -2955,6 +3040,7 @@ fun UserNameText(
             ),
             "Lz" to buildChipInlineContent(stringResource(id = R.string.tip_lz)),
         ),
+        style = LocalTextStyle.current.merge(MiuixTheme.textStyles.subtitle),
         modifier = modifier
     )
 }
@@ -2983,14 +3069,8 @@ private fun ThreadMenu(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Spacer(
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .height(4.dp)
-                .fillMaxWidth(0.25f)
-                .clip(RoundedCornerShape(100))
-                .background(ExtendedTheme.colors.chip)
-        )
+        // Material purge: no own drag handle -- the
+        // GlassBottomSheet provides one.
         VerticalGrid(
             column = 2,
             verticalArrangement = Arrangement.spacedBy(16.dp),

@@ -61,16 +61,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.FloatingActionButton
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material.LinearProgressIndicator
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Tab
-import androidx.compose.material.Text
+import com.huanchengfly.tieba.post.ui.widgets.compose.Tab
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
+import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -172,7 +169,6 @@ import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
-import top.yukonga.miuix.kmp.basic.FloatingActionButton as MiuixFloatingActionButton
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar as MiuixSmallTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -246,7 +242,7 @@ private fun ForumHeaderPlaceholder(
             ) {
                 Text(
                     text = stringResource(id = R.string.title_forum, forumName),
-                    style = MaterialTheme.typography.h6,
+                    style = MiuixTheme.textStyles.title4.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -257,12 +253,12 @@ private fun ForumHeaderPlaceholder(
                         .clip(RoundedCornerShape(100))
                         .placeholder(
                             visible = true,
-                            color = MaterialTheme.colors.surface,
+                            color = MiuixTheme.colorScheme.surfaceContainer,
                             highlight = PlaceholderHighlight.fade(),
                         )
                         .padding(horizontal = 18.dp, vertical = 6.dp)
                 ) {
-                    Text(text = stringResource(id = R.string.button_sign_in), fontSize = 13.sp)
+                    Text(text = stringResource(id = R.string.button_sign_in), style = MiuixTheme.textStyles.footnote1)
                 }
             }
         }
@@ -307,7 +303,7 @@ private fun ForumHeader(
                 ) {
                     Text(
                         text = stringResource(id = R.string.title_forum, forum.name),
-                        style = MaterialTheme.typography.h6,
+                        style = MiuixTheme.textStyles.title4.copy(fontWeight = FontWeight.Bold),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -328,10 +324,12 @@ private fun ForumHeader(
                                 )
                             ),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(100))
-                                .height(8.dp),
-                            color = ExtendedTheme.colors.primary,
-                            backgroundColor = ExtendedTheme.colors.primary.copy(alpha = 0.25f)
+                                .clip(RoundedCornerShape(100)),
+                            colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                                foregroundColor = ExtendedTheme.colors.primary,
+                                backgroundColor = ExtendedTheme.colors.primary.copy(alpha = 0.25f)
+                            ),
+                            height = 8.dp
                         )
                         Text(
                             text = stringResource(
@@ -339,9 +337,8 @@ private fun ForumHeader(
                                 forum.user_level.toString(),
                                 forum.level_name
                             ),
-                            style = MaterialTheme.typography.caption,
+                            style = MiuixTheme.textStyles.footnote2,
                             color = ExtendedTheme.colors.textSecondary,
-                            fontSize = 10.sp,
                         )
                     }
                 }
@@ -368,7 +365,7 @@ private fun ForumHeader(
                     }
                     Text(
                         text = text,
-                        fontSize = 13.sp,
+                        style = MiuixTheme.textStyles.footnote1,
                         // Phase 202: the primary pill is
                         // light-toned in dark mode and deep
                         // in light mode, so the label flips
@@ -433,7 +430,7 @@ private suspend fun sendToDesktop(
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterialApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Destination(
     deepLinks = [
         DeepLink(uriPattern = "tblite://forum/{forumName}")
@@ -746,7 +743,8 @@ fun ForumPage(
                     text = stringResource(
                         id = R.string.title_dialog_unfollow_forum,
                         forumName
-                    )
+                    ),
+                    style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold)
                 )
             }
         )
@@ -1201,12 +1199,9 @@ fun ForumPage(
                                     id = R.string.title_forum,
                                     forumName
                                 ),
-                                style = MaterialTheme.typography
-                                    .subtitle1
-                                    .copy(
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 14.sp,
-                                    ),
+                                style = MiuixTheme.textStyles.subtitle.copy(
+                                    fontWeight = FontWeight.Medium,
+                                ),
                                 color = glassContentColor(),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -1352,9 +1347,8 @@ fun ForumPage(
                             .padding(horizontal = 16.dp),
                     ) {
                             // Phase 36: HyperOS pill tabs.
-                            val tabTextStyle = MaterialTheme.typography.button.copy(
+                            val tabTextStyle = MiuixTheme.textStyles.body2.copy(
                                 fontWeight = FontWeight.Medium,
-                                fontSize = 14.sp,
                                 letterSpacing = 0.sp
                             )
 
@@ -1428,7 +1422,7 @@ fun ForumPage(
                                             }
                                         )
                                     },
-                                    selectedContentColor = MaterialTheme.colors.onPrimary,
+                                    selectedContentColor = MiuixTheme.colorScheme.onPrimary,
                                     unselectedContentColor = ExtendedTheme.colors.text
                                 )
                                 Tab(
@@ -1438,7 +1432,7 @@ fun ForumPage(
                                             pagerState.animateScrollToPage(1)
                                         }
                                     },
-                                    selectedContentColor = MaterialTheme.colors.onPrimary,
+                                    selectedContentColor = MiuixTheme.colorScheme.onPrimary,
                                     unselectedContentColor = ExtendedTheme.colors.text
                                 ) {
                                     Row(
@@ -1504,7 +1498,7 @@ fun ForumPage(
                                                 }
                                             )
                                         },
-                                        selectedContentColor = MaterialTheme.colors.onPrimary,
+                                        selectedContentColor = MiuixTheme.colorScheme.onPrimary,
                                         unselectedContentColor = ExtendedTheme.colors.text
                                     )
                                 } else {
@@ -1515,7 +1509,7 @@ fun ForumPage(
                                             pagerState.animateScrollToPage(2)
                                         }
                                     },
-                                    selectedContentColor = MaterialTheme.colors.onPrimary,
+                                    selectedContentColor = MiuixTheme.colorScheme.onPrimary,
                                     unselectedContentColor = ExtendedTheme.colors.text
                                 ) {
                                     Row(
@@ -1571,7 +1565,7 @@ fun ForumPage(
                                                     }
                                                 )
                                             },
-                                            selectedContentColor = MaterialTheme.colors.onPrimary,
+                                            selectedContentColor = MiuixTheme.colorScheme.onPrimary,
                                             unselectedContentColor = ExtendedTheme.colors.text
                                         )
                                     } else {
@@ -1582,7 +1576,7 @@ fun ForumPage(
                                                     pagerState.animateScrollToPage(tabIndex)
                                                 }
                                             },
-                                            selectedContentColor = MaterialTheme.colors.onPrimary,
+                                            selectedContentColor = MiuixTheme.colorScheme.onPrimary,
                                             unselectedContentColor = ExtendedTheme.colors.text
                                         ) {
                                             Row(
@@ -1685,7 +1679,7 @@ fun LoadingPlaceholder(
                     ) {
                         Text(
                             text = stringResource(id = R.string.tab_forum_latest),
-                            fontSize = 14.sp,
+                            style = MiuixTheme.textStyles.body2,
                             fontWeight = FontWeight.Medium,
                             color = MiuixTheme.colorScheme.onPrimary,
                         )
@@ -1699,7 +1693,7 @@ fun LoadingPlaceholder(
                     ) {
                         Text(
                             text = stringResource(id = R.string.tab_forum_good),
-                            fontSize = 14.sp,
+                            style = MiuixTheme.textStyles.body2,
                             fontWeight = FontWeight.Medium,
                             color = glassContentColor(),
                         )
@@ -1733,14 +1727,20 @@ fun LoadingPlaceholder(
             val placeholderMenuState = rememberMenuState()
             ClickMenu(
                 menuContent = {
-                    DropdownMenuItem(
-                        onClick = {
+                    DropdownImpl(
+                        text = stringResource(id = R.string.title_share),
+                        optionSize = 1,
+                        isSelected = false,
+                        index = 0,
+                        dropdownColors = DropdownDefaults.dropdownColors(
+                            containerColor = Color.Transparent,
+                            selectedContainerColor = Color.Transparent,
+                        ),
+                        onSelectedIndexChange = {
                             shareForum(context, forumName)
                             dismiss()
                         }
-                    ) {
-                        Text(text = stringResource(id = R.string.title_share))
-                    }
+                    )
                 },
                 menuState = placeholderMenuState,
                 triggerShape = CircleShape,
@@ -1759,10 +1759,12 @@ fun LoadingPlaceholder(
 
 @Composable
 private fun BackNavigationIconPlaceholder() {
-    IconButton(
+    MiuixIconButton(
         onClick = {},
         enabled = false,
-        modifier = Modifier.alpha(0f)
+        modifier = Modifier.alpha(0f),
+        minWidth = 48.dp,
+        minHeight = 48.dp
     ) {
         Icon(
             imageVector = AppIcons.ArrowBackIcon,
@@ -1926,7 +1928,7 @@ private fun RowScope.StatCardItem(
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = statText,
-            fontSize = 12.sp,
+            style = MiuixTheme.textStyles.footnote1,
             color = ExtendedTheme.colors.textSecondary
         )
     }

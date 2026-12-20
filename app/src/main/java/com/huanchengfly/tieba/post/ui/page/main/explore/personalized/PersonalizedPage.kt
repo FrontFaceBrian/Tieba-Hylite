@@ -26,10 +26,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Icon
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
@@ -65,6 +64,7 @@ import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
@@ -88,7 +88,6 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun PersonalizedPage(
     topPadding: Dp = 0.dp,
@@ -287,7 +286,8 @@ private fun BoxScope.RefreshTip(refreshCount: Int) {
     ) {
         Text(
             text = stringResource(id = R.string.toast_feed_refresh, refreshCount),
-            color = ExtendedTheme.colors.onAccent
+            color = ExtendedTheme.colors.onAccent,
+            style = MiuixTheme.textStyles.body2,
         )
     }
 }
@@ -352,7 +352,7 @@ private fun FeedList(
                     Column {
                         BlockableContent(
                             blocked = blocked,
-                            blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread)) }) },
+                            blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread), style = LocalTextStyle.current) }) },
                             modifier = Modifier
                                 .fillMaxWidth()
                         ) {
@@ -415,7 +415,8 @@ private fun RefreshTip(
         Spacer(modifier = Modifier.width(16.dp))
         Text(
             text = stringResource(id = R.string.tip_refresh),
-            style = MaterialTheme.typography.subtitle1
+            style = MiuixTheme.textStyles.headline2,
+            fontWeight = FontWeight.Bold,
         )
     }
 }

@@ -14,8 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
+import androidx.compose.ui.text.font.FontWeight
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -195,7 +196,7 @@ private fun ForumDetailContent(
                     )
                     Text(
                         text = stringResource(id = R.string.title_forum, forumInfo.get { forum_name }),
-                        style = MaterialTheme.typography.h6
+                        style = MiuixTheme.textStyles.title4.copy(fontWeight = FontWeight.Bold)
                     )
                 }
                 Row(
@@ -221,8 +222,8 @@ private fun ForumDetailContent(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(text = forumInfo.get { slogan }, style = MaterialTheme.typography.body1)
-                    Text(text = intro, style = MaterialTheme.typography.body1)
+                    Text(text = forumInfo.get { slogan }, style = MiuixTheme.textStyles.body2)
+                    Text(text = intro, style = MiuixTheme.textStyles.body2)
                 }
             }
         }
@@ -252,7 +253,7 @@ private fun RowScope.StatCardItem(
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = statText,
-            fontSize = 12.sp,
+            style = MiuixTheme.textStyles.footnote1,
             color = ExtendedTheme.colors.textSecondary
         )
     }

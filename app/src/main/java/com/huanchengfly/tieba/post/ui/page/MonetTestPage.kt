@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -24,7 +25,7 @@ import kotlin.reflect.full.declaredMemberProperties
 @Composable
 fun MonetTestPage() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-        Text(text = "Only available on Android 12+")
+        Text(text = "Only available on Android 12+", style = MiuixTheme.textStyles.body2)
         return
     }
     val context = LocalContext.current
@@ -43,7 +44,7 @@ fun MonetTestPage() {
                             .size(32.dp)
                             .background(color = color)
                     )
-                    Text(text = it.name)
+                    Text(text = it.name, style = MiuixTheme.textStyles.body2)
                 }
             }
         }

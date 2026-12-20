@@ -3,15 +3,12 @@ package com.huanchengfly.tieba.post.ui.page.main.explore
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material.Icon
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Tab
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -38,6 +35,8 @@ import com.huanchengfly.tieba.post.ui.page.main.explore.hot.HotPage
 import com.huanchengfly.tieba.post.ui.page.main.explore.personalized.PersonalizedPage
 import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
+import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.Tab
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.TabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
@@ -64,7 +63,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.LocalContentColor
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
@@ -123,8 +122,8 @@ private fun ColumnScope.ExplorePageTab(
     ) {
         pages.fastForEachIndexed { index, item ->
             Tab(
-                text = { item.name(pagerState.currentPage == index) },
                 selected = pagerState.currentPage == index,
+                modifier = Modifier.heightIn(min = 48.dp),
                 onClick = {
                     coroutineScope.launch {
                         if (pagerState.currentPage == index) {
@@ -134,7 +133,9 @@ private fun ColumnScope.ExplorePageTab(
                         }
                     }
                 },
-            )
+            ) {
+                item.name(pagerState.currentPage == index)
+            }
         }
     }
 }
@@ -144,7 +145,8 @@ private fun TabText(
     text: String,
     selected: Boolean
 ) {
-    val style = MaterialTheme.typography.button.copy(
+    val style = MiuixTheme.textStyles.button.copy(
+        fontSize = 14.sp,
         letterSpacing = 0.75.sp,
         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
         textAlign = TextAlign.Center
@@ -344,7 +346,7 @@ fun ExplorePage() {
         drawBackdropBase(exploreBackground, wallpaperSource)
     }
     Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
+        MyScaffold(
             backgroundColor = Color.Transparent,
             modifier = Modifier.fillMaxSize(),
         ) { paddingValues ->

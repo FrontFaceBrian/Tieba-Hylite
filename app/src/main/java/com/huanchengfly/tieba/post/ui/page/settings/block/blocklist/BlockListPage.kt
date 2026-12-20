@@ -25,12 +25,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.Checkbox
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.Icon
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Tab
-import androidx.compose.material.Text
+import androidx.compose.ui.state.ToggleableState
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
+import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -64,6 +64,7 @@ import com.huanchengfly.tieba.post.ui.page.main.BottomNavigationDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
@@ -142,8 +143,8 @@ fun BlockListPage(
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
-                    checked = isRegex,
-                    onCheckedChange = { isRegex = it }
+                    state = if (isRegex) ToggleableState.On else ToggleableState.Off,
+                    onClick = { isRegex = !isRegex }
                 )
                 Text(text = "作为正则表达式")
             }
@@ -255,32 +256,49 @@ fun BlockListPage(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(items, key = { it.id }) { item ->
-                        LongClickMenu(menuContent = {
+                        val menuState = rememberMenuState()
+                        LongClickMenu(menuState = menuState, menuContent = {
 
                             // 复制功能
-                            DropdownMenuItem(onClick = {
-                                val keywordsList: List<String> = GsonUtil.getGson().fromJson(
-                                    item.keywords ?: "[]",
-                                    object : TypeToken<List<String>>() {}.type
-                                )
-                                val merged = if (item.isRegex) {
-                                    keywordsList.joinToString(separator = "")
-                                } else {
-                                    keywordsList.joinToString(separator = " ")
-                                }
+                            val menuColors = DropdownDefaults.dropdownColors(
+                                containerColor = Color.Transparent,
+                                selectedContainerColor = Color.Transparent,
+                            )
+                            DropdownImpl(
+                                text = stringResource(id = R.string.title_copy),
+                                optionSize = 2,
+                                isSelected = false,
+                                index = 0,
+                                dropdownColors = menuColors,
+                                onSelectedIndexChange = {
+                                    val keywordsList: List<String> = GsonUtil.getGson().fromJson(
+                                        item.keywords ?: "[]",
+                                        object : TypeToken<List<String>>() {}.type
+                                    )
+                                    val merged = if (item.isRegex) {
+                                        keywordsList.joinToString(separator = "")
+                                    } else {
+                                        keywordsList.joinToString(separator = " ")
+                                    }
 
-                                clipboardManager.setText(AnnotatedString(merged))
-                                context.toastShort(R.string.toast_copy_success)
-                            }) {
-                                Text(text = stringResource(id = R.string.title_copy))
-                            }
-                            DropdownMenuItem(onClick = {
-                                viewModel.send(
-                                    BlockListUiIntent.Delete(item.id)
-                                )
-                            }) {
-                                Text(text = stringResource(id = R.string.title_delete))
-                            }
+                                    clipboardManager.setText(AnnotatedString(merged))
+                                    context.toastShort(R.string.toast_copy_success)
+                                    menuState.expanded = false
+                                }
+                            )
+                            DropdownImpl(
+                                text = stringResource(id = R.string.title_delete),
+                                optionSize = 2,
+                                isSelected = false,
+                                index = 1,
+                                dropdownColors = menuColors,
+                                onSelectedIndexChange = {
+                                    viewModel.send(
+                                        BlockListUiIntent.Delete(item.id)
+                                    )
+                                    menuState.expanded = false
+                                }
+                            )
                         }) {
                             BlockItem(item = item)
                         }
@@ -373,12 +391,12 @@ private fun BlockItemPlaceholder() {
         Icon(
             imageVector = AppIcons.BlockIcon,
             contentDescription = null,
-            modifier = Modifier.placeholder(visible = true, color = MaterialTheme.colors.surface)
+            modifier = Modifier.placeholder(visible = true, color = MiuixTheme.colorScheme.surface)
         )
         Spacer(modifier = Modifier.width(16.dp))
         Text(
             text = stringResource(id = R.string.title_block_settings),
-            modifier = Modifier.placeholder(visible = true, color = MaterialTheme.colors.surface)
+            modifier = Modifier.placeholder(visible = true, color = MiuixTheme.colorScheme.surface)
         )
     }
 }
@@ -422,11 +440,11 @@ private fun BlockItem(
             if (item.type == Block.TYPE_USER) {
                 Text(
                     text = "${item.username}",
-                    style = MaterialTheme.typography.subtitle1
+                    style = MiuixTheme.textStyles.subtitle
                 )
                 Text(
                     text = "UID: ${item.uid}",
-                    style = MaterialTheme.typography.caption
+                    style = MiuixTheme.textStyles.footnote2
                 )
             } else {
                 val keywordsList: List<String> = runCatching {
@@ -443,7 +461,7 @@ private fun BlockItem(
                 ) {
                     Text(
                         text = keywordsList.joinToString(" "),
-                        style = MaterialTheme.typography.subtitle1,
+                        style = MiuixTheme.textStyles.body2,
                         color = if (item.isRegex)
                             MiuixTheme.colorScheme.primary
                         else

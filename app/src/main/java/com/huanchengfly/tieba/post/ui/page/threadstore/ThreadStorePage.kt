@@ -23,11 +23,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Icon
-import androidx.compose.material.LocalContentColor
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
+import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
@@ -105,7 +106,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackT
 
 private val UpdateTipTextStyle = TextStyle(fontWeight = FontWeight.Bold, fontSize = 10.sp)
 
-@OptIn(ExperimentalMaterialApi::class, ExperimentalTextApi::class)
+@OptIn(ExperimentalTextApi::class)
 @Destination(
     deepLinks = [
         DeepLink(uriPattern = "tblite://favorite")
@@ -300,12 +301,25 @@ private fun StoreItem(
         insideMargin = PaddingValues(0.dp),
         colors = hyperCardColors(),
     ) {
+    val menuState = rememberMenuState()
     LongClickMenu(
         menuContent = {
-            DropdownMenuItem(onClick = onDelete) {
-                Text(text = stringResource(id = R.string.title_collect_on))
-            }
+            DropdownImpl(
+                text = stringResource(id = R.string.title_collect_on),
+                optionSize = 1,
+                isSelected = false,
+                index = 0,
+                dropdownColors = DropdownDefaults.dropdownColors(
+                    containerColor = Color.Transparent,
+                    selectedContainerColor = Color.Transparent,
+                ),
+                onSelectedIndexChange = {
+                    menuState.expanded = false
+                    onDelete()
+                }
+            )
         },
+        menuState = menuState,
         onClick = onClick
     ) {
         Column(
@@ -328,7 +342,8 @@ private fun StoreItem(
                             info.author.name ?: "",
                             info.author.nameShow,
                             LocalContentColor.current
-                        )
+                        ),
+                        style = MiuixTheme.textStyles.subtitle
                     )
                 },
                 onClick = onUserClick,

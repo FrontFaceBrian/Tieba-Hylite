@@ -48,6 +48,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -172,7 +173,7 @@ fun CustomSettingsPage(
                                 modifier = Modifier.weight(1f),
                             )
                             if (icon == currentIcon) {
-                                androidx.compose.material.Icon(
+                                Icon(
                                     imageVector = AppIcons.CheckIcon,
                                     contentDescription = null,
                                     tint = MiuixTheme.colorScheme.primary,

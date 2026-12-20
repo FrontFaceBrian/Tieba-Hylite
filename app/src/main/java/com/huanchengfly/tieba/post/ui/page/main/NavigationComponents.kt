@@ -6,6 +6,8 @@ import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -27,15 +29,12 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.Icon
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material.LocalContentColor
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.NavigationRail
-import androidx.compose.material.NavigationRailItem
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.NavigationRail as MiuixNavigationRail
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -52,6 +51,10 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -135,7 +138,6 @@ fun PermanentNavigationDrawer(
 private val ActiveIndicatorHeight = 56.dp
 private val ActiveIndicatorWidth = 240.dp
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun NavigationDrawerItem(
     label: @Composable () -> Unit,
@@ -144,21 +146,28 @@ fun NavigationDrawerItem(
     modifier: Modifier = Modifier,
     icon: (@Composable () -> Unit)? = null,
     badge: (@Composable () -> Unit)? = null,
-    shape: Shape = MaterialTheme.shapes.medium,
+    // Was MaterialTheme.shapes.medium (Shapes.kt: 12dp).
+    shape: Shape = RoundedCornerShape(12.dp),
     backgroundColor: Color = Color.Transparent,
-    selectedBackgroundColor: Color = MaterialTheme.colors.primary.copy(0.25f),
-    itemColor: Color = MaterialTheme.colors.onSurface,
-    selectedItemColor: Color = MaterialTheme.colors.primary,
+    selectedBackgroundColor: Color = MiuixTheme.colorScheme.primary.copy(alpha = 0.25f),
+    itemColor: Color = MiuixTheme.colorScheme.onSurface,
+    selectedItemColor: Color = MiuixTheme.colorScheme.primary,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
 ) {
     Surface(
-        selected = selected,
         onClick = onClick,
         modifier = modifier
             .height(ActiveIndicatorHeight)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            // Miuix Surface has no selected state; keep the
+            // selected semantics the Material Surface provided.
+            .semantics(mergeDescendants = true) {
+                this.selected = selected
+                role = Role.Tab
+            },
         shape = shape,
         color = if (selected) selectedBackgroundColor else backgroundColor,
+        contentColor = LocalContentColor.current,
         interactionSource = interactionSource,
     ) {
         Row(
@@ -217,7 +226,8 @@ fun NavigationDrawerContent(
                         AccountNavIcon(spacer = false, size = Sizes.Large)
                         Text(
                             text = account.nameShow ?: account.name,
-                            style = MaterialTheme.typography.subtitle1,
+                            style = MiuixTheme.textStyles.headline2,
+                            fontWeight = FontWeight.Bold,
                             color = ExtendedTheme.colors.text
                         )
                     }
@@ -236,7 +246,8 @@ fun NavigationDrawerContent(
                         )
                         Text(
                             text = stringResource(id = R.string.app_name).uppercase(),
-                            style = MaterialTheme.typography.h6,
+                            style = MiuixTheme.textStyles.title3,
+                            fontWeight = FontWeight.Medium,
                             color = ExtendedTheme.colors.primary
                         )
                     }
@@ -258,7 +269,7 @@ fun NavigationDrawerContent(
                                 onChangePosition(index)
                             }
                         },
-                        label = { Text(text = navigationItem.title(index == currentPosition)) },
+                        label = { Text(text = navigationItem.title(index == currentPosition), style = MiuixTheme.textStyles.body2) },
                         icon = {
                             Box {
                                 Icon(
@@ -276,7 +287,7 @@ fun NavigationDrawerContent(
                                                 .clip(CircleShape)
                                                 .align(Alignment.TopEnd)
                                                 .background(
-                                                    color = MaterialTheme.colors.primary,
+                                                    color = MiuixTheme.colorScheme.primary,
                                                     shape = CircleShape
                                                 ),
                                     )
@@ -291,7 +302,7 @@ fun NavigationDrawerContent(
                                                 .clip(CircleShape)
                                                 .align(Alignment.TopEnd)
                                                 .background(
-                                                    color = MaterialTheme.colors.primary,
+                                                    color = MiuixTheme.colorScheme.primary,
                                                     shape = CircleShape
                                                 ),
                                         )
@@ -353,6 +364,42 @@ private fun PositionLayout(
     )
 }
 
+/**
+ * Icon-only rail item with the old Material NavigationRailItem
+ * metrics (12dp vertical padding, Tab role, content color animated
+ * between the rail color and that color at 0.6 alpha). The Miuix
+ * NavigationRailItem cannot stand in here: it requires a String
+ * label and an ImageVector, fixes the icon at 28dp with a selected
+ * pill and its own tint, so it cannot host this 16dp icon with its
+ * badge overlay or keep the existing colors.
+ */
+@Composable
+private fun NavigationRailIconItem(
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+) {
+    val baseColor = ExtendedTheme.colors.unselected
+    val iconColor by animateColorAsState(
+        targetValue = if (selected) baseColor else baseColor.copy(alpha = 0.6f),
+        label = "NavigationRailIconColor",
+    )
+    Box(
+        modifier = Modifier
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.Tab,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = LocalIndication.current,
+            )
+            .padding(vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides iconColor, content = icon)
+    }
+}
+
 @OptIn(ExperimentalAnimationGraphicsApi::class)
 @Composable
 fun NavigationRail(
@@ -362,13 +409,17 @@ fun NavigationRail(
     navigationItems: ImmutableList<NavigationItem>,
     navigationContentPosition: MainNavigationContentPosition
 ) {
-    NavigationRail(
-        backgroundColor = ExtendedTheme.colors.bottomBar,
-        contentColor = ExtendedTheme.colors.unselected,
+    MiuixNavigationRail(
+        color = ExtendedTheme.colors.bottomBar,
+        showDivider = false,
+        // The modifier already applies the status-bar padding the
+        // Material rail relied on; do not add Miuix's own insets.
+        defaultWindowInsetsPadding = false,
+        // Material rail minimum width; Miuix defaults to 80dp.
+        minWidth = 72.dp,
         modifier = Modifier
             .fillMaxHeight()
             .statusBarsPadding(),
-        elevation = 0.dp,
         header = {
             AccountNavIcon(spacer = false)
         }
@@ -378,7 +429,7 @@ fun NavigationRail(
             verticalArrangement = if (navigationContentPosition == MainNavigationContentPosition.TOP) Arrangement.Top else Arrangement.Center
         ) {
             navigationItems.forEachIndexed { index, navigationItem ->
-                NavigationRailItem(
+                NavigationRailIconItem(
                     selected = index == currentPosition,
                     onClick = {
                         if (index == currentPosition) {
@@ -404,7 +455,7 @@ fun NavigationRail(
                                             .clip(CircleShape)
                                             .align(Alignment.TopEnd)
                                             .background(
-                                                color = MaterialTheme.colors.primary,
+                                                color = MiuixTheme.colorScheme.primary,
                                                 shape = CircleShape
                                             ),
                                 )
@@ -419,7 +470,7 @@ fun NavigationRail(
                                             .clip(CircleShape)
                                             .align(Alignment.TopEnd)
                                             .background(
-                                                color = MaterialTheme.colors.primary,
+                                                color = MiuixTheme.colorScheme.primary,
                                                 shape = CircleShape
                                             ),
                                     )

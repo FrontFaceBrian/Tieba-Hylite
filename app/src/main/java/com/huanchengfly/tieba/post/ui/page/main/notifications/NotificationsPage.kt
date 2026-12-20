@@ -11,10 +11,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.Icon
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Tab
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -65,7 +62,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -210,7 +206,7 @@ fun NotificationsPage(
         drawBackdropBase(notificationsBackground, wallpaperSource)
     }
     Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
+        MyScaffold(
             backgroundColor = Color.Transparent,
             modifier = Modifier.fillMaxSize(),
         ) { paddingValues ->
@@ -364,7 +360,9 @@ private fun FloatingNotificationsTabs(
                 ) {
                     Text(
                         text = pair.first,
-                        style = MaterialTheme.typography.button.copy(
+                        style = MiuixTheme.textStyles.button.copy(
+                            fontSize = 14.sp,
+                            letterSpacing = 0.15.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                         ),
                         color = if (selected) {
@@ -393,7 +391,7 @@ private fun FloatingNotificationsTabs(
                                 text = if (tabCount > 99) "99+"
                                 else tabCount.toString(),
                                 color = MiuixTheme.colorScheme.onPrimary,
-                                style = MaterialTheme.typography.caption.copy(
+                                style = MiuixTheme.textStyles.footnote1.copy(
                                     fontSize = 9.sp,
                                     lineHeight = 11.sp,
                                 ),

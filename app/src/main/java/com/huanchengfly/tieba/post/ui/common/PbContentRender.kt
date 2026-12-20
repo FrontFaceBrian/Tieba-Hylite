@@ -14,8 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.LocalTextStyle
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
@@ -372,7 +371,6 @@ private fun assignToColumns(
     return result
 }
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun PbContentText(
     text: AnnotatedString,

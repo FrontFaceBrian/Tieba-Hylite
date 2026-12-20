@@ -24,11 +24,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.Icon
-import androidx.compose.material.LinearProgressIndicator
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
+import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
@@ -220,7 +220,14 @@ fun WebViewPage(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .padding(top = topClearance)
+                        .padding(top = topClearance),
+                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                        foregroundColor = MiuixTheme.colorScheme.primary,
+                        // Material track was primary at 0.24 alpha.
+                        backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.24f)
+                    ),
+                    // Material default height was 4dp (Miuix default 6dp).
+                    height = 4.dp
                 )
             }
         }
@@ -260,17 +267,29 @@ fun WebViewPage(
             val menuState = rememberMenuState()
             ClickMenu(
                 menuContent = {
-                    DropdownMenuItem(
-                        onClick = {
+                    val menuColors = DropdownDefaults.dropdownColors(
+                        containerColor = Color.Transparent,
+                        selectedContainerColor = Color.Transparent,
+                    )
+                    DropdownImpl(
+                        text = stringResource(id = R.string.title_copy_link),
+                        optionSize = 3,
+                        isSelected = false,
+                        index = 0,
+                        dropdownColors = menuColors,
+                        onSelectedIndexChange = {
                             val url = webViewState.webView?.url ?: initialUrl
                             TiebaUtil.copyText(context, url)
                             dismiss()
                         }
-                    ) {
-                        Text(text = stringResource(id = R.string.title_copy_link))
-                    }
-                    DropdownMenuItem(
-                        onClick = {
+                    )
+                    DropdownImpl(
+                        text = stringResource(id = R.string.title_open_in_browser),
+                        optionSize = 3,
+                        isSelected = false,
+                        index = 1,
+                        dropdownColors = menuColors,
+                        onSelectedIndexChange = {
                             val uri = (webViewState.webView?.url ?: initialUrl).toUri()
                             context.startActivity(
                                 Intent(
@@ -280,17 +299,18 @@ fun WebViewPage(
                             )
                             dismiss()
                         }
-                    ) {
-                        Text(text = stringResource(id = R.string.title_open_in_browser))
-                    }
-                    DropdownMenuItem(
-                        onClick = {
+                    )
+                    DropdownImpl(
+                        text = stringResource(id = R.string.title_refresh),
+                        optionSize = 3,
+                        isSelected = false,
+                        index = 2,
+                        dropdownColors = menuColors,
+                        onSelectedIndexChange = {
                             webViewNavigator.reload()
                             dismiss()
                         }
-                    ) {
-                        Text(text = stringResource(id = R.string.title_refresh))
-                    }
+                    )
                 },
                 menuState = menuState,
                 triggerShape = CircleShape

@@ -32,12 +32,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.MaterialTheme
 import androidx.compose.material.ModalBottomSheetValue
-import androidx.compose.material.Surface
 import androidx.compose.material.SwipeableDefaults
-import androidx.compose.material.Text
 import androidx.compose.material.rememberModalBottomSheetState
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -69,8 +69,6 @@ import com.github.panpf.sketch.compose.AsyncImage
 import com.github.panpf.sketch.fetch.newFileUri
 import androidx.compose.material.navigation.BottomSheetNavigator
 import androidx.compose.material.navigation.ModalBottomSheetLayout
-import androidx.compose.material.navigation.bottomSheet
-import androidx.compose.material.navigation.rememberBottomSheetNavigator
 import com.stoyanvuchev.systemuibarstweaker.SystemUIBarsTweaker
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity
@@ -96,6 +94,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.utils.AccountUtil
@@ -147,6 +146,16 @@ val LocalNavController =
     staticCompositionLocalOf<NavHostController> { throw IllegalStateException("not allowed here!") }
 val LocalDestination = compositionLocalOf<DestinationSpec<*>?> { null }
 
+/**
+ * Material bottom-sheet navigation is retained on purpose: the reply
+ * destination is declared with DestinationStyleBottomSheet, whose
+ * generated graph registers through material-navigation's bottomSheet
+ * builder and needs a BottomSheetNavigator in the navigator provider.
+ * Miuix has GlassBottomSheet for in-page sheets but no
+ * navigation-compose bottom-sheet navigator equivalent, so removing
+ * this would break the reply route. It goes away when the reply
+ * destination stops being a bottom-sheet destination.
+ */
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun rememberBottomSheetNavigator(
@@ -428,7 +437,7 @@ class MainActivityV2 : BaseComposeActivity() {
         Dialog(
             dialogState = dialogState,
             title = {
-                Text(text = stringResource(id = R.string.title_dialog_clip_board_tieba_url))
+                Text(text = stringResource(id = R.string.title_dialog_clip_board_tieba_url), style = LocalTextStyle.current)
             },
             buttons = {
                 DialogPositiveButton(text = stringResource(id = R.string.button_open)) {
@@ -444,6 +453,9 @@ class MainActivityV2 : BaseComposeActivity() {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp),
+                    // Material surface was ExtendedTheme card.
+                    color = ExtendedTheme.colors.card,
+                    contentColor = ExtendedTheme.colors.text,
                     border = BorderStroke(1.dp, ExtendedTheme.colors.divider),
                     shape = RoundedCornerShape(6.dp)
                 ) {
@@ -472,10 +484,10 @@ class MainActivityV2 : BaseComposeActivity() {
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             it.title?.let { title ->
-                                Text(text = title, style = MaterialTheme.typography.subtitle1)
+                                Text(text = title, style = MiuixTheme.textStyles.headline2, fontWeight = FontWeight.Bold)
                             }
                             it.subtitle?.let { subtitle ->
-                                Text(text = subtitle, style = MaterialTheme.typography.body2)
+                                Text(text = subtitle, style = MiuixTheme.textStyles.body2)
                             }
                         }
                     }
@@ -491,8 +503,8 @@ class MainActivityV2 : BaseComposeActivity() {
         ClipBoardDetectDialog()
         AlertDialog(
             dialogState = okSignAlertDialogState,
-            title = { Text(text = stringResource(id = R.string.title_dialog_oksign_battery_optimization)) },
-            content = { Text(text = stringResource(id = R.string.message_dialog_oksign_battery_optimization)) },
+            title = { Text(text = stringResource(id = R.string.title_dialog_oksign_battery_optimization), style = LocalTextStyle.current) },
+            content = { Text(text = stringResource(id = R.string.message_dialog_oksign_battery_optimization), style = LocalTextStyle.current) },
             buttons = {
                 DialogPositiveButton(
                     text = stringResource(id = R.string.button_go_to_ignore_battery_optimization),
@@ -632,6 +644,9 @@ class MainActivityV2 : BaseComposeActivity() {
     ) {
         Surface(
             color = ExtendedTheme.colors.background,
+            // Material Surface provided onBackground (= text) as the
+            // content color for the whole routed subtree.
+            contentColor = ExtendedTheme.colors.text,
             modifier = modifier
         ) {
             if (ThemeUtil.isTranslucentTheme(ExtendedTheme.colors.theme)) {

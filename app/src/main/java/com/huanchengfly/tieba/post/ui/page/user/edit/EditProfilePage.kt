@@ -26,10 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -89,7 +85,9 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.yalantis.ucrop.UCrop
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.filterIsInstance
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import java.io.File
@@ -338,7 +336,7 @@ fun EditProfilePage(
                     tint = glassContentColor()
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                MiuixText(
+                Text(
                     text = stringResource(id = R.string.button_save_profile),
                     fontSize = 14.sp,
                     color = glassContentColor()
@@ -375,7 +373,7 @@ fun EditProfileCard(
                     .size(72.dp)
                     .clip(CircleShape)
                     .align(Alignment.CenterHorizontally)
-                    .placeholder(visible = loading, color = MaterialTheme.colors.surface)
+                    .placeholder(visible = loading, color = MiuixTheme.colorScheme.surface)
             ) {
                 AsyncImage(
                     imageUri = StringUtil.getAvatarUrl(portrait),
@@ -393,9 +391,7 @@ fun EditProfileCard(
                     Icon(
                         imageVector = AppIcons.PhotoCameraIcon,
                         contentDescription = stringResource(id = R.string.upload_portrait),
-                        modifier = Modifier
-                            .size(24.dp)
-                            .align(Alignment.Center),
+                        modifier = Modifier.size(24.dp),
                         tint = Color.White
                     )
                 }
@@ -407,7 +403,7 @@ fun EditProfileCard(
                     color = ExtendedTheme.colors.textDisabled,
                     modifier = Modifier.placeholder(
                         visible = loading,
-                        color = MaterialTheme.colors.surface
+                        color = MiuixTheme.colorScheme.surface
                     )
                 )
             }
@@ -420,7 +416,7 @@ fun EditProfileCard(
                         .fillMaxWidth()
                         .placeholder(
                             visible = loading,
-                            color = MaterialTheme.colors.surface
+                            color = MiuixTheme.colorScheme.surface
                         ),
                     singleLine = true,
                     maxLines = 1,
@@ -452,7 +448,7 @@ fun EditProfileCard(
                             .fillMaxWidth()
                             .placeholder(
                                 visible = loading,
-                                color = MaterialTheme.colors.surface
+                                color = MiuixTheme.colorScheme.surface
                             )
                     ) {
                         Text(
@@ -476,7 +472,7 @@ fun EditProfileCard(
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
-            MiuixText(
+            Text(
                 text = stringResource(id = R.string.title_intro),
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 fontSize = 15.sp
@@ -503,7 +499,7 @@ fun EditProfileCard(
                         .fillMaxWidth()
                         .placeholder(
                             visible = loading,
-                            color = MaterialTheme.colors.surface
+                            color = MiuixTheme.colorScheme.surface
                         ),
                 )
             }
@@ -520,7 +516,7 @@ private fun ProfileFieldRow(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MiuixText(
+        Text(
             text = label,
             fontSize = 15.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,

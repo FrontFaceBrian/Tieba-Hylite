@@ -357,9 +357,11 @@ fun TextWithMinWidth(
 @Composable
 fun buildChipInlineContent(
     text: String,
-    padding: PaddingValues = PaddingValues(vertical = 2.dp, horizontal = 4.dp),
-    textStyle: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1),
-    chipTextStyle: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.body1),
+    padding: PaddingValues = PaddingValues(vertical = 1.dp, horizontal = 4.dp),
+    // Phase 350: level/Lz/bawu chips sit next to the author name
+    // (subtitle 14); body1 (16) made them bigger than the name.
+    textStyle: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.footnote1),
+    chipTextStyle: TextStyle = LocalTextStyle.current.merge(MiuixTheme.textStyles.footnote1),
     backgroundColor: Color = ExtendedTheme.colors.chip,
     color: Color = ExtendedTheme.colors.onChip
 ): InlineTextContent {

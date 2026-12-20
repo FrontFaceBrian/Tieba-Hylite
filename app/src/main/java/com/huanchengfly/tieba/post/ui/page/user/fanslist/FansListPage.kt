@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -59,6 +56,8 @@ import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.collections.immutable.persistentListOf
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
@@ -76,7 +75,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackT
  * tap through to the fan's profile.
  */
 @Destination
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun FansListPage(
     uid: Long = 0,
@@ -281,7 +279,7 @@ private fun FansListItem(
                         item.name.orEmpty(),
                         item.nameShow
                     ),
-                    style = MaterialTheme.typography.subtitle1,
+                    style = MiuixTheme.textStyles.subtitle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -289,7 +287,7 @@ private fun FansListItem(
                 if (!subText.isNullOrBlank()) {
                     Text(
                         text = subText,
-                        style = MaterialTheme.typography.body2,
+                        style = MiuixTheme.textStyles.body2,
                         color = ExtendedTheme.colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

@@ -11,10 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.LocalContentColor
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.ProvideTextStyle
-import androidx.compose.material.Text
+import androidx.compose.ui.text.font.FontWeight
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTextStyle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -136,7 +137,7 @@ fun ForumRuleDetailPage(
                     // inset is in-flow, so text slides under the
                     // progressive blur instead of hard-clipping.
                     Spacer(modifier = Modifier.height(topClearance + CollapseChromeDefaults.LargeTitleBlockHeight))
-                    Text(text = title, style = MaterialTheme.typography.h5)
+                    Text(text = title, style = MiuixTheme.textStyles.title4.copy(fontWeight = FontWeight.Bold))
                     author?.let {
                         UserHeader(
                             avatar = {
@@ -153,24 +154,25 @@ fun ForumRuleDetailPage(
                                         it.get { user_name },
                                         it.get { name_show },
                                         LocalContentColor.current
-                                    )
+                                    ),
+                                    style = MiuixTheme.textStyles.subtitle
                                 )
                             },
                             desc = (@Composable {
-                                Text(text = publishTime)
+                                Text(text = publishTime, style = MiuixTheme.textStyles.footnote2)
                             }).takeIf { publishTime.isNotEmpty() }
                         )
                     }
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        ProvideTextStyle(value = MaterialTheme.typography.body1) {
-                            Text(text = preface)
+                        ProvideTextStyle(value = MiuixTheme.textStyles.body2) {
+                            Text(text = preface, style = MiuixTheme.textStyles.body2)
                             data.fastForEach {
                                 if (it.title.isNotEmpty()) {
                                     Text(
                                         text = it.title,
-                                        style = MaterialTheme.typography.subtitle1
+                                        style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.Bold)
                                     )
                                 }
                                 Column(

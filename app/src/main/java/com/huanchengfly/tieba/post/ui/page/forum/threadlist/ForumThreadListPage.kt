@@ -22,10 +22,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.MaterialTheme
 import top.yukonga.miuix.kmp.basic.SnackbarResult
-import androidx.compose.material.Text
+import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,7 +39,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.protos.OriginThreadInfo
 import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
@@ -152,11 +149,10 @@ private fun TopThreadItem(
         )
         Text(
             text = title,
-            style = MaterialTheme.typography.subtitle2,
+            style = MiuixTheme.textStyles.headline2,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-            fontSize = 15.sp
+            modifier = Modifier.weight(1f)
         )
     }
 }
@@ -228,7 +224,7 @@ private fun ThreadList(
         ) { index, (holder, blocked) ->
             BlockableContent(
                 blocked = blocked,
-                blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread)) }) },
+                blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread), style = MiuixTheme.textStyles.footnote1) }) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 8.dp, horizontal = 16.dp),
@@ -272,7 +268,6 @@ private fun ThreadList(
     }
 }
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun ForumThreadListPage(
     forumId: Long,

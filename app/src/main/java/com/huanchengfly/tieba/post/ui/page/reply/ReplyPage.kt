@@ -42,16 +42,16 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.Badge
-import androidx.compose.material.BadgedBox
-import androidx.compose.material.Checkbox
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material.LocalTextStyle
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.state.ToggleableState
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
+import top.yukonga.miuix.kmp.basic.Badge
+import top.yukonga.miuix.kmp.basic.BadgedBox
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -84,13 +84,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.panpf.sketch.compose.AsyncImage
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.huanchengfly.tieba.post.App
@@ -113,7 +111,6 @@ import com.huanchengfly.tieba.post.ui.page.reply.ReplyPanelType.NONE
 import com.huanchengfly.tieba.post.ui.utils.imeNestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.BaseDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
@@ -513,12 +510,12 @@ internal fun ReplyPageContent(
 
     val minResult = textMeasurer.measure(
         AnnotatedString("\n\n"),
-        style = LocalTextStyle.current
+        style = LocalTextStyle.current.merge(MiuixTheme.textStyles.body2)
     ).size.height.pxToDpFloat().dp
 
     val maxResult = textMeasurer.measure(
         AnnotatedString("\n\n\n\n\n"),
-        style = LocalTextStyle.current
+        style = LocalTextStyle.current.merge(MiuixTheme.textStyles.body2)
     ).size.height.pxToDpFloat().dp
 
     LaunchedEffect(closingPanel, imeAnimationEnd) {
@@ -578,16 +575,16 @@ internal fun ReplyPageContent(
             modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MiuixText(
+            Text(
                 text = topTitle,
                 modifier = Modifier.weight(1f),
-                fontSize = 17.sp,
+                style = MiuixTheme.textStyles.headline1,
                 fontWeight = FontWeight.Bold,
                 color = MiuixTheme.colorScheme.onSurface
             )
-            MiuixText(
+            Text(
                 text = "$textLength",
-                fontSize = 13.sp,
+                style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
             MiuixIconButton(onClick = onBack) {
@@ -608,9 +605,8 @@ internal fun ReplyPageContent(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 singleLine = true,
-                textStyle = MaterialTheme.typography.subtitle1.copy(
+                textStyle = MiuixTheme.textStyles.headline2.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
                 ),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
@@ -618,7 +614,7 @@ internal fun ReplyPageContent(
                 placeholder = {
                     Text(
                         text = stringResource(id = R.string.hint_thread_title),
-                        style = MaterialTheme.typography.subtitle1.copy(fontSize = 15.sp),
+                        style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.Bold),
                         color = ExtendedTheme.colors.textSecondary,
                     )
                 },
@@ -659,8 +655,7 @@ internal fun ReplyPageContent(
                                 switchToPanel(NONE)
                             }
                         },
-                    textStyle = TextStyle(
-                        fontSize = 14.sp,
+                    textStyle = MiuixTheme.textStyles.body2.copy(
                         color = ExtendedTheme.colors.text
                     ),
                     cursorBrush = SolidColor(
@@ -674,8 +669,7 @@ internal fun ReplyPageContent(
                             if (fieldState.text.isEmpty()) {
                                 Text(
                                     text = hintText,
-                                    style = TextStyle(
-                                        fontSize = 14.sp,
+                                    style = MiuixTheme.textStyles.body2.copy(
                                         color = ExtendedTheme.colors.textSecondary
                                     )
                                 )
@@ -717,13 +711,12 @@ internal fun ReplyPageContent(
                     badge = {
                         if (selectedImageList.isNotEmpty()) {
                             Badge(
-                                backgroundColor = MiuixTheme.colorScheme.primary,
+                                containerColor = MiuixTheme.colorScheme.primary,
                                 contentColor = MiuixTheme.colorScheme.onPrimary,
                             ) {
-                                Text(
-                                    text = "${selectedImageList.size}",
-                                    style = MaterialTheme.typography.caption
-                                )
+                                // Bare Text picks up the badge's
+                                // own footnote2 label style.
+                                Text(text = "${selectedImageList.size}")
                             }
                         }
                     }
@@ -738,7 +731,7 @@ internal fun ReplyPageContent(
                     }
                 }
             }
-//            IconButton(
+//            MiuixIconButton(
 //                onClick = { switchToPanel(VOICE) },
 //                modifier = Modifier.size(24.dp)
 //            ) {
@@ -751,9 +744,13 @@ internal fun ReplyPageContent(
             Spacer(modifier = Modifier.weight(1f))
             if (isReplying) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
+                    size = 24.dp,
                     strokeWidth = 2.dp,
-                    color = MiuixTheme.colorScheme.primary
+                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                        foregroundColor = MiuixTheme.colorScheme.primary,
+                        // Material indicator had a transparent track.
+                        backgroundColor = Color.Transparent
+                    )
                 )
             } else {
                 // Phase 108: a real Miuix primary Button
@@ -803,10 +800,10 @@ internal fun ReplyPageContent(
                         tint = MiuixTheme.colorScheme.onPrimary
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    MiuixText(
+                    Text(
                         text = stringResource(id = R.string.send_reply),
                         color = MiuixTheme.colorScheme.onPrimary,
-                        fontSize = 14.sp,
+                        style = MiuixTheme.textStyles.body2,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -916,7 +913,7 @@ internal fun ReplyPageContent(
     val warningDialogState = rememberDialogState()
     Dialog(
         dialogState = warningDialogState,
-        title = { Text(text = stringResource(id = R.string.title_dialog_reply_warning)) },
+        title = { Text(text = stringResource(id = R.string.title_dialog_reply_warning), style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold)) },
         buttons = {
             DialogPositiveButton(
                 text = stringResource(id = R.string.button_official_client_reply),
@@ -931,6 +928,7 @@ internal fun ReplyPageContent(
     ) {
         Text(
             text = stringResource(id = R.string.message_dialog_reply_warning),
+            style = MiuixTheme.textStyles.body1,
             modifier = Modifier.padding(horizontal = 24.dp)
         )
     }
@@ -1117,9 +1115,11 @@ private fun ImagePanel(
                             .fillMaxHeight()
                             .aspectRatio(1f)
                     )
-                    IconButton(
+                    MiuixIconButton(
                         onClick = { onRemoveImage(index) },
-                        modifier = Modifier.align(Alignment.TopEnd)
+                        modifier = Modifier.align(Alignment.TopEnd),
+                        minWidth = 48.dp,
+                        minHeight = 48.dp
                     ) {
                         Icon(
                             imageVector = AppIcons.CloseIcon,
@@ -1167,8 +1167,11 @@ private fun ImagePanel(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Checkbox(checked = isOriginImage, onCheckedChange = onIsOriginImageChange)
-            Text(text = stringResource(id = R.string.origin_image))
+            Checkbox(
+                state = if (isOriginImage) ToggleableState.On else ToggleableState.Off,
+                onClick = { onIsOriginImageChange(!isOriginImage) }
+            )
+            Text(text = stringResource(id = R.string.origin_image), style = MiuixTheme.textStyles.body2)
         }
     }
 }

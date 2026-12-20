@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.Icon
-import androidx.compose.material.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -57,10 +55,12 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollStat
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
@@ -106,31 +106,27 @@ fun SettingsScaffold(
     CompositionLocalProvider(LocalPrefsDataStore provides context.dataStore) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val viewportH = maxHeight
-            Scaffold(
-                backgroundColor = Color.Transparent,
-            ) { paddingValues ->
-                // Miuix Scaffold purely as the glass-dropdown
-                // popup host.
-                MiuixScaffold(
+            // Material 2 purge: the old material Scaffold only
+            // wrapped this Miuix one (transparent, no bars, so
+            // its paddingValues were zero); the Miuix Scaffold
+            // alone is the glass-dropdown popup host.
+            MiuixScaffold(
+                modifier = Modifier.fillMaxSize(),
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            ) { _ ->
+                Column(
                     modifier = Modifier
-                        .padding(paddingValues)
-                        .fillMaxSize(),
-                    containerColor = Color.Transparent,
-                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                ) { _ ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .glassRecord(dualBackdrops)
-                            .verticalScroll(scrollState)
-                            .heightIn(min = viewportH + 96.dp)
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Spacer(modifier = Modifier.height(topClearance))
-                        LargeTitleSpacer()
-                        content(dualBackdrops.miuix)
-                    }
+                        .fillMaxSize()
+                        .glassRecord(dualBackdrops)
+                        .verticalScroll(scrollState)
+                        .heightIn(min = viewportH + 96.dp)
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Spacer(modifier = Modifier.height(topClearance))
+                    LargeTitleSpacer()
+                    content(dualBackdrops.miuix)
                 }
             }
             CollapsingTopBar(
@@ -309,7 +305,7 @@ internal fun LeadingIcon(
     content: @Composable () -> Unit
 ) {
     androidx.compose.runtime.CompositionLocalProvider(
-        androidx.compose.material.LocalContentColor provides
+        LocalContentColor provides
             com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme.colors.primary
     ) {
         content()
