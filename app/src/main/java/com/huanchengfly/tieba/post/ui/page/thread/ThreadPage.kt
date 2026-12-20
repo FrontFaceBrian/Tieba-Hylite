@@ -2706,7 +2706,7 @@ fun PostCard(
                                             blockedTip = {
                                                 Text(
                                                     text = stringResource(id = R.string.tip_blocked_sub_post),
-                                                    style = MiuixTheme.textStyles.body2.copy(
+                                                    style = MiuixTheme.textStyles.footnote1.copy(
                                                         color = ExtendedTheme.colors.textDisabled
                                                     ),
                                                     modifier = Modifier.padding(horizontal = 4.dp)
@@ -2901,9 +2901,15 @@ private fun SubPostItem(
                         )
                     }
                 }
-                ProvideTextStyle(value = MiuixTheme.textStyles.body2.copy(color = ExtendedTheme.colors.text)) {
+                // Phase 436: preview sits one notch below the
+                // floor body (body2, 14sp) at footnote1 (13sp).
+                // The style must be passed explicitly:
+                // PbContentText's default merges body2 back in,
+                // which would override the ProvideTextStyle.
+                ProvideTextStyle(value = MiuixTheme.textStyles.footnote1.copy(color = ExtendedTheme.colors.text)) {
                     PbContentText(
                         text = bodyText,
+                        style = MiuixTheme.textStyles.footnote1.copy(color = ExtendedTheme.colors.text),
                         modifier = Modifier.padding(start = 32.dp, top = 4.dp),
                         emoticonSize = 0.9f,
                         lineSpacing = 0.4.sp,

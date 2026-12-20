@@ -589,13 +589,64 @@ internal fun SubPostsContent(
             // so no self-sampling inside the sheet.
             // Performance mode (blur off) falls back inside
             // the wrapper: no backdrop, no band, solid fill.
+            // Phase 435: sheet top bar per the Miuix Glass
+            // BottomSheet sample -- no info capsules, the
+            // reply count is the centered title, close on
+            // the left and the style toggle on the right.
+            // Full-page mode keeps the capsules.
+            val styleToggleButton: @Composable () -> Unit = {
+                GlassTopBarIconButton(
+                    onClick = {
+                        val newValue = !redditStyle
+                        redditStyle = newValue
+                        context.appPreferences.subPostsRedditStyle = newValue
+                        AppToast.show(
+                            context,
+                            context.getString(
+                                if (newValue) {
+                                    R.string.sub_posts_style_reddit
+                                } else {
+                                    R.string.sub_posts_style_flat
+                                }
+                            )
+                        )
+                    },
+                    icon = if (redditStyle) {
+                        AppIcons.AccountTreeIcon
+                    } else {
+                        AppIcons.FormatListBulletedIcon
+                    },
+                    contentDescription = stringResource(
+                        id = if (redditStyle) {
+                            R.string.sub_posts_style_reddit
+                        } else {
+                            R.string.sub_posts_style_flat
+                        }
+                    ),
+                )
+            }
             GlassCollapsingTopBar(
                 backdrop = pageMiuixBackdrop,
-                title = "",
+                title = if (isSheet) {
+                    stringResource(
+                        id = R.string.title_sub_posts_header,
+                        totalCount
+                    )
+                } else {
+                    ""
+                },
                 onBack = null,
                 expandable = false,
                 isContentScrolled = lazyListState.canScrollBackward,
                 consumeTopInset = isSheet,
+                // Phase 434: no band in the sheet at all --
+                // it sampled the page background but sat on
+                // the lighter sheet glass, reading as a dark
+                // strip (433's fade was not enough). Buttons
+                // keep their scroll float-in, sampling the
+                // page recording directly.
+                bandAlpha = if (isSheet) 0f else 1f,
+                progressiveBand = !isSheet,
                 modifier = Modifier.align(Alignment.TopCenter),
                 leading = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -607,6 +658,7 @@ internal fun SubPostsContent(
                                 id = R.string.btn_close
                             ),
                         )
+                        if (!isSheet) {
                         Spacer(modifier = Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
@@ -655,39 +707,14 @@ internal fun SubPostsContent(
                     }
                         Spacer(modifier = Modifier.width(8.dp))
                         // Phase 175: the comment style toggle.
-                        GlassTopBarIconButton(
-                            onClick = {
-                                val newValue = !redditStyle
-                                redditStyle = newValue
-                                context.appPreferences.subPostsRedditStyle = newValue
-                                AppToast.show(
-                                    context,
-                                    context.getString(
-                                        if (newValue) {
-                                            R.string.sub_posts_style_reddit
-                                        } else {
-                                            R.string.sub_posts_style_flat
-                                        }
-                                    )
-                                )
-                            },
-                            icon = if (redditStyle) {
-                                AppIcons.AccountTreeIcon
-                            } else {
-                                AppIcons.FormatListBulletedIcon
-                            },
-                            contentDescription = stringResource(
-                                id = if (redditStyle) {
-                                    R.string.sub_posts_style_reddit
-                                } else {
-                                    R.string.sub_posts_style_flat
-                                }
-                            ),
-                        )
+                        styleToggleButton()
+                        }
                     }
                 },
                 trailing = {
-                    if (!isSheet) {
+                    if (isSheet) {
+                        styleToggleButton()
+                    } else {
                         GlassTopBarIconButton(
                             onClick = {
                                 navigator.navigate(

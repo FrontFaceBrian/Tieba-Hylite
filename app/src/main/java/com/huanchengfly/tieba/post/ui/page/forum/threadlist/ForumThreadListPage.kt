@@ -486,8 +486,11 @@ fun ForumThreadListPage(
                                         forumId = it.fid,
                                     )
                                 )
+                            },
+                            onUserClicked = {
+                                navigator.navigate(UserProfilePageDestination(it.id))
                             }
-                        ) { navigator.navigate(UserProfilePageDestination(it.id)) }
+                        )
                     }
                 }
             }

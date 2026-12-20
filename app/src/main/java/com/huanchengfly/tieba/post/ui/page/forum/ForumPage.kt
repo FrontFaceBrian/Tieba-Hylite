@@ -709,15 +709,15 @@ private fun ForumHeader(
                         Spacer(modifier = Modifier.weight(1f))
                         val btnEnabled =
                             (forum.is_like != 1) || (forum.sign_in_info?.user_info?.is_sign_in != 1)
-                        // Phase 429: longer pill (wider margin +
+                        // Phase 429/432: longer pill (wider margin +
                         // minimum width) per user request.
                         MiuixButton(
                             onClick = onBtnClick,
                             enabled = btnEnabled,
                             cornerRadius = 100.dp,
                             colors = MiuixButtonDefaults.buttonColorsPrimary(),
-                            insideMargin = PaddingValues(horizontal = 28.dp, vertical = 8.dp),
-                            modifier = Modifier.widthIn(min = 112.dp),
+                            insideMargin = PaddingValues(horizontal = 40.dp, vertical = 8.dp),
+                            modifier = Modifier.widthIn(min = 152.dp),
                         ) {
                             val text = when {
                                 forum.is_like != 1 -> stringResource(id = R.string.button_follow)

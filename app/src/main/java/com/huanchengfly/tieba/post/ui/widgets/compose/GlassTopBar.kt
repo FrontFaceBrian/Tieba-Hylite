@@ -77,6 +77,18 @@ fun GlassCollapsingTopBar(
     // sheet already sits below; consuming it here makes
     // the stock bar's systemBars top padding a no-op.
     consumeTopInset: Boolean = false,
+    // Phase 433/434: sheet-hosted bars sit on the sheet's
+    // glass panel, lighter than the page background the
+    // band samples, so the stock band reads as a dark
+    // strip with a hard bottom edge. Fading it (433) was
+    // not enough; sheet bars drop the band entirely --
+    // progressiveBand = false plus bandAlpha = 0 removes
+    // the blur/scrim layer, and the buttons sample the
+    // page recording directly, material float unchanged.
+    bandAlpha: Float = 1f,
+    bandOverhang: androidx.compose.ui.unit.Dp =
+        GlassTopAppBarDefaults.BandOverhang,
+    progressiveBand: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     // Phase 378: tab band pinned below the title inside
     // the bar (stock bottomContent); it rides the collapse
@@ -132,7 +144,10 @@ fun GlassCollapsingTopBar(
             expandable = expandable,
             titleAlpha = titleAlpha,
             bandBrush = bandBrush,
-            progressiveBlur = effectiveBackdrop != null,
+            bandOverhang = bandOverhang,
+            backgroundAlpha = { bandAlpha },
+            progressiveBlur = progressiveBand &&
+                effectiveBackdrop != null,
             fill = fill,
             buttonShadow = if (performanceMode) null
             else top.yukonga.miuix.kmp.material.GlassShadows.Regular,
@@ -150,7 +165,10 @@ fun GlassCollapsingTopBar(
             expandable = expandable,
             titleAlpha = titleAlpha,
             bandBrush = bandBrush,
-            progressiveBlur = effectiveBackdrop != null,
+            bandOverhang = bandOverhang,
+            backgroundAlpha = { bandAlpha },
+            progressiveBlur = progressiveBand &&
+                effectiveBackdrop != null,
             fill = fill,
             buttonShadow = if (performanceMode) null
             else top.yukonga.miuix.kmp.material.GlassShadows.Regular,
