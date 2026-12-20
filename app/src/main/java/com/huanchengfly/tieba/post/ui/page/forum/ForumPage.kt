@@ -1518,14 +1518,13 @@ fun ForumPage(
                 val forumPullState = rememberPullToRefreshState()
                 val refreshContentReserve =
                     if (flatExtended) forumTopClearance else 0.dp
-                // Phase 439: the tab plate is a floating
-                // overlay in both styles again. 438 put the
-                // flat plate in-list as a stickyHeader for
-                // same-container scrolling, but inside the
-                // recording subtrees it could only take a
-                // solid fill; the user chose the separate
-                // container with glass, following the list
-                // geometry directly (see the overlay below).
+                // Phase 439/444: the tab plate is not in
+                // the list (438's stickyHeader cost it the
+                // glass sampling inside the recording
+                // subtrees); it rides the top bar's
+                // bottomContent, pushed below the forum
+                // info by placement offset (see the bar
+                // call below).
                 @Composable
                 fun ForumTabPlate() {
                     // Phase 394: Miuix GlassScrollableTabRow
@@ -2285,6 +2284,113 @@ fun ForumPage(
                                 }
                             }
                         },
+                        // Phase 444: the tab plate lives in
+                        // the stock bar's bottomContent (the
+                        // Oolong pinnedContent arrangement the
+                        // user asked for), instead of a
+                        // floating overlay sibling. Its
+                        // natural slot sits at the clearance
+                        // (status bar + 52dp collapsed row +
+                        // 4dp bottom padding = status + 56dp),
+                        // which is exactly the pinned stop
+                        // minus the 8dp gap, so placement only
+                        // pushes it down to under the forum
+                        // info until scrolling pins it there.
+                        // The slot reports zero height: the
+                        // plate must not grow the bar, or the
+                        // progressive band and the bar's tap
+                        // area would stretch 52dp over the
+                        // header while the plate is pushed
+                        // down (the offset cancelling the
+                        // bottomContent height participation).
+                        // Placement reads the list geometry in
+                        // the layout phase -- the pager is
+                        // laid out earlier in this same Box,
+                        // so the plate is glued to the header
+                        // bottom with no snapshotFlow hop
+                        // (439). True glass is untouched: the
+                        // plate still samples the outer
+                        // recording from outside its subtree,
+                        // in both styles; only performance
+                        // mode takes the solid fill.
+                        bottomContent = {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .layout { measurable, constraints ->
+                                        val placeable = measurable.measure(
+                                            constraints.copy(minHeight = 0)
+                                        )
+                                        layout(placeable.width, 0) {
+                                            placeable.placeRelative(0, 0)
+                                        }
+                                    },
+                            ) {
+                                // Placement-phase offset (439):
+                                // reading the geometry here
+                                // relayouts only this offset,
+                                // never remeasures the plate.
+                                Box(
+                                    modifier = Modifier.offset {
+                                        val clearancePx = with(forumDensity) {
+                                            forumTopClearance.toPx()
+                                        }
+                                        val gapPx = with(forumDensity) {
+                                            8.dp.toPx()
+                                        }
+                                        val targetYPx = if (flatHeader) {
+                                            val first = currentListState
+                                                .layoutInfo.visibleItemsInfo
+                                                .firstOrNull()
+                                            // Phase 443: add the
+                                            // pull-refresh push the
+                                            // item geometry cannot
+                                            // see (refreshContentReserve).
+                                            val refreshPushPx =
+                                                with(forumDensity) {
+                                                    (56.dp +
+                                                        refreshContentReserve)
+                                                        .toPx()
+                                                } * forumPullState.visualProgress
+                                            when {
+                                                first == null ->
+                                                    maxOf(
+                                                        headerHeight,
+                                                        clearancePx,
+                                                    ) + gapPx + refreshPushPx
+                                                first.index == 0 ->
+                                                    maxOf(
+                                                        (first.size +
+                                                            first.offset)
+                                                            .toFloat(),
+                                                        clearancePx,
+                                                    ) + gapPx + refreshPushPx
+                                                else -> clearancePx + gapPx +
+                                                    refreshPushPx
+                                            }
+                                        } else {
+                                            with(forumDensity) {
+                                                (maxOf(
+                                                    headerTopInset +
+                                                        (headerHeight +
+                                                            collapseAnimValue)
+                                                            .toDp(),
+                                                    forumTopClearance,
+                                                ) + 8.dp).toPx()
+                                            }
+                                        }
+                                        IntOffset(
+                                            x = 0,
+                                            y = (targetYPx - clearancePx)
+                                                .roundToInt(),
+                                        )
+                                    },
+                                ) {
+                                    ForumTabPlate()
+                                }
+                            }
+                        },
                         trailing = {
                             val overlayForumId = forumInfo?.get { id }
                             if (overlayForumId != null) {
@@ -2399,91 +2505,6 @@ fun ForumPage(
                             }
                         },
                     )
-                    // Phase 439: floating tab plate in both
-                    // styles. Flat style reads the header
-                    // item's own layout geometry inside the
-                    // offset lambda (layout phase, after the
-                    // pager has laid out this frame), so the
-                    // plate is glued to the in-list header's
-                    // bottom edge with no snapshotFlow /
-                    // Animatable hop in between -- that async
-                    // hop was the one-frame lag/jump. Item
-                    // offsets are measured from the
-                    // content-padding edge (427) and the flat
-                    // list's top padding is 0, so
-                    // size + offset is the header bottom in
-                    // viewport coordinates: 0 + size at rest,
-                    // shrinking 1:1 as it scrolls away.
-                    // Clamped at clearance + 8dp so it pins
-                    // under the top bar (422); once the
-                    // header item leaves the viewport it
-                    // stays pinned. Card style keeps the
-                    // spring-chased collapse value, matching
-                    // its overlay header card.
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .offset {
-                                val clearancePx = with(forumDensity) {
-                                    forumTopClearance.toPx()
-                                }
-                                val gapPx = with(forumDensity) {
-                                    8.dp.toPx()
-                                }
-                                val yPx = if (flatHeader) {
-                                    val first = currentListState
-                                        .layoutInfo.visibleItemsInfo
-                                        .firstOrNull()
-                                    // Phase 443: the list itself
-                                    // is pushed down while
-                                    // pulling / refreshing (stock
-                                    // header 56dp + reserved
-                                    // clearance, both scaled by
-                                    // visualProgress); the item
-                                    // geometry above is viewport-
-                                    // internal and does not see
-                                    // that push, so add it here
-                                    // or the plate would ride up
-                                    // over the info block. Exact
-                                    // once settled at the refresh
-                                    // threshold; over-pull stretch
-                                    // beyond it is not counted.
-                                    val refreshPushPx = with(forumDensity) {
-                                        (56.dp + refreshContentReserve)
-                                            .toPx()
-                                    } * forumPullState.visualProgress
-                                    when {
-                                        first == null ->
-                                            maxOf(
-                                                headerHeight,
-                                                clearancePx,
-                                            ) + gapPx + refreshPushPx
-                                        first.index == 0 ->
-                                            maxOf(
-                                                (first.size +
-                                                    first.offset)
-                                                    .toFloat(),
-                                                clearancePx,
-                                            ) + gapPx + refreshPushPx
-                                        else -> clearancePx + gapPx +
-                                            refreshPushPx
-                                    }
-                                } else {
-                                    with(forumDensity) {
-                                        (maxOf(
-                                            headerTopInset +
-                                                (headerHeight + collapseAnimValue).toDp(),
-                                            forumTopClearance,
-                                        ) + 8.dp).toPx()
-                                    }
-                                }
-                                IntOffset(x = 0, y = yPx.roundToInt())
-                            }
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                    ) {
-                            ForumTabPlate()
-                    }
                     // Phase 61: the morph menu host lives at the
                     // activity root now (BaseComposeActivity); this
                     // page only publishes its backdrop and anchors.
