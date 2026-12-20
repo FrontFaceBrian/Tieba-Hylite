@@ -11,10 +11,10 @@ import android.os.Bundle
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.SeekBar
 import android.widget.SeekBar.OnSeekBarChangeListener
 import androidx.annotation.ColorInt
-import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import androidx.core.text.HtmlCompat
 import androidx.palette.graphics.Palette
@@ -26,7 +26,6 @@ import com.github.panpf.sketch.request.LoadRequest
 import com.github.panpf.sketch.request.LoadResult
 import com.github.panpf.sketch.request.execute
 import com.github.panpf.sketch.resize.Scale
-import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.gyf.immersionbar.ImmersionBar
 import com.huanchengfly.tieba.post.*
 import com.huanchengfly.tieba.post.App.Companion.translucentBackground
@@ -40,7 +39,6 @@ import com.huanchengfly.tieba.post.components.transformations.SketchBlurTransfor
 import com.huanchengfly.tieba.post.databinding.ActivityTranslucentThemeBinding
 import com.huanchengfly.tieba.post.interfaces.OnItemClickListener
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
-import com.huanchengfly.tieba.post.ui.widgets.theme.TintMaterialButton
 import com.huanchengfly.tieba.post.utils.*
 import com.huanchengfly.tieba.post.utils.ThemeUtil.TRANSLUCENT_THEME_DARK
 import com.huanchengfly.tieba.post.utils.ThemeUtil.TRANSLUCENT_THEME_LIGHT
@@ -50,6 +48,7 @@ import com.yalantis.ucrop.UCrop
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import java.io.File
+import kotlin.math.abs
 
 class TranslucentThemeActivity : BaseActivity<ActivityTranslucentThemeBinding>(), View.OnClickListener, OnSeekBarChangeListener,
     ColorPickerDialogListener {
@@ -249,27 +248,114 @@ class TranslucentThemeActivity : BaseActivity<ActivityTranslucentThemeBinding>()
             mUri = Uri.fromFile(file)
             invalidateFinishBtn()
         }
-        val bottomSheetBehavior =
-            (binding?.bottomSheet?.layoutParams as CoordinatorLayout.LayoutParams).behavior as BottomSheetBehavior
-        bottomSheetBehavior.addBottomSheetCallback(object :
-            BottomSheetBehavior.BottomSheetCallback() {
-            override fun onStateChanged(bottomSheet: View, newState: Int) {}
-
-            override fun onSlide(bottomSheet: View, slideOffset: Float) {
-                binding?.mask?.alpha = slideOffset
-                binding?.mask?.visibility = if (slideOffset < 0.01f) {
-                    View.GONE
-                } else {
-                    View.VISIBLE
-                }
-            }
-        })
-        binding?.mask?.setOnClickListener {
-            bottomSheetBehavior.state = BottomSheetBehavior.STATE_COLLAPSED
-        }
+        setupBottomSheet()
         refreshBackground()
         refreshTheme()
         fetchWallpapers()
+    }
+
+    /**
+     * Replacement for the Material BottomSheetBehavior this screen used:
+     * the sheet is anchored to the bottom of its parent (layout_gravity)
+     * and collapsed to a 120dp peek by translating it down. Dragging the
+     * sheet's non-interactive areas moves it between collapsed and
+     * expanded with fling/nearest-state snapping; the mask fades with the
+     * slide offset exactly as the old BottomSheetCallback did, and
+     * tapping the mask collapses the sheet.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupBottomSheet() {
+        val sheet = binding?.bottomSheet ?: return
+        val mask = binding?.mask
+        var collapsedOffset = 0f
+        var expanded = false
+
+        fun applyMask() {
+            val slideOffset = if (collapsedOffset <= 0f) {
+                1f
+            } else {
+                (1f - sheet.translationY / collapsedOffset).coerceIn(0f, 1f)
+            }
+            mask?.alpha = slideOffset
+            mask?.visibility = if (slideOffset < 0.01f) View.GONE else View.VISIBLE
+        }
+
+        fun animateTo(target: Float) {
+            expanded = target == 0f
+            sheet.animate()
+                .translationY(target)
+                .setDuration(250)
+                .setUpdateListener { applyMask() }
+                .withEndAction { applyMask() }
+                .start()
+        }
+
+        sheet.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            val height = bottom - top
+            if (height <= 0) return@addOnLayoutChangeListener
+            val newOffset = (height - 120.dpToPx()).coerceAtLeast(0).toFloat()
+            if (newOffset != collapsedOffset) {
+                collapsedOffset = newOffset
+                if (!sheet.isPressed) {
+                    sheet.translationY = if (expanded) 0f else collapsedOffset
+                }
+                applyMask()
+            }
+        }
+
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        var downY = 0f
+        var lastY = 0f
+        var lastTime = 0L
+        var startTranslation = 0f
+        var velocityY = 0f
+        var dragging = false
+        sheet.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downY = event.rawY
+                    lastY = event.rawY
+                    lastTime = event.eventTime
+                    startTranslation = view.translationY
+                    velocityY = 0f
+                    dragging = false
+                    view.animate().cancel()
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dy = event.rawY - downY
+                    if (!dragging && abs(dy) > touchSlop) {
+                        dragging = true
+                        view.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    if (dragging) {
+                        val dt = (event.eventTime - lastTime).coerceAtLeast(1)
+                        velocityY = (event.rawY - lastY) / dt * 1000f
+                        view.translationY =
+                            (startTranslation + dy).coerceIn(0f, collapsedOffset)
+                        applyMask()
+                    }
+                    lastY = event.rawY
+                    lastTime = event.eventTime
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (dragging) {
+                        val target = when {
+                            velocityY < -800f -> 0f
+                            velocityY > 800f -> collapsedOffset
+                            view.translationY < collapsedOffset / 2f -> 0f
+                            else -> collapsedOffset
+                        }
+                        animateTo(target)
+                    }
+                    dragging = false
+                    true
+                }
+                else -> false
+            }
+        }
+        mask?.setOnClickListener { animateTo(collapsedOffset) }
     }
 
     private fun fetchWallpapers() {

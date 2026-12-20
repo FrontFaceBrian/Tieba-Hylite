@@ -26,7 +26,6 @@ import com.github.panpf.sketch.request.DisplayRequest
 import com.github.panpf.sketch.request.DisplayResult
 import com.github.panpf.sketch.request.execute
 import com.github.panpf.sketch.resize.Scale
-import com.google.android.material.appbar.AppBarLayout
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.App.Companion.INSTANCE
 import com.huanchengfly.tieba.post.App.Companion.translucentBackground
@@ -40,6 +39,7 @@ import com.huanchengfly.tieba.post.interfaces.BackgroundTintable
 import com.huanchengfly.tieba.post.putBoolean
 import com.huanchengfly.tieba.post.putString
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
+import com.huanchengfly.tieba.post.ui.widgets.theme.TintAppBarLayout
 import com.huanchengfly.tieba.post.ui.widgets.theme.TintSwipeRefreshLayout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -504,7 +504,7 @@ object ThemeUtil {
 
     private fun setAppBarFitsSystemWindow(view: View?, appBarFitsSystemWindow: Boolean) {
         if (view == null) return
-        if (view is AppBarLayout) {
+        if (view is TintAppBarLayout) {
             view.setFitsSystemWindows(appBarFitsSystemWindow)
             view.clipToPadding = !appBarFitsSystemWindow
             return

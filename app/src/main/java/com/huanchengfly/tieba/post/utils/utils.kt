@@ -23,7 +23,6 @@ import androidx.core.graphics.drawable.IconCompat
 import com.github.panpf.sketch.request.LoadRequest
 import com.github.panpf.sketch.request.LoadResult
 import com.github.panpf.sketch.request.execute
-import com.google.android.material.snackbar.Snackbar
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.retrofit.exception.TiebaException
@@ -35,8 +34,14 @@ import com.huanchengfly.tieba.post.ui.common.theme.utils.ColorStateListUtils
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.WebViewPageDestination
-import com.huanchengfly.tieba.post.utils.Util.createSnackbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.SnackbarDuration
+import top.yukonga.miuix.kmp.basic.SnackbarResult
 
 @JvmOverloads
 fun getItemBackgroundDrawable(
@@ -230,12 +235,16 @@ fun launchUrl(
 
 fun showErrorSnackBar(view: View, throwable: Throwable) {
     val code = if (throwable is TiebaException) throwable.code else -1
-    createSnackbar(
-        view,
-        view.context.getString(R.string.snackbar_error, code),
-        Snackbar.LENGTH_LONG
-    )
-        .setAction(R.string.button_detail) {
+    // Was a Material Snackbar (Util.createSnackbar); now the Miuix
+    // Snackbar hosted by AppToast, keeping the long duration and the
+    // detail action.
+    CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+        val result = AppToast.showSnackbar(
+            message = view.context.getString(R.string.snackbar_error, code),
+            actionLabel = view.context.getString(R.string.button_detail),
+            duration = SnackbarDuration.Long
+        )
+        if (result == SnackbarResult.ActionPerformed) {
             val stackTrace = throwable.stackTraceToString()
             DialogUtil.build(view.context)
                 .setTitle(R.string.title_dialog_error_detail)
@@ -246,7 +255,7 @@ fun showErrorSnackBar(view: View, throwable: Throwable) {
                 .setNegativeButton(R.string.btn_close, null)
                 .show()
         }
-        .show()
+    }
 }
 
 fun calcStatusBarColorInt(context: Context, @ColorInt originColor: Int): Int {

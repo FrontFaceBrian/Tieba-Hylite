@@ -1,8 +1,8 @@
 package com.huanchengfly.tieba.post.adapters;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -10,7 +10,6 @@ import androidx.annotation.NonNull;
 import androidx.palette.graphics.Palette;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.card.MaterialCardView;
 import com.huanchengfly.tieba.post.R;
 import com.huanchengfly.tieba.post.components.MyViewHolder;
 import com.huanchengfly.tieba.post.interfaces.OnItemClickListener;
@@ -80,9 +79,17 @@ public class TranslucentThemeColorAdapter extends RecyclerView.Adapter<MyViewHol
                 getOnItemClickListener().onClick(holder.itemView, mColors.get(position), position, 0);
             }
         });
-        MaterialCardView preview = holder.getView(R.id.theme_preview);
-        preview.setCardBackgroundColor(mColors.get(position));
-        preview.setStrokeColor(ColorStateList.valueOf(mColors.get(position)));
+        // Was a MaterialCardView (10dp corners, 2dp stroke in the same
+        // colour); a GradientDrawable background on the plain view gives
+        // the same swatch without Material.
+        View preview = holder.getView(R.id.theme_preview);
+        float density = preview.getResources().getDisplayMetrics().density;
+        GradientDrawable swatch = new GradientDrawable();
+        swatch.setShape(GradientDrawable.RECTANGLE);
+        swatch.setCornerRadius(10f * density);
+        swatch.setColor(mColors.get(position));
+        swatch.setStroke(Math.round(2f * density), mColors.get(position));
+        preview.setBackground(swatch);
         if (mSelectedColor == mColors.get(position)) {
             holder.setVisibility(R.id.theme_selected, View.VISIBLE);
         } else {

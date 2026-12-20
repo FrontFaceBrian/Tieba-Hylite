@@ -119,11 +119,6 @@
         <attr name="textColor" />
     </declare-styleable>
 
-    <declare-styleable name="TintMaterialCardView">
-        <attr name="materialCardBackgroundTint" format="color" />
-        <attr name="strokeColor" format="color" />
-    </declare-styleable>
-
     <declare-styleable name="TintSeekbar">
         <attr name="seekbarBackgroundTint" format="color" />
         <attr name="progressTint" format="color" />
@@ -135,6 +130,10 @@
         <attr name="buttonBackgroundTint" format="color" />
         <attr name="buttonTextColor" format="color" />
         <attr name="buttonStrokeColor" format="color" />
+        <!-- Formerly the MaterialButton cornerRadius attribute; declared
+             here so Widget.Button styles and layouts keep the radius spec
+             after the Material dependency removal. -->
+        <attr name="cornerRadius" format="dimension" />
     </declare-styleable>
 
     <declare-styleable name="TintCheckBox">

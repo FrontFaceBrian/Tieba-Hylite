@@ -8,7 +8,6 @@
     app:expandedTitleMarginBottom="16dp"
     app:expandedTitleMarginStart="16dp"
     app:expandedTitleTextAppearance="@style/Toolbar.Title.Expanded"
-    app:layout_scrollFlags="scroll|exitUntilCollapsed"
     app:statusBarScrim="@color/transparent"
     app:textColor="@color/default_color_toolbar_item">
 

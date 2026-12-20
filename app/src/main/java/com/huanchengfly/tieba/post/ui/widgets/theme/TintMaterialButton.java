@@ -1,21 +1,32 @@
 package com.huanchengfly.tieba.post.ui.widgets.theme;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.content.res.TypedArray;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.AppCompatButton;
 
-import com.google.android.material.button.MaterialButton;
 import com.huanchengfly.tieba.post.R;
 import com.huanchengfly.tieba.post.ui.common.theme.interfaces.Tintable;
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ColorStateListUtils;
 
-public class TintMaterialButton extends MaterialButton implements Tintable {
+/**
+ * Formerly a MaterialButton; now an AppCompatButton keeping the same
+ * theme tint attributes (buttonBackgroundTint / buttonTextColor /
+ * buttonStrokeColor, also settable from Widget.Button styles). The
+ * stroke, which MaterialButton drew itself, is drawn as a foreground
+ * outline; no current layout or style sets a stroke colour.
+ */
+public class TintMaterialButton extends AppCompatButton implements Tintable {
     private int mBackgroundTintResId;
     private int mTextColorResId;
     private int mStrokeColorResId;
+    private boolean mStrokeForegroundApplied;
 
     public TintMaterialButton(@NonNull Context context) {
         this(context, null);
@@ -58,7 +69,21 @@ public class TintMaterialButton extends MaterialButton implements Tintable {
             setBackgroundTintList(ColorStateListUtils.createColorStateList(getContext(), mBackgroundTintResId));
         }
         if (mStrokeColorResId != 0) {
-            setStrokeColor(ColorStateListUtils.createColorStateList(getContext(), mStrokeColorResId));
+            GradientDrawable stroke = new GradientDrawable();
+            stroke.setShape(GradientDrawable.RECTANGLE);
+            stroke.setColor(Color.TRANSPARENT);
+            // Matches the 16dp corner radius of the Widget.Button styles.
+            stroke.setCornerRadius(16f * getResources().getDisplayMetrics().density);
+            ColorStateList strokeColor =
+                    ColorStateListUtils.createColorStateList(getContext(), mStrokeColorResId);
+            stroke.setStroke(
+                    Math.max(1, Math.round(getResources().getDisplayMetrics().density)),
+                    strokeColor != null ? strokeColor.getDefaultColor() : Color.TRANSPARENT);
+            setForeground(stroke);
+            mStrokeForegroundApplied = true;
+        } else if (mStrokeForegroundApplied) {
+            setForeground(null);
+            mStrokeForegroundApplied = false;
         }
     }
 

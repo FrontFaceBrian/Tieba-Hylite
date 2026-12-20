@@ -4,13 +4,21 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.TypedArray;
 import android.util.AttributeSet;
+import android.widget.FrameLayout;
 
-import com.google.android.material.navigation.NavigationView;
 import com.huanchengfly.tieba.post.R;
 import com.huanchengfly.tieba.post.ui.common.theme.interfaces.Tintable;
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils;
 
-public class TintNavigationView extends NavigationView implements Tintable {
+/**
+ * Formerly a Material NavigationView. Its only layout
+ * (fragment_menu_dialog.xml) belonged to the removed MenuDialogFragment
+ * and has no remaining entry point, so this is now a plain container
+ * that keeps the background tint behaviour so the layout still inflates.
+ * The item icon/text tint attributes are still parsed but have no menu
+ * items to apply to.
+ */
+public class TintNavigationView extends FrameLayout implements Tintable {
     private int mBackgroundTintResId;
     private int mItemIconTintResId;
     private int mItemTextTintResId;
@@ -49,16 +57,7 @@ public class TintNavigationView extends NavigationView implements Tintable {
         } else {
             setBackgroundTintList(ColorStateList.valueOf(ThemeUtils.getColorById(getContext(), mBackgroundTintResId)));
         }
-        if (mItemIconTintResId != 0) {
-            setItemIconTintList(ColorStateList.valueOf(ThemeUtils.getColorById(getContext(), mItemIconTintResId)));
-        } else {
-            setItemIconTintList(null);
-        }
-        if (mItemTextTintResId != 0) {
-            setItemTextColor(ColorStateList.valueOf(ThemeUtils.getColorById(getContext(), mItemTextTintResId)));
-        } else {
-            setItemTextColor(null);
-        }
+        // mItemIconTintResId / mItemTextTintResId: no menu items remain to tint.
     }
 
     @Override

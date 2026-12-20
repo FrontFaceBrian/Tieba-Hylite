@@ -8,14 +8,12 @@
     android:paddingRight="4dp"
     android:paddingBottom="4dp">
 
-    <com.google.android.material.card.MaterialCardView
+    <FrameLayout
         android:id="@+id/theme_preview"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        app:cardBackgroundColor="@color/white"
-        app:cardCornerRadius="10dp"
-        app:cardElevation="0dp"
-        app:strokeWidth="2dp">
+        android:background="@drawable/bg_radius_10dp"
+        android:backgroundTint="@color/white">
 
         <FrameLayout
             android:id="@+id/theme_preview_bg"
@@ -32,7 +30,7 @@
                 android:visibility="gone"
                 app:tint="@color/white" />
         </FrameLayout>
-    </com.google.android.material.card.MaterialCardView>
+    </FrameLayout>
 
     <RelativeLayout
         android:id="@+id/theme_selected"

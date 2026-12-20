@@ -254,6 +254,8 @@ dependencies {
     implementation(libs.androidx.annotation)
     implementation(libs.androidx.browser)
     implementation(libs.androidx.constraintlayout)
+    implementation(libs.androidx.coordinatorlayout)
+    implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.core)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.datastore.preferences)
@@ -275,8 +277,6 @@ dependencies {
     implementation(libs.glide.core)
     ksp(libs.glide.ksp)
     implementation(libs.glide.okhttp3.integration)
-
-    implementation(libs.google.material)
 
     implementation(libs.okhttp3.core)
     implementation(libs.retrofit2.core)
