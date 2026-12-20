@@ -832,6 +832,7 @@ fun ChatroomPage(
             ) { _ ->
                 GlassBottomSheet(
                     show = sheetShow,
+                    renderInRootScaffold = false,
                     onDismissRequest = { sheetShow = false },
                     backdrop = dualBackdrops.miuix,
                     insideMargin = DpSize(16.dp, 12.dp),

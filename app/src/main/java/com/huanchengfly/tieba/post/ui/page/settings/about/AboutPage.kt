@@ -383,6 +383,7 @@ fun AboutPage(
             ) { _ ->
                 GlassBottomSheet(
                     show = true,
+                    renderInRootScaffold = false,
                     onDismissRequest = {
                         updateInfo = null
                         latestInfo = null

@@ -48,6 +48,7 @@ import com.huanchengfly.tieba.post.ui.common.prefs.LocalPrefsDataStore
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.LargeTitleSpacer
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
@@ -104,6 +105,11 @@ fun SettingsScaffold(
     // this local (same contract PrefsScreen provided).
     LocalPrefsDataStore = staticCompositionLocalOf { context.dataStore }
     CompositionLocalProvider(LocalPrefsDataStore provides context.dataStore) {
+      // Phase 364: settings dialogs sample the recorded scroll
+      // column for true glass. The panel is drawn by the root
+      // host outside the recording subtree (362), so no
+      // self-sampling; recording still covers only the column.
+      ProvideDialogBackdrop(dualBackdrops.miuix) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val viewportH = maxHeight
             // Material 2 purge: the old material Scaffold only
@@ -137,6 +143,7 @@ fun SettingsScaffold(
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }
+      }
     }
 }
 

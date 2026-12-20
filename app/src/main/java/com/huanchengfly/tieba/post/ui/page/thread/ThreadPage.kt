@@ -2068,6 +2068,7 @@ fun ThreadPage(
                 ) { _ ->
                     GlassBottomSheet(
                         show = threadMenuSheetShow,
+                        renderInRootScaffold = false,
                         onDismissRequest = { threadMenuSheetShow = false },
                         onDismissFinished = { threadMenuSheetSession = false },
                         backdrop = threadMiuixBackdrop,
@@ -2208,6 +2209,7 @@ fun ThreadPage(
                 ) { _ ->
                     GlassBottomSheet(
                         show = subPostsSheetShow,
+                        renderInRootScaffold = false,
                         onDismissRequest = { subPostsSheetShow = false },
                         onDismissFinished = { setSubPostsSheetTarget(null) },
                         backdrop = threadMiuixBackdrop,

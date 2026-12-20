@@ -39,9 +39,33 @@ import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.blur.Backdrop
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.DpSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/**
+ * Phase 364: page backdrop for true-glass dialogs. A page that
+ * records its content (glassRecord) provides its backdrop here;
+ * BaseDialog samples it so the GlassDialog panel is real glass
+ * instead of the opaque fallback. The panel is drawn by the root
+ * Scaffold host (362), outside every page recording subtree, so
+ * sampling cannot self-record. Explicit backdrop parameters on
+ * the dialog APIs win over this local.
+ */
+val LocalDialogBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+
+@Composable
+fun ProvideDialogBackdrop(
+    backdrop: Backdrop?,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalDialogBackdrop provides backdrop) {
+        content()
+    }
+}
 
 @Composable
 fun DialogScope.DialogPositiveButton(
@@ -105,6 +129,7 @@ fun TimePickerDialog(
     is24TimeFormat: Boolean = true,
     confirmText: String = stringResource(id = R.string.button_sure_default),
     cancelText: String = stringResource(id = R.string.button_cancel),
+    backdrop: Backdrop? = null,
     content: @Composable (DialogScope.() -> Unit) = {},
 ) {
     var timeVal by remember { mutableStateOf(currentTime) }
@@ -112,6 +137,7 @@ fun TimePickerDialog(
         modifier = modifier,
         dialogState = dialogState,
         onDismiss = onCancel,
+        backdrop = backdrop,
         title = title,
         buttons = {
             DialogPositiveButton(text = confirmText, onClick = { onConfirm.invoke(timeVal) })
@@ -145,12 +171,14 @@ fun AlertDialog(
     onDismiss: (() -> Unit)? = null,
     confirmText: String = stringResource(id = R.string.button_ok),
     title: @Composable (DialogScope.() -> Unit) = {},
+    backdrop: Backdrop? = null,
     content: @Composable (DialogScope.() -> Unit) = {},
 ) {
     Dialog(
         modifier = modifier,
         dialogState = dialogState,
         onDismiss = onDismiss,
+        backdrop = backdrop,
         title = title,
         buttons = {
             DialogPositiveButton(text = confirmText)
@@ -172,6 +200,7 @@ fun AlertDialog(
     modifier: Modifier = Modifier,
     onDismiss: (() -> Unit)? = null,
     title: @Composable (DialogScope.() -> Unit) = {},
+    backdrop: Backdrop? = null,
     content: @Composable (DialogScope.() -> Unit) = {},
     buttons: @Composable (DialogScope.() -> Unit) = {},
 ) {
@@ -179,6 +208,7 @@ fun AlertDialog(
         modifier = modifier,
         dialogState = dialogState,
         onDismiss = onDismiss,
+        backdrop = backdrop,
         title = title,
         buttons = buttons,
     ) {
@@ -202,12 +232,14 @@ fun ConfirmDialog(
     confirmText: String = stringResource(id = R.string.button_sure_default),
     cancelText: String = stringResource(id = R.string.button_cancel),
     title: @Composable (DialogScope.() -> Unit)? = null,
+    backdrop: Backdrop? = null,
     content: @Composable (DialogScope.() -> Unit) = {},
 ) {
     Dialog(
         modifier = modifier,
         dialogState = dialogState,
         onDismiss = onDismiss,
+        backdrop = backdrop,
         title = title,
         buttons = {
             DialogPositiveButton(text = confirmText, onClick = onConfirm)
@@ -240,6 +272,7 @@ fun PromptDialog(
     confirmText: String = stringResource(id = R.string.button_sure_default),
     cancelText: String = stringResource(id = R.string.button_cancel),
     title: @Composable (DialogScope.() -> Unit)? = null,
+    backdrop: Backdrop? = null,
     content: @Composable (DialogScope.() -> Unit) = {},
 ) {
     // Phase 35: the prompt field is the Miuix (HyperOS) text field.
@@ -252,6 +285,7 @@ fun PromptDialog(
         modifier = modifier,
         dialogState = dialogState,
         onDismiss = onCancel,
+        backdrop = backdrop,
         title = title,
         buttons = {
             DialogPositiveButton(text = confirmText, onClick = { onConfirm.invoke(textFieldValue.text) })
@@ -307,13 +341,13 @@ fun BaseDialog(
     cancelableOnTouchOutside: Boolean = true,
     imePadding: Boolean = true,
     insideMargin: DpSize = DpSize(0.dp, 24.dp),
+    backdrop: Backdrop? = null,
     content: @Composable (DialogScope.() -> Unit),
 ) {
     // Phase 357: the hand-rolled AnyPopDialog shell is replaced by
-    // Miuix GlassDialog (spec section 4). No page backdrop is threaded
-    // through the generic API, so backdrop=null takes GlassDialog's
-    // opaque containerColor fallback with its scrim/motion/predictive
-    // back. direction is retained for API compatibility; GlassDialog
+    // Miuix GlassDialog (spec section 4). Phase 364: backdrop (explicit
+    // parameter, else LocalDialogBackdrop) makes the panel true glass;
+    // null keeps GlassDialog's opaque containerColor fallback. direction is retained for API compatibility; GlassDialog
     // picks bottom-sheet vs centered presentation from window size.
     // Phase 362: no self-hosted Scaffold here. The 357 self-host
     // (fillMaxSize MiuixScaffold) crashed wherever the dialog was
@@ -341,7 +375,7 @@ fun BaseDialog(
         val dialogScope = DialogScope(onDismiss = { visible = false })
         GlassDialog(
             show = visible,
-            backdrop = null,
+            backdrop = backdrop ?: LocalDialogBackdrop.current,
             onDismissRequest = {
                 if (cancelable && cancelableOnTouchOutside) visible = false
             },
@@ -370,6 +404,7 @@ fun Dialog(
     cancelableOnTouchOutside: Boolean = true,
     title: @Composable (DialogScope.() -> Unit)? = null,
     buttons: @Composable (DialogScope.() -> Unit) = {},
+    backdrop: Backdrop? = null,
     content: @Composable (DialogScope.() -> Unit),
 ) {
     // Phase 357: the solid rounded box is gone -- GlassDialog's panel
@@ -380,6 +415,7 @@ fun Dialog(
         onDismiss = onDismiss,
         cancelable = cancelable,
         cancelableOnTouchOutside = cancelableOnTouchOutside,
+        backdrop = backdrop,
     ) {
         Column(
             modifier = Modifier
