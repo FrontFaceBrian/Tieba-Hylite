@@ -116,6 +116,21 @@ interface WebTiebaApi {
         @Query("fr") fr: String = "newwise"
     ): Deferred<ApiResult<ForumBean>>
 
+    // Phase 409: forum head image. The web frs bundle reads
+    // activityhead.head_imgs[0].img_url from this endpoint; the
+    // protobuf FrsPage response never carries it. Login cookie is
+    // injected by AddWebCookieInterceptor like the other web calls.
+    @GET("/c/f/frs/wise")
+    fun frsWiseFlow(
+        @Query("kw") forumName: String,
+        @Query("is_newfrs") isNewFrs: Int = 1,
+        @Query("is_newfeed") isNewFeed: Int = 1,
+        @Query("rn") rn: Int = 30,
+        @Query("rn_need") rnNeed: Int = 10,
+        @Query("_client_version") clientVersion: String = "12.77.0",
+        @retrofit2.http.Header(Header.REFERER) referer: String,
+    ): Flow<FrsWiseBean>
+
     @Headers(
         "${Header.ADD_WEB_COOKIE}: ${Header.ADD_WEB_COOKIE_FALSE}"
     )

@@ -1443,6 +1443,13 @@ interface ITiebaApi {
     ): Flow<FrsPageResponse>
 
     /**
+     * 吧头图（网页版 /c/f/frs/wise 的 activityhead.head_imgs[0]，
+     * protobuf FrsPage 不下发）。无头图时发射 null；商业图同样
+     * 返回图片地址，调用方不接点击跳转。
+     */
+    fun forumHeadImageFlow(forumName: String): Flow<String?>
+
+    /**
      * 吧页面 - 贴子列表
      *
      * @param forumId 吧 ID

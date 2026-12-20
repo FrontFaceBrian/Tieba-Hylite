@@ -30,7 +30,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlin.math.roundToInt
@@ -90,7 +89,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import com.github.panpf.sketch.compose.AsyncImage
+import com.github.panpf.sketch.request.DisplayRequest
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -304,17 +307,52 @@ private fun ForumHeader(
     onOpenForumInfo: () -> Unit,
     onBtnClick: () -> Unit,
     modifier: Modifier = Modifier,
-    headDiag: String = "",
+    headImageUrl: String? = null,
 ) {
     val (forum) = forumInfoImmutableHolder
     // HyperOS 4 shell (phase 8): the forum header becomes a Miuix card.
     MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(), 
         modifier = modifier,
-        insideMargin = PaddingValues(16.dp),
+        // Phase 409: no inside margin so the head image can
+        // run full-bleed to the card edges; the info row
+        // carries the 16dp padding instead.
+        insideMargin = PaddingValues(0.dp),
         colors = CardDefaults.defaultColors(color = Color.Transparent),
     ) {
       Column {
+        if (!headImageUrl.isNullOrBlank()) {
+            // Forum head image (activityhead from the web wise
+            // endpoint; commercial images show too, with no
+            // click-through). Bottom fades into the glass card.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+            ) {
+                AsyncImage(
+                    request = DisplayRequest(LocalContext.current, headImageUrl) {
+                        crossfade()
+                    },
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.62f to Color.Transparent,
+                                1f to MiuixTheme.colorScheme.background
+                                    .copy(alpha = 0.55f)
+                            )
+                        )
+                )
+            }
+        }
         Row(
+            modifier = Modifier.padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -431,16 +469,6 @@ private fun ForumHeader(
 //                statText = stringResource(id = R.string.title_stat_posts_num)
 //            )
 //        }
-        if (headDiag.isNotEmpty()) {
-            SelectionContainer {
-                Text(
-                    text = headDiag,
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = ExtendedTheme.colors.textSecondary,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-            }
-        }
       }
     }
 }
@@ -569,9 +597,9 @@ fun ForumPage(
         prop1 = ForumUiState::navTabInfo,
         initial = null
     )
-    val headDiag by viewModel.uiState.collectPartialAsState(
-        prop1 = ForumUiState::headDiag,
-        initial = ""
+    val headImageUrl by viewModel.uiState.collectPartialAsState(
+        prop1 = ForumUiState::headImageUrl,
+        initial = null
     )
     val generalTabs by remember {
         derivedStateOf {
@@ -1164,7 +1192,7 @@ fun ForumPage(
                                                 }
                                             },
                                             modifier = Modifier.fillMaxWidth(),
-                                            headDiag = headDiag
+                                            headImageUrl = headImageUrl
                                         )
                                     }
                                 }

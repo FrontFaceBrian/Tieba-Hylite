@@ -5,7 +5,6 @@ import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.models.CommonResponse
 import com.huanchengfly.tieba.post.api.models.LikeForumResultBean
 import com.huanchengfly.tieba.post.api.models.protos.frsPage.ForumInfo
-import com.huanchengfly.tieba.post.api.models.protos.frsPage.FrsPageResponseData
 import com.huanchengfly.tieba.post.api.models.protos.frsPage.NavTabInfo
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorCode
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
@@ -84,14 +83,26 @@ class ForumViewModel @Inject constructor() :
                     .flatMapConcat { it.produceLoadPartialChange() },
             )
 
-        private fun ForumUiIntent.Load.produceLoadPartialChange() =
+        private fun ForumUiIntent.Load.produceLoadPartialChange(): Flow<ForumPartialChange> =
+            merge(
+                produceFrsPartialChange(),
+                // Phase 409: forum head image from the web wise
+                // endpoint, in parallel with FrsPage. Failure or
+                // no image stays silent and the header is unchanged.
+                TiebaApi.getInstance().forumHeadImageFlow(forumName)
+                    .map<String?, ForumPartialChange> {
+                        ForumPartialChange.HeadImage(it)
+                    }
+                    .catch { }
+            )
+
+        private fun ForumUiIntent.Load.produceFrsPartialChange() =
             FrsPageRepository.frsPage(forumName, 1, 1, sortType, null, true)
                 .map {
                     if (it.data_?.forum != null) ForumPartialChange.Load.Success(
                         it.data_.forum,
                         it.data_.anti?.tbs,
-                        it.data_.nav_tab_info,
-                        buildHeadDiag(it.data_)
+                        it.data_.nav_tab_info
                     )
                     else ForumPartialChange.Load.Failure(NullPointerException("未知错误"))
                 }
@@ -174,14 +185,13 @@ sealed interface ForumUiIntent : UiIntent {
 sealed interface ForumPartialChange : PartialChange<ForumUiState> {
     sealed class Load : ForumPartialChange {
         override fun reduce(oldState: ForumUiState): ForumUiState = when (this) {
-            Start -> oldState.copy(isLoading = true)
+            Start -> oldState.copy(isLoading = true, headImageUrl = null)
             is Success -> oldState.copy(
                 isLoading = true,
                 isError = false,
                 forum = forum.wrapImmutable(),
                 tbs = tbs,
-                navTabInfo = navTabInfo,
-                headDiag = headDiag
+                navTabInfo = navTabInfo
             )
 
             is Failure -> oldState.copy(isLoading = false, isError = true)
@@ -193,7 +203,6 @@ sealed interface ForumPartialChange : PartialChange<ForumUiState> {
             val forum: ForumInfo,
             val tbs: String?,
             val navTabInfo: NavTabInfo? = null,
-            val headDiag: String = "",
         ) : Load()
 
         data class Failure(
@@ -273,6 +282,11 @@ sealed interface ForumPartialChange : PartialChange<ForumUiState> {
         data class Failure(val error: Throwable) : Unlike()
     }
 
+    data class HeadImage(val url: String?) : ForumPartialChange {
+        override fun reduce(oldState: ForumUiState): ForumUiState =
+            oldState.copy(headImageUrl = url)
+    }
+
     data class ToggleShowHeader(val showHeader: Boolean) : ForumPartialChange {
         override fun reduce(oldState: ForumUiState): ForumUiState =
             oldState.copy(showForumHeader = showHeader)
@@ -286,7 +300,7 @@ data class ForumUiState(
     val tbs: String? = null,
     val showForumHeader: Boolean = true,
     val navTabInfo: NavTabInfo? = null,
-    val headDiag: String = "",
+    val headImageUrl: String? = null,
 ) : UiState
 
 sealed interface ForumUiEvent : UiEvent {
@@ -320,134 +334,5 @@ sealed interface ForumUiEvent : UiEvent {
             val errorCode: Int,
             val errorMsg: String,
         ) : Like
-    }
-}
-// TEMP diagnostic (phase 395/396/401): find the forum head/banner image field.
-// Round 3: FrsPage switched to the V22 channel (see MixedTiebaApiImpl);
-// keep the round-2 unseen-image scan, plus activity_head values and the
-// data unknown field-number list to compare against the V12 response.
-// Remove after report.
-private val HEAD_DIAG_NOISE = listOf(
-    "w%3d120",            // avatar thumbnails
-    "tieba-ares",         // /mis/ operation images
-    "frsshare",
-    "xpage",
-    "celebrity",
-    "56128243ad4bd113e709d84a55afa40f4afb050d", // forum#73 transparent 1080x600, not head
-    "77094b36acaf2eddbc876ec5cb1001e9390193a3", // f_share_img 238x238
-)
-
-private fun buildHeadDiag(data: FrsPageResponseData): String {
-    // url -> first field path, deduped
-    val found = linkedMapOf<String, String>()
-    scanUnknown("data", data.unknownFields.toByteArray(), 0, found)
-    data.forum?.let { scanUnknown("forum", it.unknownFields.toByteArray(), 0, found) }
-    val head = data.activity_head
-    val lines = mutableListOf(
-        "头图诊断3 V22 未看过图片候选=${found.size}（长按可复制）",
-        "activity_head type=${head?.activity_type} title=${head?.activity_title} " +
-            "imgs=${head?.head_imgs?.size ?: 0} pull_down_pic_android=${head?.pull_down_pic_android}",
-    )
-    head?.head_imgs?.forEachIndexed { i, img ->
-        lines += "head_imgs[$i] img_url=${img.img_url} cover_url=${img.cover_url} pc_url=${img.pc_url}"
-    }
-    lines += "data unknown字段号=${unknownFieldNos(data.unknownFields.toByteArray())}"
-    found.forEach { (url, path) -> lines += "$path=$url" }
-    return lines.joinToString("\n")
-}
-
-// TEMP diagnostic (phase 401): top-level unknown field numbers, in order.
-private fun unknownFieldNos(bytes: ByteArray): String {
-    val nos = mutableListOf<Int>()
-    var pos = 0
-    fun varint(): Long? {
-        var result = 0L
-        var shift = 0
-        while (pos < bytes.size && shift < 64) {
-            val b = bytes[pos++].toInt() and 0xFF
-            result = result or ((b and 0x7F).toLong() shl shift)
-            if (b and 0x80 == 0) return result
-            shift += 7
-        }
-        return null
-    }
-    while (pos < bytes.size) {
-        val tag = varint() ?: break
-        val fieldNo = (tag ushr 3).toInt()
-        if (fieldNo <= 0) break
-        nos += fieldNo
-        when ((tag and 7).toInt()) {
-            0 -> varint() ?: break
-            1 -> pos += 8
-            5 -> pos += 4
-            2 -> {
-                val len = varint()?.toInt() ?: break
-                if (len < 0) break
-                pos += len
-            }
-            else -> break
-        }
-        if (pos > bytes.size) break
-    }
-    return nos.joinToString(",")
-}
-
-private fun scanUnknown(
-    path: String,
-    bytes: ByteArray,
-    depth: Int,
-    out: MutableMap<String, String>,
-) {
-    if (bytes.isEmpty() || depth > 6) return
-    var pos = 0
-    fun varint(): Long? {
-        var result = 0L
-        var shift = 0
-        while (pos < bytes.size && shift < 64) {
-            val b = bytes[pos++].toInt() and 0xFF
-            result = result or ((b and 0x7F).toLong() shl shift)
-            if (b and 0x80 == 0) return result
-            shift += 7
-        }
-        return null
-    }
-    while (pos < bytes.size) {
-        val tag = varint() ?: return
-        val fieldNo = (tag ushr 3).toInt()
-        if (fieldNo <= 0) return
-        when ((tag and 7).toInt()) {
-            0 -> varint() ?: return
-            1 -> pos += 8
-            5 -> pos += 4
-            2 -> {
-                val len = varint()?.toInt() ?: return
-                if (len < 0 || pos + len > bytes.size) return
-                val payload = bytes.copyOfRange(pos, pos + len)
-                pos += len
-                val text = runCatching { String(payload, Charsets.UTF_8) }.getOrNull()
-                val printable = text != null && text.isNotEmpty() &&
-                    text.all { it.code in 32..126 }
-                if (text != null && text.contains("http")) {
-                    // Extract every URL in the string (may be JSON-embedded,
-                    // possibly with escaped slashes or surrounding CJK text).
-                    Regex("https?://[^\\s\"'<>\\\\]+")
-                        .findAll(text.replace("\\/", "/")).forEach { m ->
-                        val url = m.value.trimEnd(')', ']', '}', ',')
-                        val lower = url.lowercase()
-                        val isImage = lower.contains("imgsrc.baidu.com") ||
-                            lower.contains("tiebapic.baidu.com") ||
-                            listOf(".jpg", ".jpeg", ".png", ".webp", ".gif")
-                                .any { lower.contains(it) }
-                        if (isImage && HEAD_DIAG_NOISE.none { lower.contains(it) }) {
-                            out.putIfAbsent(url, "$path#$fieldNo")
-                        }
-                    }
-                } else if (!printable && len > 2) {
-                    scanUnknown("$path#$fieldNo", payload, depth + 1, out)
-                }
-            }
-            else -> return
-        }
-        if (pos > bytes.size) return
     }
 }

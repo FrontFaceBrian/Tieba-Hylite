@@ -54,6 +54,7 @@ import com.huanchengfly.tieba.post.api.models.UserLikeForumBean
 import com.huanchengfly.tieba.post.api.models.UserPostBean
 import com.huanchengfly.tieba.post.api.models.WebReplyResultBean
 import com.huanchengfly.tieba.post.api.models.WebUploadPicBean
+import kotlinx.coroutines.flow.map
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostRequest
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostRequestData
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostResponse
@@ -1136,6 +1137,12 @@ object MixedTiebaApiImpl : ITiebaApi {
         )
     }
 
+    override fun forumHeadImageFlow(forumName: String): Flow<String?> =
+        RetrofitTiebaApi.WEB_TIEBA_API.frsWiseFlow(
+            forumName = forumName,
+            referer = "https://tieba.baidu.com/f?kw=${forumName.urlEncode()}"
+        ).map { it.headImageUrl() }
+
     override fun frsPage(
         forumName: String,
         page: Int,
@@ -1144,10 +1151,7 @@ object MixedTiebaApiImpl : ITiebaApi {
         goodClassifyId: Int?,
         defaultSortType: Int?
     ): Flow<FrsPageResponse> {
-        // TEMP diagnostic (phase 401): V22 channel to check whether the
-        // forum head/banner image (activity_head) is only served to new
-        // clients. Revert to V12 if it makes no difference.
-        return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V22_API.frsPageFlow(
+        return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API.frsPageFlow(
             buildProtobufRequestBody(
                 FrsPageRequest(
                     FrsPageRequestData(
@@ -1156,7 +1160,7 @@ object MixedTiebaApiImpl : ITiebaApi {
                         call_from = 0,
                         category_id = 0,
                         cid = goodClassifyId ?: 0,
-                        common = buildCommonRequest(clientVersion = ClientVersion.TIEBA_V22),
+                        common = buildCommonRequest(clientVersion = ClientVersion.TIEBA_V12),
                         ctime = 0,
                         data_size = 0,
                         default_sort_type = defaultSortType,
@@ -1183,7 +1187,7 @@ object MixedTiebaApiImpl : ITiebaApi {
                         yuelaou_locate = ""
                     )
                 ),
-                clientVersion = ClientVersion.TIEBA_V22
+                clientVersion = ClientVersion.TIEBA_V12
             ),
             forumName = forumName.urlEncode()
         )
