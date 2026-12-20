@@ -50,6 +50,10 @@ fun GlassCollapsingTopBar(
     modifier: Modifier = Modifier,
     subtitle: String = "",
     isContentScrolled: Boolean? = null,
+    // Phase 375: title-less bars (home tab) keep the compact
+    // row only; leading replaces the back button slot.
+    expandable: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val performanceMode = rememberGlassPerformanceMode()
@@ -77,6 +81,8 @@ fun GlassCollapsingTopBar(
                     modifier = Modifier.size(28.dp),
                 )
             }
+        } else {
+            leading?.invoke()
         }
     }
     if (isContentScrolled != null) {
@@ -87,6 +93,7 @@ fun GlassCollapsingTopBar(
             backdrop = effectiveBackdrop,
             subtitle = subtitle,
             scrollBehavior = scrollBehavior,
+            expandable = expandable,
             bandBrush = bandBrush,
             progressiveBlur = effectiveBackdrop != null,
             fill = fill,
@@ -102,6 +109,7 @@ fun GlassCollapsingTopBar(
             backdrop = effectiveBackdrop,
             subtitle = subtitle,
             scrollBehavior = scrollBehavior,
+            expandable = expandable,
             bandBrush = bandBrush,
             progressiveBlur = effectiveBackdrop != null,
             fill = fill,

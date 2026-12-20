@@ -1,6 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.main.home
 
-import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
 
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
@@ -53,8 +52,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -96,21 +93,20 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TextButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassTopBarIconButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.InputField as MiuixInputField
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.SearchBar as MiuixSearchBar
-import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalHapticFeedback
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
@@ -125,14 +121,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.horizontalFadingEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
-import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseScrollState
-import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTopOverlayRevealed
-import com.huanchengfly.tieba.post.ui.widgets.compose.TopGlassButton
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberManualProgressState
-import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
-import top.yukonga.miuix.kmp.blur.BlurDefaults
-import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
@@ -145,10 +133,8 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
-import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
-import androidx.compose.runtime.CompositionLocalProvider
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 private fun getGridCells(
@@ -566,42 +552,14 @@ fun HomePage(
         // bar inset plus the floating controls row (~64dp) and a gap.
         val topClearance = WindowInsets.statusBars.asPaddingValues()
             .calculateTopPadding() + 70.dp
-        // Phase 107: the settings-page top scheme -- the grid
-        // drives a CollapseScrollState; the top blur band fades
-        // in past the small-title threshold and the buttons'
-        // glass material reveals with the first scroll, both
-        // on the same manual-progress timing as CollapsingTopBar.
+        // Phase 375: stock GlassTopAppBar (373 scheme) --
+        // title-less compact bar, progressiveBlur band and
+        // button material driven by the grid's scroll
+        // behavior; recording stays on the content column,
+        // the bar is a sibling outside it (no self-sampling).
         val homeGridState = rememberLazyGridState()
-        val collapseRangePx = with(LocalDensity.current) { 56.dp.toPx() }
-        val homeCollapseState = remember(homeGridState, collapseRangePx) {
-            CollapseScrollState(
-                offsetPxProvider = {
-                    homeGridState.firstVisibleItemScrollOffset.toFloat()
-                },
-                pastFirstItemProvider = { homeGridState.firstVisibleItemIndex > 0 },
-                collapseRangePx = collapseRangePx,
-                firstIndexProvider = { homeGridState.firstVisibleItemIndex },
-                itemsCountProvider = { homeGridState.layoutInfo.totalItemsCount },
-            )
-        }
-        val homeCollapse = remember(homeCollapseState) {
-            derivedStateOf { homeCollapseState.collapse }
-        }
+        val homeTopBarScrollBehavior = rememberGlassTopBarScrollBehavior()
         InsertionSnapEffect(homeGridState)
-        val homeBarShownState = rememberManualProgressState(
-            target = if (homeCollapse.value > CollapseChromeDefaults.SmallTitleThreshold) 1f else 0f,
-            durationMs = CollapseChromeDefaults.SmallTitleRevealDurationMs,
-        )
-        val homeRevealedState = remember(homeCollapseState) {
-            derivedStateOf { homeCollapseState.revealed }
-        }
-        val homeBarBlurColors = BlurDefaults.blurColors(
-            blendColors = listOf(
-                BlendColorEntry(
-                    color = homeBackground.copy(alpha = GlassDefaults.TopBarTintAlpha)
-                ),
-            ),
-        )
         Box {
             HyperPullRefreshBox(
                 // Phase 251: no pull-refresh spinner on the
@@ -658,7 +616,11 @@ fun HomePage(
                             top = topClearance + 6.dp,
                             bottom = FloatingBarClearance
                         ),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .nestedScroll(
+                                homeTopBarScrollBehavior.nestedScrollConnection,
+                            ),
                     ) {
                         if (showHistoryForum) {
                             item(key = "HistoryForums", span = { GridItemSpan(maxLineSpan) }) {
@@ -823,70 +785,40 @@ fun HomePage(
             }
 
 
-            // Phase 107: settings-style top blur band --
-            // progressiveTextureBlur over the bar zone, alpha
-            // timed with the scroll (same recipe as
-            // CollapsingTopBar's bar layer).
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(topClearance)
-                    .graphicsLayer { alpha = homeBarShownState.value }
-                    .progressiveTextureBlur(
-                        backdrop = homeMiuixBackdrop,
-                        shape = RectangleShape,
-                        blurRadius = GlassDefaults.TopBarBlurRadius,
-                        gradient = GlassDefaults.TopBarProgressiveBlur,
-                        noiseCoefficient = 0f,
-                        colors = homeBarBlurColors,
-                    ),
+            // Phase 375: stock glass top bar as overlay
+            // sibling of the recorded content; account icon
+            // leading, sign-in / list-toggle actions as
+            // GlassIconButtons inheriting the bar material.
+            GlassCollapsingTopBar(
+                backdrop = homeMiuixBackdrop,
+                title = "",
+                scrollBehavior = homeTopBarScrollBehavior,
+                onBack = null,
+                expandable = false,
+                isContentScrolled = homeGridState.canScrollBackward,
+                modifier = Modifier.align(Alignment.TopCenter),
+                leading = { accountNavIconIfCompact()?.invoke() },
+                trailing = {
+                    GlassTopBarIconButton(
+                        onClick = { TiebaUtil.startSign(context) },
+                        icon = AppIcons.OkSignIcon,
+                        contentDescription = stringResource(
+                            id = R.string.title_oksign,
+                        ),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    GlassTopBarIconButton(
+                        onClick = {
+                            context.appPreferences.listSingle = !listSingle
+                            listSingle = !listSingle
+                        },
+                        icon = AppIcons.ViewAgendaIcon,
+                        contentDescription = stringResource(
+                            id = R.string.title_switch_list_single,
+                        ),
+                    )
+                },
             )
-
-            // Phase 17: the three round controls float as an overlay —
-            // no scaffold topBar slot, so no solid band behind them;
-            // the content scrolls beneath them to the very top.
-            CompositionLocalProvider(
-                LocalTopOverlayRevealed provides homeRevealedState.value
-            ) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                accountNavIconIfCompact()?.invoke()
-                Spacer(modifier = Modifier.weight(1f))
-                TopGlassButton(
-                    backdrop = homeMiuixBackdrop,
-                    onClick = { TiebaUtil.startSign(context) }
-                ) {
-                    Icon(
-                        imageVector = AppIcons.OkSignIcon,
-                        contentDescription = stringResource(id = R.string.title_oksign),
-                        modifier = Modifier.size(20.dp),
-                        tint = glassContentColor()
-                    )
-                }
-                Spacer(modifier = Modifier.width(CollapseChromeDefaults.ButtonSpacing))
-                TopGlassButton(
-                    backdrop = homeMiuixBackdrop,
-                    onClick = {
-                        context.appPreferences.listSingle = !listSingle
-                        listSingle = !listSingle
-                    }
-                ) {
-                    Icon(
-                        imageVector = AppIcons.ViewAgendaIcon,
-                        contentDescription = stringResource(id = R.string.title_switch_list_single),
-                        modifier = Modifier.size(20.dp),
-                        tint = glassContentColor()
-                    )
-                }
-            }
-            }
         }
     }
 }

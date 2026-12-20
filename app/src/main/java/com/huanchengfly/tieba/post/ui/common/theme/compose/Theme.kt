@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.Colors as MiuixColors
@@ -108,8 +109,35 @@ fun TiebaLiteTheme(
     }
 
     val useDynamicTheme = isDynamicTheme && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    // Phase 374/376: dynamic theme always regenerates
+    // (KernelSU approach): take the platform dynamic
+    // palette's primary (system_accent1_500, the same
+    // resource Miuix's platformDynamicColors builds its
+    // primary palette from) as the keyColor seed and
+    // generate with the effective style/spec -- follow
+    // theme + 2021 included, per user request. The
+    // platform palette is never served as-is, so
+    // secondary/tertiary/neutral hues come from the
+    // accent seed, not the wallpaper-derived platform
+    // values, and may shift slightly from stock dynamic.
+    // LocalConfiguration subscribes to overlay/wallpaper
+    // changes so the seed re-reads when they flip.
+    val configuration = LocalConfiguration.current
+    val context = LocalContext.current
+    val dynamicSeed = remember(configuration, useDynamicTheme) {
+        if (useDynamicTheme) {
+            Color(
+                context.resources.getColor(
+                    android.R.color.system_accent1_500,
+                    context.theme,
+                )
+            )
+        } else {
+            null
+        }
+    }
     val seed: Color? = when {
-        useDynamicTheme -> null
+        useDynamicTheme -> dynamicSeed
         themeName == ThemeUtil.THEME_CUSTOM -> parseCustomSeed(customColorHex)
         else -> themeSeedColor(themeName)
     }
@@ -118,8 +146,7 @@ fun TiebaLiteTheme(
     // grey_dark is the default dark theme, so exempting it
     // would make the setting look broken in dark mode. The
     // grey/amoled primary/background overrides below still
-    // apply. Dynamic theme (seed == null) ignores both:
-    // Miuix serves platform dynamic colors then.
+    // apply.
     val paletteStyle = userPaletteStyle(paletteStyleKey)
         ?: themePaletteStyle(themeName)
     val colorSpec = if (useSpec2025) {
@@ -149,7 +176,7 @@ fun TiebaLiteTheme(
         lightController.currentColors()
     }
     // Phase 90.2: with the dynamic theme on, the palette is the
-    // pure Miuix platform dynamic palette of the current mode --
+    // regenerated dynamic palette of the current mode --
     // no seed-name overrides and no light-palette borrowing, so
     // dark mode shows the dynamic palette's own dark version.
     if (!useDynamicTheme) when (themeName) {
@@ -205,8 +232,9 @@ fun TiebaLiteTheme(
 
 // Phase 90: the Miuix theme engine. Every app theme is a seed
 // color fed to Miuix's ThemeController in a Monet mode, which
-// generates the whole palette; the dynamic theme is the same
-// pipeline with no seed (platform dynamic colors), and the
+// generates the whole palette; the dynamic theme is the
+// same pipeline seeded by the platform accent (374/376),
+// and the
 // custom color theme is the user's own seed. ExtendedColors are
 // derived FROM the generated Miuix colors, so the Compose UI has
 // exactly one color source (the old per-attribute XML resolution

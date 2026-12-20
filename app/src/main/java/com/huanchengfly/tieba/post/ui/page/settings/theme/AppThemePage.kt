@@ -414,8 +414,8 @@ fun AppThemePage(
             // "follow the theme" (no stored pick = the
             // pre-372 per-theme logic); an explicit style
             // overrides it for every theme, grey/amoled
-            // included. Dynamic theme ignores the style
-            // (platform colors), hence the summary.
+            // included. Phase 374: dynamic theme honors an
+            // explicit pick too (platform accent as seed).
             val paletteStyleOptions = listOf<Pair<ThemePaletteStyle?, Int>>(
                 null to R.string.palette_style_follow,
                 ThemePaletteStyle.TonalSpot to
@@ -455,13 +455,6 @@ fun AppThemePage(
                     }
                 },
                 backdrop = backdrop,
-                summary = if (isDynamicTheme) {
-                    stringResource(
-                        id = R.string.summary_palette_style_dynamic
-                    )
-                } else {
-                    null
-                },
                 showValue = true,
                 renderInRootScaffold = false,
                 startAction = {
@@ -500,10 +493,6 @@ fun AppThemePage(
                 },
                 backdrop = backdrop,
                 summary = when {
-                    isDynamicTheme -> stringResource(
-                        id = R.string
-                            .summary_palette_style_dynamic
-                    )
                     useSpec2025 &&
                         !effectiveStyle.supportsSpec2025() ->
                         stringResource(
