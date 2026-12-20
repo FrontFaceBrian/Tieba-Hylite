@@ -39,6 +39,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.huanchengfly.tieba.post.collectPreferenceAsState
 import com.huanchengfly.tieba.post.dataStore
+import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.blur.colorControls
 import top.yukonga.miuix.kmp.blur.drawBackdrop
 import top.yukonga.miuix.kmp.blur.effect
@@ -97,12 +98,70 @@ object GlassDefaults {
     const val Brightness = 0f
     const val Contrast = 1f
 
-    /** Tint alpha chain: navigation alpha x multiplier. */
-    const val NavigationTintAlpha = 0.90f
-    const val TintAlphaMultiplier = 0.90f
+    // -- Top-bar progressive blur (was CollapseChromeDefaults'
+    // Bar* set; values unchanged, this is now the one source) --
+    const val TopBarBlurRadius = 8f
 
-    /** The bar surface's own tint alpha (CollapsingTopBar blur). */
-    const val TopBarTintAlpha = 0.85f
+    /** Bar background blend alpha. Phase 228: was 0.94, the
+     *  user asked for less background tint. */
+    const val TopBarTintAlpha = 0.55f
+    val TopBarProgressiveBlur: ProgressiveBlur = ProgressiveBlur.Top.copy(
+        startFraction = 0.60f,
+        endFraction = 1f,
+        curve = 1f,
+    )
+
+    // -- Progressive blur edge (was ProgressiveBlurDefaults in
+    // GlassMaterial.kt; values unchanged). BlurRadius is in dp
+    // at full strength (the screen edge); the gradient runs
+    // StartFraction -> EndFraction with Curve < 1 concentrating
+    // the change toward the strong end; Saturation is the
+    // vibrancy equivalent inside BlurColors; MeltAlpha is the
+    // background wash of the separate fade layer. --
+    const val EdgeBlurRadius: Float = 18f
+    const val EdgeSaturation: Float = 1.5f
+    const val EdgeStartFraction: Float = 0f
+    const val EdgeEndFraction: Float = 1f
+    const val EdgeCurve: Float = 1f
+    const val EdgeMeltAlpha: Float = 0.40f // Phase 228: was 0.72
+
+    /** Phase 84: translucent-theme edge values -- a bigger
+     *  radius abstracts the photo background into a color haze,
+     *  and no saturation boost (it only muddies photos). */
+    const val EdgeBlurRadiusTranslucent: Float = 28f
+    const val EdgeSaturationTranslucent: Float = 1.0f
+
+    /** Phase 81: every edge band renders at this fraction of
+     *  the height its call site asks for -- the user found the
+     *  full bands too wide. */
+    const val EdgeRangeScale: Float = 0.75f
+
+    // -- Tint alphas (glassTintColor / advancedGlassTint call
+    // sites and their internal factors; values unchanged) --
+    /** The standard glass tint strength. */
+    const val GlassTintAlpha = 0.65f
+    /** Raised tint (bottom capsules, strong variant). */
+    const val GlassTintAlphaRaised = 0.7f
+    /** Solid-fallback tint where there is nothing to blur. */
+    const val GlassTintAlphaStrong = 0.78f
+    /** Near-opaque capsule fallback tint. */
+    const val GlassTintAlphaNearOpaque = 0.92f
+    /** Opaque capsule tint paired with the near-opaque glass. */
+    const val CapsuleTintAlphaOpaque = 0.96f
+    /** advancedGlassTint's default / standard strength. */
+    const val AdvancedTintAlpha = 0.4f
+    /** Selectable glass tab tints (block-list tabs). */
+    const val TabTintAlphaSelected = 0.85f
+    const val TabTintAlphaUnselected = 0.45f
+    /** Phase 84 translucent-theme readability factors. */
+    const val TranslucentTintBoost = 1.25f
+    const val TranslucentDarkTintFactor = 0.72f
+    const val AdvancedTranslucentTintBoost = 1.4f
+    const val AdvancedDarkTintFactor = 0.85f
+    /** hyperCardColors translucent / floor alphas. */
+    const val CardTintAlphaDarkTranslucent = 0.42f
+    const val CardTintAlphaLightTranslucent = 0.55f
+    const val CardTintAlphaMin = 0.94f
 
     /** Neutral tint grays: light / dark. */
     const val TintLightGray = 1f

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
@@ -35,7 +37,15 @@ val DefaultLoadingScreen: @Composable StateScreenScope.() -> Unit = {
 
 val DefaultEmptyScreen: @Composable StateScreenScope.() -> Unit = {
     TipScreen(
-        title = { Text(text = stringResource(id = R.string.title_empty)) },
+        title = {
+            Text(
+                text = stringResource(id = R.string.title_empty),
+                style = MiuixTheme.textStyles.title3.copy(
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                ),
+            )
+        },
         image = {
             val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.lottie_empty_box))
             LottieAnimation(
@@ -49,7 +59,12 @@ val DefaultEmptyScreen: @Composable StateScreenScope.() -> Unit = {
         actions = {
             if (canReload) {
                 Button(onClick = { reload() }) {
-                    Text(text = stringResource(id = R.string.btn_refresh))
+                    Text(
+                        text = stringResource(id = R.string.btn_refresh),
+                        style = MiuixTheme.textStyles.body2.copy(
+                            fontWeight = FontWeight.Medium
+                        ),
+                    )
                 }
             }
         },

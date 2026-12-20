@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.history
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
+
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import androidx.compose.ui.input.pointer.pointerInput
@@ -33,6 +35,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,11 +51,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
-import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import kotlin.math.roundToInt
@@ -68,7 +69,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.TopGlassButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseScrollState
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -268,7 +268,7 @@ private fun HistoryTabsCapsule(
     backdrop: MiuixLayerBackdrop,
     onSelect: (Int) -> Unit,
 ) {
-    val tint = glassTintColor(0.65f)
+    val tint = glassTintColor(GlassDefaults.GlassTintAlpha)
     val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
     val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
     val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
@@ -355,7 +355,7 @@ private fun HistoryTabsCapsule(
                 ) {
                     Text(
                         text = label,
-                        fontSize = 13.sp,
+                        style = MiuixTheme.textStyles.body2,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (selected) {
                             ExtendedTheme.colors.onPrimary

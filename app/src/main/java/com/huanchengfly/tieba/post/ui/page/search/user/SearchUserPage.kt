@@ -4,7 +4,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
@@ -142,7 +141,7 @@ fun SearchUserPage(
                         ) {
                             MiuixText(
                                 text = stringResource(id = R.string.title_exact_match),
-                                fontSize = 15.sp,
+                                style = MiuixTheme.textStyles.headline2,
                                 fontWeight = FontWeight.Bold,
                                 color = MiuixTheme.colorScheme.onSurface
                             )
@@ -172,7 +171,7 @@ fun SearchUserPage(
                         ) {
                             MiuixText(
                                 text = stringResource(id = R.string.title_fuzzy_match_user),
-                                fontSize = 15.sp,
+                                style = MiuixTheme.textStyles.headline2,
                                 fontWeight = FontWeight.Bold,
                                 color = MiuixTheme.colorScheme.onSurface
                             )
@@ -234,13 +233,13 @@ private fun SearchUserItem(
                         item.name.orEmpty(),
                         item.showNickname
                     ),
-                    fontSize = 16.sp,
+                    style = MiuixTheme.textStyles.headline2,
                     color = MiuixTheme.colorScheme.onSurface,
                 )
                 if (!item.intro.isNullOrEmpty()) {
                     MiuixText(
                         text = item.intro,
-                        fontSize = 13.sp,
+                        style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         maxLines = 1
                     )

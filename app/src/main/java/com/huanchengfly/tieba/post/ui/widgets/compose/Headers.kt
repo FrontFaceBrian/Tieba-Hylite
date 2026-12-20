@@ -38,7 +38,7 @@ fun UserHeaderPlaceholder(
                 modifier = Modifier.placeholder(
                     visible = true,
                     color = ExtendedTheme.colors.card,
-                    highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card),
+                    highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
                 )
             )
         },
@@ -49,7 +49,7 @@ fun UserHeaderPlaceholder(
                 modifier = Modifier.placeholder(
                     visible = true,
                     color = ExtendedTheme.colors.card,
-                    highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card),
+                    highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
                 )
             )
         }

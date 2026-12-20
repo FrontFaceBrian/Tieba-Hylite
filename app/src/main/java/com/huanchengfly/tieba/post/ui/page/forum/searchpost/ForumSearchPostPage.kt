@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.forum.searchpost
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
+
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import androidx.compose.animation.animateContentSize
@@ -92,7 +94,6 @@ import androidx.compose.ui.unit.IntOffset
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
-import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
@@ -339,7 +340,7 @@ fun ForumSearchPostPage(
     ProvideTeakMorphBackdrop(searchMiuixBackdrop)
     val searchTopClearance = WindowInsets.statusBars.asPaddingValues()
         .calculateTopPadding() + 56.dp
-    val searchGlassTint = glassTintColor(0.65f)
+    val searchGlassTint = glassTintColor(GlassDefaults.GlassTintAlpha)
     val searchBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
     val searchLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
     val searchLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
@@ -628,7 +629,7 @@ private fun ForumSearchGlassButton(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val tint = glassTintColor(0.65f)
+    val tint = glassTintColor(GlassDefaults.GlassTintAlpha)
     val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
     val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
     val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
@@ -816,7 +817,7 @@ private fun ForumSearchFilterSegments(
                 ) {
                     Text(
                         text = filterTypeMapping[type] ?: "",
-                        style = MiuixTheme.textStyles.footnote1,
+                        style = MiuixTheme.textStyles.body2,
                         fontWeight = if (isSelected) {
                             FontWeight.SemiBold
                         } else {

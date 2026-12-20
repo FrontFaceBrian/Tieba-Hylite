@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -85,7 +87,6 @@ import androidx.compose.ui.draw.shadow
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
-import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 
@@ -176,8 +177,7 @@ private fun FloatingExploreTabs(
     val coroutineScope = rememberCoroutineScope()
     val segmentWidth = 76.dp
     val segmentHeight = 40.dp
-    val glassTint = advancedGlassTint(0.4f)
-    val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val glassTint = advancedGlassTint(GlassDefaults.AdvancedTintAlpha)
     val lensHeightPx = with(LocalDensity.current) { 14.dp.toPx() }
     val lensAmountPx = with(LocalDensity.current) { 24.dp.toPx() }
     val lensCornerPx = with(LocalDensity.current) { (segmentHeight / 2).toPx() }
@@ -209,7 +209,7 @@ private fun FloatingExploreTabs(
                         shape = G2Capsule,
                     )
                 } else {
-                    Modifier.background(glassTintColor(0.78f))
+                    Modifier.background(glassTintColor(GlassDefaults.GlassTintAlphaStrong))
                 }
             )
             .pointerInput(pages.size) {

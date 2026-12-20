@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.main
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
+
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
@@ -64,7 +66,6 @@ import androidx.compose.ui.util.fastForEachIndexed
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedColors
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.White
 import com.huanchengfly.tieba.post.ui.utils.MainNavigationContentPosition
 import com.huanchengfly.tieba.post.ui.widgets.compose.AccountNavIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
@@ -115,7 +116,6 @@ import com.huanchengfly.tieba.post.ui.common.advancedGlassTint
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.isTranslucentTheme
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
-import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 
 enum class LayoutType {
     HEADER, CONTENT
@@ -292,20 +292,27 @@ fun NavigationDrawerContent(
                                                 ),
                                     )
                                     } else {
-                                        Text(
-                                            textAlign = TextAlign.Center,
-                                            fontSize = 10.sp,
-                                            color = White,
-                                            text = navigationItem.badgeText ?: "",
+                                        // Fixed height, min-width circle
+                                        // (bottom-bar badge style): the pill
+                                        // grows sideways so 99+ fits instead
+                                        // of clipping in a fixed 14dp circle.
+                                        Box(
                                             modifier = Modifier
-                                                .size(14.dp)
-                                                .clip(CircleShape)
                                                 .align(Alignment.TopEnd)
-                                                .background(
-                                                    color = MiuixTheme.colorScheme.primary,
-                                                    shape = CircleShape
-                                                ),
-                                        )
+                                                .height(16.dp)
+                                                .widthIn(min = 16.dp)
+                                                .clip(CircleShape)
+                                                .background(MiuixTheme.colorScheme.primary)
+                                                .padding(horizontal = 4.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = navigationItem.badgeText ?: "",
+                                                color = MiuixTheme.colorScheme.onPrimary,
+                                                fontSize = 9.sp,
+                                                textAlign = TextAlign.Center,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -460,20 +467,27 @@ fun NavigationRail(
                                             ),
                                 )
                                 } else {
-                                    Text(
-                                        textAlign = TextAlign.Center,
-                                        fontSize = 10.sp,
-                                        color = White,
-                                        text = navigationItem.badgeText ?: "",
+                                    // Fixed height, min-width circle
+                                    // (bottom-bar badge style): the pill
+                                    // grows sideways so 99+ fits instead
+                                    // of clipping in a fixed 14dp circle.
+                                    Box(
                                         modifier = Modifier
-                                            .size(14.dp)
-                                            .clip(CircleShape)
                                             .align(Alignment.TopEnd)
-                                            .background(
-                                                color = MiuixTheme.colorScheme.primary,
-                                                shape = CircleShape
-                                            ),
-                                    )
+                                            .height(16.dp)
+                                            .widthIn(min = 16.dp)
+                                            .clip(CircleShape)
+                                            .background(MiuixTheme.colorScheme.primary)
+                                            .padding(horizontal = 4.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = navigationItem.badgeText ?: "",
+                                            color = MiuixTheme.colorScheme.onPrimary,
+                                            fontSize = 9.sp,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -533,13 +547,12 @@ fun BottomNavigation(
     // Classic fallback (backdrop == null or liquid glass switched
     // off): flat surface color + underline indicator, same motion and
     // gestures, no glass at all.
-    val classic = backdrop == null || !LIQUID_GLASS_ENABLED
+    val classic = backdrop == null
     val isDark = themeColors.text.luminance() > 0.5f
-    val glassTint = advancedGlassTint(0.4f)
+    val glassTint = advancedGlassTint(GlassDefaults.AdvancedTintAlpha)
     val selectedColor = MiuixTheme.colorScheme.primary
-    val unselectedColor = if (isTranslucentTheme()) glassContentColor().copy(alpha = 0.78f) else MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val unselectedColor = if (isTranslucentTheme()) glassContentColor().copy(alpha = GlassDefaults.GlassTintAlphaStrong) else MiuixTheme.colorScheme.onSurfaceVariantSummary
     val density = LocalDensity.current
-    val blurRadiusPx = with(density) { 20.dp.toPx() }
     val lensHeightPx = with(density) { 16.dp.toPx() }
     val lensAmountPx = with(density) { 26.dp.toPx() }
     val lensCornerPx = with(density) { 32.dp.toPx() }
@@ -818,7 +831,7 @@ fun BottomNavigation(
                                 Text(
                                     text = navigationItem.title(selected),
                                     color = contentColor,
-                                    fontSize = 11.sp,
+                                    style = MiuixTheme.textStyles.footnote2,
                                     maxLines = 1,
                                 )
                             }
@@ -854,8 +867,7 @@ fun FloatingSearchButton(
     // layout the user sent (bar + separate round search button). Same
     // glass recipe and press physics as the bar itself.
     val surfaceColor = MiuixTheme.colorScheme.surfaceContainer
-    val glassTint = glassTintColor(0.65f)
-    val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val glassTint = glassTintColor(GlassDefaults.GlassTintAlpha)
     val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
     val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
     val haptic = LocalHapticFeedback.current
@@ -882,7 +894,7 @@ fun FloatingSearchButton(
                         shape = G2Capsule,
                     )
                 } else {
-                    Modifier.background(glassTintColor(0.92f), G2Capsule)
+                    Modifier.background(glassTintColor(GlassDefaults.GlassTintAlphaNearOpaque), G2Capsule)
                 }
             )
             .clip(G2Capsule)

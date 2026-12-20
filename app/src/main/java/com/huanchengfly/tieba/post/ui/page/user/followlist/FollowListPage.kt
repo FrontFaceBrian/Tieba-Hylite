@@ -51,7 +51,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
@@ -87,9 +86,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
-import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
-import com.huanchengfly.tieba.post.ui.widgets.compose.ElasticCollapseState
 import androidx.compose.ui.platform.LocalDensity
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
@@ -419,7 +415,7 @@ private fun FollowFilterCapsule(
                 ) {
                     Text(
                         text = label,
-                        fontSize = 13.sp,
+                        style = MiuixTheme.textStyles.body2,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (isSelected) {
                             ExtendedTheme.colors.onPrimary
@@ -562,7 +558,7 @@ private fun FollowListFollowButton(
         Text(
             text = text,
             color = contentColor,
-            fontSize = 12.sp,
+            style = MiuixTheme.textStyles.footnote1,
             fontWeight = FontWeight.Medium,
             maxLines = 1
         )

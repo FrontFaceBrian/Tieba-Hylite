@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.settings.custom
 
+import androidx.compose.ui.text.font.FontWeight
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import android.os.Build
@@ -25,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -37,7 +37,6 @@ import com.huanchengfly.tieba.post.ui.page.destinations.FontSizePageDestination
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsArrowRow
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconChip
-import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconColors
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsSwitchRow
 import com.huanchengfly.tieba.post.utils.AppIconUtil
@@ -68,7 +67,6 @@ fun CustomSettingsPage(
         SettingsGroup {
             SettingsArrowRow(
                 icon = AppIcons.FontDownloadIcon,
-                iconColor = SettingsIconColors.Blue,
                 title = stringResource(id = R.string.title_custom_font_size),
                 onClick = { navigator.navigate(FontSizePageDestination()) },
             )
@@ -97,7 +95,6 @@ fun CustomSettingsPage(
             val iconDialogState = rememberDialogState()
             SettingsArrowRow(
                 icon = AppIcons.AppsIcon,
-                iconColor = SettingsIconColors.Pink,
                 title = stringResource(id = R.string.settings_app_icon),
                 summary = iconOptions.firstOrNull { it.first == currentIcon }?.second,
                 onClick = { iconDialogState.show() },
@@ -107,7 +104,6 @@ fun CustomSettingsPage(
                 SettingsSwitchRow(
                     key = "useThemedIcon",
                     icon = AppIcons.ColorLensIcon,
-                    iconColor = SettingsIconColors.Pink,
                     title = stringResource(id = R.string.title_settings_use_themed_icon),
                     summary = {
                         if (supportThemed) null
@@ -125,6 +121,9 @@ fun CustomSettingsPage(
                     Text(
                         text = stringResource(id = R.string.settings_app_icon),
                         color = MiuixTheme.colorScheme.onSurface,
+                        style = MiuixTheme.textStyles.title3.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
                     )
                 },
                 buttons = {
@@ -168,7 +167,7 @@ fun CustomSettingsPage(
                             Spacer(modifier = Modifier.width(14.dp))
                             Text(
                                 text = label,
-                                fontSize = 16.sp,
+                                style = MiuixTheme.textStyles.headline2,
                                 color = MiuixTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f),
                             )
@@ -194,7 +193,6 @@ fun CustomSettingsPage(
                     Row {
                         SettingsIconChip(
                             icon = AppIcons.SpeedIcon,
-                            color = SettingsIconColors.Orange,
                         )
                         Spacer(modifier = Modifier.width(14.dp))
                     }
@@ -218,7 +216,6 @@ fun CustomSettingsPage(
                     Row {
                         SettingsIconChip(
                             icon = AppIcons.BlurOnIcon,
-                            color = SettingsIconColors.Teal,
                         )
                         Spacer(modifier = Modifier.width(14.dp))
                     }
@@ -237,14 +234,12 @@ fun CustomSettingsPage(
             SettingsSwitchRow(
                 key = "disable_card_press",
                 icon = AppIcons.TouchAppIcon,
-                iconColor = SettingsIconColors.Green,
                 title = stringResource(id = R.string.title_disable_card_press),
                 defaultChecked = false,
             )
             SettingsSwitchRow(
                 key = "glass_performance_mode",
                 icon = AppIcons.BlurOffIcon,
-                iconColor = SettingsIconColors.Green,
                 title = stringResource(id = R.string.title_glass_performance_mode),
                 defaultChecked = false,
             )
@@ -253,14 +248,12 @@ fun CustomSettingsPage(
             SettingsSwitchRow(
                 key = "listSingle",
                 icon = AppIcons.ViewAgendaIcon,
-                iconColor = SettingsIconColors.Purple,
                 title = stringResource(id = R.string.settings_forum_single),
                 defaultChecked = false,
             )
             SettingsSwitchRow(
                 key = "hideExplore",
                 icon = AppIcons.ExploreIcon,
-                iconColor = SettingsIconColors.Pink,
                 title = stringResource(id = R.string.title_hide_explore),
                 defaultChecked = false,
             )

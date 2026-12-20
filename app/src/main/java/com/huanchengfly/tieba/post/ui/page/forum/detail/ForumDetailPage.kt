@@ -30,7 +30,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.protos.PbContent
 import com.huanchengfly.tieba.post.api.models.protos.RecommendForumInfo
@@ -60,9 +59,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
-import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
-import com.huanchengfly.tieba.post.ui.widgets.compose.ElasticCollapseState
 import androidx.compose.foundation.ScrollState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.foundation.layout.Box
@@ -211,7 +207,7 @@ private fun ForumDetailContent(
                         statNum = forumInfo.get { member_count },
                         statText = stringResource(id = R.string.text_stat_follow)
                     )
-                    HorizontalDivider(color = Color(if (ExtendedTheme.colors.isNightMode) 0xFF808080 else 0xFFDEDEDE))
+                    HorizontalDivider(color = MiuixTheme.colorScheme.dividerLine)
                     StatCardItem(
                         statNum = forumInfo.get { thread_count },
                         statText = stringResource(id = R.string.text_stat_threads)
@@ -246,7 +242,7 @@ private fun RowScope.StatCardItem(
     ) {
         Text(
             text = statNum.getShortNumString(),
-            fontSize = 20.sp,
+            style = MiuixTheme.textStyles.title3,
             fontFamily = FontFamily(
                 Typeface.createFromAsset(
                     LocalContext.current.assets,

@@ -73,6 +73,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Security2
 import top.yukonga.miuix.kmp.icon.symbol.Send
 import top.yukonga.miuix.kmp.icon.symbol.Share
+import top.yukonga.miuix.kmp.icon.symbol.SharedMembers
 import top.yukonga.miuix.kmp.icon.symbol.Show
 import top.yukonga.miuix.kmp.icon.symbol.SlowMotion
 import top.yukonga.miuix.kmp.icon.symbol.Smile
@@ -146,6 +147,7 @@ object AppIcons {
     val OkSignIcon: ImageVector by lazy { MiuixIcons.Symbol.Schedule.toImageVector() }
     val FavoriteBorderIcon: ImageVector by lazy { MiuixIcons.Symbol.Favorites.toImageVector() }
     val FavoriteIcon: ImageVector by lazy { MiuixIcons.Symbol.FavoritesFill.toImageVector() }
+    val FollowedOnlyIcon: ImageVector by lazy { MiuixIcons.Symbol.SharedMembers.toImageVector() }
     val FontDownloadIcon: ImageVector by lazy { MiuixIcons.Symbol.UppercaseNumerals.toImageVector() }
     val FormatListBulletedIcon: ImageVector by lazy { MiuixIcons.Symbol.ListView.toImageVector() }
     val FullscreenExitIcon: ImageVector by lazy { MiuixIcons.Symbol.Compress.toImageVector() }

@@ -20,7 +20,6 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.page.destinations.AboutPageDestination
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsArrowRow
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
-import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconColors
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsSwitchRow
 import com.huanchengfly.tieba.post.ui.page.settings.rememberPrefBoolean
@@ -64,7 +63,6 @@ fun MoreSettingsPage(
                 SettingsSwitchRow(
                     key = "checkCIUpdate",
                     icon = AppIcons.BugReportIcon,
-                    iconColor = SettingsIconColors.Red,
                     title = stringResource(id = R.string.title_check_ci_update),
                     summary = { checkCiSummary },
                     defaultChecked = false,
@@ -73,7 +71,6 @@ fun MoreSettingsPage(
             SettingsSwitchRow(
                 key = "use_webview",
                 icon = AppIcons.OpenInBrowserIcon,
-                iconColor = SettingsIconColors.Blue,
                 title = stringResource(id = R.string.title_use_webview),
                 summary = { checked -> if (checked) webviewOn else webviewOff },
                 defaultChecked = true,
@@ -81,7 +78,6 @@ fun MoreSettingsPage(
             SettingsSwitchRow(
                 key = "use_custom_tabs",
                 icon = AppIcons.CustomTabsIcon,
-                iconColor = SettingsIconColors.Teal,
                 title = stringResource(id = R.string.title_use_custom_tabs),
                 summary = { checked ->
                     if (checked) customTabOn else customTabOff
@@ -105,7 +101,6 @@ fun MoreSettingsPage(
             )
             SettingsArrowRow(
                 icon = AppIcons.OfflineBoltIcon,
-                iconColor = SettingsIconColors.Orange,
                 title = stringResource(id = R.string.title_clear_app_cache),
                 summary = cacheSummary,
                 onClick = {
@@ -122,7 +117,6 @@ fun MoreSettingsPage(
             )
             SettingsArrowRow(
                 icon = AppIcons.LinkIcon,
-                iconColor = SettingsIconColors.Purple,
                 title = stringResource(id = R.string.title_open_by_default),
                 summary = stringResource(id = R.string.tip_open_by_default),
                 onClick = {
@@ -139,7 +133,6 @@ fun MoreSettingsPage(
             )
             SettingsArrowRow(
                 icon = AppIcons.InfoIcon,
-                iconColor = SettingsIconColors.Gray,
                 title = stringResource(id = R.string.title_about),
                 summary = stringResource(
                     id = R.string.tip_about,

@@ -212,39 +212,16 @@ fun GeneralTabListPage(
                 .fillMaxSize(),
             topPadding = topPadding
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    if (navTabInfo.sub_tab_list.isNotEmpty()) {
-                        val subTabRowState =
-                            androidx.compose.foundation.lazy.rememberLazyListState()
-                        LazyRow(
-                            state = subTabRowState,
-                            modifier = Modifier
-                                .padding(vertical = 8.dp, horizontal = 16.dp)
-                                .horizontalFadingEdge(
-                                    fadeStart = subTabRowState.canScrollBackward,
-                                    fadeEnd = subTabRowState.canScrollForward,
-                                ),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            items(
-                                items = navTabInfo.sub_tab_list,
-                                key = { it.class_id }
-                            ) { menu ->
-                                Chip(
-                                    text = menu.class_name,
-                                    invertColor = false,
-                                    onClick = { }
-                                )
-                            }
-                        }
-                    }
-
-                    if (!dataDelivered) {
-                        // Phase 96: hold the list's slot until the retained
-                        // state arrives (see threadListSnapshot above).
-                        Box(modifier = Modifier.weight(1f))
-                    } else LoadMoreLayout(
+            // Phase 369: true full-height -- the sub-tab row
+            // is the list's first item (below), not a pinned
+            // row above it. Pinned, it ignored topPadding and
+            // hid under the forum header while the list
+            // repeated the full clearance underneath it.
+            if (!dataDelivered) {
+                // Phase 96: hold the list's slot until the retained
+                // state arrives (see threadListSnapshot above).
+                Box(modifier = Modifier.fillMaxSize())
+            } else LoadMoreLayout(
                         isLoading = isLoadingMore,
                         onLoadMore = {
                             viewModel.send(
@@ -261,9 +238,10 @@ fun GeneralTabListPage(
                         loadEnd = !hasMore,
                         lazyListState = lazyListState,
                         isEmpty = threadList.isEmpty(),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxSize()
                     ) {
                         ThreadList(
+                            subTabList = navTabInfo.sub_tab_list,
                             topPadding = topPadding,
                             state = lazyListState,
                             items = threadList,
@@ -298,8 +276,6 @@ fun GeneralTabListPage(
                                 navigator.navigate(UserProfilePageDestination(it.id))
                             }
                         )
-                    }
-                }
             }
         }
     }
@@ -337,6 +313,7 @@ private fun TopThreadItem(
 @Composable
 private fun ThreadList(
     state: androidx.compose.foundation.lazy.LazyListState,
+    subTabList: List<com.huanchengfly.tieba.post.api.models.protos.TabMenu> = emptyList(),
     topPadding: Dp = 0.dp,
     items: ImmutableList<ThreadItemData>,
     onItemClicked: (ThreadInfo) -> Unit,
@@ -358,6 +335,33 @@ private fun ThreadList(
         ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        if (subTabList.isNotEmpty()) {
+            item(key = "sub_tabs", contentType = "sub_tabs") {
+                val subTabRowState = rememberLazyListState()
+                LazyRow(
+                    state = subTabRowState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp, horizontal = 16.dp)
+                        .horizontalFadingEdge(
+                            fadeStart = subTabRowState.canScrollBackward,
+                            fadeEnd = subTabRowState.canScrollForward,
+                        ),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(
+                        items = subTabList,
+                        key = { it.class_id }
+                    ) { menu ->
+                        Chip(
+                            text = menu.class_name,
+                            invertColor = false,
+                            onClick = { }
+                        )
+                    }
+                }
+            }
+        }
         itemsIndexed(
             items = items,
             key = { index, (holder) ->

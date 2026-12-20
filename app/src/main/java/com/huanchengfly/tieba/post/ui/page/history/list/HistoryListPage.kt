@@ -13,17 +13,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListState
-import com.huanchengfly.tieba.post.ui.widgets.compose.ElasticCollapseState
 import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
-import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.basic.DropdownDefaults
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -32,7 +31,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onEvent
@@ -231,14 +229,14 @@ private fun HistoryItem(
                         LocalContext.current,
                         info.timestamp
                     ),
-                    fontSize = 15.sp,
+                    style = MiuixTheme.textStyles.footnote2,
                     color = ExtendedTheme.colors.text,
                 )
             }
             if (info.type == HistoryUtil.TYPE_THREAD) {
                 Text(
                     text = info.title,
-                    fontSize = 15.sp,
+                    style = MiuixTheme.textStyles.headline2,
                     color = ExtendedTheme.colors.text,
                 )
             }

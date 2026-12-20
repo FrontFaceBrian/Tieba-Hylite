@@ -717,9 +717,12 @@ internal fun ReplyPageContent(
                                 containerColor = MiuixTheme.colorScheme.primary,
                                 contentColor = MiuixTheme.colorScheme.onPrimary,
                             ) {
-                                // Bare Text picks up the badge's
-                                // own footnote2 label style.
-                                Text(text = "${selectedImageList.size}")
+                                // Miuix Text ignores the badge's
+                                // provided style; footnote2 explicit.
+                                Text(
+                                    text = "${selectedImageList.size}",
+                                    style = MiuixTheme.textStyles.footnote2,
+                                )
                             }
                         }
                     }

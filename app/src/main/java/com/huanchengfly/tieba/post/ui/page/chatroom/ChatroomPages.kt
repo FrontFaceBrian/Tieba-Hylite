@@ -60,7 +60,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,9 +96,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
-import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
@@ -218,7 +215,7 @@ fun ChatroomListPage(
             error != null -> Text(
                 text = "加载失败：$error",
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 14.sp,
+                style = MiuixTheme.textStyles.body2,
             )
             rooms == null -> ChatroomListSkeleton(
                 modifier = Modifier.offset(y = (-20).dp)
@@ -226,7 +223,7 @@ fun ChatroomListPage(
             rooms!!.isEmpty() -> Text(
                 text = "${forumName}吧暂时没有聊天频道",
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 14.sp,
+                style = MiuixTheme.textStyles.body2,
             )
             else -> Column(
                 modifier = Modifier.offset(y = (-20).dp)
@@ -283,7 +280,7 @@ fun ChatroomListPage(
                                     text = room.name.ifEmpty {
                                         "聊天频道 ${room.roomId}"
                                     },
-                                    fontSize = 15.sp,
+                                    style = MiuixTheme.textStyles.headline2,
                                     fontWeight = FontWeight.Medium,
                                     color = MiuixTheme.colorScheme.onSurface,
                                     maxLines = 1,
@@ -296,7 +293,7 @@ fun ChatroomListPage(
                                         } else {
                                             " "
                                         },
-                                    fontSize = 13.sp,
+                                    style = MiuixTheme.textStyles.footnote1,
                                     color = MiuixTheme.colorScheme
                                         .onSurfaceVariantSummary,
                                     maxLines = 1,
@@ -517,7 +514,7 @@ fun ChatroomPage(
                 error != null -> Text(
                     text = "加载失败：$error",
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontSize = 14.sp,
+                    style = MiuixTheme.textStyles.body2,
                     modifier = Modifier.padding(
                         start = 16.dp,
                         end = 16.dp,
@@ -535,7 +532,7 @@ fun ChatroomPage(
                 messages!!.isEmpty() -> Text(
                     text = "暂无消息",
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontSize = 14.sp,
+                    style = MiuixTheme.textStyles.body2,
                     modifier = Modifier.padding(
                         start = 16.dp,
                         end = 16.dp,
@@ -601,13 +598,6 @@ fun ChatroomPage(
                             },
                             isSelf = msg.userId.toString() ==
                                 LocalAccount.current?.uid,
-                            onUserClick = {
-                                if (msg.userId > 0) {
-                                    navigator.navigate(
-                                        UserProfilePageDestination(msg.userId)
-                                    )
-                                }
-                            },
                             onThreadClick = {
                                 if (msg.forwardedTid > 0) {
                                     navigator.navigate(
@@ -634,14 +624,14 @@ fun ChatroomPage(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "实时连接失败：$blcpError",
-                        fontSize = 12.sp,
+                        style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme
                             .onSurfaceVariantSummary,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
                         text = "重试",
-                        fontSize = 12.sp,
+                        style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.clickable {
                             scope.launch { connectBlcp() }
@@ -670,7 +660,7 @@ fun ChatroomPage(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "取消",
-                        fontSize = 13.sp,
+                        style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.clickable {
                             pendingImageUri = null
@@ -727,7 +717,7 @@ fun ChatroomPage(
                     if (inputState.text.isEmpty()) {
                         Text(
                             text = "输入消息…",
-                            fontSize = 15.sp,
+                            style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme
                                 .onSurfaceVariantSummary,
                         )
@@ -735,7 +725,7 @@ fun ChatroomPage(
                     if (inputState.text.isNotEmpty()) {
                         Text(
                             text = inputState.text.toString(),
-                            fontSize = 15.sp,
+                            style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -786,7 +776,8 @@ fun ChatroomPage(
                             sending -> "发送中"
                             !blcpReady -> "发送"
                             else -> "发送"
-                        }
+                        },
+                        style = MiuixTheme.textStyles.button,
                     )
                 }
             }
@@ -813,7 +804,7 @@ fun ChatroomPage(
             Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = roomName,
-                fontSize = 16.sp,
+                style = MiuixTheme.textStyles.headline2,
                 fontWeight = FontWeight.Medium,
                 color = MiuixTheme.colorScheme.onBackground,
                 maxLines = 1,
@@ -900,7 +891,7 @@ fun ChatroomPage(
                                 if (inputState.text.isEmpty()) {
                                     Text(
                                         text = "输入消息…",
-                                        fontSize = 15.sp,
+                                        style = MiuixTheme.textStyles.body2,
                                         color = MiuixTheme.colorScheme
                                             .onSurfaceVariantSummary,
                                     )
@@ -910,8 +901,7 @@ fun ChatroomPage(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .focusRequester(sheetFocus),
-                                    textStyle = TextStyle(
-                                        fontSize = 15.sp,
+                                    textStyle = MiuixTheme.textStyles.body2.copy(
                                         color = MiuixTheme.colorScheme
                                             .onSurface,
                                     ),
@@ -942,7 +932,8 @@ fun ChatroomPage(
                                         sending -> "发送中"
                                         !blcpReady -> "发送"
                                         else -> "发送"
-                                    }
+                                    },
+                                    style = MiuixTheme.textStyles.button,
                                 )
                             }
                         }
@@ -1006,7 +997,6 @@ private fun ChatroomMsgCard(
     onPausedVoiceChange: (Long) -> Unit,
     msg: ChatroomApi.ChatMsg,
     isSelf: Boolean,
-    onUserClick: () -> Unit,
     onThreadClick: () -> Unit = {},
 ) {
     // Phase 288: avatar + bubble, own messages mirrored
@@ -1041,7 +1031,7 @@ private fun ChatroomMsgCard(
             if (!isSelf) {
                 Text(
                     text = msg.userName.ifEmpty { "贴吧用户_${msg.userId}" },
-                    fontSize = 12.sp,
+                    style = MiuixTheme.textStyles.subtitle,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 Spacer(modifier = Modifier.height(3.dp))
@@ -1092,7 +1082,7 @@ private fun ChatroomMsgCard(
                         Text(
                             text = msg.forwardedText
                                 .substringAfter("[贴子]"),
-                            fontSize = 15.sp,
+                            style = MiuixTheme.textStyles.headline2,
                             fontWeight = FontWeight.Medium,
                             color = if (isSelf) {
                                 MiuixTheme.colorScheme.onPrimary
@@ -1166,7 +1156,7 @@ private fun ChatroomMsgCard(
                             } else {
                                 "--"
                             },
-                            fontSize = 15.sp,
+                            style = MiuixTheme.textStyles.body2,
                             color = if (isSelf) {
                                 MiuixTheme.colorScheme.onPrimary
                             } else {
@@ -1187,7 +1177,7 @@ private fun ChatroomMsgCard(
                     text = msg.text.ifEmpty {
                         "[非文本消息] " + msg.rawContent.take(300)
                     },
-                    fontSize = 15.sp,
+                    style = MiuixTheme.textStyles.body2,
                     color = if (isSelf) {
                         MiuixTheme.colorScheme.onPrimary
                     } else {
@@ -1199,7 +1189,7 @@ private fun ChatroomMsgCard(
             Text(
                 text = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
                     .format(Date(msg.createTime * 1000)),
-                fontSize = 11.sp,
+                style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }

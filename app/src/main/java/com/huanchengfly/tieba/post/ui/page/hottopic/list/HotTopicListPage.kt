@@ -30,7 +30,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.protos.topicList.NewTopicList
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
@@ -58,8 +57,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
-import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
@@ -96,7 +93,7 @@ private fun TopicImage(
         )
         Text(
             text = "${index + 1}",
-            fontSize = 10.sp,
+            style = MiuixTheme.textStyles.footnote2,
             fontWeight = FontWeight.Bold,
             color = MiuixTheme.colorScheme.background,
             fontFamily = FontFamily(
@@ -133,7 +130,7 @@ private fun TopicBody(
             when (item.topic_tag) {
                 2 -> Text(
                     text = stringResource(id = R.string.topic_tag_hot),
-                    fontSize = 10.sp,
+                    style = MiuixTheme.textStyles.footnote2,
                     color = White,
                     modifier = Modifier
                         .clip(RoundedCornerShape(4.dp))
@@ -143,7 +140,7 @@ private fun TopicBody(
 
                 1 -> Text(
                     text = stringResource(id = R.string.topic_tag_new),
-                    fontSize = 10.sp,
+                    style = MiuixTheme.textStyles.footnote2,
                     color = White,
                     modifier = Modifier
                         .clip(RoundedCornerShape(4.dp))

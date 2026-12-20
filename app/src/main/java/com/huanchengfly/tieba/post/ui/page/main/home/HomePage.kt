@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.main.home
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
+
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import android.content.Context
@@ -61,7 +63,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
@@ -144,7 +145,6 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
-import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
@@ -243,7 +243,7 @@ private fun ForumItemPlaceholder(
                 .weight(1f)
                 .align(CenterVertically)
                 .placeholder(visible = true, color = ExtendedTheme.colors.chip),
-            fontSize = 15.sp,
+            style = MiuixTheme.textStyles.headline2,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
         )
@@ -262,7 +262,7 @@ private fun ForumItemPlaceholder(
             Text(
                 text = "0",
                 color = ExtendedTheme.colors.onChip,
-                fontSize = 11.sp,
+                style = MiuixTheme.textStyles.footnote2,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.align(Center)
             )
@@ -351,7 +351,7 @@ private fun ForumItemContent(
             Text(
                 color = ExtendedTheme.colors.text,
                 text = item.forumName,
-                fontSize = 15.sp,
+                style = MiuixTheme.textStyles.headline2,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false,
@@ -366,7 +366,7 @@ private fun ForumItemContent(
                         item.hotNum.getShortNumString()
                     ),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontSize = 10.sp
+                    style = MiuixTheme.textStyles.footnote2
                 )
             }
         }
@@ -395,7 +395,7 @@ private fun ForumItemContent(
                     Text(
                         text = "Lv.${item.levelId}",
                         color = MiuixTheme.colorScheme.onSecondaryContainer,
-                        fontSize = 11.sp,
+                        style = MiuixTheme.textStyles.footnote2,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.align(CenterVertically)
                     )
@@ -598,7 +598,7 @@ fun HomePage(
         val homeBarBlurColors = BlurDefaults.blurColors(
             blendColors = listOf(
                 BlendColorEntry(
-                    color = homeBackground.copy(alpha = CollapseChromeDefaults.BarTintAlpha)
+                    color = homeBackground.copy(alpha = GlassDefaults.TopBarTintAlpha)
                 ),
             ),
         )
@@ -742,7 +742,7 @@ fun HomePage(
                                                     Spacer(modifier = Modifier.height(6.dp))
                                                     Text(
                                                         text = it.title,
-                                                        fontSize = 11.sp,
+                                                        style = MiuixTheme.textStyles.footnote2,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
                                                         textAlign = TextAlign.Center,
@@ -836,8 +836,8 @@ fun HomePage(
                     .progressiveTextureBlur(
                         backdrop = homeMiuixBackdrop,
                         shape = RectangleShape,
-                        blurRadius = CollapseChromeDefaults.BarBlurRadius,
-                        gradient = CollapseChromeDefaults.BarProgressiveBlur,
+                        blurRadius = GlassDefaults.TopBarBlurRadius,
+                        gradient = GlassDefaults.TopBarProgressiveBlur,
                         noiseCoefficient = 0f,
                         colors = homeBarBlurColors,
                     ),

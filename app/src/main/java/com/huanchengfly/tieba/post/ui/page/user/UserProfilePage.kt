@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.user
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
+
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import androidx.compose.animation.AnimatedVisibility
@@ -90,7 +92,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEachIndexed
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.PermissionListBean
@@ -360,7 +361,7 @@ fun PermissionSettingDialogM2(
                     ) {
                         Text(
                             text = stringResource(id = R.string.button_cancel),
-                            fontSize = 15.sp,
+                            style = MiuixTheme.textStyles.body2,
                         )
                     }
                     MiuixButton(
@@ -375,7 +376,7 @@ fun PermissionSettingDialogM2(
                     ) {
                         Text(
                             text = stringResource(id = R.string.button_sure_default),
-                            fontSize = 15.sp,
+                            style = MiuixTheme.textStyles.body2,
                         )
                     }
                 }
@@ -410,13 +411,13 @@ private fun PermissionSwitchRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                fontSize = 15.sp,
+                style = MiuixTheme.textStyles.headline2,
                 color = MiuixTheme.colorScheme.onSurface,
             )
             if (summary != null) {
                 Text(
                     text = summary,
-                    fontSize = 12.sp,
+                    style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
@@ -543,7 +544,7 @@ private fun ProfileMenuRow(
     ) {
         Text(
             text = text,
-            fontSize = 15.sp,
+            style = MiuixTheme.textStyles.headline2,
             color = MiuixTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
@@ -562,7 +563,7 @@ private fun ProfileGlassButton(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val tint = glassTintColor(0.65f)
+    val tint = glassTintColor(GlassDefaults.GlassTintAlpha)
     val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
     val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
     val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
@@ -1000,7 +1001,7 @@ private fun UserProfileContentNormal(
                 targetValue = if (!isShowHeaderArea) 1f else 0f,
                 label = "profileTitleAlpha"
             )
-            val capsuleTint = glassTintColor(0.65f)
+            val capsuleTint = glassTintColor(GlassDefaults.GlassTintAlpha)
             val capsuleBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
             val capsuleLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
             val capsuleLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
@@ -1029,7 +1030,7 @@ private fun UserProfileContentNormal(
                 )
                 Text(
                     text = user.get { nameShow }.ifEmpty { user.get { name } },
-                    fontSize = 14.sp,
+                    style = MiuixTheme.textStyles.subtitle,
                     fontWeight = FontWeight.Medium,
                     color = glassContentColor(),
                     maxLines = 1,
@@ -1256,7 +1257,7 @@ private fun UserProfileTabRow(
             ) {
                 Text(
                     text = pageData.title(user),
-                    fontSize = 13.sp,
+                    style = MiuixTheme.textStyles.body2,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (selected) MiuixTheme.colorScheme.onPrimary
                     else MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -1288,7 +1289,7 @@ private fun ToolbarUserTitle(
                 user.get { nameShow },
                 MiuixTheme.colorScheme.onSurface
             ),
-            fontSize = 15.sp,
+            style = MiuixTheme.textStyles.subtitle,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1390,7 +1391,7 @@ private fun UserProfileDetail(
                         Text(
                             text = stringResource(id = R.string.button_private_message),
                             color = MiuixTheme.colorScheme.onSurface,
-                            fontSize = 14.sp,
+                            style = MiuixTheme.textStyles.body2,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -1426,7 +1427,7 @@ private fun UserProfileDetail(
                             Text(
                                 text = stringResource(id = R.string.menu_edit_info),
                                 color = actionColor,
-                                fontSize = 14.sp,
+                                style = MiuixTheme.textStyles.body2,
                                 fontWeight = FontWeight.Medium
                             )
                         } else if (user.get { has_concerned } == 0) {
@@ -1439,14 +1440,14 @@ private fun UserProfileDetail(
                             Text(
                                 text = stringResource(id = R.string.button_follow),
                                 color = actionColor,
-                                fontSize = 14.sp,
+                                style = MiuixTheme.textStyles.body2,
                                 fontWeight = FontWeight.Medium
                             )
                         } else {
                             Text(
                                 text = stringResource(id = R.string.button_unfollow),
                                 color = actionColor,
-                                fontSize = 14.sp,
+                                style = MiuixTheme.textStyles.body2,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -1461,7 +1462,7 @@ private fun UserProfileDetail(
                 user.get { nameShow },
                 MiuixTheme.colorScheme.onSurface
             ),
-            fontSize = 20.sp,
+            style = MiuixTheme.textStyles.title3,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             fontWeight = FontWeight.Bold
@@ -1482,12 +1483,12 @@ private fun UserProfileDetail(
                     Text(
                         text = stringResource(id = R.string.text_stat_follow),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        fontSize = 14.sp
+                        style = MiuixTheme.textStyles.body2
                     )
                     Text(
                         text = user.get { concern_num }.getShortNumString(),
                         color = MiuixTheme.colorScheme.onSurface,
-                        fontSize = 14.sp,
+                        style = MiuixTheme.textStyles.body2,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1502,12 +1503,12 @@ private fun UserProfileDetail(
                     Text(
                         text = stringResource(id = R.string.text_stat_fans),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        fontSize = 14.sp
+                        style = MiuixTheme.textStyles.body2
                     )
                     Text(
                         text = user.get { fans_num }.getShortNumString(),
                         color = MiuixTheme.colorScheme.onSurface,
-                        fontSize = 14.sp,
+                        style = MiuixTheme.textStyles.body2,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1519,12 +1520,12 @@ private fun UserProfileDetail(
                     Text(
                         text = stringResource(id = R.string.text_stat_agrees),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        fontSize = 14.sp
+                        style = MiuixTheme.textStyles.body2
                     )
                     Text(
                         text = user.get { total_agree_num }.getShortNumString(),
                         color = MiuixTheme.colorScheme.onSurface,
-                        fontSize = 14.sp,
+                        style = MiuixTheme.textStyles.body2,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1533,7 +1534,7 @@ private fun UserProfileDetail(
         Text(
             text = user.get { intro }.takeIf { it.isNotEmpty() }
                 ?: stringResource(id = R.string.tip_no_intro),
-            fontSize = 14.sp,
+            style = MiuixTheme.textStyles.body2,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1552,7 +1553,7 @@ private fun UserProfileDetail(
                     )
                     Text(
                         text = it.get { desc },
-                        fontSize = 14.sp,
+                        style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.primary,
                     )
                 }
@@ -1571,7 +1572,7 @@ private fun UserProfileDetail(
                     )
                     Text(
                         text = stringResource(id = R.string.text_god_verify, it.get { field_name }),
-                        fontSize = 14.sp,
+                        style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.primary,
                     )
                 }
@@ -1662,7 +1663,7 @@ private fun ProfileChip(
     ) {
         Text(
             text = text,
-            fontSize = 12.sp,
+            style = MiuixTheme.textStyles.footnote1,
             color = contentColor,
         )
         appendIcon?.invoke()

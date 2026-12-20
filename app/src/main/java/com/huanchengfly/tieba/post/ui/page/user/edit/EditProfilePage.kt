@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
@@ -339,7 +338,7 @@ fun EditProfilePage(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = stringResource(id = R.string.button_save_profile),
-                    fontSize = 14.sp,
+                    style = MiuixTheme.textStyles.body2,
                     color = glassContentColor()
                 )
             }
@@ -401,6 +400,7 @@ fun EditProfileCard(
             ProfileFieldRow(label = stringResource(id = R.string.title_username)) {
                 Text(
                     text = name,
+                    style = MiuixTheme.textStyles.body1,
                     color = ExtendedTheme.colors.textDisabled,
                     modifier = Modifier.placeholder(
                         visible = loading,
@@ -460,6 +460,7 @@ fun EditProfileCard(
                                     else -> R.string.profile_sex_unset
                                 }
                             ),
+                            style = MiuixTheme.textStyles.body1,
                             color = ExtendedTheme.colors.text,
                             modifier = Modifier.weight(1f)
                         )
@@ -476,7 +477,7 @@ fun EditProfileCard(
             Text(
                 text = stringResource(id = R.string.title_intro),
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 15.sp
+                style = MiuixTheme.textStyles.headline2
             )
             Spacer(modifier = Modifier.height(8.dp))
             Box(
@@ -495,7 +496,12 @@ fun EditProfileCard(
                     onLengthBeyondRestrict = {
                         context.toastShort(R.string.toast_intro_length_beyond_restrict)
                     },
-                    placeholder = { Text(text = stringResource(id = R.string.tip_no_intro)) },
+                    placeholder = {
+                        Text(
+                            text = stringResource(id = R.string.tip_no_intro),
+                            style = MiuixTheme.textStyles.body1,
+                        )
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .placeholder(
@@ -519,7 +525,7 @@ private fun ProfileFieldRow(
     ) {
         Text(
             text = label,
-            fontSize = 15.sp,
+            style = MiuixTheme.textStyles.headline2,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.width(72.dp)
         )

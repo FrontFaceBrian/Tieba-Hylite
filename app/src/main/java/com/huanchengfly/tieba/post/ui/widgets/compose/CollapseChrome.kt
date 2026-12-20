@@ -29,9 +29,6 @@ package com.huanchengfly.tieba.post.ui.widgets.compose
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -48,30 +45,19 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.unit.IntOffset
 import kotlin.math.min
-import kotlin.math.roundToInt
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -102,7 +88,6 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
-import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import top.yukonga.miuix.kmp.basic.Icon
@@ -147,14 +132,8 @@ object CollapseChromeDefaults {
     val SmallTitleBlurRadius: Dp = 4.dp
     val SmallTitleRise: Dp = 7.dp
 
-    /** Bar blur: Deadliner-style progressive top blur. */
-    const val BarBlurRadius = 8f
-    const val BarTintAlpha = 0.55f // Phase 228: was 0.94, user asked for less background tint
-    val BarProgressiveBlur: ProgressiveBlur = ProgressiveBlur.Top.copy(
-        startFraction = 0.60f,
-        endFraction = 1f,
-        curve = 1f,
-    )
+    // Bar-blur numbers live in GlassDefaults (GlassRecipe.kt),
+    // the single source for glass values.
 }
 
 /**
@@ -390,18 +369,6 @@ fun rememberCollapseScrollState(
 }
 
 
-/**
- * Phase 121: elastic overscroll for the collapsing bar.
- * The user's model: a page whose content is too short to
- * scroll must still follow the finger -- the drag feeds a
- * virtual scroll offset (capped at the collapse range) that
- * drives the bar exactly like real scrolling, and on release
- * everything springs back to rest. No dummy blank content is
- * added anywhere; the motion is pure overscroll. The
- * connection only ever consumes deltas the child could not
- * (plus unwinding its own offset on the way back), so real
- * scrolling and pull-to-refresh keep their behaviour.
- */
 /** Phase 125: the phase-120 "About scheme", generalized
  *  and measured. Short pages get their collapse travel
  *  from real scrollable range: a bottom padding sized so
@@ -409,9 +376,9 @@ fun rememberCollapseScrollState(
  *  strictly at the bottom. Measured from the list's own
  *  layout info while parked at the top (recomputing
  *  mid-scroll could shrink the padding under the user's
- *  finger); long content keeps [min]. The elastic
- *  overscroll machinery above stays in the tree, unused:
- *  the user tried it (121-124) and chose this scheme. */
+ *  finger); long content keeps [min]. (The 121-124 elastic
+ *  overscroll machinery the user passed over for this
+ *  scheme has been deleted.) */
 @Composable
 fun rememberLazyBottomPadding(
     listState: LazyListState,
@@ -444,127 +411,6 @@ fun rememberLazyBottomPadding(
     }
     return padding
 }
-
-class ElasticCollapseState internal constructor(
-    val connection: NestedScrollConnection,
-    val collapseState: CollapseScrollState,
-    internal val elasticState: MutableFloatState,
-) {
-    val elasticPx: Float get() = elasticState.floatValue
-}
-
-private class ElasticJobRef {
-    var job: Job? = null
-}
-
-/** The connection + the content translation, for a scroll container. */
-fun Modifier.elasticCollapse(state: ElasticCollapseState): Modifier =
-    this
-        .nestedScroll(state.connection)
-        .offset { IntOffset(0, -state.elasticState.floatValue.roundToInt()) }
-
-@Composable
-fun rememberElasticCollapseState(
-    offsetPxProvider: () -> Float,
-    pastFirstItemProvider: () -> Boolean,
-    scrollingProvider: () -> Boolean,
-    collapseRange: Dp = CollapseChromeDefaults.LargeTitleBlockHeight,
-): ElasticCollapseState {
-    val rangePx = with(LocalDensity.current) { collapseRange.toPx() }
-    // Phase 122: the value lives in a plain snapshot state
-    // written SYNCHRONOUSLY from the connection callbacks.
-    // The 121 version funnelled every delta through
-    // Animatable.snapTo in launched coroutines: each new
-    // delta cancelled the previous job before it ran, so the
-    // value went stale mid-drag -- unwinding ate downward
-    // drags forever (the page "could not scroll down") and
-    // the offset lagged. Only the spring-back animates, via
-    // an AnimationState writing the same state per frame.
-    val elasticState = remember { mutableFloatStateOf(0f) }
-    val springAnim = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    val jobRef = remember { ElasticJobRef() }
-    fun setElastic(target: Float) {
-        jobRef.job?.cancel()
-        jobRef.job = null
-        elasticState.floatValue = target.coerceIn(0f, rangePx)
-    }
-    val connection = remember(rangePx) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val current = elasticState.floatValue
-                if (available.y > 0f && current > 0f) {
-                    val consumed = min(current, available.y)
-                    setElastic(current - consumed)
-                    return Offset(0f, consumed)
-                }
-                return Offset.Zero
-            }
-
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset {
-                val current = elasticState.floatValue
-                if (available.y < 0f && current < rangePx) {
-                    val added = min(rangePx - current, -available.y)
-                    setElastic(current + added)
-                    return Offset(0f, -added)
-                }
-                return Offset.Zero
-            }
-        }
-    }
-    LaunchedEffect(Unit) {
-        snapshotFlow { scrollingProvider() }.collect { scrolling ->
-            if (!scrolling && elasticState.floatValue > 0f) {
-                jobRef.job?.cancel()
-                jobRef.job = scope.launch {
-                    springAnim.snapTo(elasticState.floatValue)
-                    springAnim.animateTo(
-                        0f,
-                        spring(dampingRatio = 0.7f, stiffness = 300f),
-                    ) {
-                        elasticState.floatValue = value
-                    }
-                }
-            }
-        }
-    }
-    val collapseState = remember(rangePx) {
-        CollapseScrollState(
-            offsetPxProvider = { offsetPxProvider() + elasticState.floatValue },
-            pastFirstItemProvider = { pastFirstItemProvider() || elasticState.floatValue >= rangePx },
-            collapseRangePx = rangePx,
-        )
-    }
-    return remember(connection, collapseState) {
-        ElasticCollapseState(connection, collapseState, elasticState)
-    }
-}
-
-@Composable
-fun rememberElasticCollapseState(
-    listState: LazyListState,
-    collapseRange: Dp = CollapseChromeDefaults.LargeTitleBlockHeight,
-): ElasticCollapseState = rememberElasticCollapseState(
-    offsetPxProvider = { listState.firstVisibleItemScrollOffset.toFloat() },
-    pastFirstItemProvider = { listState.firstVisibleItemIndex > 0 },
-    scrollingProvider = { listState.isScrollInProgress },
-    collapseRange = collapseRange,
-)
-
-@Composable
-fun rememberElasticCollapseState(
-    scrollState: ScrollState,
-    collapseRange: Dp = CollapseChromeDefaults.LargeTitleBlockHeight,
-): ElasticCollapseState = rememberElasticCollapseState(
-    offsetPxProvider = { scrollState.value.toFloat() },
-    pastFirstItemProvider = { false },
-    scrollingProvider = { scrollState.isScrollInProgress },
-    collapseRange = collapseRange,
-)
 
 /** Whether the top bar's action buttons show their glass bases. */
 val LocalTopOverlayRevealed = compositionLocalOf { true }
@@ -791,7 +637,7 @@ fun CollapsingTopBar(
     } else {
         BlurDefaults.blurColors(
             blendColors = listOf(
-                BlendColorEntry(color = barTint.copy(alpha = CollapseChromeDefaults.BarTintAlpha)),
+                BlendColorEntry(color = barTint.copy(alpha = GlassDefaults.TopBarTintAlpha)),
             ),
         )
     }
@@ -822,8 +668,8 @@ fun CollapsingTopBar(
                     .progressiveTextureBlur(
                         backdrop = backdrop,
                         shape = RectangleShape,
-                        blurRadius = CollapseChromeDefaults.BarBlurRadius,
-                        gradient = CollapseChromeDefaults.BarProgressiveBlur,
+                        blurRadius = GlassDefaults.TopBarBlurRadius,
+                        gradient = GlassDefaults.TopBarProgressiveBlur,
                         noiseCoefficient = 0f,
                         colors = blurColors,
                     ),

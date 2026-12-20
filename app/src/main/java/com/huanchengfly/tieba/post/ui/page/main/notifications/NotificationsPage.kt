@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.main.notifications
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
+
 import kotlin.math.roundToInt
 import com.huanchengfly.tieba.post.ui.common.advancedGlassTint
 import androidx.compose.ui.graphics.luminance
@@ -82,7 +84,6 @@ import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
-import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 
@@ -262,8 +263,7 @@ private fun FloatingNotificationsTabs(
     // Phase 83: rebuilt with the explore page's recipe --
     // advanced-material tint, vibrancy + blur only (no lens),
     // a translucent slider and capsule dragging.
-    val glassTint = advancedGlassTint(0.4f)
-    val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val glassTint = advancedGlassTint(GlassDefaults.AdvancedTintAlpha)
     val isDarkTheme = ExtendedTheme.colors.text.luminance() > 0.5f
     val sliderColor = if (isDarkTheme) {
         Color.White.copy(alpha = 0.13f)
@@ -290,7 +290,7 @@ private fun FloatingNotificationsTabs(
                         shape = G2Capsule,
                     )
                 } else {
-                    Modifier.background(glassTintColor(0.78f))
+                    Modifier.background(glassTintColor(GlassDefaults.GlassTintAlphaStrong))
                 }
             )
             .pointerInput(pages.size) {

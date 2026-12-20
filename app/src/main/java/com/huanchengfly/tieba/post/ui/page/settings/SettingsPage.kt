@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
@@ -91,7 +90,7 @@ fun SettingsPage(
                             } else {
                                 stringResource(id = R.string.title_account_manage)
                             },
-                            fontSize = 18.sp,
+                            style = MiuixTheme.textStyles.title4,
                             fontWeight = FontWeight.SemiBold,
                             color = MiuixTheme.colorScheme.onSurface,
                         )
@@ -104,7 +103,7 @@ fun SettingsPage(
                             } else {
                                 stringResource(id = R.string.summary_not_logged_in)
                             },
-                            fontSize = 13.sp,
+                            style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
@@ -119,35 +118,30 @@ fun SettingsPage(
             SettingsGroup(title = stringResource(id = R.string.title_settings_general)) {
                 SettingsArrowRow(
                     icon = AppIcons.BlockIcon,
-                    iconColor = SettingsIconColors.Red,
                     title = stringResource(id = R.string.title_block_settings),
                     summary = stringResource(id = R.string.summary_block_settings),
                     onClick = { navigator.navigate(BlockSettingsPageDestination) },
                 )
                 SettingsArrowRow(
                     icon = AppIcons.BrushIcon,
-                    iconColor = SettingsIconColors.Purple,
                     title = stringResource(id = R.string.title_settings_custom),
                     summary = stringResource(id = R.string.summary_settings_custom),
                     onClick = { navigator.navigate(CustomSettingsPageDestination) },
                 )
                 SettingsArrowRow(
                     icon = AppIcons.DashboardCustomizeIcon,
-                    iconColor = SettingsIconColors.Blue,
                     title = stringResource(id = R.string.title_settings_read_habit),
                     summary = stringResource(id = R.string.summary_settings_habit),
                     onClick = { navigator.navigate(HabitSettingsPageDestination) },
                 )
                 SettingsArrowRow(
                     icon = AppIcons.RocketLaunchIcon,
-                    iconColor = SettingsIconColors.Orange,
                     title = stringResource(id = R.string.title_oksign),
                     summary = stringResource(id = R.string.summary_settings_oksign),
                     onClick = { navigator.navigate(OKSignSettingsPageDestination) },
                 )
                 SettingsArrowRow(
                     icon = AppIcons.MoreVertIcon,
-                    iconColor = SettingsIconColors.Gray,
                     title = stringResource(id = R.string.title_settings_more),
                     summary = stringResource(id = R.string.summary_settings_more),
                     onClick = { navigator.navigate(MoreSettingsPageDestination) },

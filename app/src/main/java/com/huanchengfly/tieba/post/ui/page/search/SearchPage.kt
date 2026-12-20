@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.search
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
+
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import androidx.compose.animation.animateContentSize
@@ -68,7 +70,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import com.huanchengfly.tieba.post.R
@@ -101,7 +102,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
-import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
@@ -224,7 +224,7 @@ fun SearchPage(
                     text = { selected ->
                         Text(
                             text = stringResource(id = R.string.title_search_forum),
-                            fontSize = 15.sp,
+                            style = MiuixTheme.textStyles.body2,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             color = if (selected) {
                                 MiuixTheme.colorScheme.onPrimary
@@ -240,7 +240,7 @@ fun SearchPage(
                     text = { selected ->
                         Text(
                             text = stringResource(id = R.string.title_search_thread),
-                            fontSize = 15.sp,
+                            style = MiuixTheme.textStyles.body2,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             color = if (selected) {
                                 MiuixTheme.colorScheme.onPrimary
@@ -270,7 +270,7 @@ fun SearchPage(
                     text = { selected ->
                         Text(
                             text = stringResource(id = R.string.title_search_user),
-                            fontSize = 15.sp,
+                            style = MiuixTheme.textStyles.body2,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             color = if (selected) {
                                 MiuixTheme.colorScheme.onPrimary
@@ -304,7 +304,7 @@ fun SearchPage(
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
-    val searchGlassTint = glassTintColor(0.65f)
+    val searchGlassTint = glassTintColor(GlassDefaults.GlassTintAlpha)
     val searchBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
     val searchLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
     val searchLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
@@ -472,7 +472,7 @@ private fun SearchSuggestionList(
 
                     Text(
                         text = it,
-                        fontSize = 15.sp,
+                        style = MiuixTheme.textStyles.body2,
                         modifier = Modifier.weight(1f),
                         color = MiuixTheme.colorScheme.onSurface
                     )
@@ -665,7 +665,7 @@ private fun SearchHistoryList(
                 text = stringResource(id = R.string.title_search_history),
                 modifier = Modifier
                     .weight(1f),
-                fontSize = 15.sp,
+                style = MiuixTheme.textStyles.headline2,
                 fontWeight = FontWeight.Bold,
                 color = MiuixTheme.colorScheme.onSurface
             )
@@ -673,7 +673,7 @@ private fun SearchHistoryList(
                 Text(
                     text = stringResource(id = R.string.button_clear_all),
                     modifier = Modifier.debounceClickable(onClick = onClear),
-                    fontSize = 13.sp,
+                    style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             }
@@ -698,7 +698,7 @@ private fun SearchHistoryList(
                 ) {
                     Text(
                         text = searchHistory.content,
-                        fontSize = 13.sp,
+                        style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurface
                     )
                 }
@@ -726,7 +726,7 @@ private fun SearchHistoryList(
                         text = stringResource(
                             id = if (expanded) R.string.button_expand_less_history else R.string.button_expand_more_history
                         ),
-                        fontSize = 13.sp,
+                        style = MiuixTheme.textStyles.footnote1,
                         fontWeight = FontWeight.Bold,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
@@ -743,7 +743,7 @@ private fun SearchHistoryList(
                 Text(
                     text = stringResource(id = R.string.tip_empty),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontSize = 14.sp
+                    style = MiuixTheme.textStyles.body2
                 )
             }
         }

@@ -74,20 +74,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackT
  * rendering layer is new.
  */
 
-/** HyperOS settings icon-chip palette. */
-object SettingsIconColors {
-    val Blue = Color(0xFF3B82F6)
-    val Green = Color(0xFF34C759)
-    val Orange = Color(0xFFFF9500)
-    val Purple = Color(0xFFAF52DE)
-    val Pink = Color(0xFFFF2D55)
-    val Teal = Color(0xFF32ADE6)
-    val Indigo = Color(0xFF5856D6)
-    val Gray = Color(0xFF8E8E93)
-    val Red = Color(0xFFFF3B30)
-    val Yellow = Color(0xFFFFCC00)
-}
-
 @Composable
 fun SettingsScaffold(
     title: String,
@@ -168,7 +154,6 @@ fun SettingsGroup(
 @Composable
 fun SettingsIconChip(
     icon: ImageVector,
-    color: Color,
 ) {
     Box(
         modifier = Modifier.size(32.dp),
@@ -188,7 +173,6 @@ fun SettingsIconChip(
 @Composable
 private fun SettingsRow(
     icon: ImageVector?,
-    iconColor: Color,
     title: String,
     summary: String?,
     enabled: Boolean = true,
@@ -208,7 +192,7 @@ private fun SettingsRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            SettingsIconChip(icon = icon, color = iconColor)
+            SettingsIconChip(icon = icon)
             Spacer(modifier = Modifier.width(14.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -234,7 +218,6 @@ private fun SettingsRow(
 @Composable
 fun SettingsArrowRow(
     icon: ImageVector?,
-    iconColor: Color = SettingsIconColors.Blue,
     title: String,
     summary: String? = null,
     enabled: Boolean = true,
@@ -242,7 +225,6 @@ fun SettingsArrowRow(
 ) {
     SettingsRow(
         icon = icon,
-        iconColor = iconColor,
         title = title,
         summary = summary,
         enabled = enabled,
@@ -261,7 +243,6 @@ fun SettingsArrowRow(
 fun SettingsSwitchRow(
     key: String,
     icon: ImageVector?,
-    iconColor: Color = SettingsIconColors.Green,
     title: String,
     summary: (Boolean) -> String? = { null },
     defaultChecked: Boolean = false,
@@ -286,7 +267,6 @@ fun SettingsSwitchRow(
 
     SettingsRow(
         icon = icon,
-        iconColor = iconColor,
         title = title,
         summary = summary(checked),
         enabled = enabled,
@@ -328,7 +308,6 @@ internal fun LeadingIcon(
 fun SettingsEditRow(
     key: String,
     icon: ImageVector?,
-    iconColor: Color = SettingsIconColors.Blue,
     title: String,
     summary: (String?) -> String?,
     dialogTitle: String,
@@ -346,7 +325,6 @@ fun SettingsEditRow(
         com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState()
     SettingsRow(
         icon = icon,
-        iconColor = iconColor,
         title = title,
         summary = summary(value),
         enabled = enabled,
@@ -374,6 +352,9 @@ fun SettingsEditRow(
                 Text(
                     text = dialogTitle,
                     color = MiuixTheme.colorScheme.onSurface,
+                    style = MiuixTheme.textStyles.title3.copy(
+                        fontWeight = FontWeight.Bold
+                    ),
                 )
             },
         )
@@ -405,7 +386,6 @@ fun rememberPrefBoolean(
 fun SettingsTimeRow(
     key: String,
     icon: ImageVector?,
-    iconColor: Color = SettingsIconColors.Blue,
     title: String,
     summary: (String) -> String?,
     defaultValue: String,
@@ -424,7 +404,6 @@ fun SettingsTimeRow(
         com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState()
     SettingsRow(
         icon = icon,
-        iconColor = iconColor,
         title = title,
         summary = summary(value),
         enabled = enabled,
@@ -443,6 +422,9 @@ fun SettingsTimeRow(
                 Text(
                     text = dialogTitle,
                     color = MiuixTheme.colorScheme.onSurface,
+                    style = MiuixTheme.textStyles.title3.copy(
+                        fontWeight = FontWeight.Bold
+                    ),
                 )
             },
             currentTime = value,
@@ -472,7 +454,6 @@ fun SettingsCustomRow(
 ) {
     SettingsRow(
         icon = icon,
-        iconColor = SettingsIconColors.Blue,
         title = title,
         summary = summary,
         onClick = onClick,

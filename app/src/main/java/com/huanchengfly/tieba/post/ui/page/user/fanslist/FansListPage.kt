@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -162,7 +164,15 @@ fun FansListPage(
                         val tips = tipsText
                         if (!tips.isNullOrBlank()) {
                             TipScreen(
-                                title = { Text(text = tips) },
+                                title = {
+                                    Text(
+                                        text = tips,
+                                        style = MiuixTheme.textStyles.title3.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            textAlign = TextAlign.Center,
+                                        ),
+                                    )
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         } else {

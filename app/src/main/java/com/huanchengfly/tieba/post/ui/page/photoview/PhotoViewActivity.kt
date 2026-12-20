@@ -40,7 +40,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.panpf.sketch.compose.rememberAsyncImageState
 import com.github.panpf.sketch.request.LoadState
 import com.github.panpf.zoomimage.SketchZoomAsyncImage
@@ -56,6 +55,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
 
 @Composable
@@ -105,7 +105,7 @@ private fun ViewPhoto(
                     Text(
                         text = "${(progress * 100).roundToInt()}%",
                         color = Color.White,
-                        fontSize = 13.sp
+                        style = MiuixTheme.textStyles.footnote1
                     )
                 }
             }
@@ -237,7 +237,7 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                             Text(
                                 text = "$picIndex / $totalAmount",
                                 color = Color.White,
-                                fontSize = 14.sp,
+                                style = MiuixTheme.textStyles.body2,
                                 modifier = Modifier.padding(horizontal = 12.dp),
                             )
                             Spacer(modifier = Modifier.width(4.dp))

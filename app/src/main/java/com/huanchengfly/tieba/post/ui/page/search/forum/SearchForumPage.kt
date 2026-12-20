@@ -4,7 +4,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
@@ -142,7 +141,7 @@ fun SearchForumPage(
                         ) {
                             MiuixText(
                                 text = stringResource(id = R.string.title_exact_match),
-                                fontSize = 15.sp,
+                                style = MiuixTheme.textStyles.headline2,
                                 fontWeight = FontWeight.Bold,
                                 color = MiuixTheme.colorScheme.onSurface
                             )
@@ -167,7 +166,7 @@ fun SearchForumPage(
                         ) {
                             MiuixText(
                                 text = stringResource(id = R.string.title_fuzzy_match),
-                                fontSize = 15.sp,
+                                style = MiuixTheme.textStyles.headline2,
                                 fontWeight = FontWeight.Bold,
                                 color = MiuixTheme.colorScheme.onSurface
                             )
@@ -224,7 +223,7 @@ private fun SearchForumItem(
             ) {
                 MiuixText(
                     text = stringResource(id = R.string.title_forum, item.forumNameShow.orEmpty()),
-                    fontSize = 16.sp,
+                    style = MiuixTheme.textStyles.headline2,
                     color = MiuixTheme.colorScheme.onSurface,
                     maxLines = 1,
                 )
@@ -232,14 +231,14 @@ private fun SearchForumItem(
                     text = stringResource(id = R.string.forum_concern_num, item.concernNum) +
                         " \u00b7 " +
                         stringResource(id = R.string.forum_post_num, item.postNum),
-                    fontSize = 13.sp,
+                    style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
                 )
                 if (!item.intro.isNullOrEmpty()) {
                     MiuixText(
                         text = item.slogan.orEmpty(),
-                        fontSize = 13.sp,
+                        style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         maxLines = 1
                     )

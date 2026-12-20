@@ -66,7 +66,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.graphics.toColorInt
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import com.github.panpf.sketch.compose.AsyncImage
@@ -105,8 +104,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
-import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.utils.ThemeUtil
@@ -159,7 +156,14 @@ fun AppThemePage(
 
     Dialog(
         dialogState = customPrimaryColorDialogState,
-        title = { Text(text = stringResource(id = R.string.title_custom_theme)) },
+        title = {
+            Text(
+                text = stringResource(id = R.string.title_custom_theme),
+                style = MiuixTheme.textStyles.title3.copy(
+                    fontWeight = FontWeight.Bold
+                ),
+            )
+        },
         buttons = {
             DialogPositiveButton(
                 text = stringResource(id = R.string.button_finish),
@@ -307,7 +311,7 @@ fun AppThemePage(
                         customToolbarPrimaryColor = !customToolbarPrimaryColor
                     },
                 )
-                Text(text = stringResource(id = R.string.tip_toolbar_primary_color))
+                Text(text = stringResource(id = R.string.tip_toolbar_primary_color), style = MiuixTheme.textStyles.body2)
             }
 
             if (customToolbarPrimaryColor) {
@@ -335,7 +339,7 @@ fun AppThemePage(
                             customStatusBarFontDark = !customStatusBarFontDark
                         },
                     )
-                    Text(text = stringResource(id = R.string.tip_status_bar_font))
+                    Text(text = stringResource(id = R.string.tip_status_bar_font), style = MiuixTheme.textStyles.body2)
                 }
             }
         }
@@ -484,7 +488,7 @@ private fun ThemeItem(
         }
         Text(
             text = themeName,
-            fontSize = 16.sp,
+            style = MiuixTheme.textStyles.headline2,
             fontWeight = FontWeight.Medium,
             color = MiuixTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)

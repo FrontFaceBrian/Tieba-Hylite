@@ -16,13 +16,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.TextWithMinWidth
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun <ItemValue> ListSinglePicker(
@@ -76,7 +76,7 @@ fun <ItemValue> ListSinglePicker(
                     TextWithMinWidth(
                         text = itemTitles[it],
                         modifier = Modifier.weight(1f),
-                        fontSize = 16.sp,
+                        style = MiuixTheme.textStyles.headline2,
                         fontWeight = FontWeight.Medium, // Phase 35: HyperOS rows are not bold
                         minLength = itemTitleMaxWidth
                     )

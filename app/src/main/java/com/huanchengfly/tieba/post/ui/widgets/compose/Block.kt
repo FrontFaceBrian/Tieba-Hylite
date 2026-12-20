@@ -11,7 +11,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.utils.appPreferences
@@ -23,7 +22,7 @@ fun BlockTip(
     text: @Composable () -> Unit = {
         Text(
             text = stringResource(id = R.string.tip_blocked_content),
-            style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
+            style = MiuixTheme.textStyles.footnote1,
         )
     },
 ) {
@@ -34,7 +33,7 @@ fun BlockTip(
             .background(ExtendedTheme.colors.textSecondary.copy(alpha = 0.1f))
             .padding(vertical = 8.dp, horizontal = 16.dp)
     ) {
-        ProvideTextStyle(value = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp)) {
+        ProvideTextStyle(value = MiuixTheme.textStyles.footnote1) {
             ProvideContentColor(color = ExtendedTheme.colors.textSecondary) {
                 text()
             }

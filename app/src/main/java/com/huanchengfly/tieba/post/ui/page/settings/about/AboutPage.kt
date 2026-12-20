@@ -66,7 +66,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.huanchengfly.tieba.post.BuildConfig
 import com.huanchengfly.tieba.post.R
@@ -400,7 +399,7 @@ fun AboutPage(
                     ) {
                         Text(
                             text = "v" + version,
-                            fontSize = 20.sp,
+                            style = MiuixTheme.textStyles.title3,
                             fontWeight = FontWeight.Bold,
                             color = MiuixTheme.colorScheme.onSurface,
                         )
@@ -408,7 +407,7 @@ fun AboutPage(
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
                                 text = body,
-                                fontSize = 15.sp,
+                                style = MiuixTheme.textStyles.body2,
                                 color = MiuixTheme.colorScheme
                                     .onSurfaceVariantSummary,
                                 modifier = Modifier
@@ -483,7 +482,8 @@ fun AboutPage(
                                     canInstallDownloaded -> "安装更新"
                                     downloadUrl != null -> "下载更新"
                                     else -> "暂无更新"
-                                }
+                                },
+                                style = MiuixTheme.textStyles.button,
                             )
                         }
                     }
@@ -550,14 +550,14 @@ private fun AboutIdentityHeader(
         Text(
             text = stringResource(id = R.string.app_name),
             color = MiuixTheme.colorScheme.onBackground,
-            fontSize = 20.sp,
+            style = MiuixTheme.textStyles.title3,
             fontWeight = FontWeight.Medium,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = stringResource(id = R.string.tip_about, BuildConfig.VERSION_NAME),
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            fontSize = 13.sp,
+            style = MiuixTheme.textStyles.footnote1,
             modifier = Modifier
                 .padding(horizontal = 12.dp, vertical = 4.dp),
         )
@@ -646,13 +646,13 @@ private fun AboutLinkRow(
             Text(
                 text = title,
                 color = MiuixTheme.colorScheme.onSurface,
-                fontSize = 16.sp,
+                style = MiuixTheme.textStyles.headline2,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = summary,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 13.sp,
+                style = MiuixTheme.textStyles.footnote1,
             )
         }
         Spacer(modifier = Modifier.width(8.dp))

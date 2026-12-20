@@ -19,7 +19,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
@@ -27,7 +26,6 @@ import com.huanchengfly.tieba.post.ui.page.settings.SettingsArrowRow
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsEditRow
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconChip
-import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconColors
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.AllAccounts
@@ -37,6 +35,7 @@ import com.huanchengfly.tieba.post.utils.launchUrl
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 
 /**
@@ -87,7 +86,6 @@ fun AccountManagePage(
                         Row {
                             SettingsIconChip(
                                 icon = AppIcons.AccountCircleIcon,
-                                color = SettingsIconColors.Blue,
                             )
                             Spacer(modifier = Modifier.width(14.dp))
                         }
@@ -96,7 +94,6 @@ fun AccountManagePage(
             } else {
                 SettingsArrowRow(
                     icon = AppIcons.AccountCircleIcon,
-                    iconColor = SettingsIconColors.Blue,
                     title = stringResource(id = R.string.title_switch_account),
                     enabled = false,
                     onClick = {},
@@ -104,7 +101,6 @@ fun AccountManagePage(
             }
             SettingsArrowRow(
                 icon = AppIcons.AddCircleOutlineIcon,
-                iconColor = SettingsIconColors.Green,
                 title = stringResource(id = R.string.title_new_account),
                 onClick = { navigator.navigate(LoginPageDestination) },
             )
@@ -122,18 +118,16 @@ fun AccountManagePage(
                 .background(color = ExtendedTheme.colors.chip)
                 .padding(12.dp),
             color = ExtendedTheme.colors.onChip,
-            fontSize = 12.sp,
+            style = MiuixTheme.textStyles.footnote1,
         )
         SettingsGroup {
             SettingsArrowRow(
                 icon = AppIcons.CancelIcon,
-                iconColor = SettingsIconColors.Red,
                 title = stringResource(id = R.string.title_exit_account),
                 onClick = { AccountUtil.exit(context) },
             )
             SettingsArrowRow(
                 icon = AppIcons.SupervisedUserCircleIcon,
-                iconColor = SettingsIconColors.Purple,
                 title = stringResource(id = R.string.title_modify_username),
                 enabled = account != null,
                 onClick = {
@@ -146,7 +140,6 @@ fun AccountManagePage(
             )
             SettingsArrowRow(
                 icon = AppIcons.ContentCopyIcon,
-                iconColor = SettingsIconColors.Orange,
                 title = stringResource(id = R.string.title_copy_bduss),
                 summary = stringResource(id = R.string.summary_copy_bduss),
                 enabled = account != null,
@@ -158,7 +151,6 @@ fun AccountManagePage(
             SettingsEditRow(
                 key = "little_tail",
                 icon = AppIcons.EditIcon,
-                iconColor = SettingsIconColors.Teal,
                 title = stringResource(id = R.string.title_my_tail),
                 summary = { value ->
                     if (value.isNullOrEmpty()) noLittleTail else value

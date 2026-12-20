@@ -107,7 +107,9 @@ fun MyScaffold(
     drawerElevation: Dp = 16.dp,
     drawerBackgroundColor: Color = MiuixTheme.colorScheme.surface,
     drawerContentColor: Color = MiuixTheme.colorScheme.onSurface,
-    drawerScrimColor: Color = Color.Black.copy(alpha = 0.32f),
+    // Miuix's dimming token (black 0.3 light / 0.6 dark),
+    // the same scrim dialogs and sheets use.
+    drawerScrimColor: Color = MiuixTheme.colorScheme.windowDimming,
     backgroundColor: Color = MiuixTheme.colorScheme.background,
     contentColor: Color = MiuixTheme.colorScheme.onBackground,
     content: @Composable (PaddingValues) -> Unit

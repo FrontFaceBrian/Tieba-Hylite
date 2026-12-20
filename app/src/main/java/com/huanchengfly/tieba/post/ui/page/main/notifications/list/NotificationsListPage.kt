@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.pageViewModel
@@ -206,7 +205,7 @@ fun NotificationsListPage(
                                             }
                                         ),
                                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        fontSize = 13.sp,
+                                        style = MiuixTheme.textStyles.footnote1,
                                     )
                                 }
                                 EmoticonText(text = info.content ?: "")
@@ -256,7 +255,7 @@ fun NotificationsListPage(
                                             )
                                             .padding(8.dp),
                                         color = ExtendedTheme.colors.onChip,
-                                        fontSize = 12.sp,
+                                        style = MiuixTheme.textStyles.footnote1,
                                     )
                                 }
                             }

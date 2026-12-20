@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.threadstore
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
+
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +36,6 @@ import androidx.compose.ui.draw.shadow
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
-import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
@@ -56,7 +57,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -80,8 +80,6 @@ import com.huanchengfly.tieba.post.ui.page.thread.ThreadSortType
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
-import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
@@ -104,7 +102,6 @@ import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
-private val UpdateTipTextStyle = TextStyle(fontWeight = FontWeight.Bold, fontSize = 10.sp)
 
 @OptIn(ExperimentalTextApi::class)
 @Destination(
@@ -172,7 +169,7 @@ fun ThreadStorePage(
     val storeTopClearance = WindowInsets.statusBars
         .asPaddingValues()
         .calculateTopPadding() + 56.dp
-    val glassTint = glassTintColor(0.65f)
+    val glassTint = glassTintColor(GlassDefaults.GlassTintAlpha)
     val glassBlurPx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.toPx() }
     val glassLensHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
     val glassLensAmountPx = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
@@ -361,17 +358,20 @@ private fun StoreItem(
                 id = R.string.tip_thread_store_update,
                 info.postNo
             )
-            val result = remember {
+            val updateTipStyle = MiuixTheme.textStyles.footnote2.copy(
+                fontWeight = FontWeight.Bold
+            )
+            val result = remember(updateTipStyle) {
                 textMeasurer.measure(
                     AnnotatedString(updateTip),
-                    style = UpdateTipTextStyle
+                    style = updateTipStyle
                 ).size
             }
             val width = result.width.pxToSp() + 12F.dpToPxFloat().pxToSp() * 2 + 1
             val height = result.height.pxToSp() + 4F.dpToPxFloat().pxToSp() * 2
             Text(
                 text = title,
-                fontSize = 15.sp,
+                style = MiuixTheme.textStyles.headline2,
                 color = if (isDeleted) ExtendedTheme.colors.textDisabled else ExtendedTheme.colors.text,
                 inlineContent = mapOf(
                     "Update" to InlineTextContent(
@@ -392,7 +392,7 @@ private fun StoreItem(
                             ) {
                                 Text(
                                     text = updateTip,
-                                    style = UpdateTipTextStyle,
+                                    style = updateTipStyle,
                                     color = ExtendedTheme.colors.onChip,
                                     modifier = Modifier.align(Alignment.Center)
                                 )
@@ -404,7 +404,7 @@ private fun StoreItem(
             if (isDeleted) {
                 Text(
                     text = stringResource(id = R.string.tip_thread_store_deleted),
-                    fontSize = 12.sp,
+                    style = MiuixTheme.textStyles.footnote2,
                     color = ExtendedTheme.colors.textDisabled
                 )
             }

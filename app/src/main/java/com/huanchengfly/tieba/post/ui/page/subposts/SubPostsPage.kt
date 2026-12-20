@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.subposts
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
+
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import com.huanchengfly.tieba.post.ui.common.theme.compose.loadMoreIndicator
@@ -28,7 +30,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
-import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
@@ -385,8 +386,8 @@ internal fun SubPostsContent(
     val glassBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
     val glassLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
     val glassLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
-    val glassTint = glassTintColor(0.65f)
-    val glassTintStrong = glassTintColor(0.7f)
+    val glassTint = glassTintColor(GlassDefaults.GlassTintAlpha)
+    val glassTintStrong = glassTintColor(GlassDefaults.GlassTintAlphaRaised)
 
     // Phase 82/83: top fade for the scrolling list -- a
     // 24dp DstIn gradient mask so content dissolves at the
@@ -1387,9 +1388,12 @@ private fun SubPostItem(
                             },
                             desc = {
                                 Text(
+                                    // No IP location on sub-posts
+                                    // (user's call); the parent
+                                    // post above keeps its own.
                                     text = getDescText(
                                         subPost.get { time }.toLong(),
-                                        author.get { ip_address }.ifEmpty { author.get { ip } }),
+                                        null),
                                     style = MiuixTheme.textStyles.footnote2
                                 )
                             },
@@ -1431,7 +1435,7 @@ private fun SubPostsGlassButton(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val tint = glassTintColor(0.65f)
+    val tint = glassTintColor(GlassDefaults.GlassTintAlpha)
     val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
     val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
     val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }

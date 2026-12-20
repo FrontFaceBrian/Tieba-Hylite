@@ -8,7 +8,6 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.page.destinations.BlockListPageDestination
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsArrowRow
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
-import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconColors
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsSwitchRow
 import com.ramcosta.composedestinations.annotation.Destination
@@ -34,29 +33,25 @@ fun BlockSettingsPage(
         SettingsGroup {
             SettingsArrowRow(
                 icon = AppIcons.BlockIcon,
-                iconColor = SettingsIconColors.Red,
                 title = stringResource(id = R.string.title_block_list),
                 onClick = { navigator.navigate(BlockListPageDestination) },
             )
             SettingsSwitchRow(
                 key = "hideBlockedContent",
                 icon = AppIcons.HideSourceIcon,
-                iconColor = SettingsIconColors.Purple,
                 title = stringResource(id = R.string.settings_hide_blocked_content),
                 defaultChecked = false,
             )
             SettingsSwitchRow(
                 key = "blockVideo",
                 icon = AppIcons.VideocamOffIcon,
-                iconColor = SettingsIconColors.Orange,
                 title = stringResource(id = R.string.settings_block_video),
                 summary = { blockVideoSummary },
                 defaultChecked = false,
             )
             SettingsSwitchRow(
                 key = "showFollowedOnly",
-                icon = AppIcons.BlockIcon,
-                iconColor = SettingsIconColors.Blue,
+                icon = AppIcons.FollowedOnlyIcon,
                 title = stringResource(id = R.string.settings_show_followed_only),
                 summary = { showFollowedOnlySummary },
                 defaultChecked = false,

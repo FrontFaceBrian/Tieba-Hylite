@@ -23,7 +23,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -218,7 +217,7 @@ fun TeakMorphMenuOverlay(
                 // falls back to LocalContentColor, which at the
                 // activity root is the M2 light palette's black:
                 // black text on the dark glass in dark mode.
-                contentColor = if (item.danger) Color(0xFFE5484D)
+                contentColor = if (item.danger) MiuixTheme.colorScheme.error
                 else MiuixTheme.colorScheme.onSurfaceContainer,
                 onClick = {
                     if (!item.enabled) return@GlassPopupItem

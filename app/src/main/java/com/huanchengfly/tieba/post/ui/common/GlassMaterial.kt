@@ -36,9 +36,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.luminance
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -53,18 +52,11 @@ import android.os.Build
 import com.kyant.shapes.RoundedRectangle
 
 /**
- * Phase 52: liquid glass (Kyant AndroidLiquidGlass) + G2 corners (Kyant
- * Shapes). The lens refraction is what turns the frosted glass into
- * liquid glass; its AGSL shader reads the shape's corner radii, which is
- * why the glass shapes switch from RoundedCornerShape to the Shapes
- * library's G2 continuous shapes (Capsule / RoundedRectangle). Kill
- * switch: if the refraction shader misbehaves on the device GPU, flip
- * this to false and every glass surface falls back to plain frosted
- * glass (the shapes stay G2, only the lens turns off).
+ * Phase 52: G2 corners (Kyant Shapes) for the glass shapes.
+ * The old LIQUID_GLASS_ENABLED kill switch is gone: the Kyant
+ * lens pipeline it gated was removed in phase 127 and its one
+ * remaining read was a constant-true branch.
  */
-const val LIQUID_GLASS_ENABLED = true
-
-
 /** G2 continuous capsule for pills and circles. */
 val G2Capsule = Capsule()
 
@@ -174,9 +166,9 @@ fun glassTintColor(alpha: Float): Color {
         // Phase 84: under a photo background the tint has to
         // work harder to stay readable -- boost the requested
         // alpha by a quarter (capped) on translucent themes.
-        val boosted = (alpha * 1.25f).coerceAtMost(1f)
+        val boosted = (alpha * GlassDefaults.TranslucentTintBoost).coerceAtMost(1f)
         if (ext.text.luminance() > 0.5f) {
-            Color.Black.copy(alpha = boosted * 0.72f)
+            Color.Black.copy(alpha = boosted * GlassDefaults.TranslucentDarkTintFactor)
         } else {
             Color.White.copy(alpha = boosted)
         }
@@ -192,16 +184,16 @@ fun glassTintColor(alpha: Float): Color {
  * glass bars look dusty. [alpha] is the white/black opacity.
  */
 @Composable
-fun advancedGlassTint(alpha: Float = 0.4f): Color {
+fun advancedGlassTint(alpha: Float = GlassDefaults.AdvancedTintAlpha): Color {
     val ext = ExtendedTheme.colors
     // Phase 84: same readability boost on translucent themes.
     val effective = if (ext.theme.contains("translucent")) {
-        (alpha * 1.4f).coerceAtMost(1f)
+        (alpha * GlassDefaults.AdvancedTranslucentTintBoost).coerceAtMost(1f)
     } else {
         alpha
     }
     return if (ext.text.luminance() > 0.5f) {
-        Color.Black.copy(alpha = effective * 0.85f)
+        Color.Black.copy(alpha = effective * GlassDefaults.AdvancedDarkTintFactor)
     } else {
         Color.White.copy(alpha = effective)
     }
@@ -216,43 +208,14 @@ fun hyperCardColors(): CardColors {
     val base = MiuixTheme.colorScheme.surfaceContainer
     val color = if (ext.theme.contains("translucent")) {
         if (ext.text.luminance() > 0.5f) {
-            Color.Black.copy(alpha = 0.42f)
+            Color.Black.copy(alpha = GlassDefaults.CardTintAlphaDarkTranslucent)
         } else {
-            Color.White.copy(alpha = 0.55f)
+            Color.White.copy(alpha = GlassDefaults.CardTintAlphaLightTranslucent)
         }
     } else {
-        base.copy(alpha = maxOf(base.alpha, 0.94f))
+        base.copy(alpha = maxOf(base.alpha, GlassDefaults.CardTintAlphaMin))
     }
     return CardDefaults.defaultColors(color = color)
-}
-
-/**
- * Phase 80: single source for the progressive blur numbers,
- * so no call site carries its own magic values. BlurRadius is
- * in dp at full strength (the edge of the screen); the
- * gradient runs StartFraction -> EndFraction with Curve < 1
- * concentrating the change toward the strong end; Saturation
- * is the vibrancy equivalent inside BlurColors; MeltAlpha is
- * the background wash of the separate fade layer.
- */
-object ProgressiveBlurDefaults {
-    const val BlurRadius: Float = 18f
-    const val Saturation: Float = 1.5f
-    const val StartFraction: Float = 0f
-    const val EndFraction: Float = 1f
-    const val Curve: Float = 1f
-    const val MeltAlpha: Float = 0.40f // Phase 228: was 0.72
-
-    /** Phase 84: translucent-theme edge values -- a bigger
-     * radius abstracts the photo background into a color haze,
-     * and no saturation boost (it only muddies photos). */
-    const val BlurRadiusTranslucent: Float = 28f
-    const val SaturationTranslucent: Float = 1.0f
-
-    /** Phase 81: every edge band renders at this fraction of
-     * the height its call site asks for -- the user found the
-     * full bands too wide. */
-    const val RangeScale: Float = 0.75f
 }
 
 /**
@@ -282,25 +245,25 @@ fun ProgressiveBlurEdge(
     // Bottom (270 deg) for bottom bars.
     val gradient = ProgressiveBlur(
         angle = if (isTop) 90f else 270f,
-        startFraction = ProgressiveBlurDefaults.StartFraction,
-        endFraction = ProgressiveBlurDefaults.EndFraction,
-        curve = ProgressiveBlurDefaults.Curve,
+        startFraction = GlassDefaults.EdgeStartFraction,
+        endFraction = GlassDefaults.EdgeEndFraction,
+        curve = GlassDefaults.EdgeCurve,
     )
     // The melt into the page background is a separate fade
     // layer (a plain gradient wash), kept apart from the blur
     // on purpose: fading out and blurring are different jobs.
     val tintBrush = if (isTop) {
         Brush.verticalGradient(
-            0f to bg.copy(alpha = ProgressiveBlurDefaults.MeltAlpha),
+            0f to bg.copy(alpha = GlassDefaults.EdgeMeltAlpha),
             1f to bg.copy(alpha = 0f)
         )
     } else {
         Brush.verticalGradient(
             0f to bg.copy(alpha = 0f),
-            1f to bg.copy(alpha = ProgressiveBlurDefaults.MeltAlpha)
+            1f to bg.copy(alpha = GlassDefaults.EdgeMeltAlpha)
         )
     }
-    val edgeHeight = height * ProgressiveBlurDefaults.RangeScale
+    val edgeHeight = height * GlassDefaults.EdgeRangeScale
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -315,16 +278,16 @@ fun ProgressiveBlurEdge(
                         backdrop = backdrop,
                         shape = RectangleShape,
                         blurRadius = if (translucent) {
-                            ProgressiveBlurDefaults.BlurRadiusTranslucent
+                            GlassDefaults.EdgeBlurRadiusTranslucent
                         } else {
-                            ProgressiveBlurDefaults.BlurRadius
+                            GlassDefaults.EdgeBlurRadius
                         },
                         gradient = gradient,
                         colors = BlurColors(
                             saturation = if (translucent) {
-                                ProgressiveBlurDefaults.SaturationTranslucent
+                                GlassDefaults.EdgeSaturationTranslucent
                             } else {
-                                ProgressiveBlurDefaults.Saturation
+                                GlassDefaults.EdgeSaturation
                             }
                         ),
                     )
@@ -418,8 +381,7 @@ fun HyperPullRefreshBox(
         contentPadding = PaddingValues(top = topPadding),
         color = ExtendedTheme.colors.primary,
         refreshTexts = HyperRefreshTexts,
-        refreshTextStyle = TextStyle(
-            fontSize = 13.sp,
+        refreshTextStyle = MiuixTheme.textStyles.footnote1.copy(
             color = ExtendedTheme.colors.text.copy(alpha = 0.55f)
         ),
         content = content

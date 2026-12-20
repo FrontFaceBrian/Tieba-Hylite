@@ -96,7 +96,7 @@ fun AvatarPlaceholder(
         modifier = modifier.placeholder(
             visible = true,
             color = ExtendedTheme.colors.card,
-            highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card),
+            highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
             shape = CircleShape
         )
     )

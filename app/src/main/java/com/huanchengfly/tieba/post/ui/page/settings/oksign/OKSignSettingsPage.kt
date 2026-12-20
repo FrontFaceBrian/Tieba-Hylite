@@ -10,7 +10,6 @@ import androidx.compose.ui.res.stringResource
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsArrowRow
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
-import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconColors
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsSwitchRow
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsTimeRow
@@ -51,7 +50,6 @@ fun OKSignSettingsPage(
             SettingsSwitchRow(
                 key = "oksign_slow_mode",
                 icon = AppIcons.BrowseGalleryIcon,
-                iconColor = SettingsIconColors.Blue,
                 title = stringResource(id = R.string.title_oksign_slow_mode),
                 summary = { checked -> if (checked) slowOn else slowOff },
                 defaultChecked = true,
@@ -59,7 +57,6 @@ fun OKSignSettingsPage(
             SettingsSwitchRow(
                 key = "oksign_use_official_oksign",
                 icon = AppIcons.SpeedIcon,
-                iconColor = SettingsIconColors.Orange,
                 title = stringResource(
                     id = R.string.title_oksign_use_official_oksign
                 ),
@@ -69,7 +66,6 @@ fun OKSignSettingsPage(
             SettingsSwitchRow(
                 key = "oksign_fail_auto_stop",
                 icon = AppIcons.CancelIcon,
-                iconColor = SettingsIconColors.Red,
                 title = stringResource(id = R.string.title_oksign_fail_auto_stop),
                 summary = { failStopSummary },
                 defaultChecked = true,
@@ -79,7 +75,6 @@ fun OKSignSettingsPage(
             SettingsSwitchRow(
                 key = "auto_sign",
                 icon = AppIcons.OfflinePinIcon,
-                iconColor = SettingsIconColors.Green,
                 title = stringResource(id = R.string.title_auto_sign),
                 summary = { checked -> if (checked) autoOn else autoOff },
                 defaultChecked = false,
@@ -89,7 +84,6 @@ fun OKSignSettingsPage(
             SettingsTimeRow(
                 key = "auto_sign_time",
                 icon = AppIcons.WatchLaterIcon,
-                iconColor = SettingsIconColors.Purple,
                 title = stringResource(id = R.string.title_auto_sign_time),
                 summary = { time ->
                     autoSignTimeSummaryFormat.replace("%s", time)
@@ -104,7 +98,6 @@ fun OKSignSettingsPage(
             )
             SettingsArrowRow(
                 icon = AppIcons.BatteryAlertIcon,
-                iconColor = SettingsIconColors.Yellow,
                 title = stringResource(
                     id = R.string.title_ignore_battery_optimization
                 ),

@@ -43,7 +43,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.eygraber.compose.placeholder.placeholder
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.ClientVersion
@@ -103,7 +102,7 @@ private fun RowScope.StatItem(
     ) {
         Text(
             text = "$statNum",
-            fontSize = 20.sp,
+            style = MiuixTheme.textStyles.title3,
             fontWeight = FontWeight.SemiBold,
             fontFamily = FontFamily(
                 Typeface.createFromAsset(
@@ -116,7 +115,7 @@ private fun RowScope.StatItem(
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = statText,
-            fontSize = 12.sp,
+            style = MiuixTheme.textStyles.footnote2,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }
@@ -156,7 +155,7 @@ private fun ProfileCard(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = account.nameShow ?: account.name ?: "",
-                                fontSize = 20.sp,
+                                style = MiuixTheme.textStyles.title3,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MiuixTheme.colorScheme.onSurface,
                             )
@@ -164,7 +163,7 @@ private fun ProfileCard(
                             Text(
                                 text = account.intro
                                     ?: stringResource(id = R.string.tip_no_intro),
-                                fontSize = 13.sp,
+                                style = MiuixTheme.textStyles.footnote1,
                                 color = MiuixTheme.colorScheme
                                     .onSurfaceVariantSummary,
                             )
@@ -232,7 +231,7 @@ private fun ProfileCard(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "",
-                                fontSize = 20.sp,
+                                style = MiuixTheme.textStyles.title3,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .placeholder(
@@ -243,7 +242,7 @@ private fun ProfileCard(
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = "",
-                                fontSize = 13.sp,
+                                style = MiuixTheme.textStyles.footnote1,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .placeholder(
@@ -290,7 +289,7 @@ private fun ProfileCard(
                     ) {
                         Text(
                             text = stringResource(id = R.string.tip_login),
-                            fontSize = 16.sp,
+                            style = MiuixTheme.textStyles.headline2,
                             fontWeight = FontWeight.SemiBold,
                             color = MiuixTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
@@ -442,7 +441,7 @@ fun UserPage(
                                 ),
                                 color = MiuixTheme.colorScheme
                                     .onSurfaceVariantSummary,
-                                fontSize = 12.sp,
+                                style = MiuixTheme.textStyles.footnote1,
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Switch(

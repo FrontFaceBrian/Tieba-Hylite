@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.settings.block.blocklist
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
+
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
@@ -50,7 +52,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.eygraber.compose.placeholder.placeholder
 import com.google.gson.reflect.TypeToken
 import com.huanchengfly.tieba.post.R
@@ -75,7 +76,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
-import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
@@ -88,8 +88,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCollapseScrollState
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberElasticCollapseState
-import com.huanchengfly.tieba.post.ui.widgets.compose.elasticCollapse
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.platform.LocalDensity
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseScrollState
@@ -100,6 +98,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.TabRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
+import com.huanchengfly.tieba.post.ui.widgets.compose.states.DefaultEmptyScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.GsonUtil
 import com.ramcosta.composedestinations.annotation.Destination
@@ -133,19 +132,22 @@ fun BlockListPage(
         title = {
             Text(
                 text = if (addBlockCategory == Block.CATEGORY_WHITE_LIST) stringResource(id = R.string.title_add_white)
-                else stringResource(id = R.string.title_add_black)
+                else stringResource(id = R.string.title_add_black),
+                style = MiuixTheme.textStyles.title3.copy(
+                    fontWeight = FontWeight.Bold
+                ),
             )
         }
     ) {
         Column {
-            Text(text = stringResource(id = R.string.tip_add_block))
+            Text(text = stringResource(id = R.string.tip_add_block), style = MiuixTheme.textStyles.body1)
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
                     state = if (isRegex) ToggleableState.On else ToggleableState.Off,
                     onClick = { isRegex = !isRegex }
                 )
-                Text(text = "作为正则表达式")
+                Text(text = "作为正则表达式", style = MiuixTheme.textStyles.body1)
             }
         }
     }
@@ -219,7 +221,11 @@ fun BlockListPage(
                 .fillMaxSize()
                 .glassRecord(dualBackdrops),
             key = { it },
-            contentPadding = PaddingValues(top = topClearance + 52.dp + CollapseChromeDefaults.LargeTitleBlockHeight, bottom = 96.dp),
+            // Phase 369: no pager contentPadding -- it inset
+            // the page viewport below the chrome and cards
+            // hard-clipped at that edge instead of sliding
+            // under the glass. Clearance lives in each
+            // list's own contentPadding (true full-height).
             verticalAlignment = Alignment.Top
         ) { position ->
             val items by remember {
@@ -232,10 +238,26 @@ fun BlockListPage(
                 isError = false,
                 isLoading = isLoading,
                 loadingScreen = {
-                    MyLazyColumn(modifier = Modifier.fillMaxSize()) {
+                    MyLazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            top = topClearance + 52.dp + CollapseChromeDefaults.LargeTitleBlockHeight,
+                            bottom = 96.dp,
+                        ),
+                    ) {
                         items(4) {
                             BlockItemPlaceholder()
                         }
+                    }
+                },
+                emptyScreen = {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = topClearance + 52.dp + CollapseChromeDefaults.LargeTitleBlockHeight, bottom = 96.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        DefaultEmptyScreen()
                     }
                 },
                 modifier = Modifier.fillMaxSize()
@@ -250,6 +272,7 @@ fun BlockListPage(
                     contentPadding = PaddingValues(
                         start = 12.dp,
                         end = 12.dp,
+                        top = topClearance + 52.dp + CollapseChromeDefaults.LargeTitleBlockHeight,
                         bottom = pageBottomPadding,
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -395,6 +418,7 @@ private fun BlockItemPlaceholder() {
         Spacer(modifier = Modifier.width(16.dp))
         Text(
             text = stringResource(id = R.string.title_block_settings),
+            style = MiuixTheme.textStyles.body2,
             modifier = Modifier.placeholder(visible = true, color = MiuixTheme.colorScheme.surface)
         )
     }
@@ -470,7 +494,7 @@ private fun BlockItem(
                         Text(
                             text = "正则",
                             color = MiuixTheme.colorScheme.primary,
-                            fontSize = 12.sp,
+                            style = MiuixTheme.textStyles.footnote2,
                             modifier = Modifier
                                 .background(
                                     color = MiuixTheme.colorScheme.primary.copy(alpha = 0.13f),
@@ -495,7 +519,7 @@ private fun BlockListGlassTab(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val tint = glassTintColor(if (selected) 0.85f else 0.45f)
+    val tint = glassTintColor(if (selected) GlassDefaults.TabTintAlphaSelected else GlassDefaults.TabTintAlphaUnselected)
     val blurPx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.toPx() }
     val lensHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
     val lensAmountPx = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
@@ -516,7 +540,7 @@ private fun BlockListGlassTab(
             text = text,
             color = glassContentColor(),
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            fontSize = 13.sp,
+            style = MiuixTheme.textStyles.body2,
             maxLines = 1,
         )
     }
@@ -530,7 +554,7 @@ private fun BlockListGlassAction(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val tint = glassTintColor(0.65f)
+    val tint = glassTintColor(GlassDefaults.GlassTintAlpha)
     val blurPx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.toPx() }
     val lensHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
     val lensAmountPx = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
@@ -558,7 +582,7 @@ private fun BlockListGlassAction(
         Text(
             text = text,
             color = glassContentColor(),
-            fontSize = 13.sp,
+            style = MiuixTheme.textStyles.footnote1,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )

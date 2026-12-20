@@ -50,7 +50,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.im.ImClient
 import com.huanchengfly.tieba.post.api.im.ImException
@@ -71,7 +70,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
@@ -576,7 +574,7 @@ fun PrivateChatPage(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = userName,
-                        fontSize = 16.sp,
+                        style = MiuixTheme.textStyles.headline2,
                         fontWeight = FontWeight.Medium,
                         color = MiuixTheme.colorScheme.onBackground,
                     )
@@ -610,7 +608,7 @@ fun PrivateChatPage(
                     ) {
                         Text(
                             text = "${s.message} · ${stringResource(id = R.string.tip_im_retry)}",
-                            fontSize = 12.sp,
+                            style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.error,
                         )
                     }
@@ -620,7 +618,7 @@ fun PrivateChatPage(
             if (debugText.isNotEmpty()) {
                 Text(
                     text = debugText,
-                    fontSize = 10.sp,
+                    style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onBackgroundVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                 )
@@ -634,7 +632,7 @@ fun PrivateChatPage(
                 ) {
                     Text(
                         text = stringResource(id = R.string.tip_im_empty),
-                        fontSize = 13.sp,
+                        style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onBackgroundVariant,
                     )
                 }
@@ -732,7 +730,7 @@ fun PrivateChatPage(
                             text = stringResource(
                                 id = R.string.hint_im_input
                             ),
-                            fontSize = 15.sp,
+                            style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme
                                 .onSurfaceVariantSummary,
                         )
@@ -740,8 +738,7 @@ fun PrivateChatPage(
                     BasicTextField(
                         state = inputState,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = TextStyle(
-                            fontSize = 15.sp,
+                        textStyle = MiuixTheme.textStyles.body2.copy(
                             color = MiuixTheme.colorScheme.onSurface,
                         ),
                         cursorBrush = SolidColor(
@@ -783,7 +780,7 @@ fun PrivateChatPage(
                         text = stringResource(id = R.string.button_send),
                         color = if (canSend) MiuixTheme.colorScheme.onPrimary
                         else MiuixTheme.colorScheme.onSurfaceContainer,
-                        fontSize = 14.sp,
+                        style = MiuixTheme.textStyles.body2,
                         fontWeight = FontWeight.Medium,
                     )
                 }
@@ -846,14 +843,14 @@ private fun MessageBubble(msg: ImMessage, mine: Boolean) {
                         },
                         color = if (mine) MiuixTheme.colorScheme.onPrimary
                         else MiuixTheme.colorScheme.onSurface,
-                        fontSize = 15.sp,
+                        style = MiuixTheme.textStyles.body2,
                     )
                 }
             }
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = formatMsgTime(msg.createTime),
-                fontSize = 11.sp,
+                style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onBackgroundVariant,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )

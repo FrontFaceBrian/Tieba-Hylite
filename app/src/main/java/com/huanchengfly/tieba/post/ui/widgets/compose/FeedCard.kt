@@ -1146,7 +1146,7 @@ private fun ActionBtnPlaceholder(
                 .placeholder(
                     visible = true,
                     color = MiuixTheme.colorScheme.surface,
-                    highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card),
+                    highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
                 ),
         )
     }

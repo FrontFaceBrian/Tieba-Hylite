@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.InfiniteRepeatableSpec
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -50,9 +51,22 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 // Phase 284: one rhythm everywhere -- the 350ms the
-// forum pages settled on in phase 262.
+// forum pages settled on in phase 262. The crossfade, the
+// fade-in, SkeletonBlock's breathing alpha and the
+// placeholder library's fade highlight all run on it.
 private const val SKELETON_CROSSFADE_DURATION_MILLIS = 350
+private const val SKELETON_BREATHE_MIN_ALPHA = 0.35f
 private val CONTENT_REVEAL_OFFSET = 6.dp
+
+/** The shared skeleton breathing spec (350ms, reversing). */
+fun skeletonBreatheSpec(): InfiniteRepeatableSpec<Float> =
+    infiniteRepeatable(
+        animation = tween(
+            durationMillis = SKELETON_CROSSFADE_DURATION_MILLIS,
+            easing = FastOutSlowInEasing,
+        ),
+        repeatMode = RepeatMode.Reverse,
+    )
 
 /**
  * Phase 224: skeleton loading screens. The home page had
@@ -120,7 +134,16 @@ private fun SkeletonFadeIn(content: @Composable () -> Unit) {
         delay(180)
         visible = true
     }
-    AnimatedVisibility(visible = visible, enter = fadeIn()) {
+    AnimatedVisibility(
+        visible = visible,
+        // Same 350ms rhythm as the skeleton crossfade,
+        // not fadeIn's 300ms default.
+        enter = fadeIn(
+            animationSpec = tween(
+                durationMillis = SKELETON_CROSSFADE_DURATION_MILLIS,
+            )
+        ),
+    ) {
         content()
     }
 }
@@ -144,11 +167,8 @@ private fun SkeletonBlock(
     val transition = rememberInfiniteTransition(label = "skeleton_breathe")
     val alpha by transition.animateFloat(
         initialValue = 1f,
-        targetValue = 0.35f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
+        targetValue = SKELETON_BREATHE_MIN_ALPHA,
+        animationSpec = skeletonBreatheSpec(),
         label = "skeleton_breathe_alpha",
     )
     Box(

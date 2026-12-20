@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.thread
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
+
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
@@ -11,7 +13,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +62,6 @@ import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
-import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
@@ -1051,13 +1051,12 @@ fun ThreadPage(
             modifier = modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
+                // Layers by colour, not outline: a deeper
+                // onSurface wash separates the poll from the
+                // floor card, and the options sit on it in
+                // surfaceContainer (below).
                 .background(
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .border(
-                    width = 1.dp,
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                     shape = RoundedCornerShape(12.dp)
                 )
                 .padding(16.dp)
@@ -1112,12 +1111,10 @@ fun ThreadPage(
                     pollInfo.polled_value.split(",").contains(option.id.toString())
                 val isHighlighted =
                     selectedIds.contains(option.id) || (pollInfo.is_polled == 1 && isUserVotedOption)
+                // No outline: the highlighted option carries a
+                // deeper primary wash instead of a primary ring.
                 val itemBackground =
-                    if (isHighlighted) MiuixTheme.colorScheme.primary.copy(alpha = 0.08f) else MiuixTheme.colorScheme.surfaceContainer
-                val itemBorderColor =
-                    if (isHighlighted) MiuixTheme.colorScheme.primary.copy(alpha = 0.7f) else MiuixTheme.colorScheme.surfaceContainer.copy(
-                        alpha = 0.15f
-                    )
+                    if (isHighlighted) MiuixTheme.colorScheme.primary.copy(alpha = 0.18f) else MiuixTheme.colorScheme.surfaceContainer
 
                 Box(
                     modifier = Modifier
@@ -1125,7 +1122,6 @@ fun ThreadPage(
                         .height(36.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(itemBackground)
-                        .border(1.dp, itemBorderColor, RoundedCornerShape(8.dp))
                         .clickable {
                             if (!showResult) {
                                 selectedIds = if (pollInfo.is_multi != 1) {
@@ -1769,7 +1765,7 @@ fun ThreadPage(
                 // Phase 42: floating glass top bar, mirroring the
                 // forum page — a glass back button and a glass forum
                 // capsule over the scrolling content.
-                val threadGlassTint = glassTintColor(0.65f)
+                val threadGlassTint = glassTintColor(GlassDefaults.GlassTintAlpha)
                 val threadBlurPx = with(LocalDensity.current) {
                     20.dp.toPx()
                 }
@@ -2345,7 +2341,7 @@ private fun ThreadGlassButton(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val tint = glassTintColor(0.65f)
+    val tint = glassTintColor(GlassDefaults.GlassTintAlpha)
     val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
     val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
     val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
@@ -2384,8 +2380,7 @@ private fun BottomBar(
     // lens/refraction); the tint keeps it readable and, where the
     // effects no-op (Android < 12), keeps it from going fully clear.
     val capsuleColor = ExtendedTheme.colors.threadBottomBar
-    val capsuleTint = if (isTranslucentTheme()) glassTintColor(0.7f) else capsuleColor.copy(alpha = 0.7f)
-    val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val capsuleTint = if (isTranslucentTheme()) glassTintColor(GlassDefaults.GlassTintAlphaRaised) else capsuleColor.copy(alpha = GlassDefaults.GlassTintAlphaRaised)
     val lensHeightPx = with(LocalDensity.current) { 20.dp.toPx() }
     val lensAmountPx = with(LocalDensity.current) { 32.dp.toPx() }
     Column(
@@ -2404,7 +2399,7 @@ private fun BottomBar(
                             cornerRadius = 24.dp,
                         )
                     } else {
-                        Modifier.background(if (isTranslucentTheme()) glassTintColor(0.92f) else capsuleColor.copy(alpha = 0.96f))
+                        Modifier.background(if (isTranslucentTheme()) glassTintColor(GlassDefaults.GlassTintAlphaNearOpaque) else capsuleColor.copy(alpha = GlassDefaults.CapsuleTintAlphaOpaque))
                     }
                 )
                 .height(IntrinsicSize.Min)

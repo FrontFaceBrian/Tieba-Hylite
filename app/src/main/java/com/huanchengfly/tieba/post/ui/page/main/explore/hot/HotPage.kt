@@ -33,7 +33,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.eygraber.compose.placeholder.placeholder
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.protos.hasAgree
@@ -194,7 +193,7 @@ fun HotPage(
                                     when (item.get { tag }) {
                                         2 -> Text(
                                             text = stringResource(id = R.string.topic_tag_hot),
-                                            fontSize = 10.sp,
+                                            style = MiuixTheme.textStyles.footnote2,
                                             color = White,
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(4.dp))
@@ -204,7 +203,7 @@ fun HotPage(
 
                                         1 -> Text(
                                             text = stringResource(id = R.string.topic_tag_new),
-                                            fontSize = 10.sp,
+                                            style = MiuixTheme.textStyles.footnote2,
                                             color = White,
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(4.dp))
@@ -304,7 +303,7 @@ fun HotPage(
                         Text(
                             text = stringResource(id = R.string.hot_thread_rank_rule),
                             color = ExtendedTheme.colors.textSecondary,
-                            fontSize = 12.sp,
+                            style = MiuixTheme.textStyles.footnote2,
                             fontWeight = FontWeight.Normal,
                         )
                     }
@@ -373,7 +372,7 @@ fun HotPage(
                                         text = "${index + 1}",
                                         color = color,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp
+                                        style = MiuixTheme.textStyles.headline2
                                     )
                                     Text(
                                         text = stringResource(
@@ -419,7 +418,7 @@ private fun ThreadListItemPlaceholder() {
             Text(
                 text = "1",
                 fontWeight = FontWeight.Bold,
-                fontSize = 10.sp,
+                style = MiuixTheme.textStyles.footnote2,
                 color = ExtendedTheme.colors.background,
                 modifier = Modifier
                     .padding(top = 3.dp)
@@ -467,7 +466,7 @@ private fun ThreadListTab(
             .background(backgroundColor)
             .debounceClickable(onClick = onSelected)
             .padding(vertical = 4.dp),
-        fontSize = 12.sp,
+        style = MiuixTheme.textStyles.body2,
         fontWeight = FontWeight.Bold
     )
 }
@@ -481,7 +480,7 @@ private fun ChipHeader(
 ) {
     Text(
         color = if (invert) ExtendedTheme.colors.onPrimary else ExtendedTheme.colors.onChip,
-        fontSize = 12.sp,
+        style = MiuixTheme.textStyles.footnote1,
         fontWeight = FontWeight.Bold,
         text = text,
         modifier = Modifier

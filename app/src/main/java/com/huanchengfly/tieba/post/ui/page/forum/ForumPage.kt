@@ -1,5 +1,9 @@
 package com.huanchengfly.tieba.post.ui.page.forum
 
+import com.huanchengfly.tieba.post.ui.widgets.compose.skeletonBreatheSpec
+
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
+
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
@@ -35,7 +39,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
-import com.huanchengfly.tieba.post.ui.common.LIQUID_GLASS_ENABLED
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
@@ -254,7 +257,7 @@ private fun ForumHeaderPlaceholder(
                         .placeholder(
                             visible = true,
                             color = MiuixTheme.colorScheme.surfaceContainer,
-                            highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card),
+                            highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
                         )
                         .padding(horizontal = 18.dp, vertical = 6.dp)
                 ) {
@@ -366,16 +369,10 @@ private fun ForumHeader(
                     Text(
                         text = text,
                         style = MiuixTheme.textStyles.footnote1,
-                        // Phase 202: the primary pill is
-                        // light-toned in dark mode and deep
-                        // in light mode, so the label flips
-                        // with it -- black in dark mode,
-                        // white in light mode.
-                        color = if (ExtendedTheme.colors.isNightMode) {
-                            Color.Black
-                        } else {
-                            Color.White
-                        }
+                        // onPrimary is the label colour paired
+                        // with the primary pill in both modes
+                        // (buttonColorsPrimary's contentColor).
+                        color = MiuixTheme.colorScheme.onPrimary
                     )
                 }
             }
@@ -1021,7 +1018,7 @@ fun ForumPage(
                                 }
                             }
                             val fadeShadowAlpha = if (showHeaderShadow) 1f else 0f
-                            val fadeTint = glassTintColor(0.65f)
+                            val fadeTint = glassTintColor(GlassDefaults.GlassTintAlpha)
                             val fadeBlurPx = with(density) { 20.dp.toPx() }
                             val fadeLensHeightPx = with(density) { 20.dp.toPx() }
                             val fadeLensAmountPx = with(density) { 32.dp.toPx() }
@@ -1120,7 +1117,7 @@ fun ForumPage(
                     val forumBlurPx = with(forumDensity) { 20.dp.toPx() }
                     val forumLensHeightPx = with(forumDensity) { 16.dp.toPx() }
                     val forumLensAmountPx = with(forumDensity) { 28.dp.toPx() }
-                    val forumGlassTint = glassTintColor(0.65f)
+                    val forumGlassTint = glassTintColor(GlassDefaults.GlassTintAlpha)
                     val collapseProgress = {
                         if (headerHeight > 0f) {
                             (-collapseAnimValue / headerHeight)
@@ -1352,7 +1349,7 @@ fun ForumPage(
                                 letterSpacing = 0.sp
                             )
 
-                            val plateTint = glassTintColor(0.65f)
+                            val plateTint = glassTintColor(GlassDefaults.GlassTintAlpha)
                             Box(
                                 modifier = Modifier
                                     .shadow(8.dp, g2Rounded(24.dp), clip = false)
@@ -1637,7 +1634,7 @@ fun LoadingPlaceholder(
     // a forum no longer flashes a differently styled page. The
     // glass here uses the solid fallback tint: over the plain
     // loading background there is nothing to blur yet.
-    val skeletonGlass = glassTintColor(0.78f)
+    val skeletonGlass = glassTintColor(GlassDefaults.GlassTintAlphaStrong)
     val topClearance =
         WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
             56.dp
@@ -1783,8 +1780,7 @@ private fun ForumGlassCircle(
     size: Dp = 40.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val glassTint = glassTintColor(0.65f)
-    val blurRadiusPx = with(LocalDensity.current) { 20.dp.toPx() }
+    val glassTint = glassTintColor(GlassDefaults.GlassTintAlpha)
     val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
     val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
     Box(
@@ -1800,7 +1796,7 @@ private fun ForumGlassCircle(
                         shape = G2Capsule,
                     )
                 } else {
-                    Modifier.background(glassTintColor(0.78f))
+                    Modifier.background(glassTintColor(GlassDefaults.GlassTintAlphaStrong))
                 }
             ),
         contentAlignment = Alignment.Center,
@@ -1917,7 +1913,7 @@ private fun RowScope.StatCardItem(
     ) {
         Text(
             text = statNum.getShortNumString(),
-            fontSize = 20.sp,
+            style = MiuixTheme.textStyles.title3,
             fontFamily = FontFamily(
                 Typeface.createFromAsset(
                     LocalContext.current.assets,

@@ -35,7 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.im.ImClient
 import com.huanchengfly.tieba.post.api.im.ImException
@@ -309,7 +308,7 @@ private fun CenterHint(text: String) {
     ) {
         Text(
             text = text,
-            fontSize = 13.sp,
+            style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onBackgroundVariant,
         )
     }
@@ -399,7 +398,7 @@ private fun ConversationItem(
                     ) {
                         Text(
                             text = conv.name,
-                            fontSize = 15.sp,
+                            style = MiuixTheme.textStyles.headline2,
                             fontWeight = FontWeight.Medium,
                             color = MiuixTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -419,7 +418,7 @@ private fun ConversationItem(
                         if (conv.createTime > 0) {
                             Text(
                                 text = formatMsgTime(conv.createTime),
-                                fontSize = 11.sp,
+                                style = MiuixTheme.textStyles.footnote2,
                                 color = MiuixTheme.colorScheme
                                     .onSurfaceVariantSummary,
                             )
@@ -428,7 +427,7 @@ private fun ConversationItem(
                     if (conv.preview.isNotEmpty()) {
                         Text(
                             text = conv.preview,
-                            fontSize = 13.sp,
+                            style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme
                                 .onSurfaceVariantSummary,
                             maxLines = 1,

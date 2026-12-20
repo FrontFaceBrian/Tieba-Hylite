@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -17,7 +16,6 @@ import com.huanchengfly.tieba.post.ui.common.prefs.widgets.GlassDropDownPref
 import com.huanchengfly.tieba.post.ui.common.prefs.widgets.GlassDropDownPrefInt
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconChip
-import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconColors
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsSwitchRow
 import com.huanchengfly.tieba.post.utils.isPhotoPickerAvailable
@@ -27,10 +25,9 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 @Composable
 private fun DropdownIcon(
     icon: ImageVector,
-    color: Color,
 ) {
     Row {
-        SettingsIconChip(icon = icon, color = color)
+        SettingsIconChip(icon = icon)
         Spacer(modifier = Modifier.width(14.dp))
     }
 }
@@ -64,7 +61,6 @@ fun HabitSettingsPage(
                 leadingIcon = {
                     DropdownIcon(
                         AppIcons.PhotoSizeSelectActualIcon,
-                        SettingsIconColors.Blue,
                     )
                 },
             )
@@ -81,14 +77,12 @@ fun HabitSettingsPage(
                 leadingIcon = {
                     DropdownIcon(
                         AppIcons.BrandingWatermarkIcon,
-                        SettingsIconColors.Teal,
                     )
                 },
             )
             SettingsSwitchRow(
                 key = "imageDarkenWhenNightMode",
                 icon = AppIcons.NightsStayIcon,
-                iconColor = SettingsIconColors.Indigo,
                 title = stringResource(id = R.string.settings_image_darken_when_night_mode),
                 defaultChecked = true,
             )
@@ -98,7 +92,6 @@ fun HabitSettingsPage(
             SettingsSwitchRow(
                 key = "predictiveBackAnimation",
                 icon = AppIcons.ArrowBackIcon,
-                iconColor = SettingsIconColors.Purple,
                 title = stringResource(id = R.string.settings_predictive_back_animation),
                 defaultChecked = false,
             )
@@ -116,7 +109,6 @@ fun HabitSettingsPage(
                 leadingIcon = {
                     DropdownIcon(
                         AppIcons.CalendarViewDayIcon,
-                        SettingsIconColors.Orange,
                     )
                 },
             )
@@ -128,7 +120,6 @@ fun HabitSettingsPage(
                 leadingIcon = {
                     DropdownIcon(
                         AppIcons.ExitToAppIcon,
-                        SettingsIconColors.Pink,
                     )
                 },
                 entries = mapOf(
@@ -146,7 +137,6 @@ fun HabitSettingsPage(
                 leadingIcon = {
                     DropdownIcon(
                         AppIcons.TabletAndroidIcon,
-                        SettingsIconColors.Green,
                     )
                 },
                 entries = mapOf(
@@ -160,21 +150,18 @@ fun HabitSettingsPage(
             SettingsSwitchRow(
                 key = "incognitoMode",
                 icon = AppIcons.AddModeratorIcon,
-                iconColor = SettingsIconColors.Gray,
                 title = stringResource(id = R.string.settings_incognito_mode),
                 defaultChecked = false,
             )
             SettingsSwitchRow(
                 key = "hideMedia",
                 icon = AppIcons.CollapseAllIcon,
-                iconColor = SettingsIconColors.Red,
                 title = stringResource(id = R.string.title_hide_media),
                 defaultChecked = false,
             )
             SettingsSwitchRow(
                 key = "collect_thread_see_lz",
                 icon = AppIcons.StarOutlineIcon,
-                iconColor = SettingsIconColors.Yellow,
                 title = stringResource(id = R.string.settings_collect_thread_see_lz),
                 summary = { checked ->
                     context.getString(
@@ -187,7 +174,6 @@ fun HabitSettingsPage(
             SettingsSwitchRow(
                 key = "collect_thread_desc_sort",
                 icon = AppIcons.SortIcon,
-                iconColor = SettingsIconColors.Blue,
                 title = stringResource(id = R.string.settings_collect_thread_desc_sort),
                 summary = { checked ->
                     context.getString(
@@ -200,35 +186,30 @@ fun HabitSettingsPage(
             SettingsSwitchRow(
                 key = "show_both_username_and_nickname",
                 icon = AppIcons.VerifiedIcon,
-                iconColor = SettingsIconColors.Teal,
                 title = stringResource(id = R.string.title_show_both_username_and_nickname),
                 defaultChecked = false,
             )
             SettingsSwitchRow(
                 key = "homePageShowHistoryForum",
                 icon = AppIcons.WatchLaterIcon,
-                iconColor = SettingsIconColors.Orange,
                 title = stringResource(id = R.string.settings_home_page_show_history_forum),
                 defaultChecked = true,
             )
             SettingsSwitchRow(
                 key = "postOrReplyWarning",
                 icon = AppIcons.SecurityUpdateWarningIcon,
-                iconColor = SettingsIconColors.Red,
                 title = stringResource(id = R.string.title_post_or_reply_warning),
                 defaultChecked = true,
             )
             SettingsSwitchRow(
                 key = "hideReply",
                 icon = AppIcons.SpeakerNotesOffIcon,
-                iconColor = SettingsIconColors.Purple,
                 title = stringResource(id = R.string.title_hide_reply),
                 defaultChecked = false,
             )
             SettingsSwitchRow(
                 key = "doNotUsePhotoPicker",
                 icon = AppIcons.ImageSearchIcon,
-                iconColor = SettingsIconColors.Pink,
                 title = stringResource(id = R.string.title_do_not_use_photo_picker),
                 summary = { checked ->
                     when {

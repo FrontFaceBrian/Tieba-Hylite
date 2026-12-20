@@ -22,7 +22,6 @@ import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -425,10 +424,10 @@ class MainActivityV2 : BaseComposeActivity() {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp),
-                    // Material surface was ExtendedTheme card.
-                    color = ExtendedTheme.colors.card,
+                    // Layers by colour, not outline: one container
+                    // step above the dialog glass, no divider ring.
+                    color = MiuixTheme.colorScheme.surfaceContainerHigh,
                     contentColor = ExtendedTheme.colors.text,
-                    border = BorderStroke(1.dp, ExtendedTheme.colors.divider),
                     shape = RoundedCornerShape(6.dp)
                 ) {
                     Row(

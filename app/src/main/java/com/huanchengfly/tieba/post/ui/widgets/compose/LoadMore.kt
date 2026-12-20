@@ -39,6 +39,7 @@ import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(FlowPreview::class)
 @Composable
@@ -174,12 +175,13 @@ fun DefaultIndicator(
                     )
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(text = loadingText, modifier = Modifier.padding(horizontal = 8.dp))
+                Text(text = loadingText, style = MiuixTheme.textStyles.body2, modifier = Modifier.padding(horizontal = 8.dp))
             } else if (loadEnd) {
-                Text(text = loadEndText, modifier = Modifier.padding(horizontal = 8.dp))
+                Text(text = loadEndText, style = MiuixTheme.textStyles.body2, modifier = Modifier.padding(horizontal = 8.dp))
             } else {
                 Text(
                     text = if (willLoad) releaseToLoadText else pullToLoadText,
+                    style = MiuixTheme.textStyles.body2,
                     modifier = Modifier.padding(horizontal = 8.dp)
                 )
             }
