@@ -33,7 +33,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.luminance
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
@@ -42,7 +41,6 @@ import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.blur.BlurColors
 import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
 import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
@@ -221,12 +219,20 @@ fun hyperCardColors(): CardColors {
 
 /**
  * Progressive (gradient) blur edge, Bilibili/HyperOS style.
- * Scrolling content melts into the screen edge. Phase 37 built
- * this from a Kyant blur plus a DstIn mask; phase 80 migrated
- * the blur to Miuix's native progressiveTextureBlur sampling a
- * Miuix Backdrop, keeping only the background melt as a
- * separate gradient layer. Phase 389: bottom edges use
- * Miuix's GlassTopAppBar band recipe instead (see below).
+ * Scrolling content melts into the screen edge. Phase 416:
+ * both edges now use Miuix's stock GlassTopAppBar band
+ * recipe verbatim -- native progressiveTextureBlur with
+ * ProgressiveBlur.Top/Bottom (curve 0.6), radius
+ * GlassTopAppBarDefaults.ProgressiveBlurRadius (32dp),
+ * default BlurColors (no saturation boost), and the stock
+ * surface scrim gradient. The old top-edge variant (custom
+ * radius/saturation plus a separate background melt wash)
+ * is gone. rc06 has no bottom-bar equivalent component
+ * (GlassNavigationBar has no progressiveBlur parameter),
+ * so bottom edges mirror the same recipe. With
+ * backdrop == null (blur disabled) only the scrim gradient
+ * remains, as the solid fallback. Callers keep the band a
+ * sibling of the recorded content (366 self-sampling rule).
  */
 @Composable
 fun ProgressiveBlurEdge(
@@ -236,22 +242,18 @@ fun ProgressiveBlurEdge(
     height: Dp = 96.dp,
 ) {
     val edgeHeight = height * GlassDefaults.EdgeRangeScale
-    if (!isTop) {
-        // Phase 389: bottom edges mirror Miuix's own
-        // GlassTopAppBar progressive band recipe (rc06 has no
-        // bottom-bar equivalent -- GlassNavigationBar has no
-        // progressiveBlur parameter): ProgressiveBlur.Bottom
-        // with curve 0.6, radius
-        // GlassTopAppBarDefaults.ProgressiveBlurRadius (32dp),
-        // default BlurColors (no saturation boost), and the
-        // surface scrim gradient mirrored to the bottom edge.
-        // Band height keeps the call-site value (bar + overhang,
-        // scaled as before); recording/self-sampling boundaries
-        // are unchanged -- this stays a sibling of the recorded
-        // content. With backdrop == null (blur disabled) only
-        // the scrim gradient remains, as the solid fallback.
-        val surfaceColor = MiuixTheme.colorScheme.surface
-        val scrimBrush = remember(surfaceColor) {
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val scrimBrush = remember(surfaceColor, isTop) {
+        if (isTop) {
+            Brush.verticalGradient(
+                0f to surfaceColor.copy(alpha = 0.56f),
+                0.25f to surfaceColor.copy(alpha = 0.48f),
+                0.5f to surfaceColor.copy(alpha = 0.34f),
+                0.75f to surfaceColor.copy(alpha = 0.16f),
+                0.9f to surfaceColor.copy(alpha = 0.05f),
+                1f to Color.Transparent,
+            )
+        } else {
             Brush.verticalGradient(
                 0f to Color.Transparent,
                 0.1f to surfaceColor.copy(alpha = 0.05f),
@@ -261,90 +263,29 @@ fun ProgressiveBlurEdge(
                 1f to surfaceColor.copy(alpha = 0.56f),
             )
         }
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .height(edgeHeight)
-                .then(
-                    if (backdrop != null) {
-                        Modifier.progressiveTextureBlur(
-                            backdrop = backdrop,
-                            shape = RectangleShape,
-                            gradient = ProgressiveBlur.Bottom.copy(curve = 0.6f),
-                            blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
-                .drawWithContent {
-                    drawContent()
-                    drawRect(brush = scrimBrush)
-                },
-        )
-        return
     }
-    val bg = MiuixTheme.colorScheme.background
-    // Phase 84: on translucent themes the melt wash paints a
-    // flat color over the user's photo -- skip it there, use
-    // a bigger radius and no saturation boost instead.
-    val translucent = isTranslucentTheme()
-    // Phase 80: the blur itself is Miuix's native progressive
-    // texture blur now -- its strength ramps along the gradient
-    // (full at the screen edge, zero at the inner end). The
-    // direction follows the edge: Top (90 deg) for top bars,
-    // Bottom (270 deg) for bottom bars.
-    val gradient = ProgressiveBlur(
-        angle = 90f,
-        startFraction = GlassDefaults.EdgeStartFraction,
-        endFraction = GlassDefaults.EdgeEndFraction,
-        curve = GlassDefaults.EdgeCurve,
-    )
-    // The melt into the page background is a separate fade
-    // layer (a plain gradient wash), kept apart from the blur
-    // on purpose: fading out and blurring are different jobs.
-    val tintBrush = Brush.verticalGradient(
-        0f to bg.copy(alpha = GlassDefaults.EdgeMeltAlpha),
-        1f to bg.copy(alpha = 0f)
-    )
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(edgeHeight)
-    ) {
-        if (backdrop != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(edgeHeight)
-                    .progressiveTextureBlur(
+            .then(
+                if (backdrop != null) {
+                    Modifier.progressiveTextureBlur(
                         backdrop = backdrop,
                         shape = RectangleShape,
-                        blurRadius = if (translucent) {
-                            GlassDefaults.EdgeBlurRadiusTranslucent
-                        } else {
-                            GlassDefaults.EdgeBlurRadius
-                        },
-                        gradient = gradient,
-                        colors = BlurColors(
-                            saturation = if (translucent) {
-                                GlassDefaults.EdgeSaturationTranslucent
-                            } else {
-                                GlassDefaults.EdgeSaturation
-                            }
-                        ),
+                        gradient = (if (isTop) ProgressiveBlur.Top
+                        else ProgressiveBlur.Bottom).copy(curve = 0.6f),
+                        blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
                     )
+                } else {
+                    Modifier
+                }
             )
-        }
-        if (!translucent) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(edgeHeight)
-                    .background(tintBrush)
-            )
-        }
-    }
+            .drawWithContent {
+                drawContent()
+                drawRect(brush = scrimBrush)
+            },
+    )
 }
 
 

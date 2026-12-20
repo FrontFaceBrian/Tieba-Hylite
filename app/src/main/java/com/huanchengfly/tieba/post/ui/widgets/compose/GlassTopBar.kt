@@ -1,6 +1,11 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -67,6 +72,11 @@ fun GlassCollapsingTopBar(
     // content scrolls, matching the old collapse
     // appearance instead of showing it from the start.
     titleAlpha: () -> Float = { 1f },
+    // Phase 416: sheet-hosted bars (sub-posts / reply
+    // editor) must not re-apply the status-bar inset the
+    // sheet already sits below; consuming it here makes
+    // the stock bar's systemBars top padding a no-op.
+    consumeTopInset: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     // Phase 378: tab band pinned below the title inside
     // the bar (stock bottomContent); it rides the collapse
@@ -104,11 +114,18 @@ fun GlassCollapsingTopBar(
         }
     }
     val effectiveScrolled = if (alwaysShowMaterial) true else isContentScrolled
+    val barModifier = if (consumeTopInset) {
+        modifier.consumeWindowInsets(
+            WindowInsets.systemBars.only(WindowInsetsSides.Top)
+        )
+    } else {
+        modifier
+    }
     if (effectiveScrolled != null) {
         GlassTopAppBar(
             title = title,
             isContentScrolled = effectiveScrolled,
-            modifier = modifier,
+            modifier = barModifier,
             backdrop = effectiveBackdrop,
             subtitle = subtitle,
             scrollBehavior = scrollBehavior,
@@ -126,7 +143,7 @@ fun GlassCollapsingTopBar(
     } else {
         GlassTopAppBar(
             title = title,
-            modifier = modifier,
+            modifier = barModifier,
             backdrop = effectiveBackdrop,
             subtitle = subtitle,
             scrollBehavior = scrollBehavior,

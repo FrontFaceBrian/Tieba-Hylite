@@ -55,7 +55,10 @@ import com.huanchengfly.tieba.post.api.models.UserLikeForumBean
 import com.huanchengfly.tieba.post.api.models.UserPostBean
 import com.huanchengfly.tieba.post.api.models.WebReplyResultBean
 import com.huanchengfly.tieba.post.api.models.WebUploadPicBean
+import com.google.gson.Gson
+import com.huanchengfly.tieba.post.api.models.web.FrsBottomBean
 import kotlinx.coroutines.flow.map
+import org.json.JSONObject
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostRequest
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostRequestData
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostResponse
@@ -1138,16 +1141,16 @@ object MixedTiebaApiImpl : ITiebaApi {
         )
     }
 
-    // Phase 411: forum head image from the PC web frsBottom_pc
-    // endpoint (activityhead.head_imgs[0]). kw goes out as the
-    // UTF-8 percent-encoded name exactly as captured; sign is
-    // the generic tieba signature (params sorted by key,
-    // key=value concatenated + "tiebaclient!!!", MD5) computed
-    // over the same encoded kw value. No tbs (logged out) sends
-    // empty, matching the captured shape.
+    // Phase 411/416: forum head image from the PC web
+    // frsBottom_pc endpoint (activityhead.head_imgs[0]). kw
+    // goes out as the UTF-8 percent-encoded name exactly as
+    // captured; sign is the PC-web signature (params sorted
+    // by key, key=value concatenated + PC salt, MD5) over the
+    // same encoded kw value -- verified byte-for-byte against
+    // the captured request. tbs is sent empty.
     override fun forumHeadImageFlow(forumName: String): Flow<String?> {
         val kw = forumName.urlEncode()
-        val tbs = AccountUtil.getAccountInfo { this.tbs }.orEmpty()
+        val tbs = ""
         val sign = listOf(
             "_client_type" to "20",
             "kw" to kw,
@@ -1155,7 +1158,7 @@ object MixedTiebaApiImpl : ITiebaApi {
             "tbs" to tbs,
         ).sortedBy { it.first }
             .joinToString("") { "${it.first}=${it.second}" }
-            .plus("tiebaclient!!!")
+            .plus("36770b1f34c9bbf2e7d1a99d2b82fa9e")
             .toMD5()
         return RetrofitTiebaApi.WEB_TIEBA_API.frsBottomPcFlow(
             forumNameEncoded = kw,

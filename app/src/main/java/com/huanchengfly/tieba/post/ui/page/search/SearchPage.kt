@@ -98,17 +98,16 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassTopBarIconButton
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.draw.shadow
-import androidx.compose.foundation.layout.statusBarsPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
 import com.huanchengfly.tieba.post.ui.widgets.compose.SearchBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.TabClickMenu
@@ -360,82 +359,98 @@ fun SearchPage(
             }
         }
     }
-        ProgressiveBlurEdge(
+        // Phase 416: stock GlassTopAppBar (373 wrapper);
+        // its progressiveBlur band replaces the separate
+        // ProgressiveBlurEdge. Material pinned (379 pattern)
+        // because the search row is always visible. The bar
+        // stays a sibling of the recorded content (366), and
+        // the tab capsule rides bottomContent like the
+        // follow-list tabs (378).
+        GlassCollapsingTopBar(
             backdrop = dualBackdrops.miuix,
-            isTop = true,
-            height = topClearance + if (!isKeywordEmpty) 52.dp else 0.dp,
+            title = "",
+            onBack = null,
+            expandable = false,
+            alwaysShowMaterial = true,
             modifier = Modifier.align(Alignment.TopCenter),
-        )
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            HyperGlassBackButton(
-                backdrop = dualBackdrops.miuix,
-                onClick = {
-                    if (isKeywordEmpty) {
-                        navigator.navigateUp()
-                    } else {
-                        viewModel.send(SearchUiIntent.SubmitKeyword(""))
+            leading = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    GlassTopBarIconButton(
+                        onClick = {
+                            if (isKeywordEmpty) {
+                                navigator.navigateUp()
+                            } else {
+                                viewModel.send(SearchUiIntent.SubmitKeyword(""))
+                            }
+                        },
+                        icon = AppIcons.ArrowBackIcon,
+                        contentDescription = stringResource(
+                            id = R.string.button_back
+                        ),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .shadow(6.dp, G2Capsule, clip = false)
+                            .clip(G2Capsule)
+                            .miuixRecipeGlass(
+                                backdrop = dualBackdrops.miuix,
+                                shape = G2Capsule,
+                            )
+                    ) {
+                        SearchBox(
+                            keyword = inputKeyword,
+                            onKeywordChange = { inputKeyword = it },
+                            modifier = Modifier.fillMaxSize(),
+                            onKeywordSubmit = {
+                                focusRequester.freeFocus()
+                                keyboardController?.hide()
+                                viewModel.send(SearchUiIntent.SubmitKeyword(it))
+                            },
+                            placeholder = {
+                                Text(
+                                    text = stringResource(id = R.string.hint_search),
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = glassContentColor().copy(alpha = 0.55f)
+                                )
+                            },
+                            prependIcon = {
+                                Icon(
+                                    imageVector = AppIcons.SearchIcon,
+                                    contentDescription = null,
+                                    tint = glassContentColor().copy(alpha = 0.55f),
+                                )
+                            },
+                            focusRequester = focusRequester,
+                            shape = RectangleShape,
+                            color = Color.Transparent,
+                            contentColor = glassContentColor(),
+                        )
                     }
                 }
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(44.dp)
-                    .shadow(6.dp, G2Capsule, clip = false)
-                    .clip(G2Capsule)
-                    .miuixRecipeGlass(
-                        backdrop = dualBackdrops.miuix,
-                        shape = G2Capsule,
-                    )
-            ) {
-                SearchBox(
-                    keyword = inputKeyword,
-                    onKeywordChange = { inputKeyword = it },
-                    modifier = Modifier.fillMaxSize(),
-                    onKeywordSubmit = {
-                        focusRequester.freeFocus()
-                        keyboardController?.hide()
-                        viewModel.send(SearchUiIntent.SubmitKeyword(it))
-                    },
-                    placeholder = {
-                        Text(
-                            text = stringResource(id = R.string.hint_search),
-                            style = MiuixTheme.textStyles.body2,
-                            color = glassContentColor().copy(alpha = 0.55f)
+            },
+            bottomContent = {
+                if (!isKeywordEmpty) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        SearchTabCapsule(
+                            pagerState = pagerState,
+                            pages = pages,
+                            backdrop = dualBackdrops.miuix
                         )
-                    },
-                    prependIcon = {
-                        Icon(
-                            imageVector = AppIcons.SearchIcon,
-                            contentDescription = null,
-                            tint = glassContentColor().copy(alpha = 0.55f),
-                        )
-                    },
-                    focusRequester = focusRequester,
-                    shape = RectangleShape,
-                    color = Color.Transparent,
-                    contentColor = glassContentColor(),
-                )
-            }
-        }
-        if (!isKeywordEmpty) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = topClearance + 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                SearchTabCapsule(pagerState = pagerState, pages = pages, backdrop = dualBackdrops.miuix)
-            }
-        }
+                    }
+                }
+            },
+        )
     }
 }
 

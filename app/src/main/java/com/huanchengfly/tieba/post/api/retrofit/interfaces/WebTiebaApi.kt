@@ -121,7 +121,7 @@ interface WebTiebaApi {
     // activityhead.head_imgs[0]; the protobuf FrsPage response
     // and the wise endpoint never carry it. kw is sent as the
     // UTF-8 percent-encoded forum name (as captured), sign is
-    // the generic tieba MD5 over the sorted form params.
+    // the PC-web MD5 over the sorted form params.
     // Login cookie is injected by AddWebCookieInterceptor.
     @POST("/c/f/frs/frsBottom_pc")
     @FormUrlEncoded

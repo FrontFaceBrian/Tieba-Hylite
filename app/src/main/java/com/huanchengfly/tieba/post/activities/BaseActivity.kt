@@ -62,6 +62,11 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
     private var mTintToolbar: TintToolbar? = null
     private var oldTheme: String = ""
 
+    // Phase 413: the custom theme name spans both slots, so
+    // a light<->dark flip can keep the same name; track the
+    // effective night state alongside it for recreate checks.
+    private var oldNightMode: Boolean = false
+
     private var isActivityRunning = true
     private var customStatusColor = -1
     private var statusBarTinted = false
@@ -119,6 +124,7 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
         INSTANCE.addActivity(this)
         if (isNeedSetTheme) ThemeUtil.setTheme(this)
         oldTheme = ThemeUtil.getRawTheme()
+        oldNightMode = ThemeUtil.isNightMode()
         observeFrameRatePreference()
         if (isNeedImmersionBar) {
             refreshStatusBarColor()
@@ -342,12 +348,11 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
             refreshStatusBarColor()
         }
         oldTheme = ThemeUtil.getRawTheme()
+        oldNightMode = ThemeUtil.isNightMode()
     }
 
     private fun recreateIfNeed(): Boolean {
-        if (ThemeUtil.isNightMode() && !ThemeUtil.isNightMode(oldTheme) ||
-            !ThemeUtil.isNightMode() && ThemeUtil.isNightMode(oldTheme)
-        ) {
+        if (ThemeUtil.isNightMode() != oldNightMode) {
             recreate()
             return true
         }

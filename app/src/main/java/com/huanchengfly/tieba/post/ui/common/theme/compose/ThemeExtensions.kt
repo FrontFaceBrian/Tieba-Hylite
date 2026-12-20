@@ -31,8 +31,10 @@ val ExtendedColors.menuBackground: Color
         card
     }
 
+// Phase 413: use the palette's own night flag -- the custom
+// theme name spans both slots and no longer implies light.
 val ExtendedColors.invertChipBackground: Color
-    get() = if (ThemeUtil.isNightMode(theme)) primary.copy(alpha = 0.3f) else primary
+    get() = if (isNightMode) primary.copy(alpha = 0.3f) else primary
 
 val ExtendedColors.invertChipContent: Color
-    get() = if (ThemeUtil.isNightMode(theme)) primary else onPrimary
+    get() = if (isNightMode) primary else onPrimary

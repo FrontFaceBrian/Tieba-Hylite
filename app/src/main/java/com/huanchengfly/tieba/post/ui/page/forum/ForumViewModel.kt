@@ -280,7 +280,9 @@ sealed interface ForumPartialChange : PartialChange<ForumUiState> {
         data class Failure(val error: Throwable) : Unlike()
     }
 
-    data class HeadImage(val url: String?) : ForumPartialChange {
+    data class HeadImage(
+        val url: String?,
+    ) : ForumPartialChange {
         override fun reduce(oldState: ForumUiState): ForumUiState =
             oldState.copy(headImageUrl = url)
     }

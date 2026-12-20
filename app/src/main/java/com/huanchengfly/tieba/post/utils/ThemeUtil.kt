@@ -111,7 +111,11 @@ object ThemeUtil {
 
     private fun sanitizeDarkTheme(name: String?): String? {
         return when (name?.lowercase(Locale.getDefault())) {
-            THEME_BLUE_DARK, THEME_GREY_DARK, THEME_AMOLED_DARK ->
+            // Phase 413: the custom seed occupies both slots;
+            // TiebaLiteTheme generates its dark palette from
+            // the same seed via MonetDark.
+            THEME_BLUE_DARK, THEME_GREY_DARK, THEME_AMOLED_DARK,
+            THEME_CUSTOM ->
                 name.lowercase(Locale.getDefault())
             else -> null
         }
@@ -353,12 +357,20 @@ object ThemeUtil {
      * Phase 90: picking a custom color is one atomic engine write
      * (color + selection + legacy mirror), so the stored color can
      * never diverge from the active theme.
+     *
+     * Phase 413: the custom seed takes BOTH slots (it used to
+     * write only the light slot, so dark mode fell back to the
+     * previous dark theme and the custom color vanished). The
+     * appearance is left untouched -- picking a color while in
+     * dark mode now shows its dark palette immediately instead
+     * of forcing light. Picking a preset theme afterwards
+     * replaces only that preset's slot, as before.
      */
     fun switchToCustomTheme(customColorHex: String) {
         val selection = themeSelectionState.value
         val next = selection.copy(
             lightTheme = THEME_CUSTOM,
-            appearance = appearanceAfterPick(selection, pickedDark = false),
+            darkTheme = THEME_CUSTOM,
         )
         persistSelection(next) {
             it[stringPreferencesKey(KEY_CUSTOM_PRIMARY_COLOR)] = customColorHex
@@ -455,9 +467,22 @@ object ThemeUtil {
         }
     }
 
+    /**
+     * Phase 413: effective night state from the selection,
+     * not the effective theme NAME -- the custom theme now
+     * occupies both slots, so its name no longer says which
+     * side is showing. The name-based overload stays for
+     * classifying a specific theme value. Guarded like
+     * themeState so an early call cannot freeze the lazy
+     * selection on its pre-init default.
+     */
     @JvmStatic
     fun isNightMode(): Boolean {
-        return isNightMode(getRawTheme())
+        return if (App.isInitialized) {
+            isEffectivelyDark(themeSelectionState.value)
+        } else {
+            isNightMode(getRawTheme())
+        }
     }
 
     @JvmStatic
@@ -491,7 +516,11 @@ object ThemeUtil {
         val theme = getRawTheme()
         val isToolbarPrimaryColor: Boolean = INSTANCE.appPreferences.toolbarPrimaryColor
         return if (theme == THEME_CUSTOM) {
-            INSTANCE.appPreferences.customStatusBarFontDark
+            // Phase 413: in dark mode the toolbar surface is
+            // dark, so the status-bar font is light regardless
+            // of the custom light-mode preference.
+            !isNightMode() &&
+                INSTANCE.appPreferences.customStatusBarFontDark
         } else if (isTranslucentTheme(theme)) {
             theme.contains("dark", ignoreCase = true)
         } else if (!isToolbarPrimaryColor) {
@@ -654,7 +683,11 @@ object ThemeUtil {
             THEME_BLUE_DARK -> R.style.TiebaLite_Dark_Blue
             THEME_GREY_DARK -> R.style.TiebaLite_Dark_Grey
             THEME_AMOLED_DARK -> R.style.TiebaLite_Dark_Amoled
-            THEME_CUSTOM -> R.style.TiebaLite_Custom
+            THEME_CUSTOM -> if (isNightMode()) {
+                R.style.TiebaLite_Custom_Dark
+            } else {
+                R.style.TiebaLite_Custom
+            }
             else -> R.style.TiebaLite_Tieba
         }
     }

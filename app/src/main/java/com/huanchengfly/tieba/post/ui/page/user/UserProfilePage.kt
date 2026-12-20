@@ -21,7 +21,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassTopBarIconButton
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
@@ -594,67 +595,63 @@ private fun UserProfileToolbar(
     onSetUserBlack: () -> Unit,
     onBack: () -> Unit,
 ) {
-    // Phase 246: Miuix top row instead of the legacy
-    // Toolbar wrapper (expanded layout only; the normal
-    // layout floats its glass row).
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                top = WindowInsets.statusBars.asPaddingValues()
-                    .calculateTopPadding() + 8.dp,
-                start = 12.dp,
-                end = 12.dp,
-                bottom = 8.dp,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(MiuixTheme.colorScheme.surfaceContainer)
-                .debounceClickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = AppIcons.ArrowBackIcon,
-                contentDescription = stringResource(id = R.string.button_back),
-                tint = MiuixTheme.colorScheme.onSurface,
-            )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        AnimatedVisibility(
-            visible = showTitle,
-            enter = fadeIn(),
-            exit = fadeOut()
-        ) {
-            ToolbarUserTitle(user = user)
-        }
-        Spacer(modifier = Modifier.weight(1f))
-        if (!isSelf) {
-            ClickMenu(
-                menuContent = {
-                    ProfileBlockMenuItems(user = user, onSetUserBlack = onSetUserBlack)
-                },
-                triggerShape = CircleShape
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MiuixTheme.colorScheme.surfaceContainer),
-                    contentAlignment = Alignment.Center
+    // Phase 416: stock GlassTopAppBar (373 wrapper),
+    // expanded layout only. No backdrop recording here, so
+    // the buttons use the solid fill and the material is
+    // pinned shown (ForumPage placeholder pattern).
+    GlassCollapsingTopBar(
+        backdrop = null,
+        title = "",
+        onBack = null,
+        expandable = false,
+        alwaysShowMaterial = true,
+        leading = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GlassTopBarIconButton(
+                    onClick = onBack,
+                    icon = AppIcons.ArrowBackIcon,
+                    contentDescription = stringResource(
+                        id = R.string.button_back
+                    ),
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                AnimatedVisibility(
+                    visible = showTitle,
+                    enter = fadeIn(),
+                    exit = fadeOut()
                 ) {
-                    Icon(
-                        imageVector = AppIcons.NoAccountsIcon,
-                        contentDescription = stringResource(id = R.string.btn_block),
-                        tint = MiuixTheme.colorScheme.onSurface,
-                    )
+                    ToolbarUserTitle(user = user)
                 }
             }
-        }
-    }
+        },
+        trailing = {
+            if (!isSelf) {
+                ClickMenu(
+                    menuContent = {
+                        ProfileBlockMenuItems(
+                            user = user,
+                            onSetUserBlack = onSetUserBlack
+                        )
+                    },
+                    triggerShape = CircleShape
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(MiuixTheme.colorScheme.surfaceContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.NoAccountsIcon,
+                            contentDescription = stringResource(id = R.string.btn_block),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -958,109 +955,91 @@ private fun UserProfileContentNormal(
                 }
             }
 
-        // Phase 79: progressive blur edge under the glass
-        // top row.
-        // Phase 83: Kyant variant -- the Miuix pipeline
-        // rendered this edge as a solid strip here.
-        // Phase 116.2 (user call): the Miuix edge after all,
-        // sampling the Miuix recording like every other page;
-        // the Kyant edge component now has no callers.
-        ProgressiveBlurEdge(
-            backdrop = profileMiuixBackdrop,
-            isTop = true,
-            height = profileTopClearance,
-            modifier = Modifier.align(Alignment.TopCenter),
+        // Phase 416: stock GlassTopAppBar (373 wrapper);
+        // its progressiveBlur band replaces the separate
+        // ProgressiveBlurEdge. Material floats in once the
+        // header card has collapsed (isShowHeaderArea), the
+        // avatar+name capsule keeps its own fade, and the
+        // bar stays a sibling of the recorded content (366).
+        val titleAlpha by animateFloatAsState(
+            targetValue = if (!isShowHeaderArea) 1f else 0f,
+            label = "profileTitleAlpha"
         )
-
-        // Phase 49: floating glass top row — back button, a title capsule
-        // that fades in once the header card has collapsed away, and the
-        // block menu on other users' profiles.
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .fillMaxWidth()
-                .padding(
-                    top = WindowInsets.statusBars.asPaddingValues()
-                        .calculateTopPadding() + 8.dp,
-                    start = 12.dp,
-                    end = 12.dp
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ProfileGlassButton(
-                backdrop = profileMiuixBackdrop,
-                onClick = onBack,
-            ) {
-                Icon(
-                    imageVector = AppIcons.ArrowBackIcon,
-                    contentDescription = stringResource(id = R.string.button_back),
-                    tint = glassContentColor(),
-                )
-            }
-            val titleAlpha by animateFloatAsState(
-                targetValue = if (!isShowHeaderArea) 1f else 0f,
-                label = "profileTitleAlpha"
-            )
-            val capsuleTint = glassTintColor(GlassDefaults.GlassTintAlpha)
-            val capsuleBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
-            val capsuleLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-            val capsuleLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
-            Row(
-                modifier = Modifier
-                    .padding(start = 8.dp)
-                    .widthIn(max = 200.dp)
-                    // The alpha layer must wrap the backdrop drawing
-                    // itself — placed after drawBackdrop it would only
-                    // fade the text, leaving an empty glass shell.
-                    .graphicsLayer { alpha = titleAlpha }
-                    .shadow(6.dp, G2Capsule, clip = false)
-                    .clip(G2Capsule)
-                    .miuixRecipeGlass(
-                        backdrop = profileMiuixBackdrop,
-                        shape = G2Capsule,
+        GlassCollapsingTopBar(
+            backdrop = profileMiuixBackdrop,
+            title = "",
+            onBack = null,
+            expandable = false,
+            isContentScrolled = !isShowHeaderArea,
+            modifier = Modifier.align(Alignment.TopCenter),
+            leading = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GlassTopBarIconButton(
+                        onClick = onBack,
+                        icon = AppIcons.ArrowBackIcon,
+                        contentDescription = stringResource(
+                            id = R.string.button_back
+                        ),
                     )
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Avatar(
-                    data = StringUtil.getAvatarUrl(user.get { portrait }),
-                    size = 24.dp,
-                    contentDescription = null
-                )
-                Text(
-                    text = user.get { nameShow }.ifEmpty { user.get { name } },
-                    style = MiuixTheme.textStyles.subtitle,
-                    fontWeight = FontWeight.Medium,
-                    color = glassContentColor(),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            if (!isSelf) {
-                ClickMenu(
-                    menuContent = {
-                        ProfileBlockMenuItems(
-                            user = user,
-                            onSetUserBlack = onSetUserBlack
+                Row(
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .widthIn(max = 200.dp)
+                        // The alpha layer must wrap the backdrop drawing
+                        // itself — placed after drawBackdrop it would only
+                        // fade the text, leaving an empty glass shell.
+                        .graphicsLayer { alpha = titleAlpha }
+                        .shadow(6.dp, G2Capsule, clip = false)
+                        .clip(G2Capsule)
+                        .miuixRecipeGlass(
+                            backdrop = profileMiuixBackdrop,
+                            shape = G2Capsule,
                         )
-                    },
-                    triggerShape = CircleShape
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ProfileGlassButton(
-                        backdrop = profileMiuixBackdrop,
-                        onClick = null,
+                    Avatar(
+                        data = StringUtil.getAvatarUrl(user.get { portrait }),
+                        size = 24.dp,
+                        contentDescription = null
+                    )
+                    Text(
+                        text = user.get { nameShow }.ifEmpty { user.get { name } },
+                        style = MiuixTheme.textStyles.subtitle,
+                        fontWeight = FontWeight.Medium,
+                        color = glassContentColor(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                }
+            },
+            trailing = {
+                if (!isSelf) {
+                    ClickMenu(
+                        menuContent = {
+                            ProfileBlockMenuItems(
+                                user = user,
+                                onSetUserBlack = onSetUserBlack
+                            )
+                        },
+                        triggerShape = CircleShape
                     ) {
-                        Icon(
-                            imageVector = AppIcons.NoAccountsIcon,
-                            contentDescription = stringResource(id = R.string.btn_block),
-                            tint = glassContentColor(),
-                        )
+                        ProfileGlassButton(
+                            backdrop = profileMiuixBackdrop,
+                            onClick = null,
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.NoAccountsIcon,
+                                contentDescription = stringResource(id = R.string.btn_block),
+                                tint = glassContentColor(),
+                            )
+                        }
                     }
                 }
-            }
-        }
+            },
+        )
     }
 }
 

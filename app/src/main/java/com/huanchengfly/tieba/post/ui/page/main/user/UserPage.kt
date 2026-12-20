@@ -445,9 +445,10 @@ fun UserPage(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Switch(
-                                checked = ThemeUtil.isNightMode(
-                                    ThemeUtil.themeState.value
-                                ),
+                                // Phase 413: effective night
+                                // state, not the theme name
+                                // (custom spans both slots).
+                                checked = ThemeUtil.isNightMode(),
                                 onCheckedChange = {
                                     if (context.appPreferences
                                             .followSystemNight

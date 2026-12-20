@@ -111,29 +111,12 @@ object GlassDefaults {
         curve = 1f,
     )
 
-    // -- Progressive blur edge (was ProgressiveBlurDefaults in
-    // GlassMaterial.kt; values unchanged). BlurRadius is in dp
-    // at full strength (the screen edge); the gradient runs
-    // StartFraction -> EndFraction with Curve < 1 concentrating
-    // the change toward the strong end; Saturation is the
-    // vibrancy equivalent inside BlurColors; MeltAlpha is the
-    // background wash of the separate fade layer. --
-    const val EdgeBlurRadius: Float = 18f
-    const val EdgeSaturation: Float = 1.5f
-    const val EdgeStartFraction: Float = 0f
-    const val EdgeEndFraction: Float = 1f
-    const val EdgeCurve: Float = 1f
-    const val EdgeMeltAlpha: Float = 0.40f // Phase 228: was 0.72
-
-    /** Phase 84: translucent-theme edge values -- a bigger
-     *  radius abstracts the photo background into a color haze,
-     *  and no saturation boost (it only muddies photos). */
-    const val EdgeBlurRadiusTranslucent: Float = 28f
-    const val EdgeSaturationTranslucent: Float = 1.0f
-
-    /** Phase 81: every edge band renders at this fraction of
-     *  the height its call site asks for -- the user found the
-     *  full bands too wide. */
+    // -- Progressive blur edge: phase 416 moved both edges
+    // to Miuix's stock GlassTopAppBar band recipe, so only
+    // the band height scale remains house-owned. Phase 81:
+    // every edge band renders at this fraction of the
+    // height its call site asks for -- the user found the
+    // full bands too wide. --
     const val EdgeRangeScale: Float = 0.75f
 
     // -- Tint alphas (glassTintColor / advancedGlassTint call

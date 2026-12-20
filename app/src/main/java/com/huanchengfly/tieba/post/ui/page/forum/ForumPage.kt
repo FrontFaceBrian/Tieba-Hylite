@@ -189,6 +189,7 @@ import top.yukonga.miuix.kmp.material.ShaderBrushCache
 import top.yukonga.miuix.kmp.material.drawGlassEdge
 import top.yukonga.miuix.kmp.utils.MiuixIndication
 import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
@@ -206,10 +207,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.picker.ListSinglePicker
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
@@ -1442,15 +1440,13 @@ fun ForumPage(
                             // forum-top backdrop from outside the
                             // recorded subtree, so the dual
                             // recording layers are untouched.
-                            // Phase 399: the tab row does not expose
-                            // per-pill anchors, so re-tapping the
+                            // Phase 399/414: re-tapping the
                             // selected tab opens the morph glass
                             // dropdown (sort order, essence
-                            // classification, general sort) anchored
-                            // at the tap point captured below in the
-                            // Initial pointer pass (never consumed,
-                            // so tab clicks and row scrolling are
-                            // untouched).
+                            // classification, general sort); each
+                            // dropdown pill is a GlassTransformPopup
+                            // anchor, so the panel morphs out of
+                            // the button rect itself.
                             // Phase 402: tabs that re-tap into a
                             // dropdown carry the CallOutMenu icon;
                             // the original GlassScrollableTabRow
@@ -1477,30 +1473,32 @@ fun ForumPage(
                             }
                             val tabMorphController =
                                 LocalTeakMorphMenu.current
-                            val tabMorphState = remember {
-                                TeakMorphMenuState()
+                            // Phase 414: one morph state per
+                            // dropdown tab, anchored on the pill
+                            // itself so the popup morphs out of
+                            // the button rect (GlassTransformPopup)
+                            // instead of growing from the tap point.
+                            val tabMorphStates = remember {
+                                mutableMapOf<Int, TeakMorphMenuState>()
                             }
-                            var tabRowWindowOffset by remember {
-                                mutableStateOf(Offset.Zero)
-                            }
-                            var tabTapPosition by remember {
-                                mutableStateOf(Offset.Zero)
-                            }
+                            fun tabMorphState(index: Int) =
+                                tabMorphStates.getOrPut(index) {
+                                    TeakMorphMenuState()
+                                }
                             val sortMenuTitles = persistentListOf(
                                 stringResource(id = R.string.title_sort_by_reply),
                                 stringResource(id = R.string.title_sort_by_send)
                             )
                             fun openTabDropdown(
+                                index: Int,
                                 content: @androidx.compose.runtime.Composable
                                     androidx.compose.foundation.layout.ColumnScope.(
                                         dismiss: (after: () -> Unit) -> Unit
                                     ) -> Unit,
                             ) {
                                 tabMorphController?.showContent(
-                                    state = tabMorphState,
+                                    state = tabMorphState(index),
                                     showAnchorCopy = false,
-                                    point = tabRowWindowOffset +
-                                        tabTapPosition,
                                 ) { dismiss ->
                                     ProvideContentColor(
                                         color = ExtendedTheme.colors.text
@@ -1509,7 +1507,7 @@ fun ForumPage(
                                     }
                                 }
                             }
-                            fun openSortDropdown() = openTabDropdown { dismiss ->
+                            fun openSortDropdown() = openTabDropdown(0) { dismiss ->
                                 ListSinglePicker(
                                     itemTitles = sortMenuTitles,
                                     itemValues = persistentListOf(0, 1),
@@ -1532,7 +1530,7 @@ fun ForumPage(
                                     }
                                 )
                             }
-                            fun openGoodDropdown() = openTabDropdown { dismiss ->
+                            fun openGoodDropdown() = openTabDropdown(2) { dismiss ->
                                 ListSinglePicker(
                                     itemTitles = goodClassifies.map { it.get { class_name } }.toImmutableList(),
                                     itemValues = goodClassifies.map { it.get { class_id } }.toImmutableList(),
@@ -1560,7 +1558,7 @@ fun ForumPage(
                                     .getOrNull(tabIndex - 3)
                                     ?.takeIf { it.sort_menu.isNotEmpty() }
                                     ?: return
-                                openTabDropdown { dismiss ->
+                                openTabDropdown(tabIndex) { dismiss ->
                                     ListSinglePicker(
                                         itemTitles = pickerTab.sort_menu.map { it.text }.toImmutableList(),
                                         itemValues = pickerTab.sort_menu.map { it.source_id }.toImmutableList(),
@@ -1580,28 +1578,7 @@ fun ForumPage(
                                 }
                             }
                             val tabPerformanceMode = rememberGlassPerformanceMode()
-                            Box(
-                                modifier = Modifier
-                                    .onGloballyPositioned {
-                                        tabRowWindowOffset =
-                                            it.positionInWindow()
-                                    }
-                                    .pointerInput(Unit) {
-                                        awaitPointerEventScope {
-                                            while (true) {
-                                                val event = awaitPointerEvent(
-                                                    PointerEventPass.Initial
-                                                )
-                                                event.changes
-                                                    .firstOrNull { it.pressed }
-                                                    ?.let {
-                                                        tabTapPosition =
-                                                            it.position
-                                                    }
-                                            }
-                                        }
-                                    }
-                            ) {
+                            Box {
                             ForumGlassTabRow(
                                 tabs = forumTabLabels,
                                 dropdownIndices = buildSet {
@@ -1631,6 +1608,16 @@ fun ForumPage(
                                             index >= 3 ->
                                                 openGeneralDropdown(index)
                                         }
+                                    }
+                                },
+                                morphStateFor = { index ->
+                                    if (index == 0 || index == 2 ||
+                                        generalTabs.getOrNull(index - 3)
+                                            ?.sort_menu?.isNotEmpty() == true
+                                    ) {
+                                        tabMorphState(index)
+                                    } else {
+                                        null
                                     }
                                 },
                                 backdrop = if (tabPerformanceMode) {
@@ -1680,6 +1667,7 @@ private fun ForumGlassTabRow(
     dropdownIndices: Set<Int>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
+    morphStateFor: (Int) -> TeakMorphMenuState?,
     backdrop: MiuixLayerBackdrop?,
 ) {
     if (tabs.isEmpty()) return
@@ -1782,10 +1770,21 @@ private fun ForumGlassTabRow(
                         }
                     }
 
+                    val morphState = morphStateFor(position)
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
                             .widthIn(min = minTabWidth)
+                            .then(
+                                if (morphState != null) {
+                                    Modifier.glassPopupAnchor(
+                                        morphState.anchor,
+                                        cornerRadius = height / 2,
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
                             .glassShadow(
                                 shape,
                                 shadow,

@@ -124,6 +124,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyBackHandler
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassTopBarIconButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.DatabaseUtil
@@ -574,31 +576,37 @@ internal fun ReplyPageContent(
         modifier = columnModifier,
         verticalArrangement = Arrangement.Bottom
     ) {
-        Row(
-            modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = topTitle,
-                modifier = Modifier.weight(1f),
-                style = MiuixTheme.textStyles.headline1,
-                fontWeight = FontWeight.Bold,
-                color = MiuixTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "$textLength",
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-            )
-            MiuixIconButton(onClick = onBack) {
-                Icon(
-                    imageVector = AppIcons.CloseIcon,
-                    contentDescription = stringResource(id = R.string.button_back),
-                    modifier = Modifier.size(20.dp),
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+        // Phase 416: stock GlassTopAppBar (373 wrapper) as
+        // the editor header. The editor is sheet/dialog
+        // hosted with no backdrop recording of its own, so
+        // the buttons use the solid fill, material is
+        // pinned, and the status-bar inset is consumed.
+        // Title centres stock-style; the character count
+        // stays as the trailing slot.
+        GlassCollapsingTopBar(
+            backdrop = null,
+            title = topTitle,
+            onBack = null,
+            expandable = false,
+            alwaysShowMaterial = true,
+            consumeTopInset = true,
+            leading = {
+                GlassTopBarIconButton(
+                    onClick = onBack,
+                    icon = AppIcons.CloseIcon,
+                    contentDescription = stringResource(
+                        id = R.string.button_back
+                    ),
                 )
-            }
-        }
+            },
+            trailing = {
+                Text(
+                    text = "$textLength",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
+            },
+        )
         ReplySheetDivider()
         if (isTopicThread) {
             BaseTextField(

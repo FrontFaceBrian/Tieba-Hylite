@@ -305,6 +305,13 @@
         <item name="android:colorControlHighlight">#1A000000</item>
     </style>
 
+    <!-- Phase 413: custom seed in dark mode; the Compose layer
+         generates the real palette, this only keeps the XML
+         activity theme dark. -->
+    <style name="TiebaLite.Custom.Dark" parent="TiebaLite.Dark.Grey">
+        <item name="android:textCursorDrawable">@null</item>
+    </style>
+
     <style name="TiebaLite.White" parent="AppTheme">
         <item name="colorPrimary">@color/tieba</item>
         <item name="colorToolbar">@color/white</item>

@@ -28,7 +28,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,8 +50,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.state.ToggleableState
-import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.ColorPicker
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -96,7 +93,6 @@ import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.components.dialogs.CustomThemeDialog
 import com.huanchengfly.tieba.post.goToActivity
-import com.huanchengfly.tieba.post.rememberPreferenceAsMutableState
 import com.huanchengfly.tieba.post.collectPreferenceAsState
 import com.huanchengfly.tieba.post.putBoolean
 import com.huanchengfly.tieba.post.putString
@@ -188,18 +184,6 @@ fun AppThemePage(
             )
         )
     }
-    var customToolbarPrimaryColor by rememberPreferenceAsMutableState(
-        key = booleanPreferencesKey(
-            ThemeUtil.KEY_CUSTOM_TOOLBAR_PRIMARY_COLOR
-        ),
-        defaultValue = false
-    )
-    var customStatusBarFontDark by rememberPreferenceAsMutableState(
-        key = booleanPreferencesKey(
-            ThemeUtil.KEY_CUSTOM_STATUS_BAR_FONT_DARK
-        ),
-        defaultValue = false
-    )
 
     // Phase 384: theme page rebuilt after the Miuix example
     // ThemeSettingsPage (user screenshot): light/dark preview
@@ -222,8 +206,8 @@ fun AppThemePage(
         }
         // Preview palettes mirror TiebaLiteTheme resolution per
         // side: dynamic seed (platform accent, 374/376), custom
-        // seed on the light slot, else the side theme's seed,
-        // generated with the effective style/spec.
+        // seed on either slot (413: both), else the side
+        // theme's seed, generated with the effective style/spec.
         val configuration = LocalConfiguration.current
         val dynamicSeed = remember(configuration, isDynamicTheme) {
             if (isDynamicTheme &&
@@ -245,8 +229,12 @@ fun AppThemePage(
                 customPrimaryColor
             else -> themeSeedColor(themeSelection.lightTheme)
         }
-        val darkSeed = dynamicSeed
-            ?: themeSeedColor(themeSelection.darkTheme)
+        val darkSeed = when {
+            dynamicSeed != null -> dynamicSeed
+            themeSelection.darkTheme == ThemeUtil.THEME_CUSTOM ->
+                customPrimaryColor
+            else -> themeSeedColor(themeSelection.darkTheme)
+        }
         val lightPreviewController = remember(
             lightSeed,
             userStyle,
@@ -607,9 +595,16 @@ fun AppThemePage(
                 DialogPositiveButton(
                     text = stringResource(id = R.string.button_finish),
                     onClick = {
-                        customStatusBarFontDark = customStatusBarFontDark || !customToolbarPrimaryColor
-                        context.appPreferences.toolbarPrimaryColor = customToolbarPrimaryColor
-                        context.appPreferences.customStatusBarFontDark = customStatusBarFontDark
+                        // Phase 415: the toolbar-primary /
+                        // status-bar-font checkboxes are gone
+                        // at user request. The preferences are
+                        // still read elsewhere (toolbar color,
+                        // status-bar font), so pin them to the
+                        // old unchecked defaults on save:
+                        // toolbar does not follow the accent,
+                        // status-bar font dark in light mode.
+                        context.appPreferences.toolbarPrimaryColor = false
+                        context.appPreferences.customStatusBarFontDark = true
                         // Phase 90: the custom color, the dynamic-theme
                         // opt-out and the theme switch are one atomic
                         // engine write now.
@@ -731,62 +726,6 @@ fun AppThemePage(
                                 )
                             }
                         }
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {
-                                customToolbarPrimaryColor =
-                                    !customToolbarPrimaryColor
-                            }
-                        )
-                ) {
-                    Checkbox(
-                        state = if (customToolbarPrimaryColor) {
-                            ToggleableState.On
-                        } else {
-                            ToggleableState.Off
-                        },
-                        onClick = {
-                            customToolbarPrimaryColor = !customToolbarPrimaryColor
-                        },
-                    )
-                    Text(text = stringResource(id = R.string.tip_toolbar_primary_color), style = MiuixTheme.textStyles.body2)
-                }
-
-                if (customToolbarPrimaryColor) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
-                                    customStatusBarFontDark =
-                                        !customStatusBarFontDark
-                                }
-                            )
-                    ) {
-                        Checkbox(
-                            state = if (customStatusBarFontDark) {
-                                ToggleableState.On
-                            } else {
-                                ToggleableState.Off
-                            },
-                            onClick = {
-                                customStatusBarFontDark = !customStatusBarFontDark
-                            },
-                        )
-                        Text(text = stringResource(id = R.string.tip_status_bar_font), style = MiuixTheme.textStyles.body2)
                     }
                 }
             }

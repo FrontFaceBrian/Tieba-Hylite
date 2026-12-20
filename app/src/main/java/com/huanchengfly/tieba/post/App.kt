@@ -272,11 +272,25 @@ class App : Application(), SketchFactory {
         fun getColorByAttr(context: Context, attrId: Int, theme: String): Int {
             if (!isInitialized) return context.getColorCompat(getDefaultColorResId(attrId))
             val resources = context.resources
+            // Phase 413: the custom theme occupies both slots,
+            // so its name alone does not say night or day --
+            // resolve night from the effective selection, and
+            // borrow the grey_dark resource set for the legacy
+            // per-theme color lookups (there are no *_custom
+            // colors; the custom primary/accent branches below
+            // still return the user's color).
+            val night = ThemeUtil.isNightMode(theme) ||
+                (theme == ThemeUtil.THEME_CUSTOM && ThemeUtil.isNightMode())
+            val resTheme = if (theme == ThemeUtil.THEME_CUSTOM && night) {
+                ThemeUtil.THEME_GREY_DARK
+            } else {
+                theme
+            }
             when (attrId) {
                 R.attr.colorPrimary -> {
                     if (ThemeUtil.isDynamicTheme(theme) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         val dynamicTonalPalette = dynamicTonalPalette(context)
-                        return if (ThemeUtil.isNightMode(theme)) {
+                        return if (night) {
                             dynamicTonalPalette.primary80.toArgb()
                         } else {
                             dynamicTonalPalette.primary40.toArgb()
@@ -294,7 +308,7 @@ class App : Application(), SketchFactory {
                     }
                     return context.getColorCompat(
                         resources.getIdentifier(
-                            "theme_color_primary_$theme",
+                            "theme_color_primary_$resTheme",
                             "color",
                             packageName
                         )
@@ -304,12 +318,12 @@ class App : Application(), SketchFactory {
                 R.attr.colorNewPrimary -> {
                     return if (ThemeUtil.isDynamicTheme(theme) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         val dynamicTonalPalette = dynamicTonalPalette(context)
-                        if (ThemeUtil.isNightMode(theme)) {
+                        if (night) {
                             dynamicTonalPalette.primary80.toArgb()
                         } else {
                             dynamicTonalPalette.primary40.toArgb()
                         }
-                    } else if (ThemeUtil.isNightMode(theme)) {
+                    } else if (night) {
                         context.getColorCompat(R.color.theme_color_new_primary_night)
                     } else if (theme == ThemeUtil.THEME_DEFAULT) {
                         context.getColorCompat(
@@ -323,7 +337,7 @@ class App : Application(), SketchFactory {
                 R.attr.colorAccent -> {
                     return if (ThemeUtil.isDynamicTheme(theme) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         val dynamicTonalPalette = dynamicTonalPalette(context)
-                        if (ThemeUtil.isNightMode(theme)) {
+                        if (night) {
                             dynamicTonalPalette.secondary80.toArgb()
                         } else {
                             dynamicTonalPalette.secondary40.toArgb()
@@ -333,7 +347,7 @@ class App : Application(), SketchFactory {
                     } else {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_accent_$theme",
+                                "theme_color_accent_$resTheme",
                                 "color",
                                 packageName
                             )
@@ -342,10 +356,10 @@ class App : Application(), SketchFactory {
                 }
 
                 R.attr.colorOnAccent -> {
-                    return if (ThemeUtil.isNightMode(theme) || ThemeUtil.isTranslucentTheme(theme)) {
+                    return if (night || ThemeUtil.isTranslucentTheme(theme)) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_on_accent_$theme",
+                                "theme_color_on_accent_$resTheme",
                                 "color",
                                 packageName
                             )
@@ -354,10 +368,10 @@ class App : Application(), SketchFactory {
                 }
 
                 R.attr.colorToolbar -> {
-                    return if (ThemeUtil.isNightMode(theme) || ThemeUtil.isTranslucentTheme(theme)) {
+                    return if (night || ThemeUtil.isTranslucentTheme(theme)) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_toolbar_$theme",
+                                "theme_color_toolbar_$resTheme",
                                 "color",
                                 packageName
                             )
@@ -376,36 +390,36 @@ class App : Application(), SketchFactory {
                     return if (ThemeUtil.isTranslucentTheme(theme)) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "color_text_$theme",
+                                "color_text_$resTheme",
                                 "color",
                                 packageName
                             )
                         )
-                    } else context.getColorCompat(if (ThemeUtil.isNightMode(theme)) R.color.color_text_night else R.color.color_text)
+                    } else context.getColorCompat(if (night) R.color.color_text_night else R.color.color_text)
                 }
 
                 R.attr.color_text_disabled -> {
                     return if (ThemeUtil.isTranslucentTheme(theme)) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "color_text_disabled_$theme",
+                                "color_text_disabled_$resTheme",
                                 "color",
                                 packageName
                             )
                         )
-                    } else context.getColorCompat(if (ThemeUtil.isNightMode(theme)) R.color.color_text_disabled_night else R.color.color_text_disabled)
+                    } else context.getColorCompat(if (night) R.color.color_text_disabled_night else R.color.color_text_disabled)
                 }
 
                 R.attr.colorTextSecondary -> {
                     return if (ThemeUtil.isTranslucentTheme(theme)) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "color_text_secondary_$theme",
+                                "color_text_secondary_$resTheme",
                                 "color",
                                 packageName
                             )
                         )
-                    } else context.getColorCompat(if (ThemeUtil.isNightMode(theme)) R.color.color_text_secondary_night else R.color.color_text_secondary)
+                    } else context.getColorCompat(if (night) R.color.color_text_secondary_night else R.color.color_text_secondary)
                 }
 
                 R.attr.colorTextOnPrimary -> {
@@ -418,10 +432,10 @@ class App : Application(), SketchFactory {
                     if (ThemeUtil.isTranslucentTheme(theme)) {
                         return context.getColorCompat(R.color.transparent)
                     }
-                    return if (ThemeUtil.isNightMode(theme)) {
+                    return if (night) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_background_$theme",
+                                "theme_color_background_$resTheme",
                                 "color",
                                 packageName
                             )
@@ -433,15 +447,15 @@ class App : Application(), SketchFactory {
                     return if (ThemeUtil.isTranslucentTheme(theme)) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_window_background_$theme",
+                                "theme_color_window_background_$resTheme",
                                 "color",
                                 packageName
                             )
                         )
-                    } else if (ThemeUtil.isNightMode()) {
+                    } else if (night) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_background_$theme",
+                                "theme_color_background_$resTheme",
                                 "color",
                                 packageName
                             )
@@ -452,10 +466,10 @@ class App : Application(), SketchFactory {
                 }
 
                 R.attr.colorChip -> {
-                    return if (ThemeUtil.isNightMode(theme) || ThemeUtil.isTranslucentTheme(theme)) {
+                    return if (night || ThemeUtil.isTranslucentTheme(theme)) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_chip_$theme",
+                                "theme_color_chip_$resTheme",
                                 "color",
                                 packageName
                             )
@@ -464,10 +478,10 @@ class App : Application(), SketchFactory {
                 }
 
                 R.attr.colorOnChip -> {
-                    return if (ThemeUtil.isNightMode(theme) || ThemeUtil.isTranslucentTheme(theme)) {
+                    return if (night || ThemeUtil.isTranslucentTheme(theme)) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_on_chip_$theme",
+                                "theme_color_on_chip_$resTheme",
                                 "color",
                                 packageName
                             )
@@ -477,8 +491,8 @@ class App : Application(), SketchFactory {
 
                 R.attr.colorUnselected -> {
                     return context.getColorCompat(
-                        if (ThemeUtil.isNightMode(theme)) resources.getIdentifier(
-                            "theme_color_unselected_$theme",
+                        if (night) resources.getIdentifier(
+                            "theme_color_unselected_$resTheme",
                             "color",
                             packageName
                         ) else R.color.theme_color_unselected_day
@@ -489,10 +503,10 @@ class App : Application(), SketchFactory {
                     if (ThemeUtil.isTranslucentTheme(theme)) {
                         return context.getColorCompat(R.color.transparent)
                     }
-                    return if (ThemeUtil.isNightMode(theme)) {
+                    return if (night) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_nav_$theme",
+                                "theme_color_nav_$resTheme",
                                 "color",
                                 packageName
                             )
@@ -503,10 +517,10 @@ class App : Application(), SketchFactory {
                 }
 
                 R.attr.colorFloorCard -> {
-                    return if (ThemeUtil.isNightMode(theme) || ThemeUtil.isTranslucentTheme(theme)) {
+                    return if (night || ThemeUtil.isTranslucentTheme(theme)) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_floor_card_$theme",
+                                "theme_color_floor_card_$resTheme",
                                 "color",
                                 packageName
                             )
@@ -515,10 +529,10 @@ class App : Application(), SketchFactory {
                 }
 
                 R.attr.colorCard -> {
-                    return if (ThemeUtil.isNightMode(theme) || ThemeUtil.isTranslucentTheme(theme)) {
+                    return if (night || ThemeUtil.isTranslucentTheme(theme)) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_card_$theme",
+                                "theme_color_card_$resTheme",
                                 "color",
                                 packageName
                             )
@@ -527,10 +541,10 @@ class App : Application(), SketchFactory {
                 }
 
                 R.attr.colorDivider -> {
-                    return if (ThemeUtil.isNightMode(theme) || ThemeUtil.isTranslucentTheme(theme)) {
+                    return if (night || ThemeUtil.isTranslucentTheme(theme)) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_divider_$theme",
+                                "theme_color_divider_$resTheme",
                                 "color",
                                 packageName
                             )
@@ -541,20 +555,20 @@ class App : Application(), SketchFactory {
                 R.attr.shadow_color -> {
                     return if (ThemeUtil.isTranslucentTheme(theme)) {
                         context.getColorCompat(R.color.transparent)
-                    } else context.getColorCompat(if (ThemeUtil.isNightMode(theme)) R.color.theme_color_shadow_night else R.color.theme_color_shadow_day)
+                    } else context.getColorCompat(if (night) R.color.theme_color_shadow_night else R.color.theme_color_shadow_day)
                 }
 
                 R.attr.colorToolbarItem -> {
                     if (ThemeUtil.isTranslucentTheme(theme)) {
                         return context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_toolbar_item_$theme",
+                                "theme_color_toolbar_item_$resTheme",
                                 "color",
                                 packageName
                             )
                         )
                     }
-                    return if (ThemeUtil.isNightMode(theme)) {
+                    return if (night) {
                         context.getColorCompat(R.color.theme_color_toolbar_item_night)
                     } else context.getColorCompat(if (ThemeUtil.isStatusBarFontDark()) R.color.theme_color_toolbar_item_light else R.color.theme_color_toolbar_item_dark)
                 }
@@ -563,12 +577,12 @@ class App : Application(), SketchFactory {
                     if (ThemeUtil.isTranslucentTheme(theme)) {
                         return context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_toolbar_item_active_$theme",
+                                "theme_color_toolbar_item_active_$resTheme",
                                 "color",
                                 packageName
                             )
                         )
-                    } else if (ThemeUtil.isNightMode(theme)) {
+                    } else if (night) {
                         return getColorByAttr(context, R.attr.colorAccent, theme)
                     }
                     return context.getColorCompat(if (ThemeUtil.isStatusBarFontDark()) R.color.theme_color_toolbar_item_light else R.color.theme_color_toolbar_item_dark)
@@ -576,12 +590,12 @@ class App : Application(), SketchFactory {
 
                 R.attr.colorToolbarItemSecondary -> {
                     return if (
-                        ThemeUtil.isNightMode(theme) ||
+                        night ||
                         ThemeUtil.isTranslucentTheme(theme)
                     ) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_toolbar_item_secondary_$theme",
+                                "theme_color_toolbar_item_secondary_$resTheme",
                                 "color",
                                 packageName
                             )
@@ -590,10 +604,10 @@ class App : Application(), SketchFactory {
                 }
 
                 R.attr.colorIndicator -> {
-                    return if (ThemeUtil.isNightMode(theme) || ThemeUtil.isTranslucentTheme(theme)) {
+                    return if (night || ThemeUtil.isTranslucentTheme(theme)) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_indicator_$theme",
+                                "theme_color_indicator_$resTheme",
                                 "color",
                                 packageName
                             )
@@ -602,10 +616,10 @@ class App : Application(), SketchFactory {
                 }
 
                 R.attr.colorToolbarSurface -> {
-                    return if (ThemeUtil.isTranslucentTheme(theme) || ThemeUtil.isNightMode(theme)) {
+                    return if (ThemeUtil.isTranslucentTheme(theme) || night) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_toolbar_surface_$theme",
+                                "theme_color_toolbar_surface_$resTheme",
                                 "color",
                                 packageName
                             )
@@ -616,10 +630,10 @@ class App : Application(), SketchFactory {
                 }
 
                 R.attr.colorOnToolbarSurface -> {
-                    return if (ThemeUtil.isTranslucentTheme(theme) || ThemeUtil.isNightMode(theme)) {
+                    return if (ThemeUtil.isTranslucentTheme(theme) || night) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_on_toolbar_surface_$theme",
+                                "theme_color_on_toolbar_surface_$resTheme",
                                 "color",
                                 packageName
                             )
@@ -630,10 +644,10 @@ class App : Application(), SketchFactory {
                 }
 
                 R.attr.colorNavBarSurface -> {
-                    return if (ThemeUtil.isNightMode(theme)) {
+                    return if (night) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_nav_bar_surface_$theme",
+                                "theme_color_nav_bar_surface_$resTheme",
                                 "color",
                                 packageName
                             )
@@ -644,7 +658,7 @@ class App : Application(), SketchFactory {
                 }
 
                 R.attr.colorOnNavBarSurface -> {
-                    return if (ThemeUtil.isNightMode(theme)) {
+                    return if (night) {
                         context.getColorCompat(R.color.theme_color_on_nav_bar_surface_dark)
                     } else {
                         context.getColorCompat(R.color.theme_color_on_nav_bar_surface_light)
@@ -652,10 +666,10 @@ class App : Application(), SketchFactory {
                 }
 
                 R.attr.colorPlaceholder -> {
-                    return if (ThemeUtil.isTranslucentTheme(theme) || ThemeUtil.isNightMode(theme)) {
+                    return if (ThemeUtil.isTranslucentTheme(theme) || night) {
                         context.getColorCompat(
                             resources.getIdentifier(
-                                "theme_color_placeholder_$theme",
+                                "theme_color_placeholder_$resTheme",
                                 "color",
                                 packageName
                             )

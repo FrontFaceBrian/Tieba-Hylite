@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.draw.shadow
@@ -25,11 +24,11 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassTopBarIconButton
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
@@ -57,7 +56,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTextStyle
 import top.yukonga.miuix.kmp.basic.DropdownDefaults
 import top.yukonga.miuix.kmp.basic.DropdownImpl
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -602,143 +600,132 @@ internal fun SubPostsContent(
                     }
                 }
             }
-            // Phase 83: the progressive blur band was
-            // removed -- the Miuix pipeline renders it
-            // black inside the sheet. Phase 98: the user
-            // asked for the Miuix edge everywhere it can
-            // go, so it returns for the full-page mode
-            // only; sheet mode keeps the phase-82 DstIn
-            // fade alone.
-            if (!isSheet) {
-                ProgressiveBlurEdge(
-                    backdrop = pageMiuixBackdrop,
-                    isTop = true,
-                    height = topClearance,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .then(
-                        if (isSheet) Modifier.padding(top = 2.dp)
-                        else Modifier.statusBarsPadding().padding(top = 8.dp)
-                    )
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SubPostsGlassButton(backdrop = pageMiuixBackdrop, onClick = onNavigateUp) {
-                    Icon(
-                        imageVector = if (isSheet) AppIcons.CloseIcon else AppIcons.ArrowBackIcon,
-                        contentDescription = stringResource(id = R.string.btn_close),
-                        tint = glassContentColor(),
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .height(40.dp)
-                        .shadow(6.dp, G2Capsule, clip = false)
-                        .clip(G2Capsule)
-                        .miuixRecipeGlass(
-                            backdrop = pageMiuixBackdrop,
-                            shape = G2Capsule,
+            // Phase 416: stock GlassTopAppBar (373 wrapper);
+            // its progressiveBlur band replaces the separate
+            // ProgressiveBlurEdge (full-page mode). Sheet mode
+            // keeps the phase-83 rule -- no backdrop sampling
+            // inside the sheet (solid fill, material pinned,
+            // status-bar inset consumed) and the list keeps
+            // its DstIn top fade. The bar stays a sibling of
+            // the recorded list (366).
+            GlassCollapsingTopBar(
+                backdrop = if (isSheet) null else pageMiuixBackdrop,
+                title = "",
+                onBack = null,
+                expandable = false,
+                alwaysShowMaterial = isSheet,
+                isContentScrolled = lazyListState.canScrollBackward,
+                consumeTopInset = isSheet,
+                modifier = Modifier.align(Alignment.TopCenter),
+                leading = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        GlassTopBarIconButton(
+                            onClick = onNavigateUp,
+                            icon = if (isSheet) AppIcons.CloseIcon
+                            else AppIcons.ArrowBackIcon,
+                            contentDescription = stringResource(
+                                id = R.string.btn_close
+                            ),
                         )
-                        .padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = titleText,
-                        color = glassContentColor(),
-                        style = MiuixTheme.textStyles.subtitle,
-                        maxLines = 1,
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                // Phase 76: the reply count rides in the top
-                // row as a glass capsule of the same recipe,
-                // replacing the old sticky header row.
-                Box(
-                    modifier = Modifier
-                        .height(40.dp)
-                        .shadow(6.dp, G2Capsule, clip = false)
-                        .clip(G2Capsule)
-                        .miuixRecipeGlass(
-                            backdrop = pageMiuixBackdrop,
-                            shape = G2Capsule,
+                        Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .height(40.dp)
+                            .shadow(6.dp, G2Capsule, clip = false)
+                            .clip(G2Capsule)
+                            .miuixRecipeGlass(
+                                backdrop = pageMiuixBackdrop,
+                                shape = G2Capsule,
+                            )
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = titleText,
+                            color = glassContentColor(),
+                            style = MiuixTheme.textStyles.subtitle,
+                            maxLines = 1,
                         )
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(
-                            id = R.string.title_sub_posts_header,
-                            totalCount
-                        ),
-                        color = glassContentColor(),
-                        style = MiuixTheme.textStyles.footnote1,
-                        maxLines = 1,
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                // Phase 175: the comment style toggle.
-                SubPostsGlassButton(
-                    backdrop = pageMiuixBackdrop,
-                    onClick = {
-                        val newValue = !redditStyle
-                        redditStyle = newValue
-                        context.appPreferences.subPostsRedditStyle = newValue
-                        AppToast.show(
-                            context,
-                            context.getString(
-                                if (newValue) {
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    // Phase 76: the reply count rides in the top
+                    // row as a glass capsule of the same recipe,
+                    // replacing the old sticky header row.
+                    Box(
+                        modifier = Modifier
+                            .height(40.dp)
+                            .shadow(6.dp, G2Capsule, clip = false)
+                            .clip(G2Capsule)
+                            .miuixRecipeGlass(
+                                backdrop = pageMiuixBackdrop,
+                                shape = G2Capsule,
+                            )
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(
+                                id = R.string.title_sub_posts_header,
+                                totalCount
+                            ),
+                            color = glassContentColor(),
+                            style = MiuixTheme.textStyles.footnote1,
+                            maxLines = 1,
+                        )
+                    }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        // Phase 175: the comment style toggle.
+                        GlassTopBarIconButton(
+                            onClick = {
+                                val newValue = !redditStyle
+                                redditStyle = newValue
+                                context.appPreferences.subPostsRedditStyle = newValue
+                                AppToast.show(
+                                    context,
+                                    context.getString(
+                                        if (newValue) {
+                                            R.string.sub_posts_style_reddit
+                                        } else {
+                                            R.string.sub_posts_style_flat
+                                        }
+                                    )
+                                )
+                            },
+                            icon = if (redditStyle) {
+                                AppIcons.AccountTreeIcon
+                            } else {
+                                AppIcons.FormatListBulletedIcon
+                            },
+                            contentDescription = stringResource(
+                                id = if (redditStyle) {
                                     R.string.sub_posts_style_reddit
                                 } else {
                                     R.string.sub_posts_style_flat
                                 }
-                            )
-                        )
-                    },
-                ) {
-                    Icon(
-                        imageVector = if (redditStyle) {
-                            AppIcons.AccountTreeIcon
-                        } else {
-                            AppIcons.FormatListBulletedIcon
-                        },
-                        contentDescription = stringResource(
-                            id = if (redditStyle) {
-                                R.string.sub_posts_style_reddit
-                            } else {
-                                R.string.sub_posts_style_flat
-                            }
-                        ),
-                        tint = glassContentColor(),
-                    )
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                if (!isSheet) {
-                    SubPostsGlassButton(
-                        backdrop = pageMiuixBackdrop,
-                        onClick = {
-                            navigator.navigate(
-                                ThreadPageDestination(
-                                    forumId = forum?.get { id } ?: forumId,
-                                    threadId = threadId,
-                                    postId = post?.get { id } ?: postId
-                                )
-                            )
-                        },
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.OpenInBrowserIcon,
-                            contentDescription = stringResource(id = R.string.btn_open_origin_thread),
-                            tint = glassContentColor(),
+                            ),
                         )
                     }
-                }
-            }
+                },
+                trailing = {
+                    if (!isSheet) {
+                        GlassTopBarIconButton(
+                            onClick = {
+                                navigator.navigate(
+                                    ThreadPageDestination(
+                                        forumId = forum?.get { id } ?: forumId,
+                                        threadId = threadId,
+                                        postId = post?.get { id } ?: postId
+                                    )
+                                )
+                            },
+                            icon = AppIcons.OpenInBrowserIcon,
+                            contentDescription = stringResource(
+                                id = R.string.btn_open_origin_thread
+                            ),
+                        )
+                    }
+                },
+            )
             if (account != null && !context.appPreferences.hideReply) {
                 Row(
                     modifier = Modifier
@@ -1430,39 +1417,6 @@ private fun SubPostItem(
         }
     }
 }
-/**
- * Phase 74: the thread page's floating glass circle button,
- * same recipe (Kyant backdrop, 20dp blur + vibrancy + lens,
- * 65% tint, G2 capsule).
- */
-@Composable
-private fun SubPostsGlassButton(
-    backdrop: MiuixLayerBackdrop,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val tint = glassTintColor(GlassDefaults.GlassTintAlpha)
-    val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
-    Box(
-        modifier = modifier
-            .size(40.dp)
-            .shadow(6.dp, G2Capsule, clip = false)
-            .clip(G2Capsule)
-            .miuixRecipeGlass(
-                backdrop = backdrop,
-                shape = G2Capsule,
-            )
-            .debounceClickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        content()
-    }
-}
-
-
 /**
  * Phase 192: the sub-posts load-more pill with Miuix's
  * stock spinner (the shared DefaultIndicator still uses
