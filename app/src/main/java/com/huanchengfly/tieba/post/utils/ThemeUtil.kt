@@ -286,6 +286,21 @@ object ThemeUtil {
         else -> selection.appearance
     }
 
+    /**
+     * Phase 384: pure-black background toggle on the theme
+     * page. It only swaps the dark-theme slot (AMOLED vs the
+     * default grey) and leaves the appearance alone, so it
+     * takes effect in dark mode without flipping a light
+     * user into it. Turning it off returns to grey_dark; a
+     * previously picked blue_dark is not restored.
+     */
+    fun setPureBlackBackground(enabled: Boolean) {
+        val selection = themeSelectionState.value
+        val darkTheme = if (enabled) THEME_AMOLED_DARK else THEME_GREY_DARK
+        if (selection.darkTheme == darkTheme) return
+        persistSelection(selection.copy(darkTheme = darkTheme))
+    }
+
     /** Phase 114: the theme page's explicit appearance row. */
     fun setAppearance(appearance: Int) {
         val selection = themeSelectionState.value

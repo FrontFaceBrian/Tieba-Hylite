@@ -143,11 +143,18 @@ fun SettingsScaffold(
 @Composable
 fun SettingsGroup(
     title: String? = null,
+    // Phase 384: the theme page's interface group carries a
+    // primary-coloured title (Miuix example screenshot).
+    titleColor: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column {
         if (title != null) {
-            SmallTitle(text = title)
+            if (titleColor != null) {
+                SmallTitle(text = title, textColor = titleColor)
+            } else {
+                SmallTitle(text = title)
+            }
         }
         Card(
             pressFeedbackType = rememberCardPressFeedbackType(),

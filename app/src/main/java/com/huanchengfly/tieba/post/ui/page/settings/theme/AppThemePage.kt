@@ -3,6 +3,24 @@ package com.huanchengfly.tieba.post.ui.page.settings.theme
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import androidx.compose.foundation.layout.WindowInsets
+import top.yukonga.miuix.kmp.theme.Colors
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.squircle.squircleBorder
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.isSystemInDarkTheme
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import android.os.Build
@@ -56,6 +74,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -122,7 +141,6 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
-import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconChip
 
 @Destination
 @Composable
@@ -369,46 +387,179 @@ fun AppThemePage(
         }
     }
 
-    // Phase 78: HyperOS pass -- floating glass top row over
-    // the theme list; entries become Miuix cards / G2 shapes.
-    // Phase 114: the top row is the shared HyperGlassTitleBar
-    // on the Miuix recording (the bespoke Kyant row and its
-    // recording are retired, like the other pages in 112).
+    // Phase 384: theme page rebuilt after the Miuix example
+    // ThemeSettingsPage (user screenshot): light/dark preview
+    // cards, one grouped card (follow system / Monet / accent /
+    // palette style / color spec / pure black), an interface
+    // group with the blur switch, then the preset theme list.
+    // All preference keys and the 373 stock top bar (via
+    // SettingsScaffold) are unchanged.
     SettingsScaffold(
-        title = stringResource(id = R.string.title_theme),
+        title = stringResource(id = R.string.title_theme_settings),
         onBack = { navigator.navigateUp() },
     ) { backdrop ->
+        val systemDark = isSystemInDarkTheme()
+        val effectiveDark = when (themeSelection.appearance) {
+            ThemeUtil.APPEARANCE_DARK -> true
+            ThemeUtil.APPEARANCE_LIGHT -> false
+            else -> systemDark
+        }
+        // Preview palettes mirror TiebaLiteTheme resolution per
+        // side: dynamic seed (platform accent, 374/376), custom
+        // seed on the light slot, else the side theme's seed,
+        // generated with the effective style/spec.
+        val configuration = LocalConfiguration.current
+        val dynamicSeed = remember(configuration, isDynamicTheme) {
+            if (isDynamicTheme &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            ) {
+                Color(
+                    context.resources.getColor(
+                        android.R.color.system_accent1_500,
+                        context.theme,
+                    )
+                )
+            } else {
+                null
+            }
+        }
+        val lightSeed = when {
+            dynamicSeed != null -> dynamicSeed
+            themeSelection.lightTheme == ThemeUtil.THEME_CUSTOM ->
+                customPrimaryColor
+            else -> themeSeedColor(themeSelection.lightTheme)
+        }
+        val darkSeed = dynamicSeed
+            ?: themeSeedColor(themeSelection.darkTheme)
+        val lightPreviewController = remember(
+            lightSeed,
+            userStyle,
+            themeSelection.lightTheme,
+            colorSpec,
+        ) {
+            ThemeController(
+                colorSchemeMode = ColorSchemeMode.MonetLight,
+                keyColor = lightSeed,
+                colorSpec = colorSpec,
+                paletteStyle = userStyle
+                    ?: themePaletteStyle(themeSelection.lightTheme),
+            )
+        }
+        val darkPreviewController = remember(
+            darkSeed,
+            userStyle,
+            themeSelection.darkTheme,
+            colorSpec,
+        ) {
+            ThemeController(
+                colorSchemeMode = ColorSchemeMode.MonetDark,
+                keyColor = darkSeed,
+                colorSpec = colorSpec,
+                paletteStyle = userStyle
+                    ?: themePaletteStyle(themeSelection.darkTheme),
+            )
+        }
+        var darkPreviewColors = darkPreviewController.currentColors()
+        if (dynamicSeed == null) {
+            darkPreviewColors = when (themeSelection.darkTheme) {
+                ThemeUtil.THEME_GREY_DARK ->
+                    darkPreviewColors.copy(primary = TiebaSeed)
+                ThemeUtil.THEME_AMOLED_DARK -> darkPreviewColors.copy(
+                    primary = TiebaSeed,
+                    background = Color.Black,
+                    surfaceContainer = Color(0xFF101010),
+                )
+                else -> darkPreviewColors
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ThemeModePreview(
+                title = stringResource(id = R.string.light_color),
+                colors = lightPreviewController.currentColors(),
+                isSelected = !effectiveDark,
+                onClick = {
+                    ThemeUtil.setAppearance(ThemeUtil.APPEARANCE_LIGHT)
+                },
+                modifier = Modifier.weight(1f),
+            )
+            ThemeModePreview(
+                title = stringResource(id = R.string.dark_color),
+                colors = darkPreviewColors,
+                isSelected = effectiveDark,
+                onClick = {
+                    ThemeUtil.setAppearance(ThemeUtil.APPEARANCE_DARK)
+                },
+                modifier = Modifier.weight(1f),
+            )
+        }
         SettingsGroup {
-            val appearanceOptions = listOf(
-                ThemeUtil.APPEARANCE_SYSTEM to
-                    stringResource(id = R.string.theme_appearance_system),
-                ThemeUtil.APPEARANCE_LIGHT to
-                    stringResource(id = R.string.light_color),
-                ThemeUtil.APPEARANCE_DARK to
-                    stringResource(id = R.string.dark_color),
+            SwitchPreference(
+                title = stringResource(
+                    id = R.string.theme_appearance_system
+                ),
+                checked = themeSelection.appearance ==
+                    ThemeUtil.APPEARANCE_SYSTEM,
+                onCheckedChange = { follow ->
+                    ThemeUtil.setAppearance(
+                        when {
+                            follow -> ThemeUtil.APPEARANCE_SYSTEM
+                            effectiveDark -> ThemeUtil.APPEARANCE_DARK
+                            else -> ThemeUtil.APPEARANCE_LIGHT
+                        }
+                    )
+                },
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                SwitchPreference(
+                    title = stringResource(
+                        id = R.string.title_enable_monet
+                    ),
+                    checked = isDynamicTheme,
+                    onCheckedChange = {
+                        ThemeUtil.setUseDynamicTheme(it)
+                    },
+                )
+            }
+            // Accent = seed source: default is the dynamic
+            // (wallpaper) seed, then the preset themes, then
+            // the custom color picker. Picking a preset keeps
+            // the old list behaviour (switchTheme +
+            // dynamic off, appearance follows the pick).
+            val accentOptions = listOf(
+                stringResource(id = R.string.accent_default)
+            ) + themeNames.toList() + listOf(
+                stringResource(id = R.string.title_custom_color)
             )
             GlassDropdownPreference(
-                title = stringResource(id = R.string.title_theme_appearance),
-                items = appearanceOptions.map { it.second },
-                selectedIndex = appearanceOptions.indexOfFirst {
-                    it.first == themeSelection.appearance
-                }.coerceAtLeast(0),
+                title = stringResource(id = R.string.title_accent_color),
+                items = accentOptions,
+                selectedIndex = when {
+                    isDynamicTheme -> 0
+                    currentTheme == ThemeUtil.THEME_CUSTOM ->
+                        accentOptions.lastIndex
+                    else -> (themeValues.indexOf(currentTheme) + 1)
+                        .coerceIn(1, accentOptions.lastIndex - 1)
+                },
                 onSelectedIndexChange = { index ->
-                    appearanceOptions.getOrNull(index)?.let {
-                        ThemeUtil.setAppearance(it.first)
+                    when {
+                        index == 0 ->
+                            ThemeUtil.setUseDynamicTheme(true)
+                        index == accentOptions.lastIndex ->
+                            customPrimaryColorDialogState.show()
+                        else -> themeValues.getOrNull(index - 1)?.let {
+                            ThemeUtil.switchTheme(it)
+                            ThemeUtil.setUseDynamicTheme(false)
+                        }
                     }
                 },
                 backdrop = backdrop,
                 showValue = true,
                 renderInRootScaffold = false,
-                startAction = {
-                    Row {
-                        SettingsIconChip(
-                            icon = AppIcons.DisplayBrightnessIcon,
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                    }
-                },
             )
             // Phase 372: Monet palette style. First entry is
             // "follow the theme" (no stored pick = the
@@ -457,43 +608,75 @@ fun AppThemePage(
                 backdrop = backdrop,
                 showValue = true,
                 renderInRootScaffold = false,
-                startAction = {
-                    Row {
-                        SettingsIconChip(
-                            icon = AppIcons.ColorLensIcon,
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                    }
-                },
             )
             // Phase 372: color spec dropdown. Miuix only
             // honors 2025 for TonalSpot/Neutral/Vibrant/
-            // Expressive (Cmf is always 2026); other styles
-            // downgrade to 2021 internally, said in summary.
+            // Expressive. Phase 382: Cmf always generates
+            // with the 2026 spec, so the row shows 2026
+            // and is disabled (faded, no menu). Phase 383:
+            // styles without 2025 support likewise show
+            // the 2021 spec they actually generate with
+            // and lock the row. In both cases the stored
+            // 2021/2025 pick is left untouched and returns
+            // for a style that honors it.
             val effectiveStyle = userStyle
                 ?: themePaletteStyle(currentTheme)
+            val isCmfStyle =
+                effectiveStyle == ThemePaletteStyle.Cmf
+            val specRowLocked = isCmfStyle ||
+                !effectiveStyle.supportsSpec2025()
             GlassDropdownPreference(
                 title = stringResource(
                     id = R.string.title_color_spec
                 ),
-                items = listOf(
-                    stringResource(
-                        id = R.string.color_spec_2021
-                    ),
-                    stringResource(
-                        id = R.string.color_spec_2025
-                    ),
-                ),
-                selectedIndex = if (useSpec2025) 1 else 0,
-                onSelectedIndexChange = { index ->
-                    context.dataStore.putBoolean(
-                        ThemeUtil.KEY_COLOR_SPEC_2025,
-                        index == 1,
+                // 2026 is display-only under Cmf (row
+                // disabled); other styles never see it in
+                // the menu.
+                items = if (isCmfStyle) {
+                    listOf(
+                        stringResource(
+                            id = R.string.color_spec_2021
+                        ),
+                        stringResource(
+                            id = R.string.color_spec_2025
+                        ),
+                        stringResource(
+                            id = R.string.color_spec_2026
+                        ),
+                    )
+                } else {
+                    listOf(
+                        stringResource(
+                            id = R.string.color_spec_2021
+                        ),
+                        stringResource(
+                            id = R.string.color_spec_2025
+                        ),
                     )
                 },
+                selectedIndex = when {
+                    isCmfStyle -> 2
+                    // Locked to the actual 2021 generation
+                    // for styles without 2025 support; the
+                    // stored pick is not overwritten.
+                    specRowLocked -> 0
+                    useSpec2025 -> 1
+                    else -> 0
+                },
+                onSelectedIndexChange = { index ->
+                    // Index 2 (2026) is display-only for Cmf;
+                    // the row is disabled then, never store it.
+                    if (index <= 1) {
+                        context.dataStore.putBoolean(
+                            ThemeUtil.KEY_COLOR_SPEC_2025,
+                            index == 1,
+                        )
+                    }
+                },
                 backdrop = backdrop,
+                enabled = !specRowLocked,
                 summary = when {
-                    useSpec2025 &&
+                    !isCmfStyle &&
                         !effectiveStyle.supportsSpec2025() ->
                         stringResource(
                             id = R.string
@@ -503,43 +686,55 @@ fun AppThemePage(
                 },
                 showValue = true,
                 renderInRootScaffold = false,
-                startAction = {
-                    Row {
-                        SettingsIconChip(
-                            icon = AppIcons
-                                .DashboardCustomizeIcon,
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                    }
+            )
+            // Pure black maps to the AMOLED dark theme slot;
+            // toggling it does not flip the appearance (the
+            // summary says it applies in dark mode).
+            SwitchPreference(
+                title = stringResource(
+                    id = R.string.title_pure_black_background
+                ),
+                summary = stringResource(
+                    id = R.string.summary_pure_black_background
+                ),
+                checked = themeSelection.darkTheme ==
+                    ThemeUtil.THEME_AMOLED_DARK,
+                onCheckedChange = {
+                    ThemeUtil.setPureBlackBackground(it)
                 },
             )
         }
-        SettingsGroup {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                ThemeItem(
-                    themeName = stringResource(
-                        id = R.string.title_dynamic_theme
+        SettingsGroup(
+            title = stringResource(id = R.string.title_interface),
+            titleColor = MiuixTheme.colorScheme.primary,
+        ) {
+            // Same glass_performance_mode key as the custom
+            // settings "close blur" row, shown inverted as
+            // the example's blur switch.
+            val performanceMode by context.dataStore
+                .collectPreferenceAsState(
+                    key = booleanPreferencesKey(
+                        "glass_performance_mode"
                     ),
-                    themeValue = "",
-                    primaryColor = ExtendedTheme.colors.primary,
-                    accentColor = ExtendedTheme.colors.primary,
-                    contentColor = ExtendedTheme.colors.windowBackground,
-                    selected = isDynamicTheme,
-                    onClick = { ThemeUtil.setUseDynamicTheme(true) },
+                    defaultValue = false,
                 )
-            }
-            ThemeItem(
-                themeName = stringResource(id = R.string.title_custom_color),
-                themeValue = "",
-                primaryColor = customPrimaryColor,
-                accentColor = customPrimaryColor,
-                contentColor = ExtendedTheme.colors.windowBackground,
-                selected = !isDynamicTheme &&
-                    currentTheme == ThemeUtil.THEME_CUSTOM,
-                onClick = { customPrimaryColorDialogState.show() },
+            SwitchPreference(
+                title = stringResource(id = R.string.title_blur),
+                summary = stringResource(
+                    id = R.string.summary_blur
+                ),
+                checked = !performanceMode,
+                onCheckedChange = {
+                    context.dataStore.putBoolean(
+                        "glass_performance_mode",
+                        !it,
+                    )
+                },
             )
         }
-        SettingsGroup {
+        SettingsGroup(
+            title = stringResource(id = R.string.title_theme_list),
+        ) {
             themeValues.forEachIndexed { index, item ->
                 // Phase 372: preview generates with the same
                 // style/spec the theme itself would use.
@@ -582,6 +777,128 @@ fun AppThemePage(
         }
     }
 }
+
+/**
+ * Phase 384: light/dark preview card after the Miuix example
+ * ThemeModePreview -- squircle illustration with two panel
+ * rows, primary squircle border + label when selected.
+ */
+@Composable
+private fun ThemeModePreview(
+    title: String,
+    colors: Colors,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    MiuixCard(
+        modifier = modifier.semantics(mergeDescendants = true) {
+            role = Role.RadioButton
+            selected = isSelected
+        },
+        cornerRadius = 26.dp,
+        insideMargin = PaddingValues(vertical = 6.dp),
+        colors = CardDefaults.defaultColors(color = Color.Transparent),
+        pressFeedbackType = rememberCardPressFeedbackType(),
+        onClick = onClick,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .squircleBorder(
+                    width = 3.dp,
+                    color = if (isSelected) {
+                        MiuixTheme.colorScheme.primary
+                    } else {
+                        Color.Transparent
+                    },
+                    cornerRadius = 26.dp,
+                )
+                .padding(6.dp),
+        ) {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .squircleClip(20.dp)
+                    .drawWithCache {
+                        val bgColor = colors.background
+                        // First row carries the theme tint
+                        // (primaryContainer, cf. phase 377);
+                        // second row is the neutral panel.
+                        val accentPanelColor = colors.primaryContainer
+                        val accentLineColor = colors.onPrimaryContainer
+                        val panelColor = colors.surfaceContainer
+                        val lineColor = colors.onSurfaceContainer
+                        onDrawBehind {
+                            drawRect(color = bgColor)
+                            val unitX = size.width / 680f
+                            val unitY = size.height / 680f
+                            val cornerUnit = minOf(unitX, unitY)
+                            val panelSize = Size(584f * unitX, 176f * unitY)
+                            val panelCorner = CornerRadius(44f * cornerUnit)
+                            val lineCorner = CornerRadius(12f * cornerUnit)
+                            val lineX = 112f * unitX
+                            val lineH = 24f * unitY
+                            for (i in ThemeIllustrationRowTops.indices) {
+                                val top = ThemeIllustrationRowTops[i]
+                                val rowLineColor =
+                                    if (i == 0) accentLineColor else lineColor
+                                drawRoundRect(
+                                    color = if (i == 0) {
+                                        accentPanelColor
+                                    } else {
+                                        panelColor
+                                    },
+                                    topLeft = Offset(
+                                        48f * unitX,
+                                        top * unitY,
+                                    ),
+                                    size = panelSize,
+                                    cornerRadius = panelCorner,
+                                )
+                                for (j in
+                                    ThemeIllustrationLineOffsets.indices) {
+                                    drawRoundRect(
+                                        color = rowLineColor,
+                                        topLeft = Offset(
+                                            lineX,
+                                            (top +
+                                                ThemeIllustrationLineOffsets[j]) *
+                                                unitY,
+                                        ),
+                                        size = Size(
+                                            ThemeIllustrationLineWidths[j] * unitX,
+                                            lineH,
+                                        ),
+                                        cornerRadius = lineCorner,
+                                    )
+                                }
+                            }
+                        }
+                    },
+            )
+        }
+        Text(
+            text = title,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            color = if (isSelected) {
+                MiuixTheme.colorScheme.primary
+            } else {
+                MiuixTheme.colorScheme.onSurfaceSecondary
+            },
+            style = MiuixTheme.textStyles.body2,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+private val ThemeIllustrationRowTops = floatArrayOf(148f, 356f)
+private val ThemeIllustrationLineOffsets = floatArrayOf(52f, 100f)
+private val ThemeIllustrationLineWidths = floatArrayOf(460f, 312f)
 
 @Composable
 private fun ThemeItem(
