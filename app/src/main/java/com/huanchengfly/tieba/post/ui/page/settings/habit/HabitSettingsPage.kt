@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.prefs.widgets.GlassDropDownPref
@@ -167,7 +166,7 @@ fun HabitSettingsPage(
             )
             SettingsSwitchRow(
                 key = "hideMedia",
-                icon = ImageVector.vectorResource(R.drawable.ic_outline_collapse_all),
+                icon = AppIcons.CollapseAllIcon,
                 iconColor = SettingsIconColors.Red,
                 title = stringResource(id = R.string.title_hide_media),
                 defaultChecked = false,

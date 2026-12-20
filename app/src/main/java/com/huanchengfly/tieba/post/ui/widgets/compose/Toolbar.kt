@@ -47,7 +47,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -194,7 +193,7 @@ fun BackNavigationIcon(onBackPressed: () -> Unit) {
     ProvideContentColor(color = ExtendedTheme.colors.onTopBar) {
         IconButton(onClick = onBackPressed, minWidth = 48.dp, minHeight = 48.dp) {
             Icon(
-                imageVector = ImageVector.vectorResource(id = R.drawable.ic_round_arrow_back),
+                imageVector = AppIcons.ArrowBackIcon,
                 contentDescription = stringResource(id = R.string.button_back)
             )
         }

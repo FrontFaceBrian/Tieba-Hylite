@@ -82,6 +82,14 @@ import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Unstar
 import top.yukonga.miuix.kmp.icon.symbol.UppercaseNumerals
 import top.yukonga.miuix.kmp.icon.symbol.Video
+import top.yukonga.miuix.kmp.icon.symbol.Custom
+import top.yukonga.miuix.kmp.icon.symbol.Help
+import top.yukonga.miuix.kmp.icon.symbol.Reply
+import top.yukonga.miuix.kmp.icon.symbol.Save
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.icon.symbol.CollapseList
+import top.yukonga.miuix.kmp.icon.symbol.NewWindow
 import top.yukonga.miuix.kmp.symbol.toImageVector
 
 /**
@@ -192,4 +200,13 @@ object AppIcons {
     val VideocamOffIcon: ImageVector by lazy { MiuixIcons.Symbol.Video.toImageVector() }
     val ViewAgendaIcon: ImageVector by lazy { MiuixIcons.Symbol.ListView.toImageVector() }
     val WatchLaterIcon: ImageVector by lazy { MiuixIcons.Symbol.Recent.toImageVector() }
+    // Phase 368: last vectorResource drawables -> Symbol.
+    val BrushIcon: ImageVector by lazy { MiuixIcons.Symbol.Tune.toImageVector() }
+    val DashboardCustomizeIcon: ImageVector by lazy { MiuixIcons.Symbol.Custom.toImageVector() }
+    val HelpOutlineIcon: ImageVector by lazy { MiuixIcons.Symbol.Help.toImageVector() }
+    val SettingsIcon: ImageVector by lazy { MiuixIcons.Symbol.Settings.toImageVector() }
+    val ReplyIcon: ImageVector by lazy { MiuixIcons.Symbol.Reply.toImageVector() }
+    val SaveIcon: ImageVector by lazy { MiuixIcons.Symbol.Save.toImageVector() }
+    val CollapseAllIcon: ImageVector by lazy { MiuixIcons.Symbol.CollapseList.toImageVector() }
+    val CustomTabsIcon: ImageVector by lazy { MiuixIcons.Symbol.NewWindow.toImageVector() }
 }

@@ -17,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -119,35 +118,35 @@ fun SettingsPage(
             }
             SettingsGroup(title = stringResource(id = R.string.title_settings_general)) {
                 SettingsArrowRow(
-                    icon = ImageVector.vectorResource(id = R.drawable.ic_settings_block),
+                    icon = AppIcons.BlockIcon,
                     iconColor = SettingsIconColors.Red,
                     title = stringResource(id = R.string.title_block_settings),
                     summary = stringResource(id = R.string.summary_block_settings),
                     onClick = { navigator.navigate(BlockSettingsPageDestination) },
                 )
                 SettingsArrowRow(
-                    icon = ImageVector.vectorResource(id = R.drawable.ic_brush_black_24dp),
+                    icon = AppIcons.BrushIcon,
                     iconColor = SettingsIconColors.Purple,
                     title = stringResource(id = R.string.title_settings_custom),
                     summary = stringResource(id = R.string.summary_settings_custom),
                     onClick = { navigator.navigate(CustomSettingsPageDestination) },
                 )
                 SettingsArrowRow(
-                    icon = ImageVector.vectorResource(id = R.drawable.ic_dashboard_customize_black_24),
+                    icon = AppIcons.DashboardCustomizeIcon,
                     iconColor = SettingsIconColors.Blue,
                     title = stringResource(id = R.string.title_settings_read_habit),
                     summary = stringResource(id = R.string.summary_settings_habit),
                     onClick = { navigator.navigate(HabitSettingsPageDestination) },
                 )
                 SettingsArrowRow(
-                    icon = ImageVector.vectorResource(id = R.drawable.ic_rocket_launch_black_24),
+                    icon = AppIcons.RocketLaunchIcon,
                     iconColor = SettingsIconColors.Orange,
                     title = stringResource(id = R.string.title_oksign),
                     summary = stringResource(id = R.string.summary_settings_oksign),
                     onClick = { navigator.navigate(OKSignSettingsPageDestination) },
                 )
                 SettingsArrowRow(
-                    icon = ImageVector.vectorResource(id = R.drawable.ic_more_horiz_black_24),
+                    icon = AppIcons.MoreVertIcon,
                     iconColor = SettingsIconColors.Gray,
                     title = stringResource(id = R.string.title_settings_more),
                     summary = stringResource(id = R.string.summary_settings_more),

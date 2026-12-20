@@ -46,7 +46,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -419,9 +418,7 @@ private fun BlockItem(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            imageVector = if (item.type == Block.TYPE_USER) AppIcons.AccountCircleIcon else ImageVector.vectorResource(
-                id = R.drawable.ic_comment_new
-            ),
+            imageVector = if (item.type == Block.TYPE_USER) AppIcons.AccountCircleIcon else AppIcons.ReplyIcon,
             contentDescription = if (item.type == Block.TYPE_USER) stringResource(
                 id = R.string.block_type_user
             ) else stringResource(

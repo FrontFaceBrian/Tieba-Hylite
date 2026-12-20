@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -414,9 +413,7 @@ fun UserPage(
                     SettingsGroup {
                         if (account != null) {
                             SettingsArrowRow(
-                                icon = ImageVector.vectorResource(
-                                    id = R.drawable.ic_favorite
-                                ),
+                                icon = AppIcons.FavoriteIcon,
                                 title = stringResource(
                                     id = R.string.title_my_collect
                                 ),
@@ -426,18 +423,14 @@ fun UserPage(
                             )
                         }
                         SettingsArrowRow(
-                            icon = ImageVector.vectorResource(
-                                id = R.drawable.ic_outline_watch_later_24
-                            ),
+                            icon = AppIcons.WatchLaterIcon,
                             title = stringResource(id = R.string.title_history),
                             onClick = {
                                 navigator.navigate(HistoryPageDestination)
                             },
                         )
                         SettingsCustomRow(
-                            icon = ImageVector.vectorResource(
-                                id = R.drawable.ic_brush_24
-                            ),
+                            icon = AppIcons.ColorLensIcon,
                             title = stringResource(id = R.string.title_theme),
                             onClick = {
                                 navigator.navigate(AppThemePageDestination)
@@ -469,9 +462,7 @@ fun UserPage(
                         }
                         if (account != null) {
                             SettingsArrowRow(
-                                icon = ImageVector.vectorResource(
-                                    id = R.drawable.ic_help_outline_black_24
-                                ),
+                                icon = AppIcons.HelpOutlineIcon,
                                 title = stringResource(
                                     id = R.string.my_info_service_center
                                 ),
@@ -487,9 +478,7 @@ fun UserPage(
                     }
                     SettingsGroup {
                         SettingsArrowRow(
-                            icon = ImageVector.vectorResource(
-                                id = R.drawable.ic_settings_24
-                            ),
+                            icon = AppIcons.SettingsIcon,
                             title = stringResource(
                                 id = R.string.my_info_settings
                             ),
@@ -498,9 +487,7 @@ fun UserPage(
                             },
                         )
                         SettingsArrowRow(
-                            icon = ImageVector.vectorResource(
-                                id = R.drawable.ic_info_black_24
-                            ),
+                            icon = AppIcons.InfoIcon,
                             title = stringResource(id = R.string.my_info_about),
                             onClick = {
                                 navigator.navigate(AboutPageDestination)

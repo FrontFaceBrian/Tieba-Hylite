@@ -51,7 +51,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -684,7 +683,7 @@ fun ThreadReplyBtn(
     ActionBtn(
         icon = {
             Icon(
-                imageVector = ImageVector.vectorResource(id = R.drawable.ic_comment_new),
+                imageVector = AppIcons.ReplyIcon,
                 contentDescription = stringResource(id = R.string.desc_comment),
             )
         },

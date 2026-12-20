@@ -14,7 +14,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -127,7 +126,7 @@ fun AccountManagePage(
         )
         SettingsGroup {
             SettingsArrowRow(
-                icon = ImageVector.vectorResource(id = R.drawable.ic_outlined_close_circle_24),
+                icon = AppIcons.CancelIcon,
                 iconColor = SettingsIconColors.Red,
                 title = stringResource(id = R.string.title_exit_account),
                 onClick = { AccountUtil.exit(context) },

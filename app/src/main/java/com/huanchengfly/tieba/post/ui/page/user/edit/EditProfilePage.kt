@@ -43,7 +43,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bumptech.glide.Glide
@@ -332,7 +331,7 @@ fun EditProfilePage(
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Icon(
-                    imageVector = ImageVector.vectorResource(id = R.drawable.ic_round_save_24),
+                    imageVector = AppIcons.SaveIcon,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                     tint = glassContentColor()
@@ -465,7 +464,7 @@ fun EditProfileCard(
                             modifier = Modifier.weight(1f)
                         )
                         Icon(
-                            imageVector = ImageVector.vectorResource(id = R.drawable.ic_round_chevron_right),
+                            imageVector = AppIcons.ChevronRightIcon,
                             contentDescription = null,
                             tint = ExtendedTheme.colors.textSecondary,
                             modifier = Modifier.size(16.dp)

@@ -15,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import com.huanchengfly.tieba.post.BuildConfig
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.page.destinations.AboutPageDestination
@@ -73,7 +72,7 @@ fun MoreSettingsPage(
             }
             SettingsSwitchRow(
                 key = "use_webview",
-                icon = ImageVector.vectorResource(id = R.drawable.ic_chrome),
+                icon = AppIcons.OpenInBrowserIcon,
                 iconColor = SettingsIconColors.Blue,
                 title = stringResource(id = R.string.title_use_webview),
                 summary = { checked -> if (checked) webviewOn else webviewOff },
@@ -81,7 +80,7 @@ fun MoreSettingsPage(
             )
             SettingsSwitchRow(
                 key = "use_custom_tabs",
-                icon = ImageVector.vectorResource(id = R.drawable.ic_today),
+                icon = AppIcons.CustomTabsIcon,
                 iconColor = SettingsIconColors.Teal,
                 title = stringResource(id = R.string.title_use_custom_tabs),
                 summary = { checked ->
@@ -122,7 +121,7 @@ fun MoreSettingsPage(
                 },
             )
             SettingsArrowRow(
-                icon = ImageVector.vectorResource(id = R.drawable.ic_link),
+                icon = AppIcons.LinkIcon,
                 iconColor = SettingsIconColors.Purple,
                 title = stringResource(id = R.string.title_open_by_default),
                 summary = stringResource(id = R.string.tip_open_by_default),
