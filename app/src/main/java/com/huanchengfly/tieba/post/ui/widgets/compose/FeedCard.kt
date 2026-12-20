@@ -27,8 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import top.yukonga.miuix.kmp.basic.DropdownDefaults
-import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.LocalContentColor
@@ -785,16 +783,9 @@ private fun FeedCardLongPressMenu(
         shape = RoundedCornerShape(16.dp),
         menuContent = {
             val menuItemCount = if (firstPostId != null && firstPostId != 0L) 3 else 2
-            DropdownImpl(
+            MorphMenuItem(
                 text = stringResource(id = R.string.title_share),
-                optionSize = menuItemCount,
-                isSelected = false,
-                dropdownColors = DropdownDefaults.dropdownColors(
-                    containerColor = Color.Transparent,
-                    selectedContainerColor = Color.Transparent,
-                ),
-                index = 0,
-                onSelectedIndexChange = {
+                onClick = {
                     menuState.expanded = false
                     TiebaUtil.shareText(
                         context,
@@ -803,31 +794,17 @@ private fun FeedCardLongPressMenu(
                     )
                 }
             )
-            DropdownImpl(
+            MorphMenuItem(
                 text = stringResource(id = R.string.title_copy_link),
-                optionSize = menuItemCount,
-                isSelected = false,
-                dropdownColors = DropdownDefaults.dropdownColors(
-                    containerColor = Color.Transparent,
-                    selectedContainerColor = Color.Transparent,
-                ),
-                index = 1,
-                onSelectedIndexChange = {
+                onClick = {
                     menuState.expanded = false
                     TiebaUtil.copyText(context, url)
                 }
             )
             if (firstPostId != null && firstPostId != 0L) {
-                DropdownImpl(
+                MorphMenuItem(
                     text = stringResource(id = R.string.title_report),
-                    optionSize = menuItemCount,
-                    isSelected = false,
-                    dropdownColors = DropdownDefaults.dropdownColors(
-                        containerColor = Color.Transparent,
-                        selectedContainerColor = Color.Transparent,
-                    ),
-                    index = 2,
-                    onSelectedIndexChange = {
+                    onClick = {
                         menuState.expanded = false
                         scope.launch {
                             TiebaUtil.reportPost(

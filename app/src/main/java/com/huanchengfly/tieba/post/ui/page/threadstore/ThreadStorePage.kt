@@ -25,8 +25,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import top.yukonga.miuix.kmp.basic.DropdownDefaults
-import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -89,6 +87,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
@@ -306,16 +305,9 @@ private fun StoreItem(
     val menuState = rememberMenuState()
     LongClickMenu(
         menuContent = {
-            DropdownImpl(
+            MorphMenuItem(
                 text = stringResource(id = R.string.title_collect_on),
-                optionSize = 1,
-                isSelected = false,
-                index = 0,
-                dropdownColors = DropdownDefaults.dropdownColors(
-                    containerColor = Color.Transparent,
-                    selectedContainerColor = Color.Transparent,
-                ),
-                onSelectedIndexChange = {
+                onClick = {
                     menuState.expanded = false
                     onDelete()
                 }

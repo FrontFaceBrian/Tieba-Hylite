@@ -29,8 +29,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.state.ToggleableState
 import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.DropdownDefaults
-import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +61,7 @@ import com.huanchengfly.tieba.post.ui.page.main.BottomNavigationDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
@@ -274,17 +273,9 @@ fun BlockListPage(
                         LongClickMenu(menuState = menuState, menuContent = {
 
                             // 复制功能
-                            val menuColors = DropdownDefaults.dropdownColors(
-                                containerColor = Color.Transparent,
-                                selectedContainerColor = Color.Transparent,
-                            )
-                            DropdownImpl(
+                            MorphMenuItem(
                                 text = stringResource(id = R.string.title_copy),
-                                optionSize = 2,
-                                isSelected = false,
-                                index = 0,
-                                dropdownColors = menuColors,
-                                onSelectedIndexChange = {
+                                onClick = {
                                     val keywordsList: List<String> = GsonUtil.getGson().fromJson(
                                         item.keywords ?: "[]",
                                         object : TypeToken<List<String>>() {}.type
@@ -300,13 +291,9 @@ fun BlockListPage(
                                     menuState.expanded = false
                                 }
                             )
-                            DropdownImpl(
+                            MorphMenuItem(
                                 text = stringResource(id = R.string.title_delete),
-                                optionSize = 2,
-                                isSelected = false,
-                                index = 1,
-                                dropdownColors = menuColors,
-                                onSelectedIndexChange = {
+                                onClick = {
                                     viewModel.send(
                                         BlockListUiIntent.Delete(item.id)
                                     )

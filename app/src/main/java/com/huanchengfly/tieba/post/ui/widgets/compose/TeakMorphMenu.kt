@@ -33,8 +33,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
+import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 
 /**
  * Glass morph popup menu, ported from QxTeak/bdFun's TeakUI
@@ -258,10 +260,36 @@ class TeakMorphMenuState {
         open = false
     }
 
-    internal val anchor = top.yukonga.miuix.kmp.glass.GlassPopupAnchor()
+    /**
+     * Phase 419: must come from [rememberGlassPopupAnchor] (see
+     * [rememberTeakMorphMenuState]) -- only that factory wires the
+     * anchor's internal coroutine scope, which the popup needs to
+     * run the close rebound (the spring tail past the pill) on
+     * the anchor after the panel unmounts. A bare GlassPopupAnchor
+     * silently drops that tail, so the pill popped back at full
+     * size mid-collapse and the exit looked incoherent.
+     */
+    internal var anchor: GlassPopupAnchor = GlassPopupAnchor()
+        internal set
+
+    /** Register a trigger copy for anchors not using [TeakMorphMenuAnchor]. */
+    internal fun registerTriggerContent(content: @Composable () -> Unit) {
+        if (triggerContent !== content) triggerContent = content
+    }
 
     /** 触发按钮的可复用副本；形变起点由 Miuix 使用。 */
     internal var triggerContent by mutableStateOf<(@Composable () -> Unit)?>(null)
+}
+
+/** Phase 419: the only supported way to create a [TeakMorphMenuState]. */
+@Composable
+fun rememberTeakMorphMenuState(): TeakMorphMenuState {
+    val state = remember { TeakMorphMenuState() }
+    val anchor = rememberGlassPopupAnchor()
+    SideEffect {
+        if (state.anchor !== anchor) state.anchor = anchor
+    }
+    return state
 }
 
 /** 菜单收起后等待形变回落完再执行的动作延迟。 */

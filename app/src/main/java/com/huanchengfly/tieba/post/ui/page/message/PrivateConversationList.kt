@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import top.yukonga.miuix.kmp.basic.DropdownDefaults
-import top.yukonga.miuix.kmp.basic.DropdownImpl
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +47,7 @@ import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.PrivateChatPageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
@@ -341,11 +340,7 @@ private fun ConversationItem(
         indication = null,
         shape = RoundedCornerShape(20.dp),
         menuContent = {
-            val colors = DropdownDefaults.dropdownColors(
-                containerColor = Color.Transparent,
-                selectedContainerColor = Color.Transparent,
-            )
-            DropdownImpl(
+            MorphMenuItem(
                 text = stringResource(
                     id = if (conv.pinned) {
                         R.string.menu_top_del
@@ -353,22 +348,14 @@ private fun ConversationItem(
                         R.string.menu_top
                     }
                 ),
-                optionSize = 2,
-                isSelected = false,
-                index = 0,
-                dropdownColors = colors,
-                onSelectedIndexChange = {
+                onClick = {
                     onTogglePin()
                     menuState.expanded = false
                 },
             )
-            DropdownImpl(
+            MorphMenuItem(
                 text = stringResource(id = R.string.title_delete),
-                optionSize = 2,
-                isSelected = false,
-                index = 1,
-                dropdownColors = colors,
-                onSelectedIndexChange = {
+                onClick = {
                     onDelete()
                     menuState.expanded = false
                 },

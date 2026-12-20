@@ -183,7 +183,7 @@ sealed interface ForumUiIntent : UiIntent {
 sealed interface ForumPartialChange : PartialChange<ForumUiState> {
     sealed class Load : ForumPartialChange {
         override fun reduce(oldState: ForumUiState): ForumUiState = when (this) {
-            Start -> oldState.copy(isLoading = true, headImageUrl = null)
+            Start -> oldState.copy(isLoading = true, headImageUrl = null, headImageResolved = false)
             is Success -> oldState.copy(
                 isLoading = true,
                 isError = false,
@@ -284,7 +284,7 @@ sealed interface ForumPartialChange : PartialChange<ForumUiState> {
         val url: String?,
     ) : ForumPartialChange {
         override fun reduce(oldState: ForumUiState): ForumUiState =
-            oldState.copy(headImageUrl = url)
+            oldState.copy(headImageUrl = url, headImageResolved = true)
     }
 
     data class ToggleShowHeader(val showHeader: Boolean) : ForumPartialChange {
@@ -301,6 +301,10 @@ data class ForumUiState(
     val showForumHeader: Boolean = true,
     val navTabInfo: NavTabInfo? = null,
     val headImageUrl: String? = null,
+    // Phase 421: distinguishes "head request still in
+    // flight" from "resolved, no head image" so the
+    // avatar-colour gradient only shows in the latter.
+    val headImageResolved: Boolean = false,
 ) : UiState
 
 sealed interface ForumUiEvent : UiEvent {

@@ -19,8 +19,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
-import top.yukonga.miuix.kmp.basic.DropdownDefaults
-import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
@@ -50,6 +48,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
@@ -186,16 +185,9 @@ private fun HistoryItem(
     LongClickMenu(
         menuContent = {
             // Glass menu: transparent row background, same as HomePage.
-            DropdownImpl(
+            MorphMenuItem(
                 text = stringResource(id = R.string.title_delete),
-                optionSize = 1,
-                isSelected = false,
-                index = 0,
-                dropdownColors = DropdownDefaults.dropdownColors(
-                    containerColor = Color.Transparent,
-                    selectedContainerColor = Color.Transparent,
-                ),
-                onSelectedIndexChange = {
+                onClick = {
                     onDelete(info)
                     menuState.expanded = false
                 },

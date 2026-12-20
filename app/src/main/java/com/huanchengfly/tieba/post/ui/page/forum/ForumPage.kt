@@ -11,6 +11,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.InsertionAwareScrolled
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
+import androidx.palette.graphics.Palette
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -33,6 +34,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlin.math.roundToInt
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.graphicsLayer
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
@@ -69,6 +73,7 @@ import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberScaffoldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.snapshotFlow
@@ -79,6 +84,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -94,6 +100,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import com.github.panpf.sketch.compose.AsyncImage
 import com.github.panpf.sketch.request.DisplayRequest
+import com.github.panpf.sketch.request.DisplayResult
+import com.github.panpf.sketch.request.execute
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -125,6 +133,7 @@ import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.dataStore
+import com.huanchengfly.tieba.post.getString
 import com.huanchengfly.tieba.post.getInt
 import com.huanchengfly.tieba.post.models.ForumHistoryExtra
 import com.huanchengfly.tieba.post.models.database.History
@@ -155,6 +164,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuAnchor
 import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.TeakMorphMenuState
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberTeakMorphMenuState
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
@@ -213,6 +223,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.HistoryUtil
+import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
@@ -254,6 +265,70 @@ suspend fun setSortType(
     context.dataStore.edit {
         it[intPreferencesKey("${forumName}_sort_type")] = sortType
     }
+}
+
+// Phase 421: avatar gradient colours, cached per avatar
+// URL so re-entering a forum does not re-extract (or flash
+// the banner in again). Bounded crudely: cleared wholesale
+// past 64 entries, colours are cheap to recompute.
+private val avatarGradientCache =
+    ConcurrentHashMap<String, Pair<Color, Color>>()
+
+/**
+ * Extracts a two-stop gradient from the forum avatar via
+ * androidx Palette, off the main thread. Null while loading
+ * or on any failure (caller keeps the plain header).
+ */
+@Composable
+private fun rememberAvatarGradientColors(avatarUrl: String?): Pair<Color, Color>? {
+    val context = LocalContext.current
+    val colors by produceState<Pair<Color, Color>?>(
+        initialValue = avatarUrl?.let { avatarGradientCache[it] },
+        avatarUrl,
+    ) {
+        if (avatarUrl.isNullOrBlank()) return@produceState
+        avatarGradientCache[avatarUrl]?.let {
+            value = it
+            return@produceState
+        }
+        value = withContext(Dispatchers.Default) {
+            runCatching {
+                val result = DisplayRequest(context, avatarUrl).execute()
+                if (result !is DisplayResult.Success) return@runCatching null
+                val bitmap = ImageUtil.drawableToBitmap(result.drawable)
+                // Palette quantizes anyway; downscale first so
+                // a large avatar never costs real time.
+                val scaled = if (bitmap.width > 128 || bitmap.height > 128) {
+                    android.graphics.Bitmap.createScaledBitmap(
+                        bitmap,
+                        128,
+                        (128f * bitmap.height / bitmap.width).toInt().coerceAtLeast(1),
+                        true,
+                    )
+                } else {
+                    bitmap
+                }
+                val palette = Palette.from(scaled).generate()
+                val startSwatch = palette.vibrantSwatch
+                    ?: palette.dominantSwatch
+                    ?: palette.mutedSwatch
+                    ?: return@runCatching null
+                val endSwatch = palette.darkVibrantSwatch
+                    ?: palette.darkMutedSwatch
+                    ?: palette.mutedSwatch
+                    ?: palette.dominantSwatch
+                val start = Color(startSwatch.rgb)
+                val end = endSwatch?.let { Color(it.rgb) }
+                    ?.takeIf { it != start }
+                    ?: lerp(start, Color.Black, 0.35f)
+                val pair = start to end
+                if (avatarGradientCache.size > 64) avatarGradientCache.clear()
+                avatarGradientCache[avatarUrl] = pair
+                pair
+            }.getOrNull()
+        }
+    }
+    return colors
 }
 
 @Composable
@@ -306,6 +381,8 @@ private fun ForumHeader(
     onBtnClick: () -> Unit,
     modifier: Modifier = Modifier,
     headImageUrl: String? = null,
+    headImageResolved: Boolean = false,
+    flat: Boolean = false,
 ) {
     val (forum) = forumInfoImmutableHolder
     // HyperOS 4 shell (phase 8): the forum header becomes a Miuix card.
@@ -318,6 +395,14 @@ private fun ForumHeader(
         colors = CardDefaults.defaultColors(color = Color.Transparent),
     ) {
       Column {
+        // Phase 421: no head image -> avatar-colour gradient
+        // banner in the same slot (card and flat alike).
+        // Only once the head request has resolved, so a
+        // late-arriving head image never flashes gradient
+        // first; extraction failure keeps the old layout.
+        val avatarGradient = rememberAvatarGradientColors(
+            if (headImageUrl.isNullOrBlank() && headImageResolved) forum.avatar else null
+        )
         if (!headImageUrl.isNullOrBlank()) {
             // Forum head image (activityhead from frsBottom_pc;
             // endpoint; commercial images show too, with no
@@ -341,16 +426,64 @@ private fun ForumHeader(
                         .background(
                             Brush.verticalGradient(
                                 0f to Color.Transparent,
-                                0.62f to Color.Transparent,
+                                (if (flat) 0.45f else 0.62f) to Color.Transparent,
                                 1f to MiuixTheme.colorScheme.background
-                                    .copy(alpha = 0.55f)
+                                    .copy(alpha = if (flat) 1f else 0.55f)
+                            )
+                        )
+                )
+            }
+        }
+        if (headImageUrl.isNullOrBlank() && avatarGradient != null) {
+            val background = MiuixTheme.colorScheme.background
+            val night = ExtendedTheme.colors.isNightMode
+            // Blend toward the background so pale avatars do
+            // not glare in dark mode and saturated ones stay
+            // a wash, not a solid block, in light mode.
+            val startColor by animateColorAsState(
+                targetValue = lerp(avatarGradient.first, background, if (night) 0.45f else 0.2f),
+                animationSpec = tween(350),
+                label = "avatarGradientStart",
+            )
+            val endColor by animateColorAsState(
+                targetValue = lerp(avatarGradient.second, background, if (night) 0.55f else 0.35f),
+                animationSpec = tween(350),
+                label = "avatarGradientEnd",
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(startColor, endColor),
+                            start = Offset.Zero,
+                            end = Offset.Infinite,
+                        )
+                    )
+            ) {
+                // Same bottom fade as the head image, so the
+                // gradient dissolves into the info row.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                (if (flat) 0.45f else 0.62f) to Color.Transparent,
+                                1f to background
+                                    .copy(alpha = if (flat) 1f else 0.55f)
                             )
                         )
                 )
             }
         }
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(
+                start = 16.dp, end = 16.dp,
+                top = if (flat && (!headImageUrl.isNullOrBlank() || avatarGradient != null)) 4.dp else 16.dp,
+                bottom = 16.dp,
+            ),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -599,6 +732,15 @@ fun ForumPage(
         prop1 = ForumUiState::headImageUrl,
         initial = null
     )
+    val headImageResolved by viewModel.uiState.collectPartialAsState(
+        prop1 = ForumUiState::headImageResolved,
+        initial = false
+    )
+    // Phase 417: forum header style -- card (default) or
+    // flat (no card, info tiled under the head image).
+    val flatHeader = remember {
+        context.dataStore.getString("forum_header_style", "card") == "flat"
+    }
     val generalTabs by remember {
         derivedStateOf {
             navTabInfo?.tab?.filter { it.isGeneralTab == 1 }?.filter { it.tabType == 15 } ?: emptyList()
@@ -664,7 +806,7 @@ fun ForumPage(
     // state and publishes its Miuix backdrop. ProvideTeakMorphBackdrop
     // withdraws both when the page leaves, so the menu can never
     // linger over another page holding a stale anchor.
-    val forumMorphState = remember { TeakMorphMenuState() }
+    val forumMorphState = rememberTeakMorphMenuState()
     ProvideTeakMorphBackdrop(forumMiuixBackdrop)
     // Phase 156: the new-thread composer state -- the FAB /
     // AddThread event opens it in place instead of
@@ -1123,30 +1265,33 @@ fun ForumPage(
                                         )
                                     }
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
+                                    .padding(horizontal = if (flatHeader) 0.dp else 16.dp)
                                     .shadow(
                                         10.dp,
                                         g2Rounded(24.dp),
                                         clip = false,
                                         ambientColor = Color.Black.copy(
-                                            alpha = fadeShadowAlpha
+                                            alpha = if (flatHeader) 0f else fadeShadowAlpha
                                         ),
                                         spotColor = Color.Black.copy(
-                                            alpha = fadeShadowAlpha
+                                            alpha = if (flatHeader) 0f else fadeShadowAlpha
                                         )
                                     )
                                     .graphicsLayer {
                                         alpha = (1f - fadeP())
                                             .coerceIn(0f, 1f)
                                         clip = true
-                                        shape = g2Rounded(24.dp)
+                                        shape = g2Rounded(if (flatHeader) 0.dp else 24.dp)
                                     }
-                                    .miuixRecipeGlass(
-                                        backdrop = forumMiuixBackdrop,
-                                        shape = g2Rounded(24.dp),
-                                        cornerRadius = 24.dp,
+                                    .then(
+                                        if (flatHeader) Modifier
+                                        else Modifier.miuixRecipeGlass(
+                                            backdrop = forumMiuixBackdrop,
+                                            shape = g2Rounded(24.dp),
+                                            cornerRadius = 24.dp,
+                                        )
                                     )
-                                    .clip(g2Rounded(24.dp))
+                                    .clip(g2Rounded(if (flatHeader) 0.dp else 24.dp))
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -1190,7 +1335,9 @@ fun ForumPage(
                                                 }
                                             },
                                             modifier = Modifier.fillMaxWidth(),
-                                            headImageUrl = headImageUrl
+                                            headImageUrl = headImageUrl,
+                                            headImageResolved = headImageResolved,
+                                            flat = flatHeader
                                         )
                                     }
                                 }
@@ -1478,13 +1625,19 @@ fun ForumPage(
                             // itself so the popup morphs out of
                             // the button rect (GlassTransformPopup)
                             // instead of growing from the tap point.
-                            val tabMorphStates = remember {
-                                mutableMapOf<Int, TeakMorphMenuState>()
-                            }
-                            fun tabMorphState(index: Int) =
-                                tabMorphStates.getOrPut(index) {
-                                    TeakMorphMenuState()
+                            // Phase 419: states must be created
+                            // composably (rememberGlassPopupAnchor
+                            // wires the close-rebound scope);
+                            // keyed by tab index so general-tab
+                            // count changes keep each pill's state.
+                            val tabMorphStates =
+                                forumTabLabels.indices.map { index ->
+                                    key(index) {
+                                        rememberTeakMorphMenuState()
+                                    }
                                 }
+                            fun tabMorphState(index: Int) =
+                                tabMorphStates[index]
                             val sortMenuTitles = persistentListOf(
                                 stringResource(id = R.string.title_sort_by_reply),
                                 stringResource(id = R.string.title_sort_by_send)
@@ -1498,7 +1651,7 @@ fun ForumPage(
                             ) {
                                 tabMorphController?.showContent(
                                     state = tabMorphState(index),
-                                    showAnchorCopy = false,
+                                    showAnchorCopy = true,
                                 ) { dismiss ->
                                     ProvideContentColor(
                                         color = ExtendedTheme.colors.text
@@ -1513,9 +1666,15 @@ fun ForumPage(
                                     itemValues = persistentListOf(0, 1),
                                     selectedPosition = currentSortType,
                                     onItemSelected = { _, _, value, changed ->
+                                        // Phase 419: refresh only after
+                                        // the collapse morph lands --
+                                        // refreshing mid-flight moved
+                                        // the anchor and broke the exit.
                                         if (changed) {
                                             currentSortType = value
-                                            coroutineScope.launch {
+                                        }
+                                        dismiss {
+                                            if (changed) coroutineScope.launch {
                                                 setSortType(context, forumName, value)
                                                 emitGlobalEvent(
                                                     ForumThreadListUiEvent.Refresh(
@@ -1526,7 +1685,6 @@ fun ForumPage(
                                                 )
                                             }
                                         }
-                                        dismiss {}
                                     }
                                 )
                             }
@@ -1538,8 +1696,8 @@ fun ForumPage(
                                         it.get { class_id } == (goodClassifyId ?: 0)
                                     }.coerceAtLeast(0),
                                     onItemSelected = { _, _, value, changed ->
-                                        if (changed) {
-                                            coroutineScope.launch {
+                                        dismiss {
+                                            if (changed) coroutineScope.launch {
                                                 emitGlobalEvent(
                                                     ForumThreadListUiEvent.Refresh(
                                                         isGood = true,
@@ -1549,7 +1707,6 @@ fun ForumPage(
                                                 )
                                             }
                                         }
-                                        dismiss {}
                                     }
                                 )
                             }
@@ -1568,11 +1725,12 @@ fun ForumPage(
                                             if (changed) {
                                                 generalSortIndices[tabIndex] =
                                                     position
-                                                coroutineScope.launch {
+                                            }
+                                            dismiss {
+                                                if (changed) coroutineScope.launch {
                                                     emitGlobalEvent(GeneralTabListUiEvent.Refresh(sortType = value))
                                                 }
                                             }
-                                            dismiss {}
                                         }
                                     )
                                 }
@@ -1771,6 +1929,52 @@ private fun ForumGlassTabRow(
                     }
 
                     val morphState = morphStateFor(position)
+                    // Phase 419: register the pill's label as the
+                    // morph anchor copy so it dissolves back in
+                    // while the panel collapses into the pill
+                    // (414 had no copy: empty endpoint, then the
+                    // pill popped back at the end).
+                    if (morphState != null) {
+                        val copyLabel = label
+                        val copyColor = contentColorState.value
+                        val pillCopy = remember(copyLabel, copyColor) {
+                            @Composable {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Row(
+                                        verticalAlignment =
+                                            Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = copyLabel,
+                                            color = copyColor,
+                                            style = MiuixTheme
+                                                .textStyles.subtitle,
+                                            maxLines = 1,
+                                            overflow =
+                                                TextOverflow.Ellipsis,
+                                        )
+                                        Spacer(Modifier.width(2.dp))
+                                        Icon(
+                                            imageVector =
+                                                AppIcons.CallOutMenuIcon,
+                                            contentDescription = null,
+                                            tint = copyColor,
+                                            modifier = Modifier.size(
+                                                width = 10.dp,
+                                                height = 18.dp,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        SideEffect {
+                            morphState.registerTriggerContent(pillCopy)
+                        }
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()

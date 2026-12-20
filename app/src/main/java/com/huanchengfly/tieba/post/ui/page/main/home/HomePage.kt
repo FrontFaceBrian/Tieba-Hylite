@@ -33,8 +33,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import top.yukonga.miuix.kmp.basic.DropdownDefaults
-import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
@@ -87,6 +85,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.MenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyVerticalGrid
 import com.huanchengfly.tieba.post.ui.page.main.FloatingBarClearance
@@ -266,39 +265,23 @@ private fun ForumItemMenuContent(
     onCopyName: () -> Unit,
     onUnfollow: () -> Unit,
 ) {
-    val colors = DropdownDefaults.dropdownColors(
-        containerColor = Color.Transparent,
-        selectedContainerColor = Color.Transparent,
-    )
-    DropdownImpl(
+    MorphMenuItem(
         text = stringResource(id = if (isTopForum) R.string.menu_top_del else R.string.menu_top),
-        optionSize = 3,
-        isSelected = false,
-        index = 0,
-        dropdownColors = colors,
-        onSelectedIndexChange = {
+        onClick = {
             if (isTopForum) onDeleteTopForum() else onAddTopForum()
             menuState.expanded = false
         }
     )
-    DropdownImpl(
+    MorphMenuItem(
         text = stringResource(id = R.string.title_copy_forum_name),
-        optionSize = 3,
-        isSelected = false,
-        index = 1,
-        dropdownColors = colors,
-        onSelectedIndexChange = {
+        onClick = {
             onCopyName()
             menuState.expanded = false
         }
     )
-    DropdownImpl(
+    MorphMenuItem(
         text = stringResource(id = R.string.button_unfollow),
-        optionSize = 3,
-        isSelected = false,
-        index = 2,
-        dropdownColors = colors,
-        onSelectedIndexChange = {
+        onClick = {
             onUnfollow()
             menuState.expanded = false
         }

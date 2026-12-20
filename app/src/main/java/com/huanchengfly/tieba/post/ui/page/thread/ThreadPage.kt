@@ -52,8 +52,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTextStyle
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.DropdownDefaults
-import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.SnackbarResult
@@ -181,6 +179,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.ListMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyBackHandler
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
@@ -2536,18 +2535,10 @@ fun PostCard(
                     val favoriteIndex = reportIndex + if (showReport) 1 else 0
                     val deleteIndex = favoriteIndex + if (showFavorite) 1 else 0
                     val menuItemCount = deleteIndex + if (showDelete) 1 else 0
-                    val menuColors = DropdownDefaults.dropdownColors(
-                        containerColor = Color.Transparent,
-                        selectedContainerColor = Color.Transparent,
-                    )
                     if (showCopy) {
-                        DropdownImpl(
+                        MorphMenuItem(
                             text = stringResource(id = R.string.menu_copy),
-                            optionSize = menuItemCount,
-                            isSelected = false,
-                            index = 0,
-                            dropdownColors = menuColors,
-                            onSelectedIndexChange = {
+                            onClick = {
                                 val copyText =
                                     if (post.floor == 1) post.title + "\n" + post.content.plainText else post.content.plainText
                                 onMenuCopyClick!!(copyText)
@@ -2556,26 +2547,18 @@ fun PostCard(
                         )
                     }
                     if (showReply) {
-                        DropdownImpl(
+                        MorphMenuItem(
                             text = stringResource(id = R.string.btn_reply),
-                            optionSize = menuItemCount,
-                            isSelected = false,
-                            index = replyIndex,
-                            dropdownColors = menuColors,
-                            onSelectedIndexChange = {
+                            onClick = {
                                 onReplyClick(post)
                                 menuState.expanded = false
                             }
                         )
                     }
                     if (showReport) {
-                        DropdownImpl(
+                        MorphMenuItem(
                             text = stringResource(id = R.string.title_report),
-                            optionSize = menuItemCount,
-                            isSelected = false,
-                            index = reportIndex,
-                            dropdownColors = menuColors,
-                            onSelectedIndexChange = {
+                            onClick = {
                                 coroutineScope.launch {
                                     TiebaUtil.reportPost(context, navigator, post.id.toString())
                                 }
@@ -2584,29 +2567,21 @@ fun PostCard(
                         )
                     }
                     if (showFavorite) {
-                        DropdownImpl(
+                        MorphMenuItem(
                             text = stringResource(
                                 id = if (isCollected(post)) R.string.title_collect_on
                                 else R.string.title_collect_floor
                             ),
-                            optionSize = menuItemCount,
-                            isSelected = false,
-                            index = favoriteIndex,
-                            dropdownColors = menuColors,
-                            onSelectedIndexChange = {
+                            onClick = {
                                 onMenuFavoriteClick!!(post)
                                 menuState.expanded = false
                             }
                         )
                     }
                     if (showDelete) {
-                        DropdownImpl(
+                        MorphMenuItem(
                             text = stringResource(id = R.string.title_delete),
-                            optionSize = menuItemCount,
-                            isSelected = false,
-                            index = deleteIndex,
-                            dropdownColors = menuColors,
-                            onSelectedIndexChange = {
+                            onClick = {
                                 onMenuDeleteClick!!(post)
                                 menuState.expanded = false
                             }
@@ -2840,18 +2815,10 @@ private fun SubPostItem(
             val replyIndex = viewIndex + 1
             val reportIndex = replyIndex + if (showReply) 1 else 0
             val menuItemCount = reportIndex + if (showReport) 1 else 0
-            val menuColors = DropdownDefaults.dropdownColors(
-                containerColor = Color.Transparent,
-                selectedContainerColor = Color.Transparent,
-            )
             if (showCopy) {
-                DropdownImpl(
+                MorphMenuItem(
                     text = stringResource(id = R.string.menu_copy),
-                    optionSize = menuItemCount,
-                    isSelected = false,
-                    index = 0,
-                    dropdownColors = menuColors,
-                    onSelectedIndexChange = {
+                    onClick = {
                         onMenuCopyClick!!(subPostList.get())
                         menuState.expanded = false
                     }
@@ -2859,38 +2826,26 @@ private fun SubPostItem(
             }
             // Phase 73: jump from any sub-post straight into
             // the sub-posts page.
-            DropdownImpl(
+            MorphMenuItem(
                 text = stringResource(id = R.string.menu_view_sub_posts),
-                optionSize = menuItemCount,
-                isSelected = false,
-                index = viewIndex,
-                dropdownColors = menuColors,
-                onSelectedIndexChange = {
+                onClick = {
                     onOpenSubPosts(subPostList.get { id })
                     menuState.expanded = false
                 }
             )
             if (showReply) {
-                DropdownImpl(
+                MorphMenuItem(
                     text = stringResource(id = R.string.title_reply),
-                    optionSize = menuItemCount,
-                    isSelected = false,
-                    index = replyIndex,
-                    dropdownColors = menuColors,
-                    onSelectedIndexChange = {
+                    onClick = {
                         onReplyClick?.invoke(subPostList.get())
                         menuState.expanded = false
                     }
                 )
             }
             if (showReport) {
-                DropdownImpl(
+                MorphMenuItem(
                     text = stringResource(id = R.string.title_report),
-                    optionSize = menuItemCount,
-                    isSelected = false,
-                    index = reportIndex,
-                    dropdownColors = menuColors,
-                    onSelectedIndexChange = {
+                    onClick = {
                         coroutineScope.launch {
                             TiebaUtil.reportPost(
                                 context,

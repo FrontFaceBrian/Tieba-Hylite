@@ -33,8 +33,30 @@ import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import kotlinx.coroutines.flow.filterIsInstance
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowListPopup
 import kotlinx.coroutines.launch
+
+/**
+ * Phase 420: long-press menu row on the original GlassPopupItem
+ * spacing (10dp vertical / 20dp horizontal, 44dp min height --
+ * the same item metrics as the glass popup menus), replacing
+ * DropdownImpl rows whose first/last 20dp + middle 12dp padding
+ * left noticeably more blank space in the morph panel.
+ */
+@Composable
+fun MorphMenuItem(
+    text: String,
+    onClick: () -> Unit,
+) {
+    GlassPopupItem(
+        text = text,
+        // Phase 74: explicit theme color, see TeakMorphMenuOverlay.
+        contentColor = MiuixTheme.colorScheme.onSurfaceContainer,
+        onClick = onClick,
+    )
+}
 
 class MenuScope(
     private val menuState: MenuState,
@@ -87,7 +109,7 @@ fun ClickMenu(
     // below remains as the fallback when it is not.
     val morphController = LocalTeakMorphMenu.current
     if (morphController != null) {
-        val morphState = remember { TeakMorphMenuState() }
+        val morphState = rememberTeakMorphMenuState()
         DisposableEffect(morphController, morphState) {
             onDispose {
                 menuState.morphDismissHook = null
@@ -202,7 +224,7 @@ fun LongClickMenu(
     // grows out of the finger position, with no anchor copy.
     val morphController = LocalTeakMorphMenu.current
     if (morphController != null) {
-        val morphState = remember { TeakMorphMenuState() }
+        val morphState = rememberTeakMorphMenuState()
         var windowOffset by remember { mutableStateOf(Offset.Zero) }
         DisposableEffect(morphController, morphState) {
             onDispose {

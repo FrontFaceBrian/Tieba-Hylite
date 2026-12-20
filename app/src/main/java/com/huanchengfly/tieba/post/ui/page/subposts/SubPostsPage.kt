@@ -19,11 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
@@ -54,8 +50,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTextStyle
-import top.yukonga.miuix.kmp.basic.DropdownDefaults
-import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -112,6 +106,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
@@ -393,25 +388,6 @@ internal fun SubPostsContent(
     val glassTint = glassTintColor(GlassDefaults.GlassTintAlpha)
     val glassTintStrong = glassTintColor(GlassDefaults.GlassTintAlphaRaised)
 
-    // Phase 82/83: top fade for the scrolling list -- a
-    // 24dp DstIn gradient mask so content dissolves at the
-    // top instead of cutting off hard. (Phase 82 pinned the
-    // root comment outside the list; phase 83 unpinned it
-    // again at the user's request.)
-    val subFadeHeightPx = with(LocalDensity.current) { 24.dp.toPx() }
-    val subListFadeModifier = Modifier
-        .graphicsLayer { alpha = 0.99f }
-        .drawWithContent {
-            drawContent()
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color.Transparent, Color.Black),
-                    startY = 0f,
-                    endY = subFadeHeightPx,
-                ),
-                blendMode = BlendMode.DstIn,
-            )
-        }
     StateScreen(
         modifier = Modifier.fillMaxSize(),
         isEmpty = subPosts.isEmpty(),
@@ -466,7 +442,6 @@ internal fun SubPostsContent(
                 ) {
                     MyLazyColumn(
                         state = lazyListState,
-                        modifier = subListFadeModifier,
                         contentPadding = PaddingValues(
                             top = topClearance,
                             bottom = bottomClearance
@@ -600,20 +575,25 @@ internal fun SubPostsContent(
                     }
                 }
             }
-            // Phase 416: stock GlassTopAppBar (373 wrapper);
-            // its progressiveBlur band replaces the separate
-            // ProgressiveBlurEdge (full-page mode). Sheet mode
-            // keeps the phase-83 rule -- no backdrop sampling
-            // inside the sheet (solid fill, material pinned,
-            // status-bar inset consumed) and the list keeps
-            // its DstIn top fade. The bar stays a sibling of
-            // the recorded list (366).
+            // Phase 416/418: stock GlassTopAppBar (373
+            // wrapper) in both modes; its progressiveBlur
+            // band (stock ProgressiveBlur, the recipe
+            // ProgressiveBlurEdge mirrors) replaces the old
+            // 24dp DstIn list fade, and the GlassIconButton
+            // material floats in only once content scrolls
+            // under the bar (isContentScrolled gate, 373
+            // scheme) -- sheet mode included, no longer
+            // pinned solid. The bar stays a sibling of the
+            // recorded list (366), sampling the page's own
+            // recording like the title capsules already do,
+            // so no self-sampling inside the sheet.
+            // Performance mode (blur off) falls back inside
+            // the wrapper: no backdrop, no band, solid fill.
             GlassCollapsingTopBar(
-                backdrop = if (isSheet) null else pageMiuixBackdrop,
+                backdrop = pageMiuixBackdrop,
                 title = "",
                 onBack = null,
                 expandable = false,
-                alwaysShowMaterial = isSheet,
                 isContentScrolled = lazyListState.canScrollBackward,
                 consumeTopInset = isSheet,
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -1103,44 +1083,28 @@ private fun ParentFloorRow(
             val reportIndex = replyIndex + if (showReply) 1 else 0
             val deleteIndex = reportIndex + if (showReport) 1 else 0
             val menuItemCount = deleteIndex + if (showDelete) 1 else 0
-            val menuColors = DropdownDefaults.dropdownColors(
-                containerColor = Color.Transparent,
-                selectedContainerColor = Color.Transparent,
-            )
             if (showCopy) {
-                DropdownImpl(
+                MorphMenuItem(
                     text = stringResource(id = R.string.menu_copy),
-                    optionSize = menuItemCount,
-                    isSelected = false,
-                    index = 0,
-                    dropdownColors = menuColors,
-                    onSelectedIndexChange = {
+                    onClick = {
                         onMenuCopyClick!!(contentRenders.joinToString("\n") { it.toString() })
                         menuState.expanded = false
                     }
                 )
             }
             if (showReply) {
-                DropdownImpl(
+                MorphMenuItem(
                     text = stringResource(id = R.string.btn_reply),
-                    optionSize = menuItemCount,
-                    isSelected = false,
-                    index = replyIndex,
-                    dropdownColors = menuColors,
-                    onSelectedIndexChange = {
+                    onClick = {
                         onReplyClick(post)
                         menuState.expanded = false
                     }
                 )
             }
             if (showReport) {
-                DropdownImpl(
+                MorphMenuItem(
                     text = stringResource(id = R.string.title_report),
-                    optionSize = menuItemCount,
-                    isSelected = false,
-                    index = reportIndex,
-                    dropdownColors = menuColors,
-                    onSelectedIndexChange = {
+                    onClick = {
                         coroutineScope.launch {
                             TiebaUtil.reportPost(
                                 context,
@@ -1153,13 +1117,9 @@ private fun ParentFloorRow(
                 )
             }
             if (showDelete) {
-                DropdownImpl(
+                MorphMenuItem(
                     text = stringResource(id = R.string.title_delete),
-                    optionSize = menuItemCount,
-                    isSelected = false,
-                    index = deleteIndex,
-                    dropdownColors = menuColors,
-                    onSelectedIndexChange = {
+                    onClick = {
                         onMenuDeleteClick!!()
                         menuState.expanded = false
                     }
@@ -1280,44 +1240,28 @@ private fun SubPostItem(
                 val reportIndex = replyIndex + if (showReply) 1 else 0
                 val deleteIndex = reportIndex + if (showReport) 1 else 0
                 val menuItemCount = deleteIndex + if (showDelete) 1 else 0
-                val menuColors = DropdownDefaults.dropdownColors(
-                    containerColor = Color.Transparent,
-                    selectedContainerColor = Color.Transparent,
-                )
                 if (showCopy) {
-                    DropdownImpl(
+                    MorphMenuItem(
                         text = stringResource(id = R.string.menu_copy),
-                        optionSize = menuItemCount,
-                        isSelected = false,
-                        index = 0,
-                        dropdownColors = menuColors,
-                        onSelectedIndexChange = {
+                        onClick = {
                             onMenuCopyClick!!(contentRenders.joinToString("\n") { it.toString() })
                             menuState.expanded = false
                         }
                     )
                 }
                 if (showReply) {
-                    DropdownImpl(
+                    MorphMenuItem(
                         text = stringResource(id = R.string.btn_reply),
-                        optionSize = menuItemCount,
-                        isSelected = false,
-                        index = replyIndex,
-                        dropdownColors = menuColors,
-                        onSelectedIndexChange = {
+                        onClick = {
                             onReplyClick(subPost.get())
                             menuState.expanded = false
                         }
                     )
                 }
                 if (showReport) {
-                    DropdownImpl(
+                    MorphMenuItem(
                         text = stringResource(id = R.string.title_report),
-                        optionSize = menuItemCount,
-                        isSelected = false,
-                        index = reportIndex,
-                        dropdownColors = menuColors,
-                        onSelectedIndexChange = {
+                        onClick = {
                             coroutineScope.launch {
                                 TiebaUtil.reportPost(
                                     context,
@@ -1330,13 +1274,9 @@ private fun SubPostItem(
                     )
                 }
                 if (showDelete) {
-                    DropdownImpl(
+                    MorphMenuItem(
                         text = stringResource(id = R.string.title_delete),
-                        optionSize = menuItemCount,
-                        isSelected = false,
-                        index = deleteIndex,
-                        dropdownColors = menuColors,
-                        onSelectedIndexChange = {
+                        onClick = {
                             onMenuDeleteClick!!(subPost.get())
                             menuState.expanded = false
                         }
