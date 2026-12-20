@@ -8,9 +8,7 @@ import com.huanchengfly.tieba.post.api.retrofit.ApiResult
 import com.huanchengfly.tieba.post.models.MyInfoBean
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
-import okhttp3.ResponseBody
 import retrofit2.Call
-import retrofit2.Response
 import retrofit2.http.*
 
 
@@ -118,23 +116,23 @@ interface WebTiebaApi {
         @Query("fr") fr: String = "newwise"
     ): Deferred<ApiResult<ForumBean>>
 
-    // Phase 409: forum head image. The web frs bundle reads
-    // activityhead.head_imgs[0].img_url from this endpoint; the
-    // protobuf FrsPage response never carries it. Login cookie is
-    // injected by AddWebCookieInterceptor like the other web calls.
-    // Phase 410 (TEMP diagnostic): raw ResponseBody so the caller
-    // can report HTTP status / top-level keys / HTML captcha body
-    // when no head image shows.
-    @GET("/c/f/frs/wise")
-    fun frsWiseFlow(
-        @Query("kw") forumName: String,
-        @Query("is_newfrs") isNewFrs: Int = 1,
-        @Query("is_newfeed") isNewFeed: Int = 1,
-        @Query("rn") rn: Int = 30,
-        @Query("rn_need") rnNeed: Int = 10,
-        @Query("_client_version") clientVersion: String = "12.77.0",
+    // Phase 411: forum head image. Captured from the PC web frs
+    // page: POST /c/f/frs/frsBottom_pc returns top-level
+    // activityhead.head_imgs[0]; the protobuf FrsPage response
+    // and the wise endpoint never carry it. kw is sent as the
+    // UTF-8 percent-encoded forum name (as captured), sign is
+    // the generic tieba MD5 over the sorted form params.
+    // Login cookie is injected by AddWebCookieInterceptor.
+    @POST("/c/f/frs/frsBottom_pc")
+    @FormUrlEncoded
+    fun frsBottomPcFlow(
+        @Field("kw") forumNameEncoded: String,
+        @Field("tbs") tbs: String,
+        @Field("subapp_type") subappType: String = "pc",
+        @Field("_client_type") clientType: String = "20",
+        @Field("sign") sign: String,
         @retrofit2.http.Header(Header.REFERER) referer: String,
-    ): Flow<Response<ResponseBody>>
+    ): Flow<FrsBottomBean>
 
     @Headers(
         "${Header.ADD_WEB_COOKIE}: ${Header.ADD_WEB_COOKIE_FALSE}"

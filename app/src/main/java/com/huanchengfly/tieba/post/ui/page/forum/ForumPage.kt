@@ -15,7 +15,6 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -309,7 +308,6 @@ private fun ForumHeader(
     onBtnClick: () -> Unit,
     modifier: Modifier = Modifier,
     headImageUrl: String? = null,
-    headDiag: String? = null,
 ) {
     val (forum) = forumInfoImmutableHolder
     // HyperOS 4 shell (phase 8): the forum header becomes a Miuix card.
@@ -323,7 +321,7 @@ private fun ForumHeader(
     ) {
       Column {
         if (!headImageUrl.isNullOrBlank()) {
-            // Forum head image (activityhead from the web wise
+            // Forum head image (activityhead from frsBottom_pc;
             // endpoint; commercial images show too, with no
             // click-through). Bottom fades into the glass card.
             Box(
@@ -447,18 +445,6 @@ private fun ForumHeader(
                         color = MiuixTheme.colorScheme.onPrimary
                     )
                 }
-            }
-        }
-        // Phase 410 TEMP: wise head-image diagnostic (long-press
-        // to copy). Remove once the response shape is pinned.
-        if (!headDiag.isNullOrBlank()) {
-            SelectionContainer {
-                Text(
-                    text = headDiag + "（长按可复制）",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = ExtendedTheme.colors.textSecondary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
             }
         }
 //        Row(
@@ -613,10 +599,6 @@ fun ForumPage(
     )
     val headImageUrl by viewModel.uiState.collectPartialAsState(
         prop1 = ForumUiState::headImageUrl,
-        initial = null
-    )
-    val headDiag by viewModel.uiState.collectPartialAsState(
-        prop1 = ForumUiState::headDiag,
         initial = null
     )
     val generalTabs by remember {
@@ -1210,8 +1192,7 @@ fun ForumPage(
                                                 }
                                             },
                                             modifier = Modifier.fillMaxWidth(),
-                                            headImageUrl = headImageUrl,
-                                            headDiag = headDiag
+                                            headImageUrl = headImageUrl
                                         )
                                     }
                                 }

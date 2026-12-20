@@ -2,14 +2,8 @@ package com.huanchengfly.tieba.post.api.models.web
 
 import com.google.gson.annotations.SerializedName
 
-/** Phase 410 TEMP: head image URL plus wise diagnostic text. */
-data class ForumHeadImageResult(
-    val url: String?,
-    val diag: String,
-)
-
 /**
- * Phase 409: GET /c/f/frs/wise (the web frs bundle's data source).
+ * Phase 411: POST /c/f/frs/frsBottom_pc (captured from PC web).
  * Only the forum head image is consumed: activityhead.head_imgs[0]
  * (type 1 = ConfigBg configured image, 2 = default, anything else
  * = commercial image; when play_url is present cover_url is the
@@ -18,7 +12,7 @@ data class ForumHeadImageResult(
  * Numeric fields are read as String: Gson accepts JSON numbers for
  * String fields, and the server is not consistent about quoting.
  */
-data class FrsWiseBean(
+data class FrsBottomBean(
     val activityhead: ActivityHead? = null,
     val data: Data? = null,
 ) {

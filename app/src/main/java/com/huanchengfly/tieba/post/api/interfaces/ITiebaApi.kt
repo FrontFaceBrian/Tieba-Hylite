@@ -29,7 +29,6 @@ import com.huanchengfly.tieba.post.api.models.protos.topicList.TopicListResponse
 import com.huanchengfly.tieba.post.api.models.protos.userLike.UserLikeResponse
 import com.huanchengfly.tieba.post.api.models.protos.userPost.UserPostResponse
 import com.huanchengfly.tieba.post.api.models.web.ForumBean
-import com.huanchengfly.tieba.post.api.models.web.ForumHeadImageResult
 import com.huanchengfly.tieba.post.api.models.web.ForumHome
 import com.huanchengfly.tieba.post.api.models.web.HotMessageListBean
 import com.huanchengfly.tieba.post.api.retrofit.ApiResult
@@ -1444,11 +1443,12 @@ interface ITiebaApi {
     ): Flow<FrsPageResponse>
 
     /**
-     * 吧头图（网页版 /c/f/frs/wise 的 activityhead.head_imgs[0]，
-     * protobuf FrsPage 不下发）。无头图时发射 null；商业图同样
-     * 返回图片地址，调用方不接点击跳转。
+     * 吧头图（PC 网页版 /c/f/frs/frsBottom_pc 的
+     * activityhead.head_imgs[0]，protobuf FrsPage 不下发）。
+     * 无头图时发射 null；商业图同样返回图片地址，调用方
+     * 不接点击跳转。
      */
-    fun forumHeadImageFlow(forumName: String): Flow<ForumHeadImageResult>
+    fun forumHeadImageFlow(forumName: String): Flow<String?>
 
     /**
      * 吧页面 - 贴子列表

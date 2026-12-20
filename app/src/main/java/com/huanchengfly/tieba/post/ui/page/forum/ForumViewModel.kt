@@ -86,21 +86,12 @@ class ForumViewModel @Inject constructor() :
         private fun ForumUiIntent.Load.produceLoadPartialChange(): Flow<ForumPartialChange> =
             merge(
                 produceFrsPartialChange(),
-                // Phase 409: forum head image from the web wise
-                // endpoint, in parallel with FrsPage. Failure or
-                // no image stays silent and the header is unchanged.
+                // Phase 411: forum head image from frsBottom_pc,
+                // in parallel with FrsPage. Failure or no image
+                // stays silent and the header is unchanged.
                 TiebaApi.getInstance().forumHeadImageFlow(forumName)
-                    .map { ForumPartialChange.HeadImage(it.url, it.diag) }
-                    .catch {
-                        // Phase 410 TEMP: surface the failure type
-                        // in the header diagnostic instead of silence.
-                        emit(
-                            ForumPartialChange.HeadImage(
-                                null,
-                                "头图诊断 wise 异常=${it.javaClass.name}: ${it.message}"
-                            )
-                        )
-                    }
+                    .map { ForumPartialChange.HeadImage(it) }
+                    .catch { emit(ForumPartialChange.HeadImage(null)) }
             )
 
         private fun ForumUiIntent.Load.produceFrsPartialChange() =
@@ -192,7 +183,7 @@ sealed interface ForumUiIntent : UiIntent {
 sealed interface ForumPartialChange : PartialChange<ForumUiState> {
     sealed class Load : ForumPartialChange {
         override fun reduce(oldState: ForumUiState): ForumUiState = when (this) {
-            Start -> oldState.copy(isLoading = true, headImageUrl = null, headDiag = null)
+            Start -> oldState.copy(isLoading = true, headImageUrl = null)
             is Success -> oldState.copy(
                 isLoading = true,
                 isError = false,
@@ -289,9 +280,9 @@ sealed interface ForumPartialChange : PartialChange<ForumUiState> {
         data class Failure(val error: Throwable) : Unlike()
     }
 
-    data class HeadImage(val url: String?, val diag: String? = null) : ForumPartialChange {
+    data class HeadImage(val url: String?) : ForumPartialChange {
         override fun reduce(oldState: ForumUiState): ForumUiState =
-            oldState.copy(headImageUrl = url, headDiag = diag)
+            oldState.copy(headImageUrl = url)
     }
 
     data class ToggleShowHeader(val showHeader: Boolean) : ForumPartialChange {
@@ -308,8 +299,6 @@ data class ForumUiState(
     val showForumHeader: Boolean = true,
     val navTabInfo: NavTabInfo? = null,
     val headImageUrl: String? = null,
-    // Phase 410 TEMP wise diagnostic, remove with the diag UI.
-    val headDiag: String? = null,
 ) : UiState
 
 sealed interface ForumUiEvent : UiEvent {

@@ -3,6 +3,7 @@ package com.huanchengfly.tieba.post.api.interfaces.impls
 import android.os.Build
 import android.text.TextUtils
 import com.huanchengfly.tieba.post.App
+import com.huanchengfly.tieba.post.toMD5
 import com.huanchengfly.tieba.post.api.ClientVersion
 import com.huanchengfly.tieba.post.api.ForumSortType
 import com.huanchengfly.tieba.post.api.Param
@@ -54,10 +55,6 @@ import com.huanchengfly.tieba.post.api.models.UserLikeForumBean
 import com.huanchengfly.tieba.post.api.models.UserPostBean
 import com.huanchengfly.tieba.post.api.models.WebReplyResultBean
 import com.huanchengfly.tieba.post.api.models.WebUploadPicBean
-import com.google.gson.Gson
-import com.google.gson.JsonParser
-import com.huanchengfly.tieba.post.api.models.web.ForumHeadImageResult
-import com.huanchengfly.tieba.post.api.models.web.FrsWiseBean
 import kotlinx.coroutines.flow.map
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostRequest
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostRequestData
@@ -1141,70 +1138,32 @@ object MixedTiebaApiImpl : ITiebaApi {
         )
     }
 
-    // Phase 410 TEMP diagnostic: parse the raw wise body so the
-    // forum header can show why no head image arrived (HTTP
-    // status, top-level keys, activityhead presence, or the
-    // HTML captcha head). Remove diag once the shape is pinned.
-    override fun forumHeadImageFlow(forumName: String): Flow<ForumHeadImageResult> =
-        RetrofitTiebaApi.WEB_TIEBA_API.frsWiseFlow(
-            forumName = forumName,
-            referer = "https://tieba.baidu.com/f?kw=${forumName.urlEncode()}"
-        ).map { response ->
-            val code = response.code()
-            val raw = try {
-                (response.body() ?: response.errorBody())?.string().orEmpty()
-            } catch (e: Exception) {
-                return@map ForumHeadImageResult(
-                    null,
-                    "头图诊断 wise HTTP=$code 读body异常=${e.javaClass.simpleName}: ${e.message}"
-                )
-            }
-            val trimmed = raw.trimStart()
-            if (!trimmed.startsWith("{")) {
-                return@map ForumHeadImageResult(
-                    null,
-                    "头图诊断 wise HTTP=$code 非JSON len=${raw.length} 前100=" +
-                        raw.replace(Regex("\\s+"), " ").take(100)
-                )
-            }
-            try {
-                val root = JsonParser.parseString(raw).asJsonObject
-                val keys = root.keySet().joinToString(",")
-                val dataObj = root.get("data")?.takeIf { it.isJsonObject }?.asJsonObject
-                val headEl = root.get("activityhead")?.takeIf { !it.isJsonNull }
-                    ?: dataObj?.get("activityhead")?.takeIf { !it.isJsonNull }
-                val headLoc = when {
-                    root.has("activityhead") && !root.get("activityhead").isJsonNull -> "root"
-                    dataObj?.has("activityhead") == true &&
-                        !dataObj.get("activityhead").isJsonNull -> "data"
-                    else -> "无"
-                }
-                val imgs = headEl?.takeIf { it.isJsonObject }?.asJsonObject
-                    ?.get("head_imgs")?.takeIf { it.isJsonArray }?.asJsonArray
-                val first = imgs?.firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject
-                fun field(name: String): String =
-                    first?.get(name)?.takeIf { !it.isJsonNull }?.asString.orEmpty()
-                val url = try {
-                    Gson().fromJson(raw, FrsWiseBean::class.java)?.headImageUrl()
-                } catch (e: Exception) {
-                    null
-                }
-                ForumHeadImageResult(
-                    url,
-                    "头图诊断 wise HTTP=$code len=${raw.length} 顶层键=$keys " +
-                        "activityhead=$headLoc head_imgs=${imgs?.size() ?: -1} " +
-                        "首图type=${field("type")} img_url=${field("img_url").take(80)} " +
-                        "cover_url=${field("cover_url").take(80)} 解析url=${url?.take(80)}"
-                )
-            } catch (e: Exception) {
-                ForumHeadImageResult(
-                    null,
-                    "头图诊断 wise HTTP=$code len=${raw.length} " +
-                        "解析异常=${e.javaClass.simpleName}: ${e.message} 前100=" +
-                        raw.replace(Regex("\\s+"), " ").take(100)
-                )
-            }
-        }.flowOn(Dispatchers.IO)
+    // Phase 411: forum head image from the PC web frsBottom_pc
+    // endpoint (activityhead.head_imgs[0]). kw goes out as the
+    // UTF-8 percent-encoded name exactly as captured; sign is
+    // the generic tieba signature (params sorted by key,
+    // key=value concatenated + "tiebaclient!!!", MD5) computed
+    // over the same encoded kw value. No tbs (logged out) sends
+    // empty, matching the captured shape.
+    override fun forumHeadImageFlow(forumName: String): Flow<String?> {
+        val kw = forumName.urlEncode()
+        val tbs = AccountUtil.getAccountInfo { this.tbs }.orEmpty()
+        val sign = listOf(
+            "_client_type" to "20",
+            "kw" to kw,
+            "subapp_type" to "pc",
+            "tbs" to tbs,
+        ).sortedBy { it.first }
+            .joinToString("") { "${it.first}=${it.second}" }
+            .plus("tiebaclient!!!")
+            .toMD5()
+        return RetrofitTiebaApi.WEB_TIEBA_API.frsBottomPcFlow(
+            forumNameEncoded = kw,
+            tbs = tbs,
+            sign = sign,
+            referer = "https://tieba.baidu.com/f?kw=$kw"
+        ).map { it.headImageUrl() }
+    }
 
     override fun frsPage(
         forumName: String,
