@@ -377,12 +377,12 @@ fun ForumInfoChip(
     Row(
         modifier = Modifier
             .height(IntrinsicSize.Min)
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(percent = 50))
             .background(color = ExtendedTheme.colors.chip)
             .debounceClickable(onClick = onClick)
-            .padding(4.dp),
+            .padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         imageUri?.let {
             Avatar(
@@ -391,7 +391,7 @@ fun ForumInfoChip(
                 modifier = Modifier
                     .fillMaxHeight()
                     .aspectRatio(1f),
-                shape = RoundedCornerShape(4.dp)
+                shape = RoundedCornerShape(percent = 50)
             )
         }
         Text(

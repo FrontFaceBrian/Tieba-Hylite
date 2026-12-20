@@ -383,6 +383,13 @@ private fun ForumHeader(
     headImageUrl: String? = null,
     headImageResolved: Boolean = false,
     flat: Boolean = false,
+    // Phase 422: flat style extends the banner up under
+    // the top bar; the parent passes the top clearance
+    // here and shifts the whole header up by the same
+    // amount, so the info row stays put and the bar
+    // floats transparent over the image.
+    bannerTopExtension: Dp = 0.dp,
+    onBannerPresenceChanged: (Boolean) -> Unit = {},
 ) {
     val (forum) = forumInfoImmutableHolder
     // HyperOS 4 shell (phase 8): the forum header becomes a Miuix card.
@@ -403,6 +410,18 @@ private fun ForumHeader(
         val avatarGradient = rememberAvatarGradientColors(
             if (headImageUrl.isNullOrBlank() && headImageResolved) forum.avatar else null
         )
+        val bannerVisible =
+            !headImageUrl.isNullOrBlank() || avatarGradient != null
+        SideEffect { onBannerPresenceChanged(bannerVisible) }
+        val bannerHeight = 150.dp + bannerTopExtension
+        // Keep the bottom fade zone the same absolute size
+        // when the banner grows upward (flat fade was
+        // 55% of 150dp).
+        val bannerFadeStart = if (flat) {
+            (1f - 82.5f / bannerHeight.value).coerceIn(0f, 1f)
+        } else {
+            0.62f
+        }
         if (!headImageUrl.isNullOrBlank()) {
             // Forum head image (activityhead from frsBottom_pc;
             // endpoint; commercial images show too, with no
@@ -410,7 +429,7 @@ private fun ForumHeader(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(150.dp)
+                    .height(bannerHeight)
             ) {
                 AsyncImage(
                     request = DisplayRequest(LocalContext.current, headImageUrl) {
@@ -426,12 +445,29 @@ private fun ForumHeader(
                         .background(
                             Brush.verticalGradient(
                                 0f to Color.Transparent,
-                                (if (flat) 0.45f else 0.62f) to Color.Transparent,
+                                bannerFadeStart to Color.Transparent,
                                 1f to MiuixTheme.colorScheme.background
                                     .copy(alpha = if (flat) 1f else 0.55f)
                             )
                         )
                 )
+                if (flat && bannerTopExtension > 0.dp) {
+                    // Phase 422: top scrim so status-bar
+                    // icons and the transparent top-bar
+                    // buttons stay readable over a bright
+                    // head image.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to Color.Black.copy(alpha = 0.32f),
+                                    0.38f to Color.Transparent,
+                                    1f to Color.Transparent,
+                                )
+                            )
+                    )
+                }
             }
         }
         if (headImageUrl.isNullOrBlank() && avatarGradient != null) {
@@ -453,7 +489,7 @@ private fun ForumHeader(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(150.dp)
+                    .height(bannerHeight)
                     .background(
                         Brush.linearGradient(
                             colors = listOf(startColor, endColor),
@@ -470,7 +506,7 @@ private fun ForumHeader(
                         .background(
                             Brush.verticalGradient(
                                 0f to Color.Transparent,
-                                (if (flat) 0.45f else 0.62f) to Color.Transparent,
+                                bannerFadeStart to Color.Transparent,
                                 1f to background
                                     .copy(alpha = if (flat) 1f else 0.55f)
                             )
@@ -478,10 +514,136 @@ private fun ForumHeader(
                 )
             }
         }
+        if (flat) {
+            // Phase 423: flat style info layout (official-like):
+            // big round avatar + forum name + slogan, level bar
+            // under the name (user-specified), follow/thread
+            // counts, full-width sign-in button. Card style
+            // below is unchanged.
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Avatar(
+                        data = forum.avatar,
+                        size = 72.dp,
+                        contentDescription = null,
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.title_forum, forum.name),
+                            style = MiuixTheme.textStyles.title2.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.debounceClickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onOpenForumInfo,
+                            ),
+                        )
+                        AnimatedVisibility(visible = forum.is_like == 1) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                LinearProgressIndicator(
+                                    progress = max(
+                                        0F,
+                                        min(
+                                            1F,
+                                            forum.cur_score * 1.0F / (max(1.0F, forum.levelup_score * 1.0F))
+                                        )
+                                    ),
+                                    modifier = Modifier.clip(RoundedCornerShape(100)),
+                                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                                        foregroundColor = ExtendedTheme.colors.primary,
+                                        backgroundColor = ExtendedTheme.colors.primary.copy(alpha = 0.25f)
+                                    ),
+                                    height = 8.dp,
+                                )
+                                Text(
+                                    text = stringResource(
+                                        id = R.string.tip_forum_header_liked,
+                                        forum.user_level.toString(),
+                                        forum.level_name,
+                                    ),
+                                    style = MiuixTheme.textStyles.footnote2,
+                                    color = ExtendedTheme.colors.textSecondary,
+                                )
+                            }
+                        }
+                        if (forum.slogan.isNotBlank()) {
+                            Text(
+                                text = forum.slogan,
+                                style = MiuixTheme.textStyles.body2,
+                                color = ExtendedTheme.colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = formatForumCount(forum.member_num),
+                            style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold),
+                        )
+                        Text(
+                            text = stringResource(id = R.string.text_stat_follow),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = ExtendedTheme.colors.textSecondary,
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = formatForumCount(forum.thread_num),
+                            style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold),
+                        )
+                        Text(
+                            text = stringResource(id = R.string.text_stat_threads),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = ExtendedTheme.colors.textSecondary,
+                        )
+                    }
+                }
+                if (LocalAccount.current != null) {
+                    val btnEnabled =
+                        (forum.is_like != 1) || (forum.sign_in_info?.user_info?.is_sign_in != 1)
+                    MiuixButton(
+                        onClick = onBtnClick,
+                        enabled = btnEnabled,
+                        cornerRadius = 100.dp,
+                        colors = MiuixButtonDefaults.buttonColorsPrimary(),
+                        insideMargin = PaddingValues(vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        val text = when {
+                            forum.is_like != 1 -> stringResource(id = R.string.button_follow)
+                            forum.sign_in_info?.user_info?.is_sign_in == 1 -> stringResource(
+                                id = R.string.button_signed_in,
+                                forum.sign_in_info.user_info.cont_sign_num,
+                            )
+                            else -> stringResource(id = R.string.button_sign_in)
+                        }
+                        Text(
+                            text = text,
+                            style = MiuixTheme.textStyles.body1,
+                            color = MiuixTheme.colorScheme.onPrimary,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+        } else {
         Row(
             modifier = Modifier.padding(
                 start = 16.dp, end = 16.dp,
-                top = if (flat && (!headImageUrl.isNullOrBlank() || avatarGradient != null)) 4.dp else 16.dp,
+                top = 16.dp,
                 bottom = 16.dp,
             ),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -578,6 +740,7 @@ private fun ForumHeader(
                 }
             }
         }
+        }
 //        Row(
 //            modifier = Modifier
 //                .clip(RoundedCornerShape(8.dp))
@@ -602,6 +765,18 @@ private fun ForumHeader(
 //        }
       }
     }
+}
+
+
+private fun formatForumCount(count: Int): String = when {
+    count >= 100_000_000 -> trimCount(count / 100_000_000.0) + "亿"
+    count >= 10_000 -> trimCount(count / 10_000.0) + "万"
+    else -> count.toString()
+}
+
+private fun trimCount(value: Double): String {
+    val rounded = (value * 10).roundToInt() / 10.0
+    return if (rounded % 1.0 == 0.0) rounded.toInt().toString() else rounded.toString()
 }
 
 private fun shareForum(context: Context, forumName: String) {
@@ -1118,6 +1293,18 @@ fun ForumPage(
                 // top blur strip and the collapsed-header rest stop.
                 val forumTopClearance =
                     WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp
+                // Phase 422: flat style with a banner (head
+                // image or avatar gradient) extends it up
+                // under the top bar: the header shifts up by
+                // the clearance and the banner grows by the
+                // same amount, so the info row, tab plate
+                // and list padding stay where they were and
+                // the bar floats transparent over the image
+                // until collapse floats its material in.
+                var flatBannerVisible by remember { mutableStateOf(false) }
+                val flatExtended = flatHeader && flatBannerVisible
+                val headerTopInset =
+                    if (flatExtended) 0.dp else forumTopClearance
                 var isFakeLoading by remember { mutableStateOf(false) }
                 LaunchedEffect(isFakeLoading) {
                     if (isFakeLoading) {
@@ -1199,7 +1386,7 @@ fun ForumPage(
                                             // + a real gap above the
                                             // first card (forum rule);
                                             // at 64 they touched.
-                                            topPadding = forumTopClearance + with(density) { headerHeight.toDp() } + 78.dp
+                                            topPadding = headerTopInset + with(density) { headerHeight.toDp() } + 78.dp
                                         )
                                         else -> {
                                             val tabIndex = pageIndex - 3
@@ -1216,7 +1403,7 @@ fun ForumPage(
                                                     forumName = forumInfo!!.get { name },
                                                     navTabInfo = generalTabs[tabIndex],
                                                     viewModel = pageViewModel(key = "general_tab_$tabIndex"),
-                                                    topPadding = forumTopClearance + with(density) { headerHeight.toDp() } + 78.dp,
+                                                    topPadding = headerTopInset + with(density) { headerHeight.toDp() } + 78.dp,
                                                 )
                                             }
                                         }
@@ -1259,7 +1446,7 @@ fun ForumPage(
                                         IntOffset(
                                             x = 0,
                                             y = with(density) {
-                                                forumTopClearance.toPx()
+                                                headerTopInset.toPx()
                                             }.roundToInt() +
                                                 collapseAnimValue.roundToInt()
                                         )
@@ -1337,7 +1524,11 @@ fun ForumPage(
                                             modifier = Modifier.fillMaxWidth(),
                                             headImageUrl = headImageUrl,
                                             headImageResolved = headImageResolved,
-                                            flat = flatHeader
+                                            flat = flatHeader,
+                                            bannerTopExtension = if (flatExtended) forumTopClearance else 0.dp,
+                                            onBannerPresenceChanged = {
+                                                flatBannerVisible = it
+                                            }
                                         )
                                     }
                                 }
@@ -1569,9 +1760,17 @@ fun ForumPage(
                                 IntOffset(
                                     x = 0,
                                     y = with(forumDensity) {
-                                        (forumTopClearance +
-                                            (headerHeight + collapseAnimValue).toDp() +
-                                            8.dp).toPx().roundToInt()
+                                        // Phase 422: clamp at
+                                        // the clearance so the
+                                        // tab plate never slides
+                                        // under the top bar once
+                                        // the extended banner
+                                        // has collapsed past it.
+                                        (maxOf(
+                                            headerTopInset +
+                                                (headerHeight + collapseAnimValue).toDp(),
+                                            forumTopClearance,
+                                        ) + 8.dp).toPx().roundToInt()
                                     },
                                 )
                             }
