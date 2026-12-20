@@ -53,6 +53,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTextStyle
 import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -154,6 +155,21 @@ fun SubPostsPage(
     }
 }
 
+/**
+ * Phase 437: sheet-mode header state, hoisted to the
+ * GlassBottomSheet host (ThreadPage) so the sheet's own
+ * progressiveBlur header renders the centered reply-count
+ * title and the close / style-toggle buttons (material
+ * floats in on scroll via the stock header context).
+ * This content syncs title/style/scroll into it.
+ */
+internal class SubPostsSheetHeaderState {
+    var title by mutableStateOf("")
+    var redditStyle by mutableStateOf(false)
+    var onToggleStyle: () -> Unit = {}
+    var scrollOffset: () -> Float = { 0f }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SubPostsContent(
@@ -164,6 +180,11 @@ internal fun SubPostsContent(
     subPostId: Long = 0L,
     loadFromSubPost: Boolean = false,
     isSheet: Boolean = false,
+    // Phase 437: sheet host header sync + the header
+    // PaddingValues GlassBottomSheet hands its content
+    // when progressiveBlur overlays the header.
+    sheetHeaderState: SubPostsSheetHeaderState? = null,
+    sheetHeaderPadding: PaddingValues = PaddingValues(0.dp),
     onNavigateUp: () -> Unit = {},
     // Phase 142: when the host page provides this (the
     // thread page does), replies open in its glass
@@ -374,7 +395,12 @@ internal fun SubPostsContent(
     // glass reply capsule over a backdrop-recorded list; the
     // sub-posts ride the same real Miuix cards as the thread
     // floors, and pull-to-refresh is the shared Miuix box.
-    val topClearance = if (isSheet) 56.dp else WindowInsets.statusBars
+    // Phase 437: in the sheet the stock header overlays
+    // the list; its measured height arrives as
+    // sheetHeaderPadding, so initial content clears it
+    // and then scrolls under the progressive blur band.
+    val topClearance = if (isSheet) sheetHeaderPadding
+        .calculateTopPadding() else WindowInsets.statusBars
         .asPaddingValues()
         .calculateTopPadding() + 64.dp
     val showReplyBar = account != null && !context.appPreferences.hideReply
@@ -387,6 +413,40 @@ internal fun SubPostsContent(
     val glassLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
     val glassTint = glassTintColor(GlassDefaults.GlassTintAlpha)
     val glassTintStrong = glassTintColor(GlassDefaults.GlassTintAlphaRaised)
+
+    // Phase 437: style toggle shared by the full-page
+    // top bar and the sheet's stock header end action.
+    fun toggleRedditStyle() {
+        val newValue = !redditStyle
+        redditStyle = newValue
+        context.appPreferences.subPostsRedditStyle = newValue
+        AppToast.show(
+            context,
+            context.getString(
+                if (newValue) {
+                    R.string.sub_posts_style_reddit
+                } else {
+                    R.string.sub_posts_style_flat
+                }
+            )
+        )
+    }
+    if (isSheet) {
+        val sheetTitle = stringResource(
+            id = R.string.title_sub_posts_header,
+            totalCount
+        )
+        SideEffect {
+            sheetHeaderState?.let { header ->
+                header.title = sheetTitle
+                header.redditStyle = redditStyle
+                header.onToggleStyle = { toggleRedditStyle() }
+                header.scrollOffset = {
+                    if (lazyListState.canScrollBackward) 1f else 0f
+                }
+            }
+        }
+    }
 
     StateScreen(
         modifier = Modifier.fillMaxSize(),
@@ -575,146 +635,102 @@ internal fun SubPostsContent(
                     }
                 }
             }
-            // Phase 416/418: stock GlassTopAppBar (373
-            // wrapper) in both modes; its progressiveBlur
-            // band (stock ProgressiveBlur, the recipe
-            // ProgressiveBlurEdge mirrors) replaces the old
-            // 24dp DstIn list fade, and the GlassIconButton
-            // material floats in only once content scrolls
-            // under the bar (isContentScrolled gate, 373
-            // scheme) -- sheet mode included, no longer
-            // pinned solid. The bar stays a sibling of the
-            // recorded list (366), sampling the page's own
-            // recording like the title capsules already do,
-            // so no self-sampling inside the sheet.
-            // Performance mode (blur off) falls back inside
-            // the wrapper: no backdrop, no band, solid fill.
-            // Phase 435: sheet top bar per the Miuix Glass
-            // BottomSheet sample -- no info capsules, the
-            // reply count is the centered title, close on
-            // the left and the style toggle on the right.
-            // Full-page mode keeps the capsules.
-            val styleToggleButton: @Composable () -> Unit = {
-                GlassTopBarIconButton(
-                    onClick = {
-                        val newValue = !redditStyle
-                        redditStyle = newValue
-                        context.appPreferences.subPostsRedditStyle = newValue
-                        AppToast.show(
-                            context,
-                            context.getString(
-                                if (newValue) {
-                                    R.string.sub_posts_style_reddit
-                                } else {
-                                    R.string.sub_posts_style_flat
-                                }
-                            )
-                        )
-                    },
-                    icon = if (redditStyle) {
-                        AppIcons.AccountTreeIcon
-                    } else {
-                        AppIcons.FormatListBulletedIcon
-                    },
-                    contentDescription = stringResource(
-                        id = if (redditStyle) {
-                            R.string.sub_posts_style_reddit
+            // Phase 437: sheet mode has no in-content top
+            // bar -- GlassBottomSheet's own progressiveBlur
+            // header (hosted in ThreadPage, synced through
+            // sheetHeaderState) renders the centered
+            // reply-count title, close left, style toggle
+            // right, with the stock blur band sampling the
+            // sheet body (no 433/434 dark strip: the band
+            // now samples the sheet scene, not the page
+            // background) and button material floating in
+            // on scroll. Full-page mode keeps the 416/418
+            // stock GlassTopAppBar with info capsules.
+            if (!isSheet) {
+                val styleToggleButton: @Composable () -> Unit = {
+                    GlassTopBarIconButton(
+                        onClick = { toggleRedditStyle() },
+                        icon = if (redditStyle) {
+                            AppIcons.AccountTreeIcon
                         } else {
-                            R.string.sub_posts_style_flat
-                        }
-                    ),
-                )
-            }
-            GlassCollapsingTopBar(
-                backdrop = pageMiuixBackdrop,
-                title = if (isSheet) {
-                    stringResource(
-                        id = R.string.title_sub_posts_header,
-                        totalCount
+                            AppIcons.FormatListBulletedIcon
+                        },
+                        contentDescription = stringResource(
+                            id = if (redditStyle) {
+                                R.string.sub_posts_style_reddit
+                            } else {
+                                R.string.sub_posts_style_flat
+                            }
+                        ),
                     )
-                } else {
-                    ""
-                },
-                onBack = null,
-                expandable = false,
-                isContentScrolled = lazyListState.canScrollBackward,
-                consumeTopInset = isSheet,
-                // Phase 434: no band in the sheet at all --
-                // it sampled the page background but sat on
-                // the lighter sheet glass, reading as a dark
-                // strip (433's fade was not enough). Buttons
-                // keep their scroll float-in, sampling the
-                // page recording directly.
-                bandAlpha = if (isSheet) 0f else 1f,
-                progressiveBand = !isSheet,
-                modifier = Modifier.align(Alignment.TopCenter),
-                leading = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        GlassTopBarIconButton(
-                            onClick = onNavigateUp,
-                            icon = if (isSheet) AppIcons.CloseIcon
-                            else AppIcons.ArrowBackIcon,
-                            contentDescription = stringResource(
-                                id = R.string.btn_close
-                            ),
-                        )
-                        if (!isSheet) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .height(40.dp)
-                            .shadow(6.dp, G2Capsule, clip = false)
-                            .clip(G2Capsule)
-                            .miuixRecipeGlass(
-                                backdrop = pageMiuixBackdrop,
-                                shape = G2Capsule,
+                }
+                GlassCollapsingTopBar(
+                    backdrop = pageMiuixBackdrop,
+                    title = "",
+                    onBack = null,
+                    expandable = false,
+                    isContentScrolled = lazyListState.canScrollBackward,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    leading = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            GlassTopBarIconButton(
+                                onClick = onNavigateUp,
+                                icon = AppIcons.ArrowBackIcon,
+                                contentDescription = stringResource(
+                                    id = R.string.btn_close
+                                ),
                             )
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = titleText,
-                            color = glassContentColor(),
-                            style = MiuixTheme.textStyles.subtitle,
-                            maxLines = 1,
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    // Phase 76: the reply count rides in the top
-                    // row as a glass capsule of the same recipe,
-                    // replacing the old sticky header row.
-                    Box(
-                        modifier = Modifier
-                            .height(40.dp)
-                            .shadow(6.dp, G2Capsule, clip = false)
-                            .clip(G2Capsule)
-                            .miuixRecipeGlass(
-                                backdrop = pageMiuixBackdrop,
-                                shape = G2Capsule,
-                            )
-                            .padding(horizontal = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(
-                                id = R.string.title_sub_posts_header,
-                                totalCount
-                            ),
-                            color = glassContentColor(),
-                            style = MiuixTheme.textStyles.footnote1,
-                            maxLines = 1,
-                        )
-                    }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        // Phase 175: the comment style toggle.
-                        styleToggleButton()
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .height(40.dp)
+                                    .shadow(6.dp, G2Capsule, clip = false)
+                                    .clip(G2Capsule)
+                                    .miuixRecipeGlass(
+                                        backdrop = pageMiuixBackdrop,
+                                        shape = G2Capsule,
+                                    )
+                                    .padding(horizontal = 14.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = titleText,
+                                    color = glassContentColor(),
+                                    style = MiuixTheme.textStyles.subtitle,
+                                    maxLines = 1,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            // Phase 76: the reply count rides in
+                            // the top row as a glass capsule.
+                            Box(
+                                modifier = Modifier
+                                    .height(40.dp)
+                                    .shadow(6.dp, G2Capsule, clip = false)
+                                    .clip(G2Capsule)
+                                    .miuixRecipeGlass(
+                                        backdrop = pageMiuixBackdrop,
+                                        shape = G2Capsule,
+                                    )
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        id = R.string.title_sub_posts_header,
+                                        totalCount
+                                    ),
+                                    color = glassContentColor(),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    maxLines = 1,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            // Phase 175: the comment style toggle.
+                            styleToggleButton()
                         }
-                    }
-                },
-                trailing = {
-                    if (isSheet) {
-                        styleToggleButton()
-                    } else {
+                    },
+                    trailing = {
                         GlassTopBarIconButton(
                             onClick = {
                                 navigator.navigate(
@@ -730,9 +746,9 @@ internal fun SubPostsContent(
                                 id = R.string.btn_open_origin_thread
                             ),
                         )
-                    }
-                },
-            )
+                    },
+                )
+            }
             if (account != null && !context.appPreferences.hideReply) {
                 Row(
                     modifier = Modifier

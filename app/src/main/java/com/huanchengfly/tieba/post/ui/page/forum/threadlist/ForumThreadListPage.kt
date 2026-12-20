@@ -194,7 +194,9 @@ private fun ThreadList(
             item(key = "ForumHeader", contentType = "ForumHeader") {
                 headerContent()
             }
-            // Gap the floating tab plate rests in at the top.
+            // Gap the floating tab plate rests in at the top
+            // (439: plate is a separate overlay container
+            // following this list's geometry).
             item(key = "ForumHeaderGap", contentType = "ForumHeaderGap") {
                 Spacer(modifier = Modifier.height(78.dp))
             }
@@ -294,8 +296,16 @@ fun ForumThreadListPage(
     // Phase 39: extra top inset so the first card clears the
     // floating glass tab bar on the forum page.
     topPadding: Dp = 0.dp,
+    // Phase 440: refresh indicator offset, split from
+    // topPadding (skeleton / first-card clearance). Flat
+    // style passes just the top-bar clearance so the
+    // indicator lands in the blank that opens above the
+    // head image while pulling, instead of down by the
+    // first card under the whole header. Null keeps the
+    // old topPadding offset (card style).
+    refreshTopPadding: Dp? = null,
     // Phase 428: flat forum header, first list item.
-    headerContent: (@Composable () -> Unit)? = null
+    headerContent: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -416,7 +426,7 @@ fun ForumThreadListPage(
             isRefreshing = isRefreshing && threadList.isNotEmpty(),
             onRefresh = { viewModel.send(getRefreshIntent(context, forumName, isGood, isHot = isHot)) },
             modifier = Modifier.fillMaxSize(),
-            topPadding = topPadding
+            topPadding = refreshTopPadding ?: topPadding
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Phase 428: with an in-list header keep the list

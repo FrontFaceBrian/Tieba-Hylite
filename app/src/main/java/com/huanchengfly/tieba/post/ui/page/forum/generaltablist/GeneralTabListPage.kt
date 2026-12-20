@@ -88,11 +88,15 @@ fun GeneralTabListPage(
     // Phase 39: extra top inset so the first card clears the
     // floating glass tab bar on the forum page.
     topPadding: Dp = 0.dp,
+    // Phase 440: refresh indicator offset, split from
+    // topPadding; see ForumThreadListPage. Null keeps
+    // the old topPadding offset (card style).
+    refreshTopPadding: Dp? = null,
     // Phase 40: hoisted so the forum page can follow this list's
     // scroll offset for the collapsing header.
     lazyListState: LazyListState = rememberLazyListState(),
     // Phase 428: flat forum header, first list item.
-    headerContent: (@Composable () -> Unit)? = null
+    headerContent: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -212,7 +216,7 @@ fun GeneralTabListPage(
             },
             modifier = Modifier
                 .fillMaxSize(),
-            topPadding = topPadding
+            topPadding = refreshTopPadding ?: topPadding
         ) {
             // Phase 369: true full-height -- the sub-tab row
             // is the list's first item (below), not a pinned
@@ -345,6 +349,9 @@ private fun ThreadList(
             item(key = "ForumHeader", contentType = "ForumHeader") {
                 headerContent()
             }
+            // Gap the floating tab plate rests in at the top
+            // (439: plate is a separate overlay container
+            // following this list's geometry).
             item(key = "ForumHeaderGap", contentType = "ForumHeaderGap") {
                 Spacer(modifier = Modifier.height(78.dp))
             }

@@ -1170,12 +1170,20 @@ fun ForumPage(
         // The 41.3 rendering fix (inline progress) stays.
         snapshotFlow {
             val info = currentListState.layoutInfo
+            // Phase 439: the tab plate is back to a floating
+            // overlay (438's in-list stickyHeader cost it the
+            // glass sampling), so the first visible item is
+            // again a plain content item.
+            val firstContentItem = info.visibleItemsInfo.firstOrNull()
             ForumScrollReading(
                 index = currentListState.firstVisibleItemIndex,
                 offset = currentListState.firstVisibleItemScrollOffset,
                 itemCount = info.totalItemsCount,
                 firstItemOffset = info.visibleItemsInfo.firstOrNull()?.offset ?: 0,
                 visibleSizes = info.visibleItemsInfo.map { it.index to it.size },
+                flatIndex = firstContentItem?.index
+                    ?: currentListState.firstVisibleItemIndex,
+                flatFirstOffset = firstContentItem?.offset ?: 0,
             )
         }.collect { reading ->
             val (index, offset, itemCount) = reading
@@ -1217,7 +1225,7 @@ fun ForumPage(
                 }
                 var pastItemsHeight = 0
                 var sizesKnown = true
-                for (itemIndex in 0 until index) {
+                for (itemIndex in 0 until reading.flatIndex) {
                     val size = sizes[itemIndex]
                     if (size == null) {
                         sizesKnown = false
@@ -1226,7 +1234,7 @@ fun ForumPage(
                     pastItemsHeight += size
                 }
                 if (sizesKnown) {
-                    (pastItemsHeight - reading.firstItemOffset).toFloat()
+                    (pastItemsHeight - reading.flatFirstOffset).toFloat()
                 } else {
                     // A past item was never seen visible (tab
                     // switch onto an already-scrolled list):
@@ -1488,6 +1496,228 @@ fun ForumPage(
                 // the clearance inset for the overlay card.
                 val headerTopInset =
                     if (flatHeader) 0.dp else forumTopClearance
+                // Phase 439: the tab plate is a floating
+                // overlay in both styles again. 438 put the
+                // flat plate in-list as a stickyHeader for
+                // same-container scrolling, but inside the
+                // recording subtrees it could only take a
+                // solid fill; the user chose the separate
+                // container with glass, following the list
+                // geometry directly (see the overlay below).
+                @Composable
+                fun ForumTabPlate() {
+                    // Phase 394: Miuix GlassScrollableTabRow
+                    // replaces the hand-rolled pill strip in
+                    // its glass plate. Each tab is its own
+                    // glass pill (selected = theme primary,
+                    // as before); the row scrolls
+                    // horizontally and samples the same
+                    // forum-top backdrop from outside the
+                    // recorded subtree, so the dual
+                    // recording layers are untouched.
+                    // Phase 399/414: re-tapping the
+                    // selected tab opens the morph glass
+                    // dropdown (sort order, essence
+                    // classification, general sort); each
+                    // dropdown pill is a GlassTransformPopup
+                    // anchor, so the panel morphs out of
+                    // the button rect itself.
+                    // Phase 402: tabs that re-tap into a
+                    // dropdown carry the CallOutMenu icon;
+                    // the original GlassScrollableTabRow
+                    // only takes text labels, so the row
+                    // is forked below (ForumGlassTabRow)
+                    // on the same defaults/material. The
+                    // Phase 356 fading edge and
+                    // auto-scroll-to-selected stay off.
+                    val forumTabLabels = listOf(
+                        stringResource(id = R.string.tab_forum_latest),
+                        stringResource(id = R.string.tab_forum_hot),
+                        stringResource(id = R.string.tab_forum_good),
+                    ) + generalTabs.map { it.tabName }
+                    var currentSortType by remember {
+                        mutableIntStateOf(
+                            getSortType(
+                                context,
+                                forumName
+                            )
+                        )
+                    }
+                    val generalSortIndices = remember {
+                        mutableStateMapOf<Int, Int>()
+                    }
+                    val tabMorphController =
+                        LocalTeakMorphMenu.current
+                    // Phase 414: one morph state per
+                    // dropdown tab, anchored on the pill
+                    // itself so the popup morphs out of
+                    // the button rect (GlassTransformPopup)
+                    // instead of growing from the tap point.
+                    // Phase 419: states must be created
+                    // composably (rememberGlassPopupAnchor
+                    // wires the close-rebound scope);
+                    // keyed by tab index so general-tab
+                    // count changes keep each pill's state.
+                    val tabMorphStates =
+                        forumTabLabels.indices.map { index ->
+                            key(index) {
+                                rememberTeakMorphMenuState()
+                            }
+                        }
+                    fun tabMorphState(index: Int) =
+                        tabMorphStates[index]
+                    val sortMenuTitles = persistentListOf(
+                        stringResource(id = R.string.title_sort_by_reply),
+                        stringResource(id = R.string.title_sort_by_send)
+                    )
+                    fun openTabDropdown(
+                        index: Int,
+                        content: @androidx.compose.runtime.Composable
+                            androidx.compose.foundation.layout.ColumnScope.(
+                                dismiss: (after: () -> Unit) -> Unit
+                            ) -> Unit,
+                    ) {
+                        tabMorphController?.showContent(
+                            state = tabMorphState(index),
+                            showAnchorCopy = true,
+                        ) { dismiss ->
+                            ProvideContentColor(
+                                color = ExtendedTheme.colors.text
+                            ) {
+                                content(dismiss)
+                            }
+                        }
+                    }
+                    fun openSortDropdown() = openTabDropdown(0) { dismiss ->
+                        ListSinglePicker(
+                            itemTitles = sortMenuTitles,
+                            itemValues = persistentListOf(0, 1),
+                            selectedPosition = currentSortType,
+                            onItemSelected = { _, _, value, changed ->
+                                // Phase 419: refresh only after
+                                // the collapse morph lands --
+                                // refreshing mid-flight moved
+                                // the anchor and broke the exit.
+                                if (changed) {
+                                    currentSortType = value
+                                }
+                                dismiss {
+                                    if (changed) coroutineScope.launch {
+                                        setSortType(context, forumName, value)
+                                        emitGlobalEvent(
+                                            ForumThreadListUiEvent.Refresh(
+                                                currentPage == 2,
+                                                value,
+                                                isHot = currentPage == 1
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        )
+                    }
+                    fun openGoodDropdown() = openTabDropdown(2) { dismiss ->
+                        ListSinglePicker(
+                            itemTitles = goodClassifies.map { it.get { class_name } }.toImmutableList(),
+                            itemValues = goodClassifies.map { it.get { class_id } }.toImmutableList(),
+                            selectedPosition = goodClassifies.indexOfFirst {
+                                it.get { class_id } == (goodClassifyId ?: 0)
+                            }.coerceAtLeast(0),
+                            onItemSelected = { _, _, value, changed ->
+                                dismiss {
+                                    if (changed) coroutineScope.launch {
+                                        emitGlobalEvent(
+                                            ForumThreadListUiEvent.Refresh(
+                                                isGood = true,
+                                                sortType = -1,
+                                                goodClassifyId = value
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        )
+                    }
+                    fun openGeneralDropdown(tabIndex: Int) {
+                        val pickerTab = generalTabs
+                            .getOrNull(tabIndex - 3)
+                            ?.takeIf { it.sort_menu.isNotEmpty() }
+                            ?: return
+                        openTabDropdown(tabIndex) { dismiss ->
+                            ListSinglePicker(
+                                itemTitles = pickerTab.sort_menu.map { it.text }.toImmutableList(),
+                                itemValues = pickerTab.sort_menu.map { it.source_id }.toImmutableList(),
+                                selectedPosition =
+                                    generalSortIndices[tabIndex] ?: 0,
+                                onItemSelected = { position, _, value, changed ->
+                                    if (changed) {
+                                        generalSortIndices[tabIndex] =
+                                            position
+                                    }
+                                    dismiss {
+                                        if (changed) coroutineScope.launch {
+                                            emitGlobalEvent(GeneralTabListUiEvent.Refresh(sortType = value))
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    val tabPerformanceMode = rememberGlassPerformanceMode()
+                    Box {
+                    ForumGlassTabRow(
+                        tabs = forumTabLabels,
+                        dropdownIndices = buildSet {
+                            add(0)
+                            if (goodClassifies.isNotEmpty()) {
+                                add(2)
+                            }
+                            generalTabs.forEachIndexed { i, tab ->
+                                if (tab.sort_menu.isNotEmpty()) {
+                                    add(i + 3)
+                                }
+                            }
+                        },
+                        selectedIndex = currentPage,
+                        onSelect = { index ->
+                            if (index != currentPage) {
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(index)
+                                }
+                            } else {
+                                when {
+                                    index == 0 ->
+                                        openSortDropdown()
+                                    index == 2 &&
+                                        goodClassifies.isNotEmpty() ->
+                                        openGoodDropdown()
+                                    index >= 3 ->
+                                        openGeneralDropdown(index)
+                                }
+                            }
+                        },
+                        morphStateFor = { index ->
+                            if (index == 0 || index == 2 ||
+                                generalTabs.getOrNull(index - 3)
+                                    ?.sort_menu?.isNotEmpty() == true
+                            ) {
+                                tabMorphState(index)
+                            } else {
+                                null
+                            }
+                        },
+                        // Phase 439: overlay plate samples
+                        // the outer recording (true glass)
+                        // in both styles; only performance
+                        // mode takes the solid fill.
+                        backdrop = if (tabPerformanceMode) {
+                            null
+                        } else {
+                            forumTopMiuixBackdrop
+                        },
+                    )
+                    }
+                }
                 // Phase 428: flat header content for the tab
                 // lists' first item -- head image + info in
                 // the same container as the post cards, so
@@ -1510,8 +1740,8 @@ fun ForumPage(
                                     )
                                     .graphicsLayer {
                                         alpha = if (headerHeight > 0f) {
-                                            (1f - (-collapseAnimValue / headerHeight)
-                                                .coerceIn(0f, 1f))
+                                            (1f + collapseAnimValue /
+                                                headerHeight)
                                                 .coerceIn(0f, 1f)
                                         } else {
                                             1f
@@ -1653,6 +1883,17 @@ fun ForumPage(
                                             // first card (forum rule);
                                             // at 64 they touched.
                                             topPadding = headerTopInset + with(density) { headerHeight.toDp() } + 78.dp,
+                                            // Phase 440: flat style
+                                            // refresh indicator in
+                                            // the blank above the
+                                            // head image (below the
+                                            // top bar), not under
+                                            // the whole header.
+                                            refreshTopPadding = if (flatHeader) {
+                                                forumTopClearance
+                                            } else {
+                                                null
+                                            },
                                             headerContent = flatHeaderContent
                                         )
                                         else -> {
@@ -1671,6 +1912,13 @@ fun ForumPage(
                                                     navTabInfo = generalTabs[tabIndex],
                                                     viewModel = pageViewModel(key = "general_tab_$tabIndex"),
                                                     topPadding = headerTopInset + with(density) { headerHeight.toDp() } + 78.dp,
+                                                    // Phase 440: see
+                                                    // thread list above.
+                                                    refreshTopPadding = if (flatHeader) {
+                                                        forumTopClearance
+                                                    } else {
+                                                        null
+                                                    },
                                                     headerContent = flatHeaderContent,
                                                 )
                                             }
@@ -2122,237 +2370,71 @@ fun ForumPage(
                             }
                         },
                     )
+                    // Phase 439: floating tab plate in both
+                    // styles. Flat style reads the header
+                    // item's own layout geometry inside the
+                    // offset lambda (layout phase, after the
+                    // pager has laid out this frame), so the
+                    // plate is glued to the in-list header's
+                    // bottom edge with no snapshotFlow /
+                    // Animatable hop in between -- that async
+                    // hop was the one-frame lag/jump. Item
+                    // offsets are measured from the
+                    // content-padding edge (427) and the flat
+                    // list's top padding is 0, so
+                    // size + offset is the header bottom in
+                    // viewport coordinates: 0 + size at rest,
+                    // shrinking 1:1 as it scrolls away.
+                    // Clamped at clearance + 8dp so it pins
+                    // under the top bar (422); once the
+                    // header item leaves the viewport it
+                    // stays pinned. Card style keeps the
+                    // spring-chased collapse value, matching
+                    // its overlay header card.
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .offset {
-                                IntOffset(
-                                    x = 0,
-                                    y = with(forumDensity) {
-                                        // Phase 422: clamp at
-                                        // the clearance so the
-                                        // tab plate never slides
-                                        // under the top bar once
-                                        // the extended banner
-                                        // has collapsed past it.
+                                val clearancePx = with(forumDensity) {
+                                    forumTopClearance.toPx()
+                                }
+                                val gapPx = with(forumDensity) {
+                                    8.dp.toPx()
+                                }
+                                val yPx = if (flatHeader) {
+                                    val first = currentListState
+                                        .layoutInfo.visibleItemsInfo
+                                        .firstOrNull()
+                                    when {
+                                        first == null ->
+                                            maxOf(
+                                                headerHeight,
+                                                clearancePx,
+                                            ) + gapPx
+                                        first.index == 0 ->
+                                            maxOf(
+                                                (first.size +
+                                                    first.offset)
+                                                    .toFloat(),
+                                                clearancePx,
+                                            ) + gapPx
+                                        else -> clearancePx + gapPx
+                                    }
+                                } else {
+                                    with(forumDensity) {
                                         (maxOf(
                                             headerTopInset +
                                                 (headerHeight + collapseAnimValue).toDp(),
                                             forumTopClearance,
-                                        ) + 8.dp).toPx().roundToInt()
-                                    },
-                                )
+                                        ) + 8.dp).toPx()
+                                    }
+                                }
+                                IntOffset(x = 0, y = yPx.roundToInt())
                             }
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp),
                     ) {
-                            // Phase 394: Miuix GlassScrollableTabRow
-                            // replaces the hand-rolled pill strip in
-                            // its glass plate. Each tab is its own
-                            // glass pill (selected = theme primary,
-                            // as before); the row scrolls
-                            // horizontally and samples the same
-                            // forum-top backdrop from outside the
-                            // recorded subtree, so the dual
-                            // recording layers are untouched.
-                            // Phase 399/414: re-tapping the
-                            // selected tab opens the morph glass
-                            // dropdown (sort order, essence
-                            // classification, general sort); each
-                            // dropdown pill is a GlassTransformPopup
-                            // anchor, so the panel morphs out of
-                            // the button rect itself.
-                            // Phase 402: tabs that re-tap into a
-                            // dropdown carry the CallOutMenu icon;
-                            // the original GlassScrollableTabRow
-                            // only takes text labels, so the row
-                            // is forked below (ForumGlassTabRow)
-                            // on the same defaults/material. The
-                            // Phase 356 fading edge and
-                            // auto-scroll-to-selected stay off.
-                            val forumTabLabels = listOf(
-                                stringResource(id = R.string.tab_forum_latest),
-                                stringResource(id = R.string.tab_forum_hot),
-                                stringResource(id = R.string.tab_forum_good),
-                            ) + generalTabs.map { it.tabName }
-                            var currentSortType by remember {
-                                mutableIntStateOf(
-                                    getSortType(
-                                        context,
-                                        forumName
-                                    )
-                                )
-                            }
-                            val generalSortIndices = remember {
-                                mutableStateMapOf<Int, Int>()
-                            }
-                            val tabMorphController =
-                                LocalTeakMorphMenu.current
-                            // Phase 414: one morph state per
-                            // dropdown tab, anchored on the pill
-                            // itself so the popup morphs out of
-                            // the button rect (GlassTransformPopup)
-                            // instead of growing from the tap point.
-                            // Phase 419: states must be created
-                            // composably (rememberGlassPopupAnchor
-                            // wires the close-rebound scope);
-                            // keyed by tab index so general-tab
-                            // count changes keep each pill's state.
-                            val tabMorphStates =
-                                forumTabLabels.indices.map { index ->
-                                    key(index) {
-                                        rememberTeakMorphMenuState()
-                                    }
-                                }
-                            fun tabMorphState(index: Int) =
-                                tabMorphStates[index]
-                            val sortMenuTitles = persistentListOf(
-                                stringResource(id = R.string.title_sort_by_reply),
-                                stringResource(id = R.string.title_sort_by_send)
-                            )
-                            fun openTabDropdown(
-                                index: Int,
-                                content: @androidx.compose.runtime.Composable
-                                    androidx.compose.foundation.layout.ColumnScope.(
-                                        dismiss: (after: () -> Unit) -> Unit
-                                    ) -> Unit,
-                            ) {
-                                tabMorphController?.showContent(
-                                    state = tabMorphState(index),
-                                    showAnchorCopy = true,
-                                ) { dismiss ->
-                                    ProvideContentColor(
-                                        color = ExtendedTheme.colors.text
-                                    ) {
-                                        content(dismiss)
-                                    }
-                                }
-                            }
-                            fun openSortDropdown() = openTabDropdown(0) { dismiss ->
-                                ListSinglePicker(
-                                    itemTitles = sortMenuTitles,
-                                    itemValues = persistentListOf(0, 1),
-                                    selectedPosition = currentSortType,
-                                    onItemSelected = { _, _, value, changed ->
-                                        // Phase 419: refresh only after
-                                        // the collapse morph lands --
-                                        // refreshing mid-flight moved
-                                        // the anchor and broke the exit.
-                                        if (changed) {
-                                            currentSortType = value
-                                        }
-                                        dismiss {
-                                            if (changed) coroutineScope.launch {
-                                                setSortType(context, forumName, value)
-                                                emitGlobalEvent(
-                                                    ForumThreadListUiEvent.Refresh(
-                                                        currentPage == 2,
-                                                        value,
-                                                        isHot = currentPage == 1
-                                                    )
-                                                )
-                                            }
-                                        }
-                                    }
-                                )
-                            }
-                            fun openGoodDropdown() = openTabDropdown(2) { dismiss ->
-                                ListSinglePicker(
-                                    itemTitles = goodClassifies.map { it.get { class_name } }.toImmutableList(),
-                                    itemValues = goodClassifies.map { it.get { class_id } }.toImmutableList(),
-                                    selectedPosition = goodClassifies.indexOfFirst {
-                                        it.get { class_id } == (goodClassifyId ?: 0)
-                                    }.coerceAtLeast(0),
-                                    onItemSelected = { _, _, value, changed ->
-                                        dismiss {
-                                            if (changed) coroutineScope.launch {
-                                                emitGlobalEvent(
-                                                    ForumThreadListUiEvent.Refresh(
-                                                        isGood = true,
-                                                        sortType = -1,
-                                                        goodClassifyId = value
-                                                    )
-                                                )
-                                            }
-                                        }
-                                    }
-                                )
-                            }
-                            fun openGeneralDropdown(tabIndex: Int) {
-                                val pickerTab = generalTabs
-                                    .getOrNull(tabIndex - 3)
-                                    ?.takeIf { it.sort_menu.isNotEmpty() }
-                                    ?: return
-                                openTabDropdown(tabIndex) { dismiss ->
-                                    ListSinglePicker(
-                                        itemTitles = pickerTab.sort_menu.map { it.text }.toImmutableList(),
-                                        itemValues = pickerTab.sort_menu.map { it.source_id }.toImmutableList(),
-                                        selectedPosition =
-                                            generalSortIndices[tabIndex] ?: 0,
-                                        onItemSelected = { position, _, value, changed ->
-                                            if (changed) {
-                                                generalSortIndices[tabIndex] =
-                                                    position
-                                            }
-                                            dismiss {
-                                                if (changed) coroutineScope.launch {
-                                                    emitGlobalEvent(GeneralTabListUiEvent.Refresh(sortType = value))
-                                                }
-                                            }
-                                        }
-                                    )
-                                }
-                            }
-                            val tabPerformanceMode = rememberGlassPerformanceMode()
-                            Box {
-                            ForumGlassTabRow(
-                                tabs = forumTabLabels,
-                                dropdownIndices = buildSet {
-                                    add(0)
-                                    if (goodClassifies.isNotEmpty()) {
-                                        add(2)
-                                    }
-                                    generalTabs.forEachIndexed { i, tab ->
-                                        if (tab.sort_menu.isNotEmpty()) {
-                                            add(i + 3)
-                                        }
-                                    }
-                                },
-                                selectedIndex = currentPage,
-                                onSelect = { index ->
-                                    if (index != currentPage) {
-                                        coroutineScope.launch {
-                                            pagerState.animateScrollToPage(index)
-                                        }
-                                    } else {
-                                        when {
-                                            index == 0 ->
-                                                openSortDropdown()
-                                            index == 2 &&
-                                                goodClassifies.isNotEmpty() ->
-                                                openGoodDropdown()
-                                            index >= 3 ->
-                                                openGeneralDropdown(index)
-                                        }
-                                    }
-                                },
-                                morphStateFor = { index ->
-                                    if (index == 0 || index == 2 ||
-                                        generalTabs.getOrNull(index - 3)
-                                            ?.sort_menu?.isNotEmpty() == true
-                                    ) {
-                                        tabMorphState(index)
-                                    } else {
-                                        null
-                                    }
-                                },
-                                backdrop = if (tabPerformanceMode) {
-                                    null
-                                } else {
-                                    forumTopMiuixBackdrop
-                                },
-                            )
-                            }
+                            ForumTabPlate()
                     }
                     // Phase 61: the morph menu host lives at the
                     // activity root now (BaseComposeActivity); this
@@ -3018,4 +3100,7 @@ private data class ForumScrollReading(
     val itemCount: Int,
     val firstItemOffset: Int,
     val visibleSizes: List<Pair<Int, Int>>,
+    // First visible item (flat scroll-distance derivation).
+    val flatIndex: Int,
+    val flatFirstOffset: Int,
 )

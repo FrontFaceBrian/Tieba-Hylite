@@ -29,7 +29,6 @@ import com.huanchengfly.tieba.post.arch.getOrNull
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
@@ -38,16 +37,13 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.StringUtil
@@ -194,6 +190,22 @@ fun ForumRuleDetailPage(
             }
             GlassCollapsingTopBar(
                 backdrop = dualBackdrops.miuix,
+                // Phase 442: stock progressive band restored
+                // (441 turned it off). The jagged blocks were
+                // state-triggered, not content-inherent:
+                // continuous scrolling never showed them, but
+                // scroll-once-then-tap ends the gesture, the
+                // nested-scroll onPostFling settles the bar
+                // fully collapsed (collapsedFraction = 1, so
+                // band alpha is full) at its shortest band
+                // height, compressing the gradient tail into
+                // a steep ramp -- dense bare text sitting in
+                // that tail downsamples into jagged blocks.
+                // A 40dp overhang stretches the tail back out
+                // and the alpha cap keeps the settled band
+                // from going fully opaque over the text.
+                bandOverhang = 40.dp,
+                backgroundAlpha = { 0.85f },
                 title = stringResource(id = R.string.title_forum_rule),
                 scrollBehavior = topBarScrollBehavior,
                 onBack = { navigator.navigateUp() },

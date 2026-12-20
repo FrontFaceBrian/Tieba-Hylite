@@ -85,6 +85,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
 import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsContent
+import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsSheetHeaderState
 import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsViewModel
 import androidx.compose.ui.unit.DpSize
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
@@ -741,6 +742,12 @@ fun ThreadPage(
         subPostsSheetSubPostId = target?.subPostId ?: 0L
     }
     var subPostsSheetShow by rememberSaveable { mutableStateOf(false) }
+    // Phase 437: stock GlassBottomSheet header state for
+    // the sub-posts sheet (title/style/scroll synced from
+    // SubPostsContent), keyed per floor.
+    val subPostsSheetHeaderState = remember(subPostsSheetPostId) {
+        SubPostsSheetHeaderState()
+    }
     // Phase 75.1: the sheet overlay is only composed while a
     // target exists (see below), so flip show one frame after
     // the target lands -- the sheet then still plays its enter
@@ -2212,6 +2219,15 @@ fun ThreadPage(
                     containerColor = Color.Transparent,
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 ) { _ ->
+                    // Phase 437: stock progressiveBlur header
+                    // -- centered reply-count title, close
+                    // left, style toggle right; the band
+                    // samples the sheet body and button
+                    // material floats in once the list
+                    // scrolls (scrollOffset fed from the
+                    // content's list state). The content
+                    // receives the header PaddingValues so
+                    // its list clears the overlay header.
                     GlassBottomSheet(
                         show = subPostsSheetShow,
                         renderInRootScaffold = false,
@@ -2219,7 +2235,42 @@ fun ThreadPage(
                         onDismissFinished = { setSubPostsSheetTarget(null) },
                         backdrop = threadMiuixBackdrop,
                         insideMargin = DpSize(0.dp, 0.dp),
-                    ) { _ ->
+                        progressiveBlur = true,
+                        title = subPostsSheetHeaderState.title,
+                        scrollOffset = {
+                            subPostsSheetHeaderState.scrollOffset()
+                        },
+                        startAction = {
+                            GlassTopBarIconButton(
+                                onClick = { subPostsSheetShow = false },
+                                icon = AppIcons.CloseIcon,
+                                contentDescription = stringResource(
+                                    id = R.string.btn_close
+                                ),
+                                modifier = Modifier.padding(start = 12.dp),
+                            )
+                        },
+                        endAction = {
+                            GlassTopBarIconButton(
+                                onClick = {
+                                    subPostsSheetHeaderState.onToggleStyle()
+                                },
+                                icon = if (subPostsSheetHeaderState.redditStyle) {
+                                    AppIcons.AccountTreeIcon
+                                } else {
+                                    AppIcons.FormatListBulletedIcon
+                                },
+                                contentDescription = stringResource(
+                                    id = if (subPostsSheetHeaderState.redditStyle) {
+                                        R.string.sub_posts_style_reddit
+                                    } else {
+                                        R.string.sub_posts_style_flat
+                                    }
+                                ),
+                                modifier = Modifier.padding(end = 12.dp),
+                            )
+                        },
+                    ) { sheetHeaderPadding ->
                         // Phase 197: the sheet's predictive
                         // back runs on the NavigationEvent
                         // dispatcher (Miuix uses
@@ -2269,6 +2320,8 @@ fun ThreadPage(
                                 subPostId = target.subPostId,
                                 loadFromSubPost = false,
                                 isSheet = true,
+                                sheetHeaderState = subPostsSheetHeaderState,
+                                sheetHeaderPadding = sheetHeaderPadding,
                                 onNavigateUp = { subPostsSheetShow = false },
                                 onReplyRequest = { args -> requestReply(args) },
                             )

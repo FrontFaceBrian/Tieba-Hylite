@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.AppIcons
@@ -77,18 +78,24 @@ fun GlassCollapsingTopBar(
     // sheet already sits below; consuming it here makes
     // the stock bar's systemBars top padding a no-op.
     consumeTopInset: Boolean = false,
-    // Phase 433/434: sheet-hosted bars sit on the sheet's
-    // glass panel, lighter than the page background the
-    // band samples, so the stock band reads as a dark
-    // strip with a hard bottom edge. Fading it (433) was
-    // not enough; sheet bars drop the band entirely --
-    // progressiveBand = false plus bandAlpha = 0 removes
-    // the blur/scrim layer, and the buttons sample the
-    // page recording directly, material float unchanged.
-    bandAlpha: Float = 1f,
-    bandOverhang: androidx.compose.ui.unit.Dp =
+    // Phase 441/442: escape hatch to turn the progressive
+    // band off (scrim-only bandBrush fade, buttons keep
+    // sampling the raw backdrop). The forum-rules page
+    // no longer needs it -- see bandOverhang below.
+    progressiveBlur: Boolean = true,
+    // Phase 442: how far the band reaches past the bar.
+    // Stock 10dp compresses the progressive gradient tail
+    // into a steep ramp once the bar settles fully
+    // collapsed (band height is shortest then), and dense
+    // bare text sitting in that tail downsamples into
+    // jagged blocks. A longer overhang stretches the tail
+    // so the radius ramp stays gentle at settle.
+    bandOverhang: Dp =
         GlassTopAppBarDefaults.BandOverhang,
-    progressiveBand: Boolean = true,
+    // Phase 442: draw-phase cap on band opacity. Pages
+    // with high-contrast bare text can keep the settled
+    // band from going fully opaque over it.
+    backgroundAlpha: () -> Float = { 1f },
     leading: (@Composable () -> Unit)? = null,
     // Phase 378: tab band pinned below the title inside
     // the bar (stock bottomContent); it rides the collapse
@@ -144,10 +151,9 @@ fun GlassCollapsingTopBar(
             expandable = expandable,
             titleAlpha = titleAlpha,
             bandBrush = bandBrush,
+            progressiveBlur = progressiveBlur && effectiveBackdrop != null,
             bandOverhang = bandOverhang,
-            backgroundAlpha = { bandAlpha },
-            progressiveBlur = progressiveBand &&
-                effectiveBackdrop != null,
+            backgroundAlpha = backgroundAlpha,
             fill = fill,
             buttonShadow = if (performanceMode) null
             else top.yukonga.miuix.kmp.material.GlassShadows.Regular,
@@ -165,10 +171,9 @@ fun GlassCollapsingTopBar(
             expandable = expandable,
             titleAlpha = titleAlpha,
             bandBrush = bandBrush,
+            progressiveBlur = progressiveBlur && effectiveBackdrop != null,
             bandOverhang = bandOverhang,
-            backgroundAlpha = { bandAlpha },
-            progressiveBlur = progressiveBand &&
-                effectiveBackdrop != null,
+            backgroundAlpha = backgroundAlpha,
             fill = fill,
             buttonShadow = if (performanceMode) null
             else top.yukonga.miuix.kmp.material.GlassShadows.Regular,
