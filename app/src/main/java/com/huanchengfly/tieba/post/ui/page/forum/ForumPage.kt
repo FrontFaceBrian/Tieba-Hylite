@@ -518,10 +518,29 @@ private fun ForumHeader(
             // Phase 423: flat style info layout (official-like):
             // big round avatar + forum name + slogan, level bar
             // under the name (user-specified), follow/thread
-            // counts, full-width sign-in button. Card style
-            // below is unchanged.
+            // counts with the sign-in button after them
+            // (phase 426). Card style below is unchanged.
+            // Phase 426: info block rides up over the banner's
+            // faded bottom edge (covering part of the head
+            // image is fine, user-specified); reported height
+            // shrinks by the same amount so no blank gap is
+            // left below. No banner -> no overlap, so the
+            // info never slides under the top bar.
+            val infoOverlap = if (bannerVisible) 28.dp else 0.dp
             Column(
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .offset(y = -infoOverlap)
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        val overlapPx = infoOverlap.roundToPx()
+                        layout(
+                            placeable.width,
+                            (placeable.height - overlapPx).coerceAtLeast(0),
+                        ) {
+                            placeable.placeRelative(0, 0)
+                        }
+                    },
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Row(
@@ -587,7 +606,10 @@ private fun ForumHeader(
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(40.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = formatForumCount(forum.member_num),
@@ -610,31 +632,34 @@ private fun ForumHeader(
                             color = ExtendedTheme.colors.textSecondary,
                         )
                     }
-                }
-                if (LocalAccount.current != null) {
-                    val btnEnabled =
-                        (forum.is_like != 1) || (forum.sign_in_info?.user_info?.is_sign_in != 1)
-                    MiuixButton(
-                        onClick = onBtnClick,
-                        enabled = btnEnabled,
-                        cornerRadius = 100.dp,
-                        colors = MiuixButtonDefaults.buttonColorsPrimary(),
-                        insideMargin = PaddingValues(vertical = 12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        val text = when {
-                            forum.is_like != 1 -> stringResource(id = R.string.button_follow)
-                            forum.sign_in_info?.user_info?.is_sign_in == 1 -> stringResource(
-                                id = R.string.button_signed_in,
-                                forum.sign_in_info.user_info.cont_sign_num,
+                    // Phase 426: sign-in button sits after the
+                    // thread count on the same row (right side),
+                    // no longer a full-width row of its own.
+                    if (LocalAccount.current != null) {
+                        Spacer(modifier = Modifier.weight(1f))
+                        val btnEnabled =
+                            (forum.is_like != 1) || (forum.sign_in_info?.user_info?.is_sign_in != 1)
+                        MiuixButton(
+                            onClick = onBtnClick,
+                            enabled = btnEnabled,
+                            cornerRadius = 100.dp,
+                            colors = MiuixButtonDefaults.buttonColorsPrimary(),
+                            insideMargin = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                        ) {
+                            val text = when {
+                                forum.is_like != 1 -> stringResource(id = R.string.button_follow)
+                                forum.sign_in_info?.user_info?.is_sign_in == 1 -> stringResource(
+                                    id = R.string.button_signed_in,
+                                    forum.sign_in_info.user_info.cont_sign_num,
+                                )
+                                else -> stringResource(id = R.string.button_sign_in)
+                            }
+                            Text(
+                                text = text,
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onPrimary,
                             )
-                            else -> stringResource(id = R.string.button_sign_in)
                         }
-                        Text(
-                            text = text,
-                            style = MiuixTheme.textStyles.body1,
-                            color = MiuixTheme.colorScheme.onPrimary,
-                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
@@ -1038,6 +1063,14 @@ fun ForumPage(
         mutableMapOf<LazyListState, InsertionAwareScrolled>()
     }
 
+    // Phase 425: flat style follows the list's real scroll
+    // distance (see the collector below), which needs the
+    // heights of items that have already scrolled past the
+    // top; capture them per tab list as they are visible.
+    val flatItemSizes = remember {
+        mutableMapOf<LazyListState, MutableMap<Int, Int>>()
+    }
+
     var initialCollapseSettled by remember { mutableStateOf(false) }
     val collapseAnim = remember { Animatable(0f) }
 
@@ -1054,23 +1087,77 @@ fun ForumPage(
         // which collapsed the header the moment the page opened.
         // The 41.3 rendering fix (inline progress) stays.
         snapshotFlow {
-            Triple(
-                currentListState.firstVisibleItemIndex,
-                currentListState.firstVisibleItemScrollOffset,
-                currentListState.layoutInfo.totalItemsCount,
+            val info = currentListState.layoutInfo
+            ForumScrollReading(
+                index = currentListState.firstVisibleItemIndex,
+                offset = currentListState.firstVisibleItemScrollOffset,
+                itemCount = info.totalItemsCount,
+                firstItemOffset = info.visibleItemsInfo.firstOrNull()?.offset ?: 0,
+                beforeContentPadding = info.beforeContentPadding,
+                visibleSizes = info.visibleItemsInfo.map { it.index to it.size },
             )
-        }.collect { (index, offset, itemCount) ->
+        }.collect { reading ->
+            val (index, offset, itemCount) = reading
             // Phase 217: before the list's first layout
             // (the phase 96 data gate holds it back) its
             // reported position is meaningless; a
             // transient scrolled reading here collapsed
             // the header on entry for good.
             if (itemCount == 0) return@collect
-            val scrolled = tracker.onReading(index, offset.toFloat(), itemCount)
+            val trackerScrolled =
+                tracker.onReading(index, offset.toFloat(), itemCount)
+            // Phase 425: flat style must not snap up. The
+            // tracker reading is the first item's own scroll
+            // offset: it ignores the list's top padding, so
+            // the tall flat header stayed pinned while the
+            // padding scrolled away, then collapsed in one
+            // rush (and jumped to fully collapsed the moment
+            // the first post left the top). Flat instead
+            // follows the real scroll distance -- top
+            // padding plus the heights of items already past
+            // the top, minus the first visible item's layout
+            // offset -- so the header rides up 1:1 with the
+            // content from the first pixel. Card style keeps
+            // the tracker reading untouched.
+            val scrolled = if (flatHeader) {
+                val sizes = flatItemSizes.getOrPut(currentListState) {
+                    mutableMapOf()
+                }
+                reading.visibleSizes.forEach { (itemIndex, size) ->
+                    sizes[itemIndex] = size
+                }
+                var pastItemsHeight = 0
+                var sizesKnown = true
+                for (itemIndex in 0 until index) {
+                    val size = sizes[itemIndex]
+                    if (size == null) {
+                        sizesKnown = false
+                        break
+                    }
+                    pastItemsHeight += size
+                }
+                if (sizesKnown) {
+                    (reading.beforeContentPadding + pastItemsHeight -
+                        reading.firstItemOffset).toFloat()
+                } else {
+                    // A past item was never seen visible (tab
+                    // switch onto an already-scrolled list):
+                    // the header is past its collapse range.
+                    headerHeight
+                }
+            } else {
+                trackerScrolled
+            }
             val newOffset = -scrolled.coerceIn(0f, headerHeight)
             heightOffset = newOffset
             if (!initialCollapseSettled) {
                 initialCollapseSettled = true
+                collapseAnim.snapTo(newOffset)
+            } else if (flatHeader) {
+                // Phase 425: no spring chase in flat style --
+                // the header is glued to the scroll position
+                // (the spring below is what made it lag and
+                // then adsorb upward). Card style keeps it.
                 collapseAnim.snapTo(newOffset)
             }
             if (tracker.lastWasInsertion) {
@@ -1080,7 +1167,9 @@ fun ForumPage(
     }
 
     LaunchedEffect(heightOffset) {
-        if (initialCollapseSettled) {
+        // Phase 425: flat style snaps 1:1 in the collector
+        // above; the spring chase is card-only.
+        if (initialCollapseSettled && !flatHeader) {
             collapseAnim.animateTo(
                 targetValue = heightOffset,
                 animationSpec = spring(dampingRatio = 1f, stiffness = 1000f),
@@ -2637,3 +2726,17 @@ private fun RowScope.StatCardItem(
         )
     }
 }
+
+/**
+ * Phase 425: one scroll reading of the current tab list --
+ * the tracker fields plus the layout geometry the flat
+ * header needs to follow the real scroll distance.
+ */
+private data class ForumScrollReading(
+    val index: Int,
+    val offset: Int,
+    val itemCount: Int,
+    val firstItemOffset: Int,
+    val beforeContentPadding: Int,
+    val visibleSizes: List<Pair<Int, Int>>,
+)
