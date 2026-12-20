@@ -110,6 +110,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -1516,6 +1517,14 @@ fun ForumPage(
                 // the info under the indicator; card style
                 // reserves nothing (chrome pinned, 115.1).
                 val forumPullState = rememberPullToRefreshState()
+                // Phase 445: Miuix's visual scale end /
+                // refresh threshold offset is
+                // windowHeight * (1/6) * (1/4); the tab
+                // plate mirror below needs it for the
+                // stretch past saturation.
+                val forumWindowHeightPx =
+                    LocalWindowInfo.current.containerSize.height
+                        .toFloat()
                 val refreshContentReserve =
                     if (flatExtended) forumTopClearance else 0.dp
                 // Phase 439/444: the tab plate is not in
@@ -2339,20 +2348,52 @@ fun ForumPage(
                                         val gapPx = with(forumDensity) {
                                             8.dp.toPx()
                                         }
+                                        // Phase 445: mirror the
+                                        // actual content push, not
+                                        // (56 + reserve) *
+                                        // visualProgress. That
+                                        // saturated after ~33dp of
+                                        // drag, so the plate
+                                        // stopped while the
+                                        // content kept stretching
+                                        // past the threshold --
+                                        // the plate did not follow
+                                        // the pull. Actual push =
+                                        // stock header
+                                        // (56dp * visualProgress,
+                                        // plus the stretch extra
+                                        // past the threshold) +
+                                        // reserve on the same
+                                        // smoothstep curve as
+                                        // HyperPullRefreshBox.
+                                        // Reading dragOffset (a
+                                        // plain snapshot state)
+                                        // here also guarantees
+                                        // this placement reruns
+                                        // every pull frame.
+                                        val pullVisual =
+                                            forumPullState.visualProgress
+                                        val pullDragPx =
+                                            forumPullState.dragOffset
+                                        val pullEased = pullVisual *
+                                            pullVisual *
+                                            (3f - 2f * pullVisual)
+                                        val refreshPushPx =
+                                            with(forumDensity) {
+                                                56.dp.toPx() *
+                                                    pullVisual +
+                                                    refreshContentReserve
+                                                        .toPx() * pullEased
+                                            } + maxOf(
+                                                0f,
+                                                pullDragPx -
+                                                    forumWindowHeightPx /
+                                                    24f,
+                                            )
                                         val targetYPx = if (flatHeader) {
                                             val first = currentListState
                                                 .layoutInfo.visibleItemsInfo
                                                 .firstOrNull()
-                                            // Phase 443: add the
-                                            // pull-refresh push the
-                                            // item geometry cannot
-                                            // see (refreshContentReserve).
-                                            val refreshPushPx =
-                                                with(forumDensity) {
-                                                    (56.dp +
-                                                        refreshContentReserve)
-                                                        .toPx()
-                                                } * forumPullState.visualProgress
                                             when {
                                                 first == null ->
                                                     maxOf(
@@ -2370,6 +2411,10 @@ fun ForumPage(
                                                     refreshPushPx
                                             }
                                         } else {
+                                            // Phase 445: card style
+                                            // rides the pull too
+                                            // (it had no push term
+                                            // at all).
                                             with(forumDensity) {
                                                 (maxOf(
                                                     headerTopInset +
@@ -2378,7 +2423,7 @@ fun ForumPage(
                                                             .toDp(),
                                                     forumTopClearance,
                                                 ) + 8.dp).toPx()
-                                            }
+                                            } + refreshPushPx
                                         }
                                         IntOffset(
                                             x = 0,

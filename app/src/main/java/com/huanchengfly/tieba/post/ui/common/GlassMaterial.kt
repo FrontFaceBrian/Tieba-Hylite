@@ -394,13 +394,28 @@ fun HyperPullRefreshBox(
             if (contentTopReserve > 0.dp) {
                 Box(
                     modifier = Modifier.layout { measurable, constraints ->
+                        // Phase 445: visualProgress saturates
+                        // after only ~33dp of drag (Miuix
+                        // scale end = windowHeight / 24), so
+                        // scaling the whole clearance reserve
+                        // linearly by it made the content fly
+                        // down at the start of the pull and
+                        // then stop dead while the finger kept
+                        // moving -- the wrong pull feel. A
+                        // smoothstep spreads the reserve over
+                        // the same range with a damped start.
+                        // The content is also measured at its
+                        // full size now instead of shrinking
+                        // the LazyList viewport by the reserve
+                        // every frame (re-anchoring jitter);
+                        // the overflow is clipped below.
+                        val progress = refreshState.visualProgress
+                        val eased = progress * progress *
+                            (3f - 2f * progress)
                         val reservePx = (
-                            contentTopReserve.toPx() *
-                                refreshState.visualProgress
+                            contentTopReserve.toPx() * eased
                             ).roundToInt()
-                        val placeable = measurable.measure(
-                            constraints.offset(vertical = -reservePx)
-                        )
+                        val placeable = measurable.measure(constraints)
                         layout(
                             placeable.width,
                             placeable.height + reservePx,
