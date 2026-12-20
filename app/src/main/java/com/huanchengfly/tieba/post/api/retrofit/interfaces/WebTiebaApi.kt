@@ -8,7 +8,9 @@ import com.huanchengfly.tieba.post.api.retrofit.ApiResult
 import com.huanchengfly.tieba.post.models.MyInfoBean
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
+import okhttp3.ResponseBody
 import retrofit2.Call
+import retrofit2.Response
 import retrofit2.http.*
 
 
@@ -120,6 +122,9 @@ interface WebTiebaApi {
     // activityhead.head_imgs[0].img_url from this endpoint; the
     // protobuf FrsPage response never carries it. Login cookie is
     // injected by AddWebCookieInterceptor like the other web calls.
+    // Phase 410 (TEMP diagnostic): raw ResponseBody so the caller
+    // can report HTTP status / top-level keys / HTML captcha body
+    // when no head image shows.
     @GET("/c/f/frs/wise")
     fun frsWiseFlow(
         @Query("kw") forumName: String,
@@ -129,7 +134,7 @@ interface WebTiebaApi {
         @Query("rn_need") rnNeed: Int = 10,
         @Query("_client_version") clientVersion: String = "12.77.0",
         @retrofit2.http.Header(Header.REFERER) referer: String,
-    ): Flow<FrsWiseBean>
+    ): Flow<Response<ResponseBody>>
 
     @Headers(
         "${Header.ADD_WEB_COOKIE}: ${Header.ADD_WEB_COOKIE_FALSE}"

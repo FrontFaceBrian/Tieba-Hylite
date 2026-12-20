@@ -2,6 +2,12 @@ package com.huanchengfly.tieba.post.api.models.web
 
 import com.google.gson.annotations.SerializedName
 
+/** Phase 410 TEMP: head image URL plus wise diagnostic text. */
+data class ForumHeadImageResult(
+    val url: String?,
+    val diag: String,
+)
+
 /**
  * Phase 409: GET /c/f/frs/wise (the web frs bundle's data source).
  * Only the forum head image is consumed: activityhead.head_imgs[0]

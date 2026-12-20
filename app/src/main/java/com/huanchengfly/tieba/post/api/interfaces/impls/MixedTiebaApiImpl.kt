@@ -54,6 +54,10 @@ import com.huanchengfly.tieba.post.api.models.UserLikeForumBean
 import com.huanchengfly.tieba.post.api.models.UserPostBean
 import com.huanchengfly.tieba.post.api.models.WebReplyResultBean
 import com.huanchengfly.tieba.post.api.models.WebUploadPicBean
+import com.google.gson.Gson
+import com.google.gson.JsonParser
+import com.huanchengfly.tieba.post.api.models.web.ForumHeadImageResult
+import com.huanchengfly.tieba.post.api.models.web.FrsWiseBean
 import kotlinx.coroutines.flow.map
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostRequest
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostRequestData
@@ -1137,11 +1141,70 @@ object MixedTiebaApiImpl : ITiebaApi {
         )
     }
 
-    override fun forumHeadImageFlow(forumName: String): Flow<String?> =
+    // Phase 410 TEMP diagnostic: parse the raw wise body so the
+    // forum header can show why no head image arrived (HTTP
+    // status, top-level keys, activityhead presence, or the
+    // HTML captcha head). Remove diag once the shape is pinned.
+    override fun forumHeadImageFlow(forumName: String): Flow<ForumHeadImageResult> =
         RetrofitTiebaApi.WEB_TIEBA_API.frsWiseFlow(
             forumName = forumName,
             referer = "https://tieba.baidu.com/f?kw=${forumName.urlEncode()}"
-        ).map { it.headImageUrl() }
+        ).map { response ->
+            val code = response.code()
+            val raw = try {
+                (response.body() ?: response.errorBody())?.string().orEmpty()
+            } catch (e: Exception) {
+                return@map ForumHeadImageResult(
+                    null,
+                    "头图诊断 wise HTTP=$code 读body异常=${e.javaClass.simpleName}: ${e.message}"
+                )
+            }
+            val trimmed = raw.trimStart()
+            if (!trimmed.startsWith("{")) {
+                return@map ForumHeadImageResult(
+                    null,
+                    "头图诊断 wise HTTP=$code 非JSON len=${raw.length} 前100=" +
+                        raw.replace(Regex("\\s+"), " ").take(100)
+                )
+            }
+            try {
+                val root = JsonParser.parseString(raw).asJsonObject
+                val keys = root.keySet().joinToString(",")
+                val dataObj = root.get("data")?.takeIf { it.isJsonObject }?.asJsonObject
+                val headEl = root.get("activityhead")?.takeIf { !it.isJsonNull }
+                    ?: dataObj?.get("activityhead")?.takeIf { !it.isJsonNull }
+                val headLoc = when {
+                    root.has("activityhead") && !root.get("activityhead").isJsonNull -> "root"
+                    dataObj?.has("activityhead") == true &&
+                        !dataObj.get("activityhead").isJsonNull -> "data"
+                    else -> "无"
+                }
+                val imgs = headEl?.takeIf { it.isJsonObject }?.asJsonObject
+                    ?.get("head_imgs")?.takeIf { it.isJsonArray }?.asJsonArray
+                val first = imgs?.firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject
+                fun field(name: String): String =
+                    first?.get(name)?.takeIf { !it.isJsonNull }?.asString.orEmpty()
+                val url = try {
+                    Gson().fromJson(raw, FrsWiseBean::class.java)?.headImageUrl()
+                } catch (e: Exception) {
+                    null
+                }
+                ForumHeadImageResult(
+                    url,
+                    "头图诊断 wise HTTP=$code len=${raw.length} 顶层键=$keys " +
+                        "activityhead=$headLoc head_imgs=${imgs?.size() ?: -1} " +
+                        "首图type=${field("type")} img_url=${field("img_url").take(80)} " +
+                        "cover_url=${field("cover_url").take(80)} 解析url=${url?.take(80)}"
+                )
+            } catch (e: Exception) {
+                ForumHeadImageResult(
+                    null,
+                    "头图诊断 wise HTTP=$code len=${raw.length} " +
+                        "解析异常=${e.javaClass.simpleName}: ${e.message} 前100=" +
+                        raw.replace(Regex("\\s+"), " ").take(100)
+                )
+            }
+        }.flowOn(Dispatchers.IO)
 
     override fun frsPage(
         forumName: String,
