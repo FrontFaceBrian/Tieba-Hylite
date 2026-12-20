@@ -1,7 +1,6 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,8 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -33,22 +30,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.constraintlayout.compose.Dimension
-import androidx.constraintlayout.compose.Visibility
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
-import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialog
-import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.AnyPopDialogProperties
-import com.huanchengfly.tieba.post.ui.widgets.compose.dialogs.DirectionState
 import androidx.compose.ui.text.input.TextFieldValue
 import com.huanchengfly.tieba.post.ui.widgets.compose.picker.TimePicker
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.unit.DpSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -315,44 +309,52 @@ fun BaseDialog(
     cancelable: Boolean = true,
     cancelableOnTouchOutside: Boolean = true,
     imePadding: Boolean = true,
+    insideMargin: DpSize = DpSize(0.dp, 24.dp),
     content: @Composable (DialogScope.() -> Unit),
 ) {
-    var showDialog by remember {
-        mutableStateOf(false)
-    }
-    var isActiveClose by remember {
-        mutableStateOf(false)
-    }
+    // Phase 357: the hand-rolled AnyPopDialog shell is replaced by
+    // Miuix GlassDialog (spec section 4). The dialog self-hosts in a
+    // transparent Miuix Scaffold (AboutPage precedent), so call sites
+    // need no popup host of their own. No page backdrop is threaded
+    // through the generic API, so backdrop=null takes GlassDialog's
+    // opaque containerColor fallback with its scrim/motion/predictive
+    // back. direction is retained for API compatibility; GlassDialog
+    // picks bottom-sheet vs centered presentation from window size.
+    var hostActive by remember { mutableStateOf(false) }
+    var visible by remember { mutableStateOf(false) }
     LaunchedEffect(dialogState.show) {
         if (dialogState.show) {
-            showDialog = true
-            isActiveClose = false
-        } else {
-            isActiveClose = true
+            hostActive = true
+            visible = true
+        } else if (visible) {
+            visible = false
         }
     }
-    if (showDialog) {
-        val dialogScope = DialogScope(
-            onDismiss = {
-                isActiveClose = true
-            },
-        )
-        AnyPopDialog(
-            isActiveClose = isActiveClose,
-            onDismiss = {
-                onDismiss?.invoke()
-                dialogState.show = false
-                showDialog = false
-            },
-            properties = AnyPopDialogProperties(
-                direction = direction,
-                dismissOnBackPress = cancelable,
-                dismissOnClickOutside = cancelableOnTouchOutside,
-                imePadding = imePadding
-            )
-        ) {
-            ProvideContentColor(color = ExtendedTheme.colors.text) {
-                dialogScope.content()
+    if (hostActive) {
+        val dialogScope = DialogScope(onDismiss = { visible = false })
+        MiuixScaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        ) { _ ->
+            GlassDialog(
+                show = visible,
+                backdrop = null,
+                onDismissRequest = {
+                    if (cancelable && cancelableOnTouchOutside) visible = false
+                },
+                onDismissFinished = {
+                    hostActive = false
+                    dialogState.show = false
+                    onDismiss?.invoke()
+                },
+                defaultWindowInsetsPadding = imePadding,
+                insideMargin = insideMargin,
+                modifier = modifier,
+            ) {
+                ProvideContentColor(color = ExtendedTheme.colors.text) {
+                    dialogScope.content()
+                }
             }
         }
     }
@@ -369,91 +371,43 @@ fun Dialog(
     buttons: @Composable (DialogScope.() -> Unit) = {},
     content: @Composable (DialogScope.() -> Unit),
 ) {
-    val windowWidthSizeClass = LocalWindowSizeClass.current.widthSizeClass
+    // Phase 357: the solid rounded box is gone -- GlassDialog's panel
+    // is the surface now; this only stacks title/content/buttons.
     BaseDialog(
         modifier = modifier,
         dialogState = dialogState,
         onDismiss = onDismiss,
-        direction = if (windowWidthSizeClass == WindowWidthSizeClass.Compact) {
-            DirectionState.BOTTOM
-        } else {
-            DirectionState.CENTER
-        },
         cancelable = cancelable,
         cancelableOnTouchOutside = cancelableOnTouchOutside,
     ) {
-        ConstraintLayout(
-            modifier = modifier
-                .wrapContentHeight()
-                .animateContentSize()
-                .fillMaxWidth(
-                    fraction = if (windowWidthSizeClass == WindowWidthSizeClass.Compact) {
-                        1f
-                    } else {
-                        0.6f
-                    }
-                )
-                .padding(20.dp)
-                .background(
-                    color = ExtendedTheme.colors.windowBackground,
-                    shape = RoundedCornerShape(28.dp)
-                )
-                .padding(vertical = 24.dp),
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            val (titleRef, contentRef, buttonsRef) = createRefs()
-            Column(
-                modifier = Modifier
-                    .constrainAs(titleRef) {
-                        top.linkTo(parent.top)
-                        start.linkTo(parent.start)
-                        end.linkTo(parent.end)
-                        width = Dimension.fillToConstraints
-                        visibility = if (title == null) {
-                            Visibility.Gone
-                        } else {
-                            Visibility.Visible
-                        }
-                    }
-            ) {
-                if (title != null) {
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 24.dp)
-                            .align(Alignment.CenterHorizontally)
+            if (title != null) {
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                        .align(Alignment.CenterHorizontally)
+                ) {
+                    ProvideTextStyle(
+                        value = MiuixTheme.textStyles.title3.copy(
+                            color = ExtendedTheme.colors.text,
+                            fontWeight = FontWeight.Bold
+                        )
                     ) {
-                        ProvideTextStyle(
-                            value = MiuixTheme.textStyles.title3.copy(
-                                color = ExtendedTheme.colors.text,
-                                fontWeight = FontWeight.Bold
-                            )
-                        ) {
-                            ProvideContentColor(color = ExtendedTheme.colors.text) {
-                                title()
-                            }
+                        ProvideContentColor(color = ExtendedTheme.colors.text) {
+                            title()
                         }
                     }
                 }
             }
+            content()
             Column(
                 modifier = Modifier
-                    .constrainAs(contentRef) {
-                        top.linkTo(titleRef.bottom, margin = 16.dp, goneMargin = 0.dp)
-                        bottom.linkTo(buttonsRef.top, margin = 16.dp, goneMargin = 0.dp)
-                        start.linkTo(parent.start)
-                        end.linkTo(parent.end)
-                        height = Dimension.preferredWrapContent
-                    }
-            ) {
-                content()
-            }
-            Column(
-                modifier = Modifier
-                    .constrainAs(buttonsRef) {
-                        start.linkTo(parent.start)
-                        end.linkTo(parent.end)
-                        bottom.linkTo(parent.bottom)
-                        width = Dimension.fillToConstraints
-                    }
+                    .fillMaxWidth()
                     .padding(horizontal = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -505,3 +459,5 @@ class DialogScope(
         onDismiss()
     }
 }
+/** Retained for BaseDialog API compatibility (Phase 357). */
+enum class DirectionState { TOP, BOTTOM, LEFT, RIGHT, CENTER }

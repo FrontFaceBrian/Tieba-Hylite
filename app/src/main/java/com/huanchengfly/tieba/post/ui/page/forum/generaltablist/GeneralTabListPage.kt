@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.forum.generaltablist
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
+import com.huanchengfly.tieba.post.ui.widgets.compose.horizontalFadingEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import androidx.compose.foundation.layout.Arrangement
@@ -214,8 +215,16 @@ fun GeneralTabListPage(
             Box(modifier = Modifier.fillMaxSize()) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     if (navTabInfo.sub_tab_list.isNotEmpty()) {
+                        val subTabRowState =
+                            androidx.compose.foundation.lazy.rememberLazyListState()
                         LazyRow(
-                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),
+                            state = subTabRowState,
+                            modifier = Modifier
+                                .padding(vertical = 8.dp, horizontal = 16.dp)
+                                .horizontalFadingEdge(
+                                    fadeStart = subTabRowState.canScrollBackward,
+                                    fadeEnd = subTabRowState.canScrollForward,
+                                ),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             items(

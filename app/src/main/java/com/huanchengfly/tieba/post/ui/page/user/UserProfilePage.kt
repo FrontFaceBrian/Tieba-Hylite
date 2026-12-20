@@ -196,14 +196,6 @@ fun UserProfilePage(
         dialogPermissionList = it.permList
         permissionSettingDialogDialogState.show()
     }
-    PermissionSettingDialogM2(
-        dialogState = permissionSettingDialogDialogState,
-        initialPermissionList = dialogPermissionList,
-        onConfirm = { updatedBean ->
-            viewModel.send(UserProfileUiIntent.SetUserBlack(uid, account!!.tbs, updatedBean))
-        }
-    )
-
     ProvideNavigator(navigator = navigator) {
         StateScreen(
             modifier = Modifier.fillMaxSize(),
@@ -243,6 +235,15 @@ fun UserProfilePage(
             }
         }
     }
+    // Phase 357: composed after the content so the sheet's
+    // dimming covers the top bar.
+    PermissionSettingDialogM2(
+        dialogState = permissionSettingDialogDialogState,
+        initialPermissionList = dialogPermissionList,
+        onConfirm = { updatedBean ->
+            viewModel.send(UserProfileUiIntent.SetUserBlack(uid, account!!.tbs, updatedBean))
+        }
+    )
 }
 
 @Preview(showBackground = true)

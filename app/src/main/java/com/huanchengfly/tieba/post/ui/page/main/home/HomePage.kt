@@ -121,6 +121,7 @@ import top.yukonga.miuix.kmp.basic.SmallTitle as MiuixSmallTitle
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.accountNavIconIfCompact
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
+import com.huanchengfly.tieba.post.ui.widgets.compose.horizontalFadingEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
@@ -699,7 +700,14 @@ fun HomePage(
                                         )
                                     }
                                     AnimatedVisibility(visible = expandHistoryForum) {
+                                        val historyRowState =
+                                            androidx.compose.foundation.lazy.rememberLazyListState()
                                         LazyRow(
+                                            state = historyRowState,
+                                            modifier = Modifier.horizontalFadingEdge(
+                                                fadeStart = historyRowState.canScrollBackward,
+                                                fadeEnd = historyRowState.canScrollForward,
+                                            ),
                                             contentPadding = PaddingValues(bottom = 8.dp),
                                         ) {
                                             item(key = "Spacer1") {

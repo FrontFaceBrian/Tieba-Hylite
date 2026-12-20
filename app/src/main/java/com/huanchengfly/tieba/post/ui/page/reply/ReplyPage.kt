@@ -88,6 +88,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.github.panpf.sketch.compose.AsyncImage
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
@@ -115,6 +116,7 @@ import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
+import com.huanchengfly.tieba.post.ui.widgets.compose.horizontalFadingEdge
 import androidx.compose.ui.draw.clip
 import com.huanchengfly.tieba.post.ui.widgets.compose.BaseTextField
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
@@ -163,6 +165,8 @@ fun ReplyDialog(
     BaseDialog(
         dialogState = state,
         imePadding = false,
+        // Phase 357: content paints its own sheet surface.
+        insideMargin = DpSize(0.dp, 0.dp),
     ) {
         // Phase 108: ReplyPageContent paints its own
         // Miuix sheet surface now; the dialog host is a
@@ -1112,9 +1116,16 @@ private fun ImagePanel(
         modifier = modifier,
         verticalArrangement = Arrangement.Top
     ) {
+        val imageRowState =
+            androidx.compose.foundation.lazy.rememberLazyListState()
         LazyRow(
+            state = imageRowState,
             modifier = Modifier
-                .fillMaxHeight(0.5f),
+                .fillMaxHeight(0.5f)
+                .horizontalFadingEdge(
+                    fadeStart = imageRowState.canScrollBackward,
+                    fadeEnd = imageRowState.canScrollForward,
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {

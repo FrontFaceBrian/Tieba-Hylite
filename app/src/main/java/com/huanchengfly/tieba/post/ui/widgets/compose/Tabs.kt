@@ -265,6 +265,12 @@ fun ScrollableTabRow(
             Modifier
                 .fillMaxWidth()
                 .wrapContentSize(align = Alignment.CenterStart)
+                // Phase 356: fading edges, outside the scroll so
+                // the mask stays in viewport coordinates.
+                .horizontalFadingEdge(
+                    fadeStart = scrollState.canScrollBackward,
+                    fadeEnd = scrollState.canScrollForward,
+                )
                 .horizontalScroll(scrollState)
                 .selectableGroup()
                 .clipToBounds()
