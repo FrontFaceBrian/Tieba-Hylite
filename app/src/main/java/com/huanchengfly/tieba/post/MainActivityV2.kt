@@ -18,6 +18,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
@@ -74,6 +76,8 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.page.NavGraphs
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.utils.DevicePosture
 import com.huanchengfly.tieba.post.ui.utils.isBookPosture
@@ -658,38 +662,71 @@ private object TiebaNavHostDefaults {
         visibilityThreshold = IntOffset.VisibilityThreshold
     )
 
+    // Phase 466: search is the stock GlassSearchOverlay
+    // (457), whose own 400ms expand/collapse is the whole
+    // transition. The root slide made the old page slide
+    // out from the left under it, so entering search
+    // (enter + the previous page's exit) and popping back
+    // from it (popExit + the previous page's popEnter)
+    // run no nav animation at all. Forward navigation
+    // from search into a thread/forum keeps the slide:
+    // those go through enter/exit with a non-search target.
+    // Phase 470: forum search is the same overlay, so it
+    // gets the same exemption.
+    private fun isSearchRoute(route: String?): Boolean =
+        route?.substringBefore('/').let {
+            it == SearchPageDestination.baseRoute ||
+                it == ForumSearchPostPageDestination.baseRoute
+        }
+
     @Composable
     @OptIn(ExperimentalAnimationApi::class)
     fun rememberNavHostEngine() = rememberAnimatedNavHostEngine(
         navHostContentAlignment = Alignment.TopStart,
         rootDefaultAnimations = RootNavGraphDefaultAnimations(
             enterTransition = {
-                slideIntoContainer(
-                    AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = AnimationSpec,
-                    initialOffset = { it }
-                )
+                if (isSearchRoute(targetState.destination.route)) {
+                    EnterTransition.None
+                } else {
+                    slideIntoContainer(
+                        AnimatedContentTransitionScope.SlideDirection.Start,
+                        animationSpec = AnimationSpec,
+                        initialOffset = { it }
+                    )
+                }
             },
             exitTransition = {
-                slideOutOfContainer(
-                    AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = AnimationSpec,
-                    targetOffset = { -it }
-                )
+                if (isSearchRoute(targetState.destination.route)) {
+                    ExitTransition.None
+                } else {
+                    slideOutOfContainer(
+                        AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = AnimationSpec,
+                        targetOffset = { -it }
+                    )
+                }
             },
             popEnterTransition = {
-                slideIntoContainer(
-                    AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = AnimationSpec,
-                    initialOffset = { -it }
-                )
+                if (isSearchRoute(initialState.destination.route)) {
+                    EnterTransition.None
+                } else {
+                    slideIntoContainer(
+                        AnimatedContentTransitionScope.SlideDirection.Start,
+                        animationSpec = AnimationSpec,
+                        initialOffset = { -it }
+                    )
+                }
             },
             popExitTransition = {
-                slideOutOfContainer(
-                    AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = AnimationSpec,
-                    targetOffset = { it }
-                )
+                if (isSearchRoute(initialState.destination.route)) {
+                    ExitTransition.None
+                } else {
+                    slideOutOfContainer(
+                        AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = AnimationSpec,
+                        targetOffset = { it }
+                    )
+                }
             },
         ),
     )

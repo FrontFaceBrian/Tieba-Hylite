@@ -1,7 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.forum.searchpost
 
-import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
-
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import androidx.compose.animation.animateContentSize
@@ -9,15 +7,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +29,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,12 +39,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
@@ -61,23 +60,17 @@ import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
-import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
-import com.huanchengfly.tieba.post.ui.widgets.compose.HorizontalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
-import com.huanchengfly.tieba.post.ui.widgets.compose.SearchBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.SearchThreadList
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.RectangleShape
-import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -93,12 +86,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
-import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
@@ -294,11 +289,66 @@ fun ForumSearchPostPage(
     val isKeywordEmpty by remember {
         derivedStateOf { currentKeyword.isEmpty() }
     }
-    var inputKeyword by remember { mutableStateOf("") }
+    // Phase 470: stock Miuix GlassSearchOverlay, same as the
+    // global search page (457/465). The overlay owns the
+    // search pill, cancel button, focus/keyboard and the
+    // 400ms expand/collapse animation; it clears the query
+    // whenever `expanded` flips, so it stays expanded for
+    // the page's whole life and only collapses on the way
+    // out. The published rc06 overlay has no hoisted
+    // queryState (that landed on main after rc06); the
+    // query is internal and only handed to the content
+    // lambda, mirrored here for submit. The pill text
+    // therefore cannot be filled programmatically (history
+    // taps submit directly) and clearing it recreates the
+    // overlay via overlayResetKey below.
+    var overlayExpanded by remember { mutableStateOf(false) }
+    var closing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { overlayExpanded = true }
+    LaunchedEffect(closing) {
+        if (closing) {
+            // Let the stock collapse animation finish before popping.
+            delay(420)
+            navigator.navigateUp()
+        }
+    }
+    var overlayQuery by remember { mutableStateOf("") }
+    var overlayResetKey by remember { mutableIntStateOf(0) }
+    var lastSubmitted by remember { mutableStateOf("") }
+    // Cancel/back from results returns to history first
+    // (the global search behaviour); the view model has no
+    // clear-keyword intent, so history visibility is local.
+    var historyVisible by remember { mutableStateOf(false) }
+    val showResults = !isKeywordEmpty && !historyVisible
+    fun submitKeyword(raw: String) {
+        val target = raw.trim()
+        if (target.isEmpty() || target == lastSubmitted) return
+        lastSubmitted = target
+        overlayQuery = target
+        historyVisible = false
+        viewModel.send(
+            ForumSearchPostUiIntent.Refresh(
+                target,
+                forumName,
+                forumId,
+                currentSortType,
+                currentFilterType
+            )
+        )
+    }
 
-    LaunchedEffect(currentKeyword) {
-        if (currentKeyword.isNotEmpty() && currentKeyword != inputKeyword) {
-            inputKeyword = currentKeyword
+    // The stock overlay has no submit callback (its Done IME
+    // action only hides the keyboard), so a keyboard hide
+    // with a fresh query is the submit gesture.
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
+    var imeWasVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(imeVisible) {
+        if (imeVisible) {
+            imeWasVisible = true
+        } else if (imeWasVisible) {
+            imeWasVisible = false
+            if (!closing) submitKeyword(overlayQuery)
         }
     }
 
@@ -315,8 +365,6 @@ fun ForumSearchPostPage(
     }
 
     val lazyListState = rememberLazyListState()
-    val focusRequester = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
 
     val sortTypeMapping = remember {
         mapOf(
@@ -332,9 +380,12 @@ fun ForumSearchPostPage(
     }
     var expanded by remember { mutableStateOf(false) }
 
-    // Phase 83: HyperOS 4 shell -- the solid top bar is gone;
-    // a floating glass search row floats over a recorded
-    // backdrop, same recipe as the other redone pages.
+    // Phase 83: the page records its content so the sort &
+    // filter capsule and morph menus sample it; both float
+    // outside the recorded subtree. Phase 470: the overlay
+    // records its own content for the search pill. The pill
+    // sits at status bar + 4dp + 44dp, so content keeps a
+    // status bar + 52dp top clearance, like global search.
     val searchPageBackground = ExtendedTheme.colors.background
     val wallpaperSource = rememberWallpaperBackdropSource()
     val searchMiuixBackdrop = rememberMiuixLayerBackdrop {
@@ -342,22 +393,49 @@ fun ForumSearchPostPage(
     }
     ProvideTeakMorphBackdrop(searchMiuixBackdrop)
     val searchTopClearance = WindowInsets.statusBars.asPaddingValues()
-        .calculateTopPadding() + 56.dp
-    val searchGlassTint = glassTintColor(GlassDefaults.GlassTintAlpha)
-    val searchBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val searchLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val searchLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
+        .calculateTopPadding() + 52.dp
+    val performanceMode = rememberGlassPerformanceMode()
 
-    // Phase 89: the glass search row sits in this outer Box as
-    // the scaffold's sibling. Phase 83 recorded the content Box
-    // that also contained the row, so the row sampled a layer
-    // that contained itself: the RenderNode tree became cyclic
-    // and the render thread died in unbounded prepareTreeImpl
-    // recursion (native crash on page entry).
-    // Phase 366: recording moved from the scaffold body to its
-    // content Box so the scaffold popup host stays outside the
-    // recorded subtree (audit item 8); the row is still a
-    // sibling outside the recording.
+    // Phase 366: recording sits on the scaffold content Box
+    // so the scaffold popup host stays outside the recorded
+    // subtree (audit item 8); the sort & filter capsule is a
+    // sibling outside the recording (phase 89 self-sampling
+    // rule).
+    key(overlayResetKey) {
+    GlassSearchOverlay(
+        expanded = overlayExpanded,
+        onDismissRequest = {
+            if (showResults) {
+                // Back/cancel from results returns to history;
+                // a second one leaves. rc06 cannot clear the
+                // pill text from outside, so recreate the
+                // overlay with a fresh query.
+                lastSubmitted = ""
+                overlayQuery = ""
+                historyVisible = true
+                overlayResetKey++
+            } else if (!closing) {
+                closing = true
+                overlayExpanded = false
+            }
+        },
+        label = stringResource(
+            id = R.string.hint_search_in_ba,
+            forumName
+        ),
+        blurEnabled = !performanceMode,
+        modifier = Modifier.onPreviewKeyEvent {
+            if ((it.key == Key.Enter || it.key == Key.NumPadEnter) &&
+                it.type == KeyEventType.KeyUp
+            ) {
+                submitKeyword(overlayQuery)
+                true
+            } else {
+                false
+            }
+        },
+    ) { query ->
+        LaunchedEffect(query) { overlayQuery = query }
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent
@@ -369,7 +447,7 @@ fun ForumSearchPostPage(
                 .padding(paddingValues)
         ) {
             ProvideNavigator(navigator = navigator) {
-                if (!isKeywordEmpty) {
+                if (showResults) {
                     StateScreen(
                         modifier = Modifier.fillMaxSize(),
                         isEmpty = isEmpty,
@@ -481,15 +559,7 @@ fun ForumSearchPostPage(
                     SearchHistoryList(
                         searchHistories = searchHistories,
                         onSearchHistoryClick = {
-                            viewModel.send(
-                                ForumSearchPostUiIntent.Refresh(
-                                    it.content,
-                                    forumName,
-                                    forumId,
-                                    currentSortType,
-                                    currentFilterType
-                                )
-                            )
+                            submitKeyword(it.content)
                         },
                         expanded = expanded,
                         onToggleExpand = { expanded = !expanded },
@@ -505,18 +575,10 @@ fun ForumSearchPostPage(
             }
         }
     }
-    // Phase 98: Miuix progressive blur edge under the
-    // floating search row, like the other glass pages.
-    ProgressiveBlurEdge(
-        backdrop = searchMiuixBackdrop,
-        isTop = true,
-        height = searchTopClearance + if (!isKeywordEmpty) 52.dp else 0.dp,
-        modifier = Modifier.align(Alignment.TopCenter),
-    )
     // Phase 199: the sort & filter bar floats under the
-    // search row as a real Miuix glass capsule (it was a
+    // search pill as a real Miuix glass capsule (it was a
     // sticky in-list header wearing a static tint).
-    if (!isKeywordEmpty) {
+    if (showResults) {
         ForumSearchSortFilterBar(
             sortTypeMapping = sortTypeMapping,
             currentSortType = currentSortType,
@@ -550,109 +612,8 @@ fun ForumSearchPostPage(
                 .padding(top = searchTopClearance + 4.dp),
         )
     }
-    // Phase 83: floating glass search row -- a glass back
-    // button and a glass search pill. Phase 89: the row moved
-    // out of the recorded scaffold content (see the note at
-    // the scaffold): it samples searchBackdrop and must stay
-    // outside the recorded subtree.
-    Row(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ForumSearchGlassButton(
-                    backdrop = searchMiuixBackdrop,
-                    onClick = { navigator.navigateUp() }
-                ) {
-                    Icon(
-                        imageVector = AppIcons.ArrowBackIcon,
-                        contentDescription = stringResource(id = R.string.button_back),
-                        tint = glassContentColor(),
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                        .shadow(6.dp, G2Capsule, clip = false)
-                        .clip(G2Capsule)
-                        .miuixRecipeGlass(
-                            backdrop = searchMiuixBackdrop,
-                            shape = G2Capsule,
-                        )
-                ) {
-                    SearchBox(
-                        keyword = inputKeyword,
-                        onKeywordChange = { inputKeyword = it },
-                        modifier = Modifier.fillMaxSize(),
-                        onKeywordSubmit = {
-                            focusRequester.freeFocus()
-                            keyboardController?.hide()
-                            viewModel.send(
-                                ForumSearchPostUiIntent.Refresh(
-                                    it,
-                                    forumName,
-                                    forumId,
-                                    currentSortType,
-                                    currentFilterType
-                                )
-                            )
-                        },
-                        placeholder = {
-                            Text(
-                                text = stringResource(
-                                    id = R.string.hint_search_in_ba,
-                                    forumName
-                                ),
-                                style = MiuixTheme.textStyles.body2,
-                                color = glassContentColor().copy(alpha = 0.55f)
-                            )
-                        },
-                        prependIcon = {
-                            Icon(
-                                imageVector = AppIcons.SearchIcon,
-                                contentDescription = null,
-                                tint = glassContentColor().copy(alpha = 0.55f),
-                            )
-                        },
-                        focusRequester = focusRequester,
-                        shape = RectangleShape,
-                        color = Color.Transparent,
-                        contentColor = glassContentColor(),
-                    )
-                }
-            }
     }
-}
-
-@Composable
-private fun ForumSearchGlassButton(
-    backdrop: MiuixLayerBackdrop,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val tint = glassTintColor(GlassDefaults.GlassTintAlpha)
-    val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
-    Box(
-        modifier = modifier
-            .size(40.dp)
-            .shadow(6.dp, G2Capsule, clip = false)
-            .clip(G2Capsule)
-            .miuixRecipeGlass(
-                backdrop = backdrop,
-                shape = G2Capsule,
-            )
-            .debounceClickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        content()
+    }
     }
 }
 

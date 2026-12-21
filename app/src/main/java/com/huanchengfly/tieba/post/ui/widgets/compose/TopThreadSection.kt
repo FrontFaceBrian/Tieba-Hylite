@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -96,7 +97,12 @@ fun CollapsibleTopThreadSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .debounceClickable(onClick = { expanded = !expanded })
+                    // Phase 469: plain clickable, no debounce --
+                    // the 500ms cooldown (which re-arms on every
+                    // rejected tap) made quick expand/collapse
+                    // toggles feel dead. Entries keep debounce
+                    // (they navigate).
+                    .clickable(onClick = { expanded = !expanded })
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)

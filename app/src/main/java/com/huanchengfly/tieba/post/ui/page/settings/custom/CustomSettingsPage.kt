@@ -251,25 +251,6 @@ fun CustomSettingsPage(
                 title = stringResource(id = R.string.settings_forum_single),
                 defaultChecked = false,
             )
-            // Phase 417: forum header style.
-            GlassDropDownPref(
-                key = "forum_header_style",
-                backdrop = backdrop,
-                title = "吧信息展示方式",
-                defaultValue = "card",
-                leadingIcon = {
-                    Row {
-                        SettingsIconChip(
-                            icon = AppIcons.ViewAgendaIcon,
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                    }
-                },
-                entries = mapOf(
-                    "card" to "卡片式",
-                    "flat" to "平铺式",
-                ),
-            )
             // Phase 462: forum-page theme seeded by the
             // head image (avatar colour when the forum has
             // none), forum page only. Default off.

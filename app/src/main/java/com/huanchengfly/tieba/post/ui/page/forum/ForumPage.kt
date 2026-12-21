@@ -29,7 +29,12 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlin.math.roundToInt
@@ -40,7 +45,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
-import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import androidx.compose.foundation.layout.WindowInsets
@@ -139,6 +143,7 @@ import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.collectPreferenceAsState
 import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.getString
+import com.huanchengfly.tieba.post.putString
 import com.huanchengfly.tieba.post.getInt
 import com.huanchengfly.tieba.post.models.ForumHistoryExtra
 import com.huanchengfly.tieba.post.models.database.History
@@ -217,7 +222,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollB
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar as MiuixSmallTopAppBar
@@ -251,11 +255,9 @@ import kotlin.math.absoluteValue
 import kotlin.math.max
 import kotlin.math.min
 import androidx.compose.foundation.border
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 
 private val LoadDistance = 70.dp
@@ -291,8 +293,10 @@ private val imageGradientCache =
  * or head image) via androidx Palette, off the main
  * thread. Null while loading or on any failure (caller
  * keeps the plain header / ambient theme). The first stop
- * (vibrant, else dominant, else muted) doubles as the
- * phase-462 theme seed.
+ * (dominant, else vibrant, else muted -- phase 467:
+ * dominant first, so the colour matches the image's main
+ * colour instead of its most saturated accent) doubles as
+ * the phase-462 theme seed.
  */
 @Composable
 private fun rememberImageGradientColors(imageUrl: String?): Pair<Color, Color>? {
@@ -328,8 +332,12 @@ private fun rememberImageGradientColors(imageUrl: String?): Pair<Color, Color>? 
                     bitmap
                 }
                 val palette = Palette.from(scaled).generate()
-                val startSwatch = palette.vibrantSwatch
-                    ?: palette.dominantSwatch
+                // Phase 467: dominant first -- vibrant picks
+                // the most saturated accent (e.g. a green
+                // avatar's teal shadow), so the gradient and
+                // theme seed missed the image's main colour.
+                val startSwatch = palette.dominantSwatch
+                    ?: palette.vibrantSwatch
                     ?: palette.mutedSwatch
                     ?: return@runCatching null
                 val endSwatch = palette.darkVibrantSwatch
@@ -415,50 +423,6 @@ private fun rememberHeadImageTopLuminance(url: String?): Float? {
     }
     return luminance
 }
-
-@Composable
-private fun ForumHeaderPlaceholder(
-    forumName: String,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AvatarPlaceholder(size = Sizes.Large)
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = stringResource(id = R.string.title_forum, forumName),
-                    style = MiuixTheme.textStyles.title4.copy(fontWeight = FontWeight.Bold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (LocalAccount.current != null) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(100))
-                        .placeholder(
-                            visible = true,
-                            color = MiuixTheme.colorScheme.surfaceContainer,
-                            highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
-                        )
-                        .padding(horizontal = 18.dp, vertical = 6.dp)
-                ) {
-                    Text(text = stringResource(id = R.string.button_sign_in), style = MiuixTheme.textStyles.footnote1)
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun ForumHeader(
     forumInfoImmutableHolder: ImmutableHolder<ForumInfo>,
@@ -467,26 +431,18 @@ private fun ForumHeader(
     modifier: Modifier = Modifier,
     headImageUrl: String? = null,
     headImageResolved: Boolean = false,
-    flat: Boolean = false,
-    // Phase 422: flat style extends the banner up under
+    // Phase 422: the banner extends up under
     // the top bar; the parent passes the top clearance
     // here and shifts the whole header up by the same
     // amount, so the info row stays put and the bar
     // floats transparent over the image.
     bannerTopExtension: Dp = 0.dp,
-    onBannerPresenceChanged: (Boolean) -> Unit = {},
 ) {
     val (forum) = forumInfoImmutableHolder
-    // HyperOS 4 shell (phase 8): the forum header becomes a Miuix card.
-    MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(), 
-        modifier = modifier,
-        // Phase 409: no inside margin so the head image can
-        // run full-bleed to the card edges; the info row
-        // carries the 16dp padding instead.
-        insideMargin = PaddingValues(0.dp),
-        colors = CardDefaults.defaultColors(color = Color.Transparent),
-    ) {
-      Column {
+    // Phase 472: flat only -- no card container; the
+    // banner runs full-bleed and the info row carries
+    // the 16dp padding.
+    Column(modifier = modifier) {
         // Phase 421: no head image -> avatar-colour gradient
         // banner in the same slot (card and flat alike).
         // Extraction only once the head request has resolved,
@@ -500,17 +456,12 @@ private fun ForumHeader(
         val avatarGradient = rememberImageGradientColors(
             if (headImageUrl.isNullOrBlank() && headImageResolved) forum.avatar else null
         )
-        val bannerVisible = true
-        SideEffect { onBannerPresenceChanged(bannerVisible) }
         val bannerHeight = 150.dp + bannerTopExtension
         // Keep the bottom fade zone the same absolute size
         // when the banner grows upward (flat fade was
         // 55% of 150dp).
-        val bannerFadeStart = if (flat) {
+        val bannerFadeStart =
             (1f - 82.5f / bannerHeight.value).coerceIn(0f, 1f)
-        } else {
-            0.62f
-        }
         if (!headImageUrl.isNullOrBlank()) {
             // Forum head image (activityhead from frsBottom_pc;
             // endpoint; commercial images show too, with no
@@ -536,11 +487,10 @@ private fun ForumHeader(
                                 0f to Color.Transparent,
                                 bannerFadeStart to Color.Transparent,
                                 1f to MiuixTheme.colorScheme.background
-                                    .copy(alpha = if (flat) 1f else 0.55f)
                             )
                         )
                 )
-                if (flat && bannerTopExtension > 0.dp) {
+                if (bannerTopExtension > 0.dp) {
                     // Phase 422: top scrim so status-bar
                     // icons and the transparent top-bar
                     // buttons stay readable over a bright
@@ -588,33 +538,49 @@ private fun ForumHeader(
                 animationSpec = tween(350),
                 label = "avatarGradientEnd",
             )
+            // Phase 468: the gradient must not dissolve
+            // earlier than a head image does. Sharing the
+            // head image's 82.5dp fade zone read much
+            // earlier here -- the underlying diagonal wash
+            // already lightens toward the bottom (end colour
+            // blended further toward the background), so the
+            // same overlay alpha whited it out well above
+            // the avatar, while a saturated photo still
+            // showed through until the avatar row. Keep the
+            // wash solid until just above the avatar (flat:
+            // the info row overlaps the banner by 28dp, so
+            // the avatar top sits 28dp above the banner
+            // bottom) and run the whole fade inside the
+            // last 40dp, matching where a head image
+            // visibly starts fading.
+            val gradientFadeStart =
+                (1f - 40f / bannerHeight.value).coerceIn(0f, 1f)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(bannerHeight)
                     .background(
-                        Brush.linearGradient(
-                            colors = listOf(startColor, endColor),
-                            start = Offset.Zero,
-                            end = Offset.Infinite,
+                        Brush.verticalGradient(
+                            0f to startColor,
+                            gradientFadeStart to startColor,
+                            1f to endColor,
                         )
                     )
             ) {
-                // Same bottom fade as the head image, so the
-                // gradient dissolves into the info row.
+                // Bottom fade into the info row, starting
+                // at the avatar like the head image's.
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
                                 0f to Color.Transparent,
-                                bannerFadeStart to Color.Transparent,
+                                gradientFadeStart to Color.Transparent,
                                 1f to background
-                                    .copy(alpha = if (flat) 1f else 0.55f)
                             )
                         )
                 )
-                if (flat && bannerTopExtension > 0.dp) {
+                if (bannerTopExtension > 0.dp) {
                     // Phase 461: same top scrim as the head
                     // image (422), so the extended gradient
                     // reads as one banner under the top bar
@@ -634,263 +600,160 @@ private fun ForumHeader(
                 }
             }
         }
-        if (flat) {
-            // Phase 423: flat style info layout (official-like):
-            // big round avatar + forum name + slogan, level bar
-            // under the name (user-specified), follow/thread
-            // counts with the sign-in button after them
-            // (phase 426). Card style below is unchanged.
-            // Phase 426: info block rides up over the banner's
-            // faded bottom edge (covering part of the head
-            // image is fine, user-specified); reported height
-            // shrinks by the same amount so no blank gap is
-            // left below. No banner -> no overlap, so the
-            // info never slides under the top bar.
-            val infoOverlap = if (bannerVisible) 28.dp else 0.dp
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .offset(y = -infoOverlap)
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints)
-                        val overlapPx = infoOverlap.roundToPx()
-                        layout(
-                            placeable.width,
-                            (placeable.height - overlapPx).coerceAtLeast(0),
-                        ) {
-                            placeable.placeRelative(0, 0)
-                        }
-                    },
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Avatar(
-                        data = forum.avatar,
-                        size = 72.dp,
-                        contentDescription = null,
-                    )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+        // Phase 423: flat style info layout (official-like):
+        // big round avatar + forum name + slogan, level bar
+        // under the name (user-specified), follow/thread
+        // counts with the sign-in button after them
+        // (phase 426).
+        // Phase 426: info block rides up over the banner's
+        // faded bottom edge (covering part of the head
+        // image is fine, user-specified); reported height
+        // shrinks by the same amount so no blank gap is
+        // left below. No banner -> no overlap, so the
+        // info never slides under the top bar.
+        val infoOverlap = 28.dp
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .offset(y = -infoOverlap)
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    val overlapPx = infoOverlap.roundToPx()
+                    layout(
+                        placeable.width,
+                        (placeable.height - overlapPx).coerceAtLeast(0),
                     ) {
-                        Text(
-                            text = stringResource(id = R.string.title_forum, forum.name),
-                            style = MiuixTheme.textStyles.title2.copy(fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.debounceClickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = onOpenForumInfo,
-                            ),
-                        )
-                        AnimatedVisibility(visible = forum.is_like == 1) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                LinearProgressIndicator(
-                                    progress = max(
-                                        0F,
-                                        min(
-                                            1F,
-                                            forum.cur_score * 1.0F / (max(1.0F, forum.levelup_score * 1.0F))
-                                        )
-                                    ),
-                                    modifier = Modifier.clip(RoundedCornerShape(100)),
-                                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
-                                        foregroundColor = ExtendedTheme.colors.primary,
-                                        backgroundColor = ExtendedTheme.colors.primary.copy(alpha = 0.25f)
-                                    ),
-                                    height = 8.dp,
-                                )
-                                Text(
-                                    text = stringResource(
-                                        id = R.string.tip_forum_header_liked,
-                                        forum.user_level.toString(),
-                                        forum.level_name,
-                                    ),
-                                    style = MiuixTheme.textStyles.footnote2,
-                                    color = ExtendedTheme.colors.textSecondary,
-                                )
-                            }
-                        }
-                        if (forum.slogan.isNotBlank()) {
-                            Text(
-                                text = forum.slogan,
-                                style = MiuixTheme.textStyles.body2,
-                                color = ExtendedTheme.colors.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        placeable.placeRelative(0, 0)
                     }
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(40.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = formatForumCount(forum.member_num),
-                            style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold),
-                        )
-                        Text(
-                            text = stringResource(id = R.string.text_stat_follow),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = ExtendedTheme.colors.textSecondary,
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = formatForumCount(forum.thread_num),
-                            style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold),
-                        )
-                        Text(
-                            text = stringResource(id = R.string.text_stat_threads),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = ExtendedTheme.colors.textSecondary,
-                        )
-                    }
-                    // Phase 426: sign-in button sits after the
-                    // thread count on the same row (right side),
-                    // no longer a full-width row of its own.
-                    if (LocalAccount.current != null) {
-                        Spacer(modifier = Modifier.weight(1f))
-                        val btnEnabled =
-                            (forum.is_like != 1) || (forum.sign_in_info?.user_info?.is_sign_in != 1)
-                        // Phase 429/432: longer pill (wider margin +
-                        // minimum width) per user request.
-                        MiuixButton(
-                            onClick = onBtnClick,
-                            enabled = btnEnabled,
-                            cornerRadius = 100.dp,
-                            colors = MiuixButtonDefaults.buttonColorsPrimary(),
-                            insideMargin = PaddingValues(horizontal = 40.dp, vertical = 8.dp),
-                            modifier = Modifier.widthIn(min = 152.dp),
-                        ) {
-                            val text = when {
-                                forum.is_like != 1 -> stringResource(id = R.string.button_follow)
-                                forum.sign_in_info?.user_info?.is_sign_in == 1 -> stringResource(
-                                    id = R.string.button_signed_in,
-                                    forum.sign_in_info.user_info.cont_sign_num,
-                                )
-                                else -> stringResource(id = R.string.button_sign_in)
-                            }
-                            Text(
-                                text = text,
-                                // Phase 443: one step up
-                                // (footnote1 13sp -> body2
-                                // 14sp) per user request.
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onPrimary,
-                            )
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-            }
-        } else {
-        Row(
-            modifier = Modifier.padding(
-                start = 16.dp, end = 16.dp,
-                top = 16.dp,
-                bottom = 16.dp,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+                },
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Avatar(
-                data = forum.avatar,
-                size = Sizes.Large,
-                contentDescription = null
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.debounceClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onOpenForumInfo
-                    )
+                Avatar(
+                    data = forum.avatar,
+                    size = 72.dp,
+                    contentDescription = null,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
                         text = stringResource(id = R.string.title_forum, forum.name),
-                        style = MiuixTheme.textStyles.title4.copy(fontWeight = FontWeight.Bold),
+                        style = MiuixTheme.textStyles.title2.copy(fontWeight = FontWeight.Bold),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.debounceClickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onOpenForumInfo,
+                        ),
                     )
-//                    Icon(
-//                        imageVector = AppIcons.KeyboardArrowRightIcon,
-//                        contentDescription = null,
-//                        modifier = Modifier.size(16.dp)
-//                    )
-                }
-                AnimatedVisibility(visible = forum.is_like == 1) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        LinearProgressIndicator(
-                            progress = max(
-                                0F,
-                                min(
-                                    1F,
-                                    forum.cur_score * 1.0F / (max(1.0F, forum.levelup_score * 1.0F))
-                                )
-                            ),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(100)),
-                            colors = ProgressIndicatorDefaults.progressIndicatorColors(
-                                foregroundColor = ExtendedTheme.colors.primary,
-                                backgroundColor = ExtendedTheme.colors.primary.copy(alpha = 0.25f)
-                            ),
-                            height = 8.dp
-                        )
+                    AnimatedVisibility(visible = forum.is_like == 1) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            LinearProgressIndicator(
+                                progress = max(
+                                    0F,
+                                    min(
+                                        1F,
+                                        forum.cur_score * 1.0F / (max(1.0F, forum.levelup_score * 1.0F))
+                                    )
+                                ),
+                                modifier = Modifier.clip(RoundedCornerShape(100)),
+                                colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                                    foregroundColor = ExtendedTheme.colors.primary,
+                                    backgroundColor = ExtendedTheme.colors.primary.copy(alpha = 0.25f)
+                                ),
+                                height = 8.dp,
+                            )
+                            Text(
+                                text = stringResource(
+                                    id = R.string.tip_forum_header_liked,
+                                    forum.user_level.toString(),
+                                    forum.level_name,
+                                ),
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = ExtendedTheme.colors.textSecondary,
+                            )
+                        }
+                    }
+                    if (forum.slogan.isNotBlank()) {
                         Text(
-                            text = stringResource(
-                                id = R.string.tip_forum_header_liked,
-                                forum.user_level.toString(),
-                                forum.level_name
-                            ),
-                            style = MiuixTheme.textStyles.footnote2,
+                            text = forum.slogan,
+                            style = MiuixTheme.textStyles.body2,
                             color = ExtendedTheme.colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
             }
-            val btnEnabled =
-                (forum.is_like != 1) || (forum.sign_in_info?.user_info?.is_sign_in != 1)
-            if (LocalAccount.current != null) {
-                // Phase 8: Miuix primary pill button (follow / sign-in).
-                MiuixButton(
-                    onClick = onBtnClick,
-                    enabled = btnEnabled,
-                    cornerRadius = 100.dp,
-                    colors = MiuixButtonDefaults.buttonColorsPrimary(),
-                    insideMargin = PaddingValues(horizontal = 18.dp, vertical = 6.dp)
-                ) {
-                    val text = when {
-                        forum.is_like != 1 -> stringResource(id = R.string.button_follow)
-                        forum.sign_in_info?.user_info?.is_sign_in == 1 -> stringResource(
-                            id = R.string.button_signed_in,
-                            forum.sign_in_info.user_info.cont_sign_num
-                        )
-
-                        else -> stringResource(id = R.string.button_sign_in)
-                    }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(40.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = text,
+                        text = formatForumCount(forum.member_num),
+                        style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold),
+                    )
+                    Text(
+                        text = stringResource(id = R.string.text_stat_follow),
                         style = MiuixTheme.textStyles.footnote1,
-                        // onPrimary is the label colour paired
-                        // with the primary pill in both modes
-                        // (buttonColorsPrimary's contentColor).
-                        color = MiuixTheme.colorScheme.onPrimary
+                        color = ExtendedTheme.colors.textSecondary,
                     )
                 }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = formatForumCount(forum.thread_num),
+                        style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold),
+                    )
+                    Text(
+                        text = stringResource(id = R.string.text_stat_threads),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = ExtendedTheme.colors.textSecondary,
+                    )
+                }
+                // Phase 426: sign-in button sits after the
+                // thread count on the same row (right side),
+                // no longer a full-width row of its own.
+                if (LocalAccount.current != null) {
+                    Spacer(modifier = Modifier.weight(1f))
+                    val btnEnabled =
+                        (forum.is_like != 1) || (forum.sign_in_info?.user_info?.is_sign_in != 1)
+                    // Phase 429/432: longer pill (wider margin +
+                    // minimum width) per user request.
+                    MiuixButton(
+                        onClick = onBtnClick,
+                        enabled = btnEnabled,
+                        cornerRadius = 100.dp,
+                        colors = MiuixButtonDefaults.buttonColorsPrimary(),
+                        insideMargin = PaddingValues(horizontal = 40.dp, vertical = 8.dp),
+                        modifier = Modifier.widthIn(min = 152.dp),
+                    ) {
+                        val text = when {
+                            forum.is_like != 1 -> stringResource(id = R.string.button_follow)
+                            forum.sign_in_info?.user_info?.is_sign_in == 1 -> stringResource(
+                                id = R.string.button_signed_in,
+                                forum.sign_in_info.user_info.cont_sign_num,
+                            )
+                            else -> stringResource(id = R.string.button_sign_in)
+                        }
+                        Text(
+                            text = text,
+                            // Phase 443: one step up
+                            // (footnote1 13sp -> body2
+                            // 14sp) per user request.
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onPrimary,
+                        )
+                    }
+                }
             }
-        }
+            Spacer(modifier = Modifier.height(4.dp))
         }
 //        Row(
 //            modifier = Modifier
@@ -914,7 +777,6 @@ private fun ForumHeader(
 //                statText = stringResource(id = R.string.title_stat_posts_num)
 //            )
 //        }
-      }
     }
 }
 
@@ -969,7 +831,7 @@ fun ForumPage(
 ) {
     // Phase 462: forum-page theme from the head image,
     // behind the personalization switch (default off).
-    // The seed is the head image's vibrant/dominant
+    // The seed is the head image's dominant/vibrant
     // colour (the 421 extraction, cached per URL); a
     // forum without a head image falls back to its
     // avatar colour -- the same colour its gradient
@@ -1128,10 +990,17 @@ private fun ForumPageContent(
         prop1 = ForumUiState::headImageResolved,
         initial = false
     )
-    // Phase 417: forum header style -- card (default) or
-    // flat (no card, info tiled under the head image).
-    val flatHeader = remember {
-        context.dataStore.getString("forum_header_style", "card") == "flat"
+    // Phase 472: card style deleted, flat only. Migrate
+    // any stored card preference to flat once.
+    LaunchedEffect(Unit) {
+        if (context.dataStore.getString(
+                "forum_header_style", "flat"
+            ) != "flat"
+        ) {
+            context.dataStore.putString(
+                "forum_header_style", "flat"
+            )
+        }
     }
     val generalTabs by remember {
         derivedStateOf {
@@ -1235,6 +1104,24 @@ private fun ForumPageContent(
                 else -> generalListStates[currentPage] ?: goodListState
             }
         }
+    }
+
+    // Phase 473: dragging the shared header or the tab
+    // plate scrolls the current tab's list, Oolong's
+    // scrollsPageContent arrangement (a forwarding
+    // ScrollableState under Modifier.scrollable). Both
+    // overlays sit outside the pager, so touches on them
+    // never reached the list -- the header/plate area was
+    // dead to vertical drags (the 447 known trade-off).
+    // The target is read per dispatch, so a tab switch
+    // retargets the drag without recreating the gesture.
+    // Two instances, one per overlay, so their gesture
+    // detectors never share scroll state.
+    val forumHeaderScrollable = remember {
+        ForumListForwardingScrollable { currentListState }
+    }
+    val forumPlateScrollable = remember {
+        ForumListForwardingScrollable { currentListState }
     }
 
     val coroutineScope = rememberCoroutineScope()
@@ -1618,8 +1505,6 @@ private fun ForumPageContent(
                 // (head image, avatar gradient, or neutral
                 // placeholder), so start extended instead of
                 // jumping up once the header first reports.
-                var flatBannerVisible by remember { mutableStateOf(true) }
-                val flatExtended = flatHeader && flatBannerVisible
                 // Phase 447: the header is a shared overlay
                 // in both styles (flat back from 428's
                 // in-list item, Oolong-style); the lists'
@@ -1629,8 +1514,7 @@ private fun ForumPageContent(
                 // measured height then includes the
                 // extension). Header bottom at rest is
                 // headerTopInset + headerHeight either way.
-                val headerTopInset =
-                    if (flatExtended) 0.dp else forumTopClearance
+                val headerTopInset = 0.dp
                 // Phase 443/446: one pull state shared by the
                 // tab lists (only the current page composes),
                 // so the tab plate below can ride the stock
@@ -2044,11 +1928,9 @@ private fun ForumPageContent(
                                 }
                             }
                 }
-                            // Phase 41.5: the morph is gone, per the user's
-                            // call — no more size/position interpolation. The
-                            // header stays a plain glass card that rides the
-                            // collapse up under the clip and simply fades out;
-                            // a name capsule in the top row fades in instead.
+                            // Phase 41.5/472: no morph; the flat
+                            // header rides the collapse up and
+                            // fades out, name capsule fades in.
                             val fadeP = {
                                 // Phase 447: fade over the
                                 // header's full travel (inset
@@ -2064,19 +1946,6 @@ private fun ForumPageContent(
                                     0f
                                 }
                             }
-                            // Phase 42: keep shadow outside the alpha layer;
-                            // track visibility with derivedStateOf so scrolling
-                            // does not recompose ForumPage on every frame.
-                            val showHeaderShadow by remember {
-                                derivedStateOf {
-                                    headerHeight <= 0f || (1f + collapseAnimValue / headerHeight) > 0.05f
-                                }
-                            }
-                            val fadeShadowAlpha = if (showHeaderShadow) 1f else 0f
-                            val fadeTint = glassTintColor(GlassDefaults.GlassTintAlpha)
-                            val fadeBlurPx = with(density) { 20.dp.toPx() }
-                            val fadeLensHeightPx = with(density) { 20.dp.toPx() }
-                            val fadeLensAmountPx = with(density) { 32.dp.toPx() }
                             // Phase 447/454: shared overlay
                             // header, same logic both
                             // styles. Placement reads the
@@ -2135,33 +2004,21 @@ private fun ForumPageContent(
                                         )
                                     }
                                     .fillMaxWidth()
-                                    .padding(horizontal = if (flatHeader) 0.dp else 16.dp)
-                                    .shadow(
-                                        10.dp,
-                                        g2Rounded(24.dp),
-                                        clip = false,
-                                        ambientColor = Color.Black.copy(
-                                            alpha = if (flatHeader) 0f else fadeShadowAlpha
-                                        ),
-                                        spotColor = Color.Black.copy(
-                                            alpha = if (flatHeader) 0f else fadeShadowAlpha
-                                        )
+                                    // Phase 473: vertical drags
+                                    // on the header scroll the
+                                    // current list (forwarding
+                                    // state above); taps still
+                                    // reach the sign-in button
+                                    // and info row inside.
+                                    .scrollable(
+                                        forumHeaderScrollable,
+                                        Orientation.Vertical,
+                                        reverseDirection = true,
                                     )
                                     .graphicsLayer {
                                         alpha = (1f - fadeP())
                                             .coerceIn(0f, 1f)
-                                        clip = true
-                                        shape = g2Rounded(if (flatHeader) 0.dp else 24.dp)
                                     }
-                                    .then(
-                                        if (flatHeader) Modifier
-                                        else Modifier.miuixRecipeGlass(
-                                            backdrop = forumMiuixBackdrop,
-                                            shape = g2Rounded(24.dp),
-                                            cornerRadius = 24.dp,
-                                        )
-                                    )
-                                    .clip(g2Rounded(if (flatHeader) 0.dp else 24.dp))
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -2207,11 +2064,7 @@ private fun ForumPageContent(
                                             modifier = Modifier.fillMaxWidth(),
                                             headImageUrl = headImageUrl,
                                             headImageResolved = headImageResolved,
-                                            flat = flatHeader,
-                                            bannerTopExtension = if (flatExtended) forumTopClearance else 0.dp,
-                                            onBannerPresenceChanged = {
-                                                flatBannerVisible = it
-                                            }
+                                            bannerTopExtension = forumTopClearance,
                                         )
                                     }
                                 }
@@ -2273,12 +2126,11 @@ private fun ForumPageContent(
                     // own recomposition.
                     val headTopLuminance =
                         rememberHeadImageTopLuminance(
-                            if (flatExtended) headImageUrl else null
+                            headImageUrl
                         )
                     val bannerGradient =
                         rememberImageGradientColors(
-                            if (flatExtended &&
-                                headImageUrl.isNullOrBlank() &&
+                            if (headImageUrl.isNullOrBlank() &&
                                 headImageResolved
                             ) {
                                 forumInfo?.get { avatar }
@@ -2287,7 +2139,6 @@ private fun ForumPageContent(
                             }
                         )
                     val bannerTopLuminance: Float? = when {
-                        !flatExtended -> null
                         !headImageUrl.isNullOrBlank() ->
                             // 0.88 discounts the phase-422 top
                             // scrim over the icon/status zone.
@@ -2540,7 +2391,18 @@ private fun ForumPageContent(
                                             y = (targetYPx - clearancePx)
                                                 .roundToInt(),
                                         )
-                                    },
+                                    }
+                                    // Phase 473: vertical drags
+                                    // on the plate scroll the
+                                    // current list too; the
+                                    // row's own horizontal
+                                    // scroll and the pills'
+                                    // taps keep their axes.
+                                    .scrollable(
+                                        forumPlateScrollable,
+                                        Orientation.Vertical,
+                                        reverseDirection = true,
+                                    ),
                                 ) {
                                     ForumTabPlate()
                                 }
@@ -3023,76 +2885,234 @@ fun LoadingPlaceholder(
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
-    // Phase 41.1: the loading page mirrors the loaded forum page —
-    // floating glass buttons, a glass header card skeleton and a
-    // glass tab plate skeleton in the same positions, so entering
-    // a forum no longer flashes a differently styled page. The
-    // glass here uses the solid fallback tint: over the plain
-    // loading background there is nothing to blur yet.
-    val skeletonGlass = glassTintColor(GlassDefaults.GlassTintAlphaStrong)
+    // Phase 471/472: flat skeleton (full-bleed banner,
+    // tiled info, bare tab capsules); card skeleton
+    // deleted with card style.
     val topClearance =
         WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
             56.dp
 
     Box(modifier = Modifier.fillMaxSize()) {
+        // Phase 471: flat skeleton mirroring the loaded
+        // flat header (422/423/426/449/461/468): the
+        // banner runs full-bleed from y=0 under the top
+        // bar (150dp + clearance extension), the info
+        // block rides 28dp up over its faded bottom, and
+        // the tab capsules sit bare below it (no plate).
         Column(modifier = Modifier.fillMaxSize()) {
-            Spacer(modifier = Modifier.height(topClearance))
+            val bannerHeight = 150.dp + topClearance
             Box(
                 modifier = Modifier
-                    .padding(horizontal = 16.dp)
                     .fillMaxWidth()
-                    .shadow(10.dp, RoundedCornerShape(24.dp), clip = false)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(skeletonGlass)
+                    .height(bannerHeight)
             ) {
-                ForumHeaderPlaceholder(
-                    forumName = forumName,
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
+                        .fillMaxSize()
+                        .placeholder(
+                            visible = true,
+                            color = MiuixTheme.colorScheme.surfaceContainer,
+                            highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
+                            shape = RoundedCornerShape(0.dp),
+                        )
+                )
+                // Bottom fade into the info row, whole
+                // fade inside the last 40dp (468).
+                val fadeStart =
+                    (1f - 40f / bannerHeight.value).coerceIn(0f, 1f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                fadeStart to Color.Transparent,
+                                1f to MiuixTheme.colorScheme.background,
+                            )
+                        )
+                )
+                // Top scrim (422) so the bare top-bar
+                // icons stay readable over the banner.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Black.copy(alpha = 0.32f),
+                                0.38f to Color.Transparent,
+                                1f to Color.Transparent,
+                            )
+                        )
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp)) // Phase 449: mirror plate top gap
-            Box(
+            Column(
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
-                    .shadow(8.dp, RoundedCornerShape(24.dp), clip = false)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(skeletonGlass)
-                    .padding(6.dp)
+                    .offset(y = (-28).dp)
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        val overlapPx = 28.dp.roundToPx()
+                        layout(
+                            placeable.width,
+                            (placeable.height - overlapPx).coerceAtLeast(0),
+                        ) {
+                            placeable.placeRelative(0, 0)
+                        }
+                    },
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(ExtendedTheme.colors.primary)
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.Center,
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AvatarPlaceholder(size = 72.dp)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
-                            text = stringResource(id = R.string.tab_forum_latest),
-                            style = MiuixTheme.textStyles.body2,
-                            fontWeight = FontWeight.Medium,
-                            color = MiuixTheme.colorScheme.onPrimary,
+                            text = stringResource(id = R.string.title_forum, forumName),
+                            style = MiuixTheme.textStyles.title2.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        // Level bar (423: under the name).
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(100))
+                                .placeholder(
+                                    visible = true,
+                                    color = MiuixTheme.colorScheme.surfaceContainer,
+                                    highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
+                                    shape = RoundedCornerShape(100),
+                                )
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(96.dp)
+                                .height(11.dp)
+                                .placeholder(
+                                    visible = true,
+                                    color = MiuixTheme.colorScheme.surfaceContainer,
+                                    highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
+                                    shape = RoundedCornerShape(4.dp),
+                                )
+                        )
+                        // Slogan line.
+                        Box(
+                            modifier = Modifier
+                                .width(140.dp)
+                                .height(14.dp)
+                                .placeholder(
+                                    visible = true,
+                                    color = MiuixTheme.colorScheme.surfaceContainer,
+                                    highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
+                                    shape = RoundedCornerShape(4.dp),
+                                )
                         )
                     }
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(40.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    listOf(
+                        R.string.text_stat_follow,
+                        R.string.text_stat_threads,
+                    ).forEach { labelRes ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .width(56.dp)
+                                    .height(22.dp)
+                                    .placeholder(
+                                        visible = true,
+                                        color = MiuixTheme.colorScheme.surfaceContainer,
+                                        highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
+                                        shape = RoundedCornerShape(4.dp),
+                                    )
+                            )
+                            Text(
+                                text = stringResource(id = labelRes),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = ExtendedTheme.colors.textSecondary,
+                            )
+                        }
+                    }
+                    if (LocalAccount.current != null) {
+                        Spacer(modifier = Modifier.weight(1f))
+                        // Sign-in pill after the counts
+                        // (426/429/432: min width 152dp).
+                        Box(
+                            modifier = Modifier
+                                .widthIn(min = 152.dp)
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(100))
+                                .placeholder(
+                                    visible = true,
+                                    color = ExtendedTheme.colors.primary,
+                                    highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
+                                    shape = RoundedCornerShape(100),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(id = R.string.button_sign_in),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onPrimary,
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+            Spacer(modifier = Modifier.height(4.dp)) // Phase 449: plate top gap
+            // Bare tab capsules (44dp, 8dp gap, min
+            // width 64dp -- ForumGlassTabRow geometry),
+            // no glass plate around them in flat style.
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    R.string.tab_forum_latest to true,
+                    R.string.tab_forum_hot to false,
+                    R.string.tab_forum_good to false,
+                ).forEach { (labelRes, selected) ->
                     Box(
                         modifier = Modifier
+                            .height(44.dp)
+                            .widthIn(min = 64.dp)
                             .clip(RoundedCornerShape(percent = 50))
-                            .background(MiuixTheme.colorScheme.surfaceContainer)
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                            .background(
+                                if (selected) {
+                                    ExtendedTheme.colors.primary
+                                } else {
+                                    MiuixTheme.colorScheme.surfaceContainer
+                                }
+                            )
+                            .padding(horizontal = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = stringResource(id = R.string.tab_forum_good),
+                            text = stringResource(id = labelRes),
                             style = MiuixTheme.textStyles.body2,
                             fontWeight = FontWeight.Medium,
-                            color = glassContentColor(),
+                            color = if (selected) {
+                                MiuixTheme.colorScheme.onPrimary
+                            } else {
+                                glassContentColor()
+                            },
                         )
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            // 18dp below the capsules to the first card
+            // (449), minus the card skeleton's own 5dp
+            // vertical margin.
+            Spacer(modifier = Modifier.height(13.dp))
             repeat(4) {
                 FeedCardPlaceholder()
             }
@@ -3105,7 +3125,10 @@ fun LoadingPlaceholder(
             title = "",
             onBack = { navigator.navigateUp() },
             expandable = false,
-            alwaysShowMaterial = true,
+            // Phase 471: no material over the banner at
+            // rest (422).
+            alwaysShowMaterial = false,
+            isContentScrolled = false,
             modifier = Modifier.align(Alignment.TopCenter),
             trailing = {
             val placeholderMenuState = rememberMenuState()
@@ -3338,3 +3361,28 @@ private data class ForumScrollReading(
     val itemCount: Int,
     val scrolledPx: Int,
 )
+
+/**
+ * Phase 473: passes scrolling on to whichever tab list is
+ * in view, so dragging the shared header / tab plate
+ * scrolls it like dragging the list itself would
+ * (Oolong's PageContentScrollable). The target is a
+ * lambda read per dispatch, so tab switches retarget
+ * without recreating the overlay gesture detectors.
+ */
+private class ForumListForwardingScrollable(
+    private val target: () -> LazyListState,
+) : ScrollableState {
+    override suspend fun scroll(
+        scrollPriority: MutatePriority,
+        block: suspend ScrollScope.() -> Unit,
+    ) {
+        target().scroll(scrollPriority, block)
+    }
+
+    override fun dispatchRawDelta(delta: Float): Float =
+        target().dispatchRawDelta(delta)
+
+    override val isScrollInProgress: Boolean
+        get() = target().isScrollInProgress
+}
