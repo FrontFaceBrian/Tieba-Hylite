@@ -305,25 +305,23 @@ fun ForumSearchPostPage(
     // overlay via overlayResetKey below.
     var overlayExpanded by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
-    // Phase 500: forum search only -- entering from the
-    // forum page, the IME briefly popped up and dismissed
-    // itself (global search, same overlay, does not).
-    // Expanding in the very first frame makes the stock
-    // overlay request focus + show the keyboard while the
-    // root 200ms fade-out of the forum page and this
-    // page's heavier first composition (MyScaffold popup
-    // host, backdrop recording, history load) are still
-    // churning, and the IME loses that race. Wait out the
-    // fade (plus a frame or two) before expanding so the
-    // focus/keyboard request lands on a settled window;
-    // the overlay's own 400ms expand animation is
-    // unchanged, it just starts 250ms later. Back during
-    // the wait still pops normally (the overlay, and its
-    // back handler, are not composed yet).
-    LaunchedEffect(Unit) {
-        delay(250)
-        overlayExpanded = true
-    }
+    // Phase 518: expand on the first frame, exactly like
+    // global search. Phase 500 delayed this by 250ms so
+    // the overlay's focus/keyboard request would land
+    // after the root 200ms fade-out of the forum page,
+    // but the collapsed overlay composes nothing at all
+    // (rc06 returns early while inactive), so the entry
+    // played as two steps: the forum page faded out over
+    // a blank page, then the search pill and content
+    // faded in 250ms later -- a visible stagger global
+    // search does not have. Expanding immediately makes
+    // the overlay's own 400ms progress (surface, content
+    // and pill together) overlap the previous page's
+    // fade-out, one motion. The IME race 500 worried
+    // about is left to the safety net below: if the
+    // keyboard loses it and never settles up, the net
+    // shows it once after the expand has finished.
+    LaunchedEffect(Unit) { overlayExpanded = true }
     LaunchedEffect(closing) {
         if (closing) {
             // Phase 474: same as global search -- pop at 200ms
@@ -374,12 +372,13 @@ fun ForumSearchPostPage(
         }
     }
 
-    // Phase 500 safety net: if the IME still is not up
-    // once the expand animation has settled (250ms entry
-    // wait + 400ms expand, rounded up), show it once
-    // more -- the pill keeps focus through the churn, so
-    // a plain show() is enough. Keyed on overlayResetKey
-    // so the results-cancel recreate gets the same net.
+    // Phase 500 safety net (kept by 518): if the IME
+    // still is not up once the expand animation has
+    // settled (400ms expand; 750ms from entry leaves it
+    // well finished), show it once more -- the pill
+    // keeps focus through the churn, so a plain show()
+    // is enough. Keyed on overlayResetKey so the
+    // results-cancel recreate gets the same net.
     // Skipped when closing or when results are already
     // showing (the user submitted and dismissed the
     // keyboard on purpose); a stable keyboard makes this

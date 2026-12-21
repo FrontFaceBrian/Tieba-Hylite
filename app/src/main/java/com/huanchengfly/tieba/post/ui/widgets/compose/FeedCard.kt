@@ -34,8 +34,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
@@ -65,6 +67,7 @@ import com.eygraber.compose.placeholder.placeholder
 import com.stoyanvuchev.systemuibarstweaker.rememberSystemUIBarsTweaker
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.models.ThreadBean
 import com.huanchengfly.tieba.post.api.models.protos.Media
 import com.huanchengfly.tieba.post.api.models.protos.OriginThreadInfo
@@ -91,6 +94,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.video.VideoPlayerSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.rememberVideoPlayerController
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.TiebaUtil
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.huanchengfly.tieba.post.utils.EmoticonUtil.emoticonString
 import com.huanchengfly.tieba.post.utils.ImageUtil
@@ -656,6 +660,52 @@ private fun ThreadForumInfo(
     }
 }
 
+// Phase 519: PostInfoList (profile post cards) carries
+// forum_id/forum_name but no forum avatar in the proto,
+// so the chip rendered text-only while feed cards show
+// the avatar. Fill it from getForumDetail by forum_id,
+// cached process-wide in a snapshot map so every card of
+// the same forum updates together; in-flight ids dedupe
+// simultaneous cards. Bounded crudely like the gradient
+// cache: cleared wholesale past 128 entries.
+private val forumAvatarCache = mutableStateMapOf<Long, String>()
+private val forumAvatarInFlight = mutableSetOf<Long>()
+
+@Composable
+private fun rememberForumAvatar(forumId: Long): String? {
+    val cached = forumAvatarCache[forumId]
+    LaunchedEffect(forumId) {
+        if (forumId <= 0L || cached != null ||
+            forumId in forumAvatarInFlight
+        ) {
+            return@LaunchedEffect
+        }
+        forumAvatarInFlight += forumId
+        try {
+            TiebaApi.getInstance()
+                .getForumDetailFlow(forumId)
+                .collect { response ->
+                    val avatar =
+                        response.data_?.forum_info?.avatar
+                    if (!avatar.isNullOrBlank()) {
+                        if (forumAvatarCache.size > 128) {
+                            forumAvatarCache.clear()
+                        }
+                        forumAvatarCache[forumId] = avatar
+                    }
+                }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Chip stays text-only; a later recomposition
+            // of a recycled card retries.
+        } finally {
+            forumAvatarInFlight -= forumId
+        }
+    }
+    return cached?.takeIf { it.isNotBlank() }
+}
+
 @Composable
 private fun ThreadForumInfo(
     forumName: String,
@@ -1018,6 +1068,9 @@ fun FeedCard(
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
 ) {
     val context = LocalContext.current
+    // Phase 519: PostInfoList has no forum avatar field;
+    // fill it by forum_id (cached, see rememberForumAvatar).
+    val forumAvatar = rememberForumAvatar(item.get { forum_id })
     FeedCardLongPressMenu(
         threadId = item.get { thread_id },
         title = item.get { title },
@@ -1068,7 +1121,7 @@ fun FeedCard(
 
             ThreadForumInfo(
                 forumName = item.get { forum_name },
-                forumAvatar = null,
+                forumAvatar = forumAvatar,
                 onClick = { onClickForum(item.get { forum_name }) }
             )
         },
