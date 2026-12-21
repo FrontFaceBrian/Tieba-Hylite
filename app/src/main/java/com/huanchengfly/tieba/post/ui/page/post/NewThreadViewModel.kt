@@ -111,9 +111,9 @@ class NewThreadViewModel @Inject constructor() : ViewModel() {
     /**
      * Uploads attached images first (when any), appends
      * the #(pic,...) markup to the body, then sends the
-     * thread. [isHide] is the visibility switch value
-     * (533: default 1, the value sent before the switch
-     * existed; exact 0/1 semantics still unverified).
+     * thread. is_hide stays at the pre-533 hardcoded
+     * value 1: the 533 visibility switch had no effect
+     * on device and was removed in 541.
      */
     fun send(
         forumId: Long,
@@ -121,7 +121,6 @@ class NewThreadViewModel @Inject constructor() : ViewModel() {
         title: String,
         content: String,
         topicId: Long?,
-        isHide: Int,
     ) {
         if (_state.value.busy) return
         viewModelScope.launch {
@@ -157,18 +156,44 @@ class NewThreadViewModel @Inject constructor() : ViewModel() {
                     forumId = forumId,
                     forumName = forumName,
                     title = title,
-                    isHide = isHide,
+                    isHide = 1,
                     isTitle = if (title.isBlank()) 1 else 0,
                     topicId = topicId,
                 ).first()
             }.onSuccess { response ->
                 _state.update { it.copy(sending = false) }
                 val data = response.data_
-                if (data == null) {
+                // Phase 540: data != null is NOT success.
+                // The old ReplyViewModel judged the same
+                // way, but a rejected/held thread (anti /
+                // vcode / review) can still return a data
+                // payload with empty tid/pid -- the page
+                // then toasted 发帖成功, deleted the draft
+                // and left, while nothing was posted
+                // (user实测 536). Only a real tid+pid
+                // counts; anything else is a failure and
+                // the draft/editor stay put. The failure
+                // message carries the server msg and the
+                // raw tid/pid so a screenshot shows which
+                // case it was.
+                val tid = data?.tid?.toLongOrNull() ?: 0L
+                val pid = data?.pid?.toLongOrNull() ?: 0L
+                if (data == null || tid <= 0L || pid <= 0L) {
+                    val serverMsg = listOf(
+                        data?.msg,
+                        data?.pre_msg,
+                        data?.ext_msg,
+                        data?.toast?.content
+                            ?.joinToString("") { it.text },
+                    ).firstOrNull { !it.isNullOrBlank() }
                     _events.emit(
                         NewThreadEvent.Failure(
                             TiebaUnknownException.getErrorCode(),
-                            TiebaUnknownException.getErrorMessage(),
+                            listOfNotNull(
+                                serverMsg,
+                                "服务器未返回帖子ID" +
+                                    "(tid=${data?.tid}, pid=${data?.pid})",
+                            ).joinToString(" "),
                         )
                     )
                 } else {

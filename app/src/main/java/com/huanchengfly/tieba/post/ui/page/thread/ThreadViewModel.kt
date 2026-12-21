@@ -109,7 +109,12 @@ class ThreadViewModel @Inject constructor() :
                 App.INSTANCE.getString(R.string.toast_delete_failure, partialChange.errorMessage)
             )
 
-            is ThreadPartialChange.DeleteThread.Success -> CommonUiEvent.NavigateUp
+            // Phase 542: was CommonUiEvent.NavigateUp, which
+            // nothing handles (handleCommonEvent only does
+            // Toast), so deleting a thread showed no success
+            // prompt and never left the page. The page now
+            // toasts 删除成功 and navigates up itself.
+            is ThreadPartialChange.DeleteThread.Success -> ThreadUiEvent.DeleteThreadSuccess
             is ThreadPartialChange.DeleteThread.Failure -> CommonUiEvent.Toast(
                 App.INSTANCE.getString(R.string.toast_delete_failure, partialChange.errorMessage)
             )
@@ -1442,6 +1447,8 @@ sealed interface ThreadUiEvent : UiEvent {
     data class AddFavoriteSuccess(val floor: Int) : ThreadUiEvent
 
     data object RemoveFavoriteSuccess : ThreadUiEvent
+
+    data object DeleteThreadSuccess : ThreadUiEvent
 }
 
 object ThreadSortType {

@@ -63,8 +63,13 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
 
     var showFollowedOnly by DataStoreDelegates.boolean(defaultValue = false)
 
-    var checkCIUpdate by DataStoreDelegates.boolean(
-        defaultValue = false
+    // Phase 544: was the dead checkCIUpdate switch;
+    // now auto-check GitHub releases on launch. The
+    // datastore key is kept so the stored value
+    // carries over.
+    var autoCheckUpdate by DataStoreDelegates.boolean(
+        defaultValue = false,
+        key = "checkCIUpdate"
     )
 
     // Phase 339: in-app update download state (About

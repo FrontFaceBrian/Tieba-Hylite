@@ -70,32 +70,86 @@ data class FrsBottomBean(
      * Palette extraction). Accepts 6-digit hex with an
      * optional leading '#' and 8-digit ARGB hex.
      */
-    fun themeColorArgb(): Int? {
+    // Phase 537: labelled candidates so the diagnostic
+    // can show which level carried the value (or that
+    // every modelled level was null).
+    private fun themeColorCandidates():
+        List<Pair<String, String?>> {
         val head = activityhead ?: data?.activityhead
-        val candidates = listOf(
-            head?.headImgs?.firstOrNull()?.themeColor,
-            head?.themeColor,
-            themeColor,
-            data?.themeColor,
+        return listOf(
+            "head_imgs[0]" to
+                head?.headImgs?.firstOrNull()?.themeColor,
+            "activityhead" to head?.themeColor,
+            "root" to themeColor,
+            "data" to data?.themeColor,
         )
-        for (raw in candidates) {
-            val hex = raw?.trim()?.removePrefix("#")
-                ?.removePrefix("0x")?.removePrefix("0X")
-                ?: continue
-            val value = when (hex.length) {
-                6 -> hex.toLongOrNull(16)?.plus(0xFF000000L)
-                8 -> hex.toLongOrNull(16)
-                else -> null
-            } ?: continue
-            val argb = value.toInt()
-            if (argb != 0) return argb
+    }
+
+    private fun parseThemeColor(raw: String?): Int? {
+        val hex = raw?.trim()?.removePrefix("#")
+            ?.removePrefix("0x")?.removePrefix("0X")
+            ?: return null
+        val value = when (hex.length) {
+            6 -> hex.toLongOrNull(16)?.plus(0xFF000000L)
+            8 -> hex.toLongOrNull(16)
+            else -> null
+        } ?: return null
+        return value.toInt().takeIf { it != 0 }
+    }
+
+    fun themeColorArgb(): Int? =
+        themeColorCandidates()
+            .firstNotNullOfOrNull { parseThemeColor(it.second) }
+
+    /**
+     * Phase 537 diagnostic (user screenshots this):
+     * raw theme_color at every modelled level plus the
+     * parsed result and its source level. All null with
+     * a head image present means the field lives at a
+     * level this bean does not model.
+     */
+    fun themeColorDiagnostic(): String {
+        val head = activityhead ?: data?.activityhead
+        val headLevel = when {
+            activityhead != null -> "root"
+            data?.activityhead != null -> "data"
+            else -> "none"
         }
-        return null
+        val candidates = themeColorCandidates()
+        val winner = candidates.firstOrNull {
+            parseThemeColor(it.second) != null
+        }
+        val parsed = winner?.let {
+            parseThemeColor(it.second)
+        }
+        return buildString {
+            append("activityhead=").append(headLevel)
+            append(" head_imgs=")
+                .append(head?.headImgs?.size ?: 0)
+            append(" type=")
+                .append(head?.headImgs?.firstOrNull()?.type)
+            candidates.forEach { (level, raw) ->
+                append("\n").append(level)
+                    .append(" theme_color=").append(raw)
+            }
+            append("\nparsed=")
+            if (parsed != null) {
+                append(
+                    "#%08X".format(parsed)
+                ).append(" (").append(winner?.first)
+                    .append(")")
+            } else {
+                append("null")
+            }
+            append(" headImage=")
+                .append(if (headImageUrl() != null) "有" else "无")
+        }
     }
 
     fun head(): ForumHead = ForumHead(
         imageUrl = headImageUrl(),
         themeColorArgb = themeColorArgb(),
+        themeColorDiagnostic = themeColorDiagnostic(),
     )
 }
 
@@ -103,4 +157,6 @@ data class FrsBottomBean(
 data class ForumHead(
     val imageUrl: String?,
     val themeColorArgb: Int?,
+    // Phase 537: diagnostic text for the forum page.
+    val themeColorDiagnostic: String? = null,
 )

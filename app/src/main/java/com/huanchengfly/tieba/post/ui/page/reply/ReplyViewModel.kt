@@ -125,7 +125,14 @@ class ReplyViewModel @Inject constructor() :
                         topicId = topicId,
                     )
                     .map<AddThreadResponse, ReplyPartialChange.Send> {
-                        if (it.data_ == null) throw TiebaUnknownException
+                        // Phase 540: same fake-success guard
+                        // as NewThreadViewModel -- data alone
+                        // is not success, tid+pid must be real.
+                        val tid = it.data_?.tid?.toLongOrNull() ?: 0L
+                        val pid = it.data_?.pid?.toLongOrNull() ?: 0L
+                        if (it.data_ == null || tid <= 0L || pid <= 0L) {
+                            throw TiebaUnknownException
+                        }
                         ReplyPartialChange.Send.Success(
                             threadId = it.data_.tid,
                             postId = it.data_.pid,

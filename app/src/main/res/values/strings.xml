@@ -50,6 +50,8 @@
     <string name="toast_reply_success_default">回贴成功</string>
     <string name="toast_add_thread_success_default">发帖成功</string>
     <string name="toast_add_thread_failed">发帖失败</string>
+    <string name="toast_add_thread_success">发帖成功，经验 +%s</string>
+    <string name="toast_add_thread_failed_detail">发帖失败(%1$d) %2$s</string>
     <string name="toast_reply_success">回贴成功，经验 +%s</string>
     <string name="title_black_list">黑名单</string>
     <string name="title_white_list">白名单</string>
@@ -355,6 +357,11 @@
     <string name="btn_cancel_reply">放弃回贴</string>
     <string name="btn_continue_reply">无视风险，继续回贴</string>
     <string name="button_official_client_reply">使用官方客户端回贴</string>
+    <string name="title_dialog_post_warning">建议使用官方途径发帖</string>
+    <string name="message_dialog_post_warning">使用本 App 发帖可能会遇到发帖失败、需验证码等问题，甚至导致账户永久封禁等严重后果。\n建议你通过官方途径发帖。</string>
+    <string name="btn_cancel_post">放弃发帖</string>
+    <string name="btn_continue_post">无视风险，继续发帖</string>
+    <string name="button_official_client_post">使用官方客户端发帖</string>
     <string name="toast_official_client_not_install">未安装官方版客户端</string>
     <string name="title_post_or_reply_warning">发贴回贴风险提示</string>
     <string name="summary_ignore_battery_optimization">请忽略“电池优化”以允许应用启动自动签到</string>
@@ -421,8 +428,8 @@
     <string name="summary_oksign_fail_auto_stop">单个吧签到失败会停止后续签到流程</string>
     <string name="title_stat_posts_num">回贴</string>
     <string name="toast_feature_unavailable">该功能尚未实现</string>
-    <string name="title_check_ci_update">接收自动构建版本更新</string>
-    <string name="tip_check_ci_update">仅供测试</string>
+    <string name="title_auto_check_update">自动检查更新</string>
+    <string name="tip_auto_check_update">启动时检查正式版，有新版时弹窗提示</string>
     <string name="desc_permission_post_notifications">用于发送消息通知、显示一键签到进度</string>
     <string name="desc_current_account">当前登录</string>
     <string name="source_code">开源代码</string>
@@ -471,6 +478,7 @@
     <string name="error_tip">出错了</string>
     <string name="insert_emotions">插入表情</string>
     <string name="send_reply">发送回复</string>
+    <string name="send_post">发布帖子</string>
     <string name="insert_photo">插入图片</string>
     <string name="emoticon">表情 %s</string>
     <string name="title_dialog_oksign_battery_optimization">请忽略“电池优化”</string>

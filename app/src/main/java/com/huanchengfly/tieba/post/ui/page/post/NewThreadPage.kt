@@ -89,7 +89,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassTopBarIconButton
-import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.utils.DatabaseUtil
 import com.huanchengfly.tieba.post.utils.EmoticonManager
@@ -125,8 +124,8 @@ import kotlin.math.max
  *
  * Layout, top to bottom: stock glass top bar (back,
  * 发帖 + forum name, send capsule), scrolling editor
- * (title, body, attached-image strip, topic/poll
- * chips, poll editor, visibility row), bottom toolbar
+ * (title, body, attached-image strip, topic
+ * chip), bottom toolbar
  * (emoticon / image / char count) and the auxiliary
  * panel pinned above the IME. Layers are separated by
  * colour, no borders (MIUIX-SPEC). The top bar takes
@@ -136,9 +135,7 @@ import kotlin.math.max
  * host, 362).
  *
  * Features carried over: topic tag (532, topic_id),
- * poll editor UI with send blocked (532, creation
- * protocol still unwired), visibility switch (533,
- * is_hide, default on), emoticons, image attach +
+ * emoticons, image attach +
  * origin toggle, draft autosave under the same hash
  * as the old editor so an in-progress draft carries
  * over, entry warning dialog, forum seed colour
@@ -201,13 +198,6 @@ private fun NewThreadContent(
 
     var selectedTopic by remember { mutableStateOf<NewThreadTopic?>(null) }
     val topicDialogState = rememberDialogState()
-    var pollEnabled by remember { mutableStateOf(false) }
-    var pollMulti by remember { mutableStateOf(false) }
-    var pollOptions by remember { mutableStateOf(listOf("", "")) }
-    // 533: default on = is_hide 1, the value sent
-    // before the switch existed; semantics unverified.
-    var hideThread by remember { mutableStateOf(true) }
-
     var panel by remember { mutableStateOf(NewThreadPanel.NONE) }
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -257,7 +247,7 @@ private fun NewThreadContent(
                         )
                     } else {
                         context.toastShort(
-                            R.string.toast_reply_success, event.expInc
+                            R.string.toast_add_thread_success, event.expInc
                         )
                     }
                     sent = true
@@ -268,7 +258,7 @@ private fun NewThreadContent(
                 }
 
                 is NewThreadEvent.Failure -> context.toastShort(
-                    R.string.toast_reply_failed, event.code, event.message
+                    R.string.toast_add_thread_failed_detail, event.code, event.message
                 )
 
                 is NewThreadEvent.UploadFailure -> context.toastShort(
@@ -304,23 +294,12 @@ private fun NewThreadContent(
         !state.busy
 
     fun onSendClick() {
-        // 532: never silently drop a filled poll -- its
-        // creation protocol is not wired yet.
-        if (pollEnabled && pollOptions.count { it.isNotBlank() } >= 2) {
-            context.toastShort("投票帖协议未接通，暂不能发送")
-            return
-        }
-        if (pollEnabled) {
-            context.toastShort("投票至少填写两个选项")
-            return
-        }
         viewModel.send(
             forumId = forumId,
             forumName = forumName,
             title = title,
             content = bodyText,
             topicId = selectedTopic?.id,
-            isHide = if (hideThread) 1 else 0,
         )
     }
 
@@ -392,7 +371,7 @@ private fun NewThreadContent(
                         Icon(
                             imageVector = AppIcons.SendIcon,
                             contentDescription = stringResource(
-                                id = R.string.send_reply
+                                id = R.string.send_post
                             ),
                             modifier = Modifier.size(16.dp),
                             tint = MiuixTheme.colorScheme.onPrimary,
@@ -536,120 +515,8 @@ private fun NewThreadContent(
                         }
                     },
                 )
-                Chip(
-                    text = "投票",
-                    invertColor = pollEnabled,
-                    onClick = { pollEnabled = !pollEnabled },
-                )
             }
 
-            if (pollEnabled) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 10.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(
-                            MiuixTheme.colorScheme.surfaceContainer
-                        )
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = "投票选项",
-                            style = MiuixTheme.textStyles.subtitle,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(modifier = Modifier.weight(1f))
-                        Text(
-                            text = "多选",
-                            style = MiuixTheme.textStyles.body2,
-                            color = ExtendedTheme.colors.textSecondary,
-                        )
-                        Switch(
-                            checked = pollMulti,
-                            onCheckedChange = { pollMulti = it },
-                        )
-                    }
-                    pollOptions.forEachIndexed { index, option ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement =
-                                Arrangement.spacedBy(8.dp),
-                        ) {
-                            BaseTextField(
-                                value = option,
-                                onValueChange = { value ->
-                                    pollOptions = pollOptions
-                                        .toMutableList()
-                                        .also { it[index] = value }
-                                },
-                                modifier = Modifier.weight(1f),
-                                singleLine = true,
-                                textStyle = MiuixTheme.textStyles.body2,
-                                placeholder = {
-                                    Text(
-                                        text = "选项 ${index + 1}",
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = ExtendedTheme.colors
-                                            .textSecondary,
-                                    )
-                                },
-                            )
-                            if (pollOptions.size > 2) {
-                                Chip(
-                                    text = "删除",
-                                    neutral = true,
-                                    onClick = {
-                                        pollOptions = pollOptions
-                                            .filterIndexed { i, _ ->
-                                                i != index
-                                            }
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    if (pollOptions.size < 10) {
-                        Chip(
-                            text = "+ 添加选项",
-                            neutral = true,
-                            onClick = { pollOptions = pollOptions + "" },
-                        )
-                    }
-                    Text(
-                        text = "投票创建协议未接通，填写后暂不能发送",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = ExtendedTheme.colors.textSecondary,
-                    )
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(vertical = 12.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "仅自己可见",
-                        style = MiuixTheme.textStyles.body2,
-                    )
-                    Text(
-                        text = "可见范围取值待实测，默认与此前一致",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = ExtendedTheme.colors.textSecondary,
-                    )
-                }
-                Switch(
-                    checked = hideThread,
-                    onCheckedChange = { hideThread = it },
-                )
-            }
             Spacer(modifier = Modifier.height(24.dp))
         }
 
@@ -817,7 +684,7 @@ private fun NewThreadContent(
         title = {
             Text(
                 text = stringResource(
-                    id = R.string.title_dialog_reply_warning
+                    id = R.string.title_dialog_post_warning
                 ),
                 style = MiuixTheme.textStyles.title3.copy(
                     fontWeight = FontWeight.Bold
@@ -827,22 +694,22 @@ private fun NewThreadContent(
         buttons = {
             DialogPositiveButton(
                 text = stringResource(
-                    id = R.string.button_official_client_reply
+                    id = R.string.button_official_client_post
                 ),
                 onClick = { launchOfficialApp(context) }
             )
             DialogNegativeButton(
-                text = stringResource(id = R.string.btn_continue_reply)
+                text = stringResource(id = R.string.btn_continue_post)
             )
             DialogNegativeButton(
-                text = stringResource(id = R.string.btn_cancel_reply),
+                text = stringResource(id = R.string.btn_cancel_post),
                 onClick = onBack
             )
         },
     ) {
         Text(
             text = stringResource(
-                id = R.string.message_dialog_reply_warning
+                id = R.string.message_dialog_post_warning
             ),
             style = MiuixTheme.textStyles.body1,
             modifier = Modifier.padding(horizontal = 24.dp),

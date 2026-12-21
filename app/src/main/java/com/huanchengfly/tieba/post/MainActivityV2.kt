@@ -86,6 +86,7 @@ import com.huanchengfly.tieba.post.ui.utils.DevicePosture
 import com.huanchengfly.tieba.post.ui.utils.isBookPosture
 import com.huanchengfly.tieba.post.ui.utils.isSeparating
 import com.huanchengfly.tieba.post.ui.widgets.compose.AlertDialog
+import com.huanchengfly.tieba.post.ui.widgets.compose.AutoUpdateCheckOnLaunch
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.AvatarIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
@@ -551,6 +552,10 @@ class MainActivityV2 : BaseComposeActivity() {
     @Composable
     override fun Content() {
         val okSignAlertDialogState = rememberDialogState()
+        // Phase 544: launch-time auto update check
+        // (More settings switch, off by default);
+        // silent unless a newer release exists.
+        AutoUpdateCheckOnLaunch()
         ClipBoardDetectDialog()
         AlertDialog(
             dialogState = okSignAlertDialogState,

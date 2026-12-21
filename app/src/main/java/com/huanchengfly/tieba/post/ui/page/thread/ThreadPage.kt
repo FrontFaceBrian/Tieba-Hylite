@@ -952,6 +952,14 @@ private fun ThreadPageContent(
             context.getString(R.string.message_remove_favorite_success)
         )
     }
+    // Phase 542: toast first (AppToast.show launches in its
+    // own scope on the activity-root host, so it survives
+    // leaving the page), then navigate up -- the deleted
+    // thread's page should not stay open.
+    viewModel.onEvent<ThreadUiEvent.DeleteThreadSuccess> {
+        context.toastShort(R.string.toast_delete_success)
+        navigator.navigateUp()
+    }
 
     onGlobalEvent<GlobalEvent.ReplySuccess>(
         filter = { it.threadId == threadId }

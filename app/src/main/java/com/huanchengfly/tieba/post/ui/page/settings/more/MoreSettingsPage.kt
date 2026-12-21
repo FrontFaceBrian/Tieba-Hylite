@@ -23,7 +23,6 @@ import com.huanchengfly.tieba.post.ui.page.settings.SettingsSwitchRow
 import com.huanchengfly.tieba.post.ui.page.settings.rememberPrefBoolean
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import com.huanchengfly.tieba.post.utils.ImageCacheUtil
-import com.huanchengfly.tieba.post.utils.appPreferences
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.launch
@@ -51,20 +50,22 @@ fun MoreSettingsPage(
         title = stringResource(id = R.string.title_settings_more),
         onBack = { navigator.navigateUp() },
     ) {
-        val checkCiSummary = stringResource(id = R.string.tip_check_ci_update)
+        val autoCheckSummary = stringResource(id = R.string.tip_auto_check_update)
         val webviewOn = stringResource(id = R.string.tip_use_webview_on)
         val webviewOff = stringResource(id = R.string.tip_use_webview)
         val customTabOn = stringResource(id = R.string.tip_use_custom_tab_on)
         val customTabOff = stringResource(id = R.string.tip_use_custom_tab)
         SettingsGroup {
-            if (context.appPreferences.showExperimentalFeatures) {
-                SettingsSwitchRow(
-                    key = "checkCIUpdate",
-                    title = stringResource(id = R.string.title_check_ci_update),
-                    summary = { checkCiSummary },
-                    defaultChecked = false,
-                )
-            }
+            // Phase 544: was the dead experimental
+            // "CI update" switch; now a real setting,
+            // shown unconditionally. Key unchanged so
+            // the stored value carries over.
+            SettingsSwitchRow(
+                key = "checkCIUpdate",
+                title = stringResource(id = R.string.title_auto_check_update),
+                summary = { autoCheckSummary },
+                defaultChecked = false,
+            )
             SettingsSwitchRow(
                 key = "use_webview",
                 title = stringResource(id = R.string.title_use_webview),
