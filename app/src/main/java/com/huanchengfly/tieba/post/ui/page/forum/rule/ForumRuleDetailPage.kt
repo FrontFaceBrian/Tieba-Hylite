@@ -2,6 +2,7 @@ package com.huanchengfly.tieba.post.ui.page.forum.rule
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.text.font.FontWeight
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTextStyle
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -46,6 +49,7 @@ import androidx.compose.foundation.layout.Box
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -113,7 +117,16 @@ fun ForumRuleDetailPage(
             onReload = {
                 viewModel.send(ForumRuleDetailUiIntent.Load(forumId))
             },
-            errorScreen = { ErrorScreen(error = error.getOrNull()) }
+            errorScreen = { ErrorScreen(error = error.getOrNull()) },
+            // Phase 491: skeleton instead of the default
+            // spinner (audit item 5), condense via
+            // StateScreen's SkeletonCrossfade (490).
+            loadingScreen = {
+                RowListSkeleton(
+                    topPadding = topClearance +
+                        CollapseChromeDefaults.LargeTitleBlockHeight
+                )
+            }
         ) {
             MyScaffold(
                 backgroundColor = Color.Transparent,
@@ -163,23 +176,44 @@ fun ForumRuleDetailPage(
                             }).takeIf { publishTime.isNotEmpty() }
                         )
                     }
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    // Phase 492: the rule body sits in a card
+                    // container, but an invisible one (user:
+                    // no visible fill or border, look
+                    // unchanged, just borrow the card
+                    // container) -- transparent colors, zero
+                    // inside margin, non-clickable overload
+                    // so no press feedback. Title/author stay
+                    // outside as the page header.
+                    MiuixCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = PaddingValues(0.dp),
+                        colors = CardDefaults.defaultColors(
+                            color = Color.Transparent,
+                            // BasicCard provides contentColor as
+                            // LocalContentColor; pass the ambient
+                            // one through so text colour is
+                            // unchanged too.
+                            contentColor = LocalContentColor.current
+                        ),
                     ) {
-                        ProvideTextStyle(value = MiuixTheme.textStyles.body2) {
-                            Text(text = preface, style = MiuixTheme.textStyles.body2)
-                            data.fastForEach {
-                                if (it.title.isNotEmpty()) {
-                                    Text(
-                                        text = it.title,
-                                        style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.Bold)
-                                    )
-                                }
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    it.contentRenders.fastForEach { render ->
-                                        render.Render()
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ProvideTextStyle(value = MiuixTheme.textStyles.body2) {
+                                Text(text = preface, style = MiuixTheme.textStyles.body2)
+                                data.fastForEach {
+                                    if (it.title.isNotEmpty()) {
+                                        Text(
+                                            text = it.title,
+                                            style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                    }
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        it.contentRenders.fastForEach { render ->
+                                            render.Render()
+                                        }
                                     }
                                 }
                             }

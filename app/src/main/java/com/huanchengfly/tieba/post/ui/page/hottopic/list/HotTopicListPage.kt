@@ -65,6 +65,8 @@ import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
+import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
+import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
 
 @Composable
 private fun TopicImage(
@@ -201,6 +203,19 @@ fun HotTopicListPage(
                 .glassRecord(dualBackdrops),
             topPadding = topClearance
         ) {
+            // Phase 491: first load was an empty list
+            // under the refresh spinner; skeleton +
+            // condense (490) like the other lists.
+            SkeletonCrossfade(
+                visible = topicList.isEmpty() && isRefreshing,
+                modifier = Modifier.fillMaxSize(),
+                skeleton = {
+                    RowListSkeleton(
+                        topPadding = topClearance +
+                            CollapseChromeDefaults.LargeTitleBlockHeight + 16.dp
+                    )
+                },
+            ) {
             MyLazyColumn(
                 modifier = Modifier.nestedScroll(
                     topicScrollBehavior.nestedScrollConnection,
@@ -249,6 +264,7 @@ fun HotTopicListPage(
                     }
                     }
                 }
+            }
             }
 
         }

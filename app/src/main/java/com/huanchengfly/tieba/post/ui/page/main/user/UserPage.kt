@@ -71,6 +71,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
+import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
 import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.utils.CuidUtils
@@ -136,6 +137,87 @@ private fun ProfileCard(
         colors = hyperCardColors(),
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
+            // Phase 491: placeholder header -> account
+            // through the shared condense crossfade
+            // (490) instead of a direct when-switch;
+            // fill = false, the host is the card column.
+            SkeletonCrossfade(
+                visible = isLoading && account == null,
+                fill = false,
+                skeleton = {
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Avatar(
+                                data = null,
+                                size = Sizes.Large,
+                                contentDescription = null,
+                                modifier = Modifier.placeholder(
+                                    visible = true,
+                                    color = MiuixTheme.colorScheme.secondaryContainer,
+                                ),
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "",
+                                    style = MiuixTheme.textStyles.title3,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .placeholder(
+                                            visible = true,
+                                            color = MiuixTheme.colorScheme.secondaryContainer,
+                                        ),
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = "",
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .placeholder(
+                                            visible = true,
+                                            color = MiuixTheme.colorScheme.secondaryContainer,
+                                        ),
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(18.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .placeholder(
+                                    visible = true,
+                                    color = MiuixTheme.colorScheme.secondaryContainer,
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            StatItem(
+                                statNum = 0,
+                                statText = stringResource(
+                                    id = R.string.text_stat_follow
+                                ),
+                            )
+                            StatItem(
+                                statNum = 0,
+                                statText = stringResource(
+                                    id = R.string.text_stat_fans
+                                ),
+                            )
+                            StatItem(
+                                statNum = 0,
+                                statText = stringResource(
+                                    id = R.string.title_stat_posts_num
+                                ),
+                            )
+                        }
+            
+                    }
+                },
+            ) {
+            Column {
             when {
                 account != null -> {
                     Row(
@@ -213,75 +295,6 @@ private fun ProfileCard(
                         )
                     }
                 }
-                isLoading -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Avatar(
-                            data = null,
-                            size = Sizes.Large,
-                            contentDescription = null,
-                            modifier = Modifier.placeholder(
-                                visible = true,
-                                color = MiuixTheme.colorScheme.secondaryContainer,
-                            ),
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "",
-                                style = MiuixTheme.textStyles.title3,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .placeholder(
-                                        visible = true,
-                                        color = MiuixTheme.colorScheme.secondaryContainer,
-                                    ),
-                            )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = "",
-                                style = MiuixTheme.textStyles.footnote1,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .placeholder(
-                                        visible = true,
-                                        color = MiuixTheme.colorScheme.secondaryContainer,
-                                    ),
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(18.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .placeholder(
-                                visible = true,
-                                color = MiuixTheme.colorScheme.secondaryContainer,
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        StatItem(
-                            statNum = 0,
-                            statText = stringResource(
-                                id = R.string.text_stat_follow
-                            ),
-                        )
-                        StatItem(
-                            statNum = 0,
-                            statText = stringResource(
-                                id = R.string.text_stat_fans
-                            ),
-                        )
-                        StatItem(
-                            statNum = 0,
-                            statText = stringResource(
-                                id = R.string.title_stat_posts_num
-                            ),
-                        )
-                    }
-                }
                 else -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -307,6 +320,8 @@ private fun ProfileCard(
                         )
                     }
                 }
+            }
+            }
             }
         }
     }

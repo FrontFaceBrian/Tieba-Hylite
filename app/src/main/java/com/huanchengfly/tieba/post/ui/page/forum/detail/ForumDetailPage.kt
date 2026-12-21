@@ -71,6 +71,7 @@ import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
+import com.huanchengfly.tieba.post.ui.widgets.compose.ProfileSkeleton
 
 @Destination
 @Composable
@@ -121,6 +122,15 @@ fun ForumDetailPage(
         },
         errorScreen = {
             ErrorScreen(error = error.getOrNull())
+        },
+        // Phase 491: skeleton instead of the default
+        // spinner (audit item 5), condense via
+        // StateScreen's SkeletonCrossfade (490).
+        loadingScreen = {
+            ProfileSkeleton(
+                topPadding = topClearance +
+                    CollapseChromeDefaults.LargeTitleBlockHeight
+            )
         },
         modifier = Modifier.fillMaxSize(),
     ) {

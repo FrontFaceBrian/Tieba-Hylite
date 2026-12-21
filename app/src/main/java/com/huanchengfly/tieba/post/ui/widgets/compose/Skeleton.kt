@@ -35,6 +35,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.ui.draw.clip
@@ -42,6 +43,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
@@ -57,7 +60,14 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackT
 // placeholder library's fade highlight all run on it.
 private const val SKELETON_CROSSFADE_DURATION_MILLIS = 350
 private const val SKELETON_BREATHE_MIN_ALPHA = 0.35f
-private val CONTENT_REVEAL_OFFSET = 6.dp
+
+// Phase 490: Oolong ContentSwap condense -- content
+// arrives blurred and a little smaller and condenses
+// into focus, opacity running 2.5x ahead of the spring
+// (a spring starts from rest and would keep it faint).
+private val CONDENSE_BLUR = 8.dp
+private const val CONDENSE_SCALE = 0.96f
+private const val CONDENSE_FADE_FASTER = 2.5f
 
 /** The shared skeleton breathing spec (350ms, reversing). */
 fun skeletonBreatheSpec(): InfiniteRepeatableSpec<Float> =
@@ -84,6 +94,12 @@ fun skeletonBreatheSpec(): InfiniteRepeatableSpec<Float> =
 fun SkeletonCrossfade(
     visible: Boolean,
     modifier: Modifier = Modifier,
+    // Phase 491: hosts without a bounded height (a
+    // scrolling column, a card) pass fill = false so the
+    // two layers wrap their content instead of taking
+    // fillMaxSize under infinite constraints; the box
+    // then measures to the taller layer.
+    fill: Boolean = true,
     skeleton: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -91,24 +107,50 @@ fun SkeletonCrossfade(
         targetState = visible,
         label = "skeletonToContentTransition",
     )
+    // Phase 490: Oolong's settle spring (damping 1,
+    // response 0.4s -> stiffness (2pi/0.4)^2), threshold
+    // 0.001 so the tail is not cut off visibly.
     val revealProgress = skeletonTransition.animateFloat(
         transitionSpec = {
-            tween(
-                durationMillis = SKELETON_CROSSFADE_DURATION_MILLIS,
-                easing = FastOutSlowInEasing,
+            spring(
+                dampingRatio = 1f,
+                stiffness = 246.7f,
+                visibilityThreshold = 0.001f,
             )
         },
         label = "skeletonRevealProgress",
     ) { loading -> if (loading) 0f else 1f }
+    // Closing blur (performance mode) drops the blur
+    // only; fade and scale stay. The blur itself is the
+    // platform BlurEffect render effect (CollapseChrome
+    // large title uses the same), never a runtime
+    // shader -- those have a compile-failure record on
+    // the user's GPU driver.
+    val performanceMode = rememberGlassPerformanceMode()
 
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .then(if (fill) Modifier.fillMaxSize() else Modifier)
                 .graphicsLayer {
                     val progress = revealProgress.value
-                    alpha = progress
-                    translationY = (1f - progress) * CONTENT_REVEAL_OFFSET.toPx()
+                    alpha = (progress * CONDENSE_FADE_FASTER)
+                        .coerceIn(0f, 1f)
+                    val scale = CONDENSE_SCALE +
+                        (1f - CONDENSE_SCALE) * progress
+                    scaleX = scale
+                    scaleY = scale
+                    val radius = if (performanceMode) {
+                        0f
+                    } else {
+                        (1f - progress.coerceAtMost(1f)) *
+                            CONDENSE_BLUR.toPx()
+                    }
+                    renderEffect = if (radius > 0.01f) {
+                        BlurEffect(radius, radius, TileMode.Decal)
+                    } else {
+                        null
+                    }
                 }
         ) {
             content()
@@ -116,8 +158,14 @@ fun SkeletonCrossfade(
         if (visible || skeletonTransition.isRunning) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = 1f - revealProgress.value }
+                    .then(if (fill) Modifier.fillMaxSize() else Modifier)
+                    .graphicsLayer {
+                        // The skeleton is gone once the
+                        // content's faster fade completes;
+                        // blur and scale settle after it.
+                        alpha = (1f - revealProgress.value *
+                            CONDENSE_FADE_FASTER).coerceIn(0f, 1f)
+                    }
             ) {
                 skeleton()
             }

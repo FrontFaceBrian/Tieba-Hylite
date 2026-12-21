@@ -88,6 +88,7 @@ import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.ChatroomListSkeleton
+import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseScrollState
 import androidx.compose.foundation.layout.heightIn
@@ -210,23 +211,31 @@ fun ChatroomListPage(
         title = "聊天频道",
         onBack = { navigator.navigateUp() },
     ) {
+        // Phase 491: skeleton -> list through the shared
+        // condense crossfade (490) instead of a direct
+        // when-switch; fill = false, the host is
+        // SettingsScaffold's scrolling column.
+        SkeletonCrossfade(
+            visible = rooms == null && error == null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset(y = (-20).dp),
+            fill = false,
+            skeleton = { ChatroomListSkeleton() },
+        ) {
         when {
             error != null -> Text(
                 text = "加载失败：$error",
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 style = MiuixTheme.textStyles.body2,
             )
-            rooms == null -> ChatroomListSkeleton(
-                modifier = Modifier.offset(y = (-20).dp)
-            )
+            rooms == null -> Spacer(modifier = Modifier.height(1.dp))
             rooms!!.isEmpty() -> Text(
                 text = "${forumName}吧暂时没有聊天频道",
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 style = MiuixTheme.textStyles.body2,
             )
-            else -> Column(
-                modifier = Modifier.offset(y = (-20).dp)
-            ) {
+            else -> Column {
                 rooms!!.forEach { room ->
                     Card(
                         cornerRadius = 20.dp,
@@ -303,6 +312,7 @@ fun ChatroomListPage(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -509,6 +519,23 @@ fun ChatroomPage(
                 .fillMaxSize()
                 .glassRecord(dualBackdrops),
         ) {
+            // Phase 491: first load (spinner) -> messages
+            // through the shared condense crossfade (490)
+            // instead of a direct when-switch.
+            SkeletonCrossfade(
+                visible = messages == null && error == null,
+                modifier = Modifier.fillMaxSize(),
+                skeleton = {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                top = topClearance + 8.dp,
+                            ),
+                        horizontalArrangement = Arrangement.Center,
+                    ) { InfiniteProgressIndicator() }
+                },
+            ) {
             when {
                 error != null -> Text(
                     text = "加载失败：$error",
@@ -520,14 +547,9 @@ fun ChatroomPage(
                         top = topClearance + 8.dp,
                     ),
                 )
-                messages == null -> Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            top = topClearance + 8.dp,
-                        ),
-                    horizontalArrangement = Arrangement.Center,
-                ) { InfiniteProgressIndicator() }
+                messages == null -> Spacer(
+                    modifier = Modifier.height(1.dp)
+                )
                 messages!!.isEmpty() -> Text(
                     text = "暂无消息",
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -610,6 +632,7 @@ fun ChatroomPage(
                         }
                     }
                 }
+            }
             }
         }
         Column(

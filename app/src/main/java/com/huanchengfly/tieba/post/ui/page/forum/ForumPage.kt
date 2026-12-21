@@ -2,6 +2,8 @@ package com.huanchengfly.tieba.post.ui.page.forum
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.skeletonBreatheSpec
 import com.huanchengfly.tieba.post.ui.widgets.compose.bottomFadingEdge
+import com.huanchengfly.tieba.post.ui.widgets.compose.ImageGradientBanner
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberImageGradientColors
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
 
@@ -11,7 +13,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
-import androidx.palette.graphics.Palette
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -281,84 +282,6 @@ suspend fun setSortType(
     }
 }
 
-// Phase 421: image gradient colours (theme seed, and
-// phase 462 the head-image theme seed), cached per image
-// URL so re-entering a forum does not re-extract (or flash
-// the banner in again). Bounded crudely: cleared wholesale
-// past 64 entries, colours are cheap to recompute.
-private val imageGradientCache =
-    ConcurrentHashMap<String, Pair<Color, Color>>()
-
-/**
- * Extracts a two-stop gradient from an image (forum avatar
- * or head image) via androidx Palette, off the main
- * thread. Null while loading or on any failure (caller
- * keeps the plain header / ambient theme). The first stop
- * (dominant, else vibrant, else muted -- phase 467:
- * dominant first, so the colour matches the image's main
- * colour instead of its most saturated accent) doubles as
- * the phase-462 theme seed.
- */
-@Composable
-private fun rememberImageGradientColors(imageUrl: String?): Pair<Color, Color>? {
-    val context = LocalContext.current
-    val colors by produceState<Pair<Color, Color>?>(
-        initialValue = imageUrl?.let { imageGradientCache[it] },
-        imageUrl,
-    ) {
-        if (imageUrl.isNullOrBlank()) return@produceState
-        imageGradientCache[imageUrl]?.let {
-            value = it
-            return@produceState
-        }
-        value = withContext(Dispatchers.Default) {
-            runCatching {
-                val result = DisplayRequest(context, imageUrl).execute()
-                if (result !is DisplayResult.Success) return@runCatching null
-                val bitmap = ImageUtil.drawableToBitmap(result.drawable)
-                // Palette quantizes anyway; downscale first so
-                // a large image never costs real time.
-                val scaled = if (bitmap.width > 128 || bitmap.height > 128) {
-                    val scale = minOf(
-                        128f / bitmap.width,
-                        128f / bitmap.height,
-                    )
-                    android.graphics.Bitmap.createScaledBitmap(
-                        bitmap,
-                        (bitmap.width * scale).toInt().coerceAtLeast(1),
-                        (bitmap.height * scale).toInt().coerceAtLeast(1),
-                        true,
-                    )
-                } else {
-                    bitmap
-                }
-                val palette = Palette.from(scaled).generate()
-                // Phase 467: dominant first -- vibrant picks
-                // the most saturated accent (e.g. a green
-                // avatar's teal shadow), so the gradient and
-                // theme seed missed the image's main colour.
-                val startSwatch = palette.dominantSwatch
-                    ?: palette.vibrantSwatch
-                    ?: palette.mutedSwatch
-                    ?: return@runCatching null
-                val endSwatch = palette.darkVibrantSwatch
-                    ?: palette.darkMutedSwatch
-                    ?: palette.mutedSwatch
-                    ?: palette.dominantSwatch
-                val start = Color(startSwatch.rgb)
-                val end = endSwatch?.let { Color(it.rgb) }
-                    ?.takeIf { it != start }
-                    ?: lerp(start, Color.Black, 0.35f)
-                val pair = start to end
-                if (imageGradientCache.size > 64) imageGradientCache.clear()
-                imageGradientCache[imageUrl] = pair
-                pair
-            }.getOrNull()
-        }
-    }
-    return colors
-}
-
 // Phase 430: head-image top luminance, cached per URL
 // like the avatar gradient above, so the top-bar icons
 // can adapt black/white to the banner they float over
@@ -458,40 +381,6 @@ private fun ForumHeader(
     // surfaceContainer gradient holds the slot and the
     // colours animate in over 350ms.
     val hasHeadImage = !headImageUrl.isNullOrBlank()
-    val avatarGradient = rememberImageGradientColors(
-        if (!hasHeadImage && headImageResolved) {
-            forum.avatar
-        } else {
-            null
-        }
-    )
-    val gradientNight = ExtendedTheme.colors.isNightMode
-    val gradientBackground = MiuixTheme.colorScheme.background
-    val gradientNeutral = MiuixTheme.colorScheme.surfaceContainer
-    // Phase 461 blend toward the background (lightened
-    // from 421's wash): dark 0.25/0.35, light 0.1/0.2.
-    val gradientStart by animateColorAsState(
-        targetValue = avatarGradient?.first?.let {
-            lerp(
-                it,
-                gradientBackground,
-                if (gradientNight) 0.25f else 0.1f,
-            )
-        } ?: gradientNeutral,
-        animationSpec = tween(350),
-        label = "avatarGradientStart",
-    )
-    val gradientEnd by animateColorAsState(
-        targetValue = avatarGradient?.second?.let {
-            lerp(
-                it,
-                gradientBackground,
-                if (gradientNight) 0.35f else 0.2f,
-            )
-        } ?: gradientNeutral,
-        animationSpec = tween(350),
-        label = "avatarGradientEnd",
-    )
     Column(modifier = modifier) {
         val bannerHeight = 150.dp + bannerTopExtension
         Box(
@@ -537,57 +426,20 @@ private fun ForumHeader(
                 }
             }
         } else {
-            // Phase 486: avatar-colour gradient at the
-            // same size as a head image. Solid start
-            // colour until the fade zone (468: a wash
-            // gradient read as fading far above the
-            // avatar), no top scrim (475: it pressed
-            // the solid gradient into a top-down
-            // lightening; the top-bar icons adapt by
-            // luminance instead).
-            // Phase 487: the 475/476 junction (28dp
-            // fade, saturated end colour) read as a
-            // hard seam against the page below. The
-            // fade now runs over the last 64dp with
-            // midAlpha 0.85 -- still mostly solid at
-            // the avatar top (28dp above the banner
-            // bottom, 426 overlap), dissolving through
-            // the info overlap -- on the smootherstep
-            // profile (487 in FadingEdge), and the
-            // gradient colour itself leans toward the
-            // page background through the fade zone
-            // (lightly by the avatar, strongly at the
-            // edge) so colour and alpha land together.
-            // bottomFadingEdge precedes background so
-            // the gradient sits inside the erased
-            // offscreen layer.
-            val fadeStartFraction =
-                1f - 64.dp / bannerHeight
-            val avatarFraction =
-                1f - 28.dp / bannerHeight
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .bottomFadingEdge(
-                        height = 64.dp,
-                        midAlpha = 0.85f,
-                    )
-                    .background(
-                        Brush.verticalGradient(
-                            0f to gradientStart,
-                            fadeStartFraction to gradientStart,
-                            avatarFraction to lerp(
-                                gradientEnd,
-                                gradientBackground,
-                                0.25f,
-                            ),
-                            1f to lerp(
-                                gradientEnd,
-                                gradientBackground,
-                                0.7f,
-                            ),
-                        )
-                    )
+            // Phase 489: shared flat-header colour banner
+            // (421/461/486-488 recipe in ImageGradient.kt,
+            // also used by the topic page). Extraction
+            // waits for the head request to resolve, so a
+            // late head image never flips the banner
+            // twice; until then the neutral placeholder
+            // holds the slot.
+            ImageGradientBanner(
+                imageUrl = if (headImageResolved) {
+                    forum.avatar
+                } else {
+                    null
+                },
+                bannerHeight = bannerHeight,
             )
         }
         }
@@ -2165,7 +2017,8 @@ private fun ForumPageContent(
                                     if (ExtendedTheme.colors.isNightMode) {
                                         0.25f
                                     } else {
-                                        0.1f
+                                        // Phase 488 light blend.
+                                        0.4f
                                     },
                                 ).luminance()
                             } ?: MiuixTheme.colorScheme
@@ -2915,8 +2768,9 @@ fun LoadingPlaceholder(
                     .height(150.dp + topClearance)
             ) {
                 // Breathing neutral placeholder with the
-                // gradient banner's 64dp / midAlpha 0.85
-                // DstIn fade (475/476/487);
+                // gradient banner's DstIn fade (475/476/
+                // 487; 488: 88dp in light, 64dp in dark,
+                // midAlpha 0.85 both);
                 // bottomFadingEdge precedes placeholder
                 // so the fill sits inside the erased
                 // offscreen layer.
@@ -2924,7 +2778,11 @@ fun LoadingPlaceholder(
                     modifier = Modifier
                         .fillMaxSize()
                         .bottomFadingEdge(
-                            height = 64.dp,
+                            height = if (ExtendedTheme.colors.isNightMode) {
+                                64.dp
+                            } else {
+                                88.dp
+                            },
                             midAlpha = 0.85f,
                         )
                         .placeholder(
