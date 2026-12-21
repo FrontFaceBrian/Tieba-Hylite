@@ -117,8 +117,12 @@ class ReplyViewModel @Inject constructor() :
                         forumId,
                         forumName,
                         title = threadTitle,
-                        isHide = 1,
+                        // Phase 533: from the visibility
+                        // switch; default 1 = the value
+                        // hardcoded here before.
+                        isHide = isHide,
                         isTitle = if (threadTitle.isBlank()) 1 else 0,
+                        topicId = topicId,
                     )
                     .map<AddThreadResponse, ReplyPartialChange.Send> {
                         if (it.data_ == null) throw TiebaUnknownException
@@ -227,6 +231,10 @@ sealed interface ReplyUiIntent : UiIntent {
         val postId: Long? = null,
         val subPostId: Long? = null,
         val replyUserId: Long? = null,
+        val topicId: Long? = null,
+        // Phase 533: AddThread is_hide (field 29);
+        // 1 keeps the pre-533 hardcoded value.
+        val isHide: Int = 1,
     ) : ReplyUiIntent
 
 

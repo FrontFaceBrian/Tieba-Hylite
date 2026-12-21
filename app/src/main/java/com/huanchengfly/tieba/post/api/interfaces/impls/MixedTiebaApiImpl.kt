@@ -56,6 +56,7 @@ import com.huanchengfly.tieba.post.api.models.UserPostBean
 import com.huanchengfly.tieba.post.api.models.WebReplyResultBean
 import com.huanchengfly.tieba.post.api.models.WebUploadPicBean
 import com.google.gson.Gson
+import com.huanchengfly.tieba.post.api.models.web.ForumHead
 import com.huanchengfly.tieba.post.api.models.web.FrsBottomBean
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
@@ -1148,7 +1149,7 @@ object MixedTiebaApiImpl : ITiebaApi {
     // by key, key=value concatenated + PC salt, MD5) over the
     // same encoded kw value -- verified byte-for-byte against
     // the captured request. tbs is sent empty.
-    override fun forumHeadImageFlow(forumName: String): Flow<String?> {
+    override fun forumHeadFlow(forumName: String): Flow<ForumHead> {
         val kw = forumName.urlEncode()
         val tbs = ""
         val sign = listOf(
@@ -1165,7 +1166,7 @@ object MixedTiebaApiImpl : ITiebaApi {
             tbs = tbs,
             sign = sign,
             referer = "https://tieba.baidu.com/f?kw=$kw"
-        ).map { it.headImageUrl() }
+        ).map { it.head() }
     }
 
     override fun frsPage(
@@ -1668,7 +1669,8 @@ object MixedTiebaApiImpl : ITiebaApi {
         fid: String,
         title: String,
         isHide: Int,
-        isTitle: Int
+        isTitle: Int,
+        topicId: String?
     ): Flow<AddThreadResponse> =
         RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_POST_API
             .addThreadFlow(
@@ -1695,6 +1697,7 @@ object MixedTiebaApiImpl : ITiebaApi {
                             show_custom_figure = 0,
                             takephoto_num = "0",
                             title = title,
+                            topic_id = topicId.orEmpty(),
                             vcode_tag = "12",
                         )
                     ),

@@ -148,7 +148,17 @@ fun PersonalizedPage(
     onGlobalEvent<GlobalEvent.Refresh>(
         filter = { it.key == "personalized" }
     ) {
-        if(!isRefreshing) viewModel.send(PersonalizedUiIntent.Refresh)
+        // Phase 530: scroll back to the top before
+        // refreshing, as phase 529 did for 首页 --
+        // refreshing in place popped the indicator up
+        // truncated mid-list (the RefreshSuccess
+        // requestScrollToItem below only lands after
+        // the data returns). The isRefreshing guard is
+        // read before the scroll, as before.
+        if (!isRefreshing) {
+            lazyListState.animateScrollToItem(0)
+            viewModel.send(PersonalizedUiIntent.Refresh)
+        }
     }
     viewModel.onEvent<PersonalizedUiEvent.RefreshSuccess> {
         refreshCount = it.count

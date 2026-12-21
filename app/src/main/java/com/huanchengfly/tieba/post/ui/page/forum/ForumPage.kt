@@ -159,9 +159,7 @@ import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumDetailPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ChatroomListPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
-import com.huanchengfly.tieba.post.ui.page.reply.ReplyArgs
-import com.huanchengfly.tieba.post.ui.page.reply.ReplyComposerHost
-import com.huanchengfly.tieba.post.ui.page.reply.ReplyComposerState
+import com.huanchengfly.tieba.post.ui.page.destinations.ReplyPageDestination
 import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListPage
 import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListUiEvent
 import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumThreadListPage
@@ -360,6 +358,9 @@ private fun ForumHeader(
     // extracts once it has, so a late head image never
     // flips the banner twice.
     headImageResolved: Boolean = false,
+    // Phase 534: official theme_color for the no-head-
+    // image banner; null = Palette from the avatar.
+    headThemeColorArgb: Int? = null,
     // Phase 422: the banner extends up under
     // the top bar; the parent passes the top clearance
     // here and shifts the whole header up by the same
@@ -441,6 +442,10 @@ private fun ForumHeader(
                     null
                 },
                 bannerHeight = bannerHeight,
+                overrideColors = headThemeColorArgb?.let {
+                    val start = Color(it)
+                    start to lerp(start, Color.Black, 0.35f)
+                },
             )
         }
         }
@@ -711,17 +716,33 @@ fun ForumPage(
         prop1 = ForumUiState::headImageResolved,
         initial = false
     )
+    val headThemeColorArgb by viewModel.uiState
+        .collectPartialAsState(
+            prop1 = ForumUiState::headThemeColorArgb,
+            initial = null
+        )
     val forumInfo by viewModel.uiState.collectPartialAsState(
         prop1 = ForumUiState::forum,
         initial = null
     )
+    // Phase 534: official theme_color is the seed when
+    // the response carries one; Palette extraction from
+    // the head image / avatar is only the fallback.
+    val officialSeed = headThemeColorArgb?.let { Color(it) }
     val seedImageUrl = when {
         !forumThemeFromHeadImage -> null
+        officialSeed != null -> null
         !headImageUrl.isNullOrBlank() -> headImageUrl
         headImageResolved -> forumInfo?.get { avatar }
         else -> null
     }
-    val seed = rememberImageGradientColors(seedImageUrl)?.first
+    val paletteSeed =
+        rememberImageGradientColors(seedImageUrl)?.first
+    val seed = if (forumThemeFromHeadImage) {
+        officialSeed ?: paletteSeed
+    } else {
+        null
+    }
     SeedColorThemeOverride(seed = seed) {
         // Phase 464: publish the seed so the thread lists
         // can pass it to the thread page (and the in-forum
@@ -844,6 +865,11 @@ private fun ForumPageContent(
         prop1 = ForumUiState::headImageResolved,
         initial = false
     )
+    val headThemeColorArgb by viewModel.uiState
+        .collectPartialAsState(
+            prop1 = ForumUiState::headThemeColorArgb,
+            initial = null
+        )
     // Phase 472: card style deleted, flat only. Migrate
     // any stored card preference to flat once.
     LaunchedEffect(Unit) {
@@ -932,10 +958,6 @@ private fun ForumPageContent(
     // by the root overlay outside both recording subtrees, so no
     // self-sampling -- same channel dialogs already use (392).
     ProvideTeakMorphBackdrop(forumTopMiuixBackdrop)
-    // Phase 156: the new-thread composer state -- the FAB /
-    // AddThread event opens it in place instead of
-    // navigating to the full reply page.
-    val forumComposerState = remember { ReplyComposerState() }
     val latestListState = rememberLazyListState()
     val hotListState = rememberLazyListState()
     val goodListState = rememberLazyListState()
@@ -1229,20 +1251,26 @@ private fun ForumPageContent(
         }
     }
 
+    // Phase 531: seed for the standalone editor theme,
+    // captured in composition (the event lambda below is
+    // not a composable scope).
+    val addThreadSeedArgb = LocalForumSeedColorArgb.current
     onGlobalEvent<ForumThreadListUiEvent.AddThread>(
         filter = { it.forumName == forumName },
     ) {
         if (account == null) {
             context.toastShort(R.string.title_not_logged_in)
         } else if (forumInfo != null) {
-            // Phase 156: open the shared glass composer in
-            // place (threadId 0 = new topic thread) instead
-            // of navigating to the full reply page.
-            forumComposerState.requestReply(
-                ReplyArgs(
+            // Phase 531: 发帖 is a standalone full-page
+            // editor now (threadId 0 = new topic thread);
+            // the in-page composer sheet (156) is retired
+            // for new threads. Replies keep their composer.
+            navigator.navigate(
+                ReplyPageDestination(
                     forumId = forumInfo!!.get { id },
                     forumName = forumName,
                     threadId = 0L,
+                    forumSeedColor = addThreadSeedArgb,
                 )
             )
         } else context.toastShort(R.string.toast_add_thread_failed)
@@ -1965,6 +1993,7 @@ private fun ForumPageContent(
                                             modifier = Modifier.fillMaxWidth(),
                                             headImageUrl = headImageUrl,
                                             headImageResolved = headImageResolved,
+                                            headThemeColorArgb = headThemeColorArgb,
                                             bannerTopExtension = forumTopClearance,
                                         )
                                     }
@@ -2044,18 +2073,25 @@ private fun ForumPageContent(
                     val avatarGradientForIcons =
                         rememberImageGradientColors(
                             if (headImageUrl.isNullOrBlank() &&
-                                headImageResolved
+                                headImageResolved &&
+                                headThemeColorArgb == null
                             ) {
                                 forumInfo?.get { avatar }
                             } else {
                                 null
                             }
                         )
+                    // Phase 534: banner start colour for
+                    // icon luminance -- official theme_color
+                    // when present, else the Palette start.
+                    val bannerStartColor =
+                        headThemeColorArgb?.let { Color(it) }
+                            ?: avatarGradientForIcons?.first
                     val bannerTopLuminance: Float? =
                         if (!headImageUrl.isNullOrBlank()) {
                             headTopLuminance?.times(0.88f)
                         } else {
-                            avatarGradientForIcons?.first?.let {
+                            bannerStartColor?.let {
                                 lerp(
                                     it,
                                     MiuixTheme.colorScheme.background,
@@ -2489,21 +2525,9 @@ private fun ForumPageContent(
                     // Phase 61: the morph menu host lives at the
                     // activity root now (BaseComposeActivity); this
                     // page only publishes its backdrop and anchors.
-                    // Phase 156: the new-thread composer, hosted
-                    // as the last overlay in the content box so
-                    // its scrim covers the header and the tab
-                    // bar; it samples the pager's backdrop from
-                    // outside the recorded subtree. Always
-                    // composed; collapsed it is off-screen.
-                    ReplyComposerHost(
-                        state = forumComposerState,
-                        defaultTarget = ReplyArgs(
-                            forumId = forumInfo?.get { id } ?: 0L,
-                            forumName = forumName,
-                            threadId = 0L,
-                        ),
-                        backdrop = forumMiuixBackdrop,
-                    )
+                    // Phase 531: the new-thread composer overlay
+                    // (156) is gone -- 发帖 navigates to the
+                    // standalone ReplyPage destination.
                 }
             }
         }

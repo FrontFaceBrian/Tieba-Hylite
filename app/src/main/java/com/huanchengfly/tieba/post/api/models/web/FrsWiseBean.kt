@@ -15,19 +15,31 @@ import com.google.gson.annotations.SerializedName
 data class FrsBottomBean(
     val activityhead: ActivityHead? = null,
     val data: Data? = null,
+    // Phase 534: official theme colour (6-digit hex, e.g.
+    // "114745"). Its exact nesting is not pinned down
+    // either, so every level is modelled and the first
+    // parseable value wins.
+    @SerializedName("theme_color")
+    val themeColor: String? = null,
 ) {
     data class Data(
         val activityhead: ActivityHead? = null,
+        @SerializedName("theme_color")
+        val themeColor: String? = null,
     )
 
     data class ActivityHead(
         val type: String? = null,
         @SerializedName("head_imgs")
         val headImgs: List<HeadImg>? = null,
+        @SerializedName("theme_color")
+        val themeColor: String? = null,
     )
 
     data class HeadImg(
         val type: String? = null,
+        @SerializedName("theme_color")
+        val themeColor: String? = null,
         @SerializedName("img_url")
         val imgUrl: String? = null,
         @SerializedName("cover_url")
@@ -51,4 +63,44 @@ data class FrsBottomBean(
             else -> raw
         }
     }
+
+    /**
+     * Phase 534: official theme colour as ARGB, or null
+     * when absent/unparseable (caller falls back to
+     * Palette extraction). Accepts 6-digit hex with an
+     * optional leading '#' and 8-digit ARGB hex.
+     */
+    fun themeColorArgb(): Int? {
+        val head = activityhead ?: data?.activityhead
+        val candidates = listOf(
+            head?.headImgs?.firstOrNull()?.themeColor,
+            head?.themeColor,
+            themeColor,
+            data?.themeColor,
+        )
+        for (raw in candidates) {
+            val hex = raw?.trim()?.removePrefix("#")
+                ?.removePrefix("0x")?.removePrefix("0X")
+                ?: continue
+            val value = when (hex.length) {
+                6 -> hex.toLongOrNull(16)?.plus(0xFF000000L)
+                8 -> hex.toLongOrNull(16)
+                else -> null
+            } ?: continue
+            val argb = value.toInt()
+            if (argb != 0) return argb
+        }
+        return null
+    }
+
+    fun head(): ForumHead = ForumHead(
+        imageUrl = headImageUrl(),
+        themeColorArgb = themeColorArgb(),
+    )
 }
+
+/** Phase 534: head image + official theme colour. */
+data class ForumHead(
+    val imageUrl: String?,
+    val themeColorArgb: Int?,
+)

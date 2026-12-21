@@ -17,7 +17,8 @@ object AddPostRepository {
         forumName: String,
         title: String? = "",
         isHide: Int? = 1,
-        isTitle: Int? = 1
+        isTitle: Int? = 1,
+        topicId: Long? = null
     ): Flow<AddThreadResponse> =
         TiebaApi.getInstance()
             .addThreadFlow(
@@ -26,7 +27,8 @@ object AddPostRepository {
                 forumId.toString(),
                 title.orEmpty(),
                 requireNotNull(isHide),
-                requireNotNull(isTitle)
+                requireNotNull(isTitle),
+                topicId?.toString()
             ).onEach {
                 val data = it.data_ ?: return@onEach
                 GlobalScope.launch {

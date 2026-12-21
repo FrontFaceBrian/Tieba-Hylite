@@ -29,6 +29,7 @@ import com.huanchengfly.tieba.post.api.models.protos.topicList.TopicListResponse
 import com.huanchengfly.tieba.post.api.models.protos.userLike.UserLikeResponse
 import com.huanchengfly.tieba.post.api.models.protos.userPost.UserPostResponse
 import com.huanchengfly.tieba.post.api.models.web.ForumBean
+import com.huanchengfly.tieba.post.api.models.web.ForumHead
 import com.huanchengfly.tieba.post.api.models.web.ForumHome
 import com.huanchengfly.tieba.post.api.models.web.HotMessageListBean
 import com.huanchengfly.tieba.post.api.retrofit.ApiResult
@@ -1448,7 +1449,7 @@ interface ITiebaApi {
      * 无头图时发射 null；商业图同样返回图片地址，调用方
      * 不接点击跳转。
      */
-    fun forumHeadImageFlow(forumName: String): Flow<String?>
+    fun forumHeadFlow(forumName: String): Flow<ForumHead>
 
     /**
      * 吧页面 - 贴子列表
@@ -1674,6 +1675,9 @@ interface ITiebaApi {
         title: String,
         isHide: Int,
         isTitle: Int,
+        // Phase 532: optional topic tag (AddThread
+        // topic_id, field 17); null = no topic.
+        topicId: String? = null,
     ): Flow<AddThreadResponse>
 
     /**

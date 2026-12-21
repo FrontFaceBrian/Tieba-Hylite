@@ -145,8 +145,14 @@ fun ImageGradientBanner(
     imageUrl: String?,
     bannerHeight: Dp,
     modifier: Modifier = Modifier,
+    // Phase 534: explicit colours (official theme_color)
+    // win over Palette extraction; null = extract.
+    overrideColors: Pair<Color, Color>? = null,
 ) {
-    val avatarGradient = rememberImageGradientColors(imageUrl)
+    val extracted = rememberImageGradientColors(
+        if (overrideColors == null) imageUrl else null
+    )
+    val avatarGradient = overrideColors ?: extracted
     val gradientNight = ExtendedTheme.colors.isNightMode
     val gradientBackground = MiuixTheme.colorScheme.background
     val gradientNeutral = MiuixTheme.colorScheme.surfaceContainer

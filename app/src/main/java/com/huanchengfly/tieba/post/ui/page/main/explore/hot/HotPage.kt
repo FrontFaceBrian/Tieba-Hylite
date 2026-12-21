@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -85,9 +86,20 @@ fun HotPage(
         viewModel.send(HotUiIntent.Load)
         viewModel.initialized = true
     }
+    // Phase 530: hoisted so the re-tap handler below can
+    // scroll the list (MyLazyColumn's default state was
+    // unreachable from here).
+    val lazyListState = rememberLazyListState()
     onGlobalEvent<GlobalEvent.Refresh>(
         filter = { it.key == "hot" }
     ) {
+        // Phase 530: scroll back to the top before
+        // refreshing, as phase 529 did for 首页 --
+        // refreshing in place popped the indicator up
+        // truncated mid-list. The listener is a suspend
+        // collect, so the load only starts once the
+        // scroll settles.
+        lazyListState.animateScrollToItem(0)
         viewModel.send(HotUiIntent.Load)
     }
     val navigator = LocalNavigator.current
@@ -130,6 +142,7 @@ fun HotPage(
         topPadding = topPadding
     ) {
         MyLazyColumn(
+            state = lazyListState,
             modifier = Modifier
                 .fillMaxWidth(),
             contentPadding = PaddingValues(top = topPadding, bottom = FloatingBarClearance),

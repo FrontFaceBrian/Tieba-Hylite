@@ -89,9 +89,16 @@ class ForumViewModel @Inject constructor() :
                 // Phase 411: forum head image from frsBottom_pc,
                 // in parallel with FrsPage. Failure or no image
                 // stays silent and the header is unchanged.
-                TiebaApi.getInstance().forumHeadImageFlow(forumName)
-                    .map { ForumPartialChange.HeadImage(it) }
-                    .catch { emit(ForumPartialChange.HeadImage(null)) }
+                TiebaApi.getInstance().forumHeadFlow(forumName)
+                    .map {
+                        ForumPartialChange.HeadImage(
+                            it.imageUrl,
+                            it.themeColorArgb,
+                        )
+                    }
+                    .catch {
+                        emit(ForumPartialChange.HeadImage(null, null))
+                    }
             )
 
         private fun ForumUiIntent.Load.produceFrsPartialChange() =
@@ -183,7 +190,7 @@ sealed interface ForumUiIntent : UiIntent {
 sealed interface ForumPartialChange : PartialChange<ForumUiState> {
     sealed class Load : ForumPartialChange {
         override fun reduce(oldState: ForumUiState): ForumUiState = when (this) {
-            Start -> oldState.copy(isLoading = true, headImageUrl = null, headImageResolved = false)
+            Start -> oldState.copy(isLoading = true, headImageUrl = null, headImageResolved = false, headThemeColorArgb = null)
             is Success -> oldState.copy(
                 isLoading = true,
                 isError = false,
@@ -282,9 +289,15 @@ sealed interface ForumPartialChange : PartialChange<ForumUiState> {
 
     data class HeadImage(
         val url: String?,
+        // Phase 534: official theme_color, when present.
+        val themeColorArgb: Int? = null,
     ) : ForumPartialChange {
         override fun reduce(oldState: ForumUiState): ForumUiState =
-            oldState.copy(headImageUrl = url, headImageResolved = true)
+            oldState.copy(
+                headImageUrl = url,
+                headImageResolved = true,
+                headThemeColorArgb = themeColorArgb,
+            )
     }
 
     data class ToggleShowHeader(val showHeader: Boolean) : ForumPartialChange {
@@ -305,6 +318,9 @@ data class ForumUiState(
     // flight" from "resolved, no head image" so the
     // avatar-colour gradient only shows in the latter.
     val headImageResolved: Boolean = false,
+    // Phase 534: official theme_color (ARGB), null when
+    // the response carries none (Palette fallback).
+    val headThemeColorArgb: Int? = null,
 ) : UiState
 
 sealed interface ForumUiEvent : UiEvent {

@@ -73,13 +73,20 @@ fun ConcernPage(
         initial = persistentListOf()
     )
 
+    val lazyListState = rememberLazyListState()
     onGlobalEvent<GlobalEvent.Refresh>(
         filter = { it.key == "concern" }
     ) {
+        // Phase 530: re-tapping 动态 (or this tab) scrolls
+        // back to the top first, then refreshes, as phase
+        // 529 did for 首页. Refreshing in place flipped
+        // isRefreshing mid-list and the pull-refresh
+        // indicator popped up truncated at the current
+        // position. The listener is a suspend collect, so
+        // the refresh only starts once the scroll settles.
+        lazyListState.animateScrollToItem(0)
         viewModel.send(ConcernUiIntent.Refresh)
     }
-
-    val lazyListState = rememberLazyListState()
     viewModel.bindScrollToTopEvent(lazyListState = lazyListState)
 
     // Phase 183: pass topPadding like the personalized

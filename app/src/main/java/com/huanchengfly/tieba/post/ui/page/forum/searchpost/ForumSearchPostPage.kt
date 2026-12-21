@@ -305,31 +305,28 @@ fun ForumSearchPostPage(
     // overlay via overlayResetKey below.
     var overlayExpanded by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
-    // Phase 520: expand after a 100ms delay. Phase 500
-    // delayed this by 250ms so the overlay's
-    // focus/keyboard request would land after the root
-    // 200ms fade-out of the forum page, but the
-    // collapsed overlay composes nothing at all (rc06
-    // returns early while inactive), so the entry
-    // played as two steps: the forum page faded out
-    // over a blank page, then the search pill and
-    // content faded in 250ms later. Phase 518 removed
-    // the delay entirely to match global search, but
-    // the keyboard flash (pop up, then dismissed)
-    // came back on device: this page is entered from
-    // the heavy forum page (head image, lists, backdrop
+    // Phase 528: expand after a 250ms delay, back to
+    // phase 500. The collapsed overlay composes
+    // nothing at all (rc06 returns early while
+    // inactive), so the entry plays as two steps: the
+    // forum page fades out over a blank page, then the
+    // search pill and content fade in 250ms later.
+    // Phase 518 removed the delay entirely to match
+    // global search and phase 520 tried 100ms as a
+    // compromise, but the keyboard flash (pops up a
+    // little, then dismissed) came back on device
+    // both times: this page is entered from the heavy
+    // forum page (head image, lists, backdrop
     // recording), whose transition churn steals the
-    // overlay's first-frame focus request -- global
-    // search is entered from the light home page and
-    // never hits it. 100ms is the compromise the user
-    // picked: long enough for the first composition to
-    // settle so focus sticks, short enough that the
-    // overlay's 400ms progress still largely overlaps
-    // the previous page's fade-out instead of reading
-    // as a second step. The safety net below stays as
-    // the backstop if the keyboard still loses the race.
+    // overlay's early focus request -- global search
+    // is entered from the light home page and never
+    // hits it. 250ms lands the focus/keyboard request
+    // after the root 200ms fade-out, which is what
+    // phase 500 proved stable; the user accepted the
+    // two-step entry over the flashing keyboard. The
+    // safety net below stays as the backstop.
     LaunchedEffect(Unit) {
-        delay(100)
+        delay(250)
         overlayExpanded = true
     }
     LaunchedEffect(closing) {
@@ -382,10 +379,11 @@ fun ForumSearchPostPage(
         }
     }
 
-    // Phase 500 safety net (kept by 518/520): if the IME
-    // still is not up once the expand animation has
-    // settled (100ms delay + 400ms expand; 750ms from
-    // entry leaves it well finished), show it once
+    // Phase 500 safety net (kept by 518/520/528): if
+    // the IME still is not up once the expand
+    // animation has settled (250ms delay + 400ms
+    // expand; 750ms from entry leaves it finished),
+    // show it once
     // more -- the pill keeps focus through the churn,
     // so a plain show()
     // is enough. Keyed on overlayResetKey so the

@@ -408,9 +408,21 @@ fun HomePage(
     val isError by remember { derivedStateOf { error != null } }
     val gridCells by remember { derivedStateOf { getGridCells(context, listSingle) } }
 
+    // Phase 529: hoisted out of the scaffold content so
+    // the re-tap handler below can scroll the grid.
+    val homeGridState = rememberLazyGridState()
     onGlobalEvent<GlobalEvent.Refresh>(
         filter = { it.key == "home" }
     ) {
+        // Phase 529: re-tapping 首页 scrolls back to the
+        // top first, then refreshes. Refreshing in place
+        // flipped isLoading mid-list and the pull-refresh
+        // indicator popped up truncated at the current
+        // position instead of at the top. The listener is
+        // a suspend collect, so the refresh only starts
+        // once the scroll settles (already at the top it
+        // returns immediately).
+        homeGridState.animateScrollToItem(0)
         if (isLoggedIn) viewModel.send(HomeUiIntent.Refresh)
     }
 
@@ -474,7 +486,6 @@ fun HomePage(
         // button material driven by the grid's scroll
         // behavior; recording stays on the content column,
         // the bar is a sibling outside it (no self-sampling).
-        val homeGridState = rememberLazyGridState()
         val homeTopBarScrollBehavior = rememberGlassTopBarScrollBehavior()
         InsertionSnapEffect(homeGridState)
         Box {
