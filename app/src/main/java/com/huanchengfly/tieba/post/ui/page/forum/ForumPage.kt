@@ -1377,6 +1377,14 @@ private fun ForumPageContent(
                 // on the banner, under the 447 overlay
                 // header, so it was covered.
                 val forumPullState = rememberPullToRefreshState()
+                // Phase 494: the outer refresh box gets its
+                // own hoisted state (below) so the plate
+                // mirror and the top-bar counter-offset can
+                // follow a pull that starts on the header /
+                // plate, which the inner list boxes never
+                // see.
+                val forumOuterPullState =
+                    rememberPullToRefreshState()
                 // Phase 445: Miuix's visual scale end /
                 // refresh threshold offset is
                 // windowHeight * (1/6) * (1/4); the tab
@@ -1630,22 +1638,36 @@ private fun ForumPageContent(
                 // rest of the app (was PullToRefreshLayout with
                 // a custom text indicator; Miuix brings its own
                 // spinner and state texts).
-                Box(
+                // Phase 494: the refresh box wraps the pager,
+                // the shared header overlay and the top bar
+                // (with the tab plate in its bottomContent),
+                // undoing the 115.1 pager-only nesting: the
+                // header/plate drag forwarding (473) left
+                // pull-down leftover with no refresh
+                // connection ancestor and no gesture session,
+                // so pulling from the header/plate area never
+                // refreshed. Inside the box, the leftover
+                // post-scroll reaches the stock connection
+                // and the box's pointer session arms it, the
+                // same as a list-origin pull into the inner
+                // list boxes. The in-flow header push moves
+                // pager + header together (the header's own
+                // mirror term now only covers inner list
+                // pulls); the top bar counter-offsets by the
+                // same push to stay pinned, and the plate
+                // mirror sums both pushes. The top recording
+                // stays a sibling subtree the bar samples
+                // from outside (366 self-sampling rule).
+                // topPadding matches the inner boxes
+                // (headerTopInset) so the indicator sits in
+                // the blank the pull opens above the banner.
+                HyperPullRefreshBox(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(contentPadding)
-                        .miuixLayerBackdrop(forumTopMiuixBackdrop)
-                ) {
-                // Phase 115.1: the refresh box wraps ONLY the
-                // pager. Miuix's refresh header sits in-flow and
-                // pushes its content down while pulling; with
-                // the phase-115 nesting that shoved the header
-                // card, the top row and the tab plate down with
-                // the list. The chrome stays out here, pinned,
-                // sampling the recordings as before.
-                HyperPullRefreshBox(
+                        .padding(contentPadding),
                     isRefreshing = isFakeLoading,
-                    topPadding = forumTopClearance,
+                    topPadding = headerTopInset,
+                    pullToRefreshState = forumOuterPullState,
                     onRefresh = {
                         if (currentPage >= 3) {
                             coroutineScope.emitGlobalEvent(GeneralTabListUiEvent.Refresh())
@@ -1664,8 +1686,12 @@ private fun ForumPageContent(
                         isFakeLoading = true
                     }
                 ) {
-
-
+                Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .miuixLayerBackdrop(forumTopMiuixBackdrop)
+                ) {
                             if (forumInfo != null) {
                                 Box(modifier = Modifier.fillMaxSize()) {
                                 LazyLoadHorizontalPager(
@@ -1733,6 +1759,8 @@ private fun ForumPageContent(
                                             refreshTopPadding =
                                                 headerTopInset,
                                             pullToRefreshState = forumPullState,
+                                            suppressPullIndicator =
+                                                isFakeLoading,
                                         )
                                         else -> {
                                             val tabIndex = pageIndex - 3
@@ -1774,6 +1802,8 @@ private fun ForumPageContent(
                                                         headerTopInset,
                                                     pullToRefreshState =
                                                         forumPullState,
+                                                    suppressPullIndicator =
+                                                        isFakeLoading,
                                                 )
                                             }
                                         }
@@ -1783,7 +1813,6 @@ private fun ForumPageContent(
                                 // edge is removed at the user's request.
                                 }
                             }
-                }
                             // Phase 41.5/472: no morph; the flat
                             // header rides the collapse up and
                             // fades out, name capsule fades in.
@@ -2070,7 +2099,31 @@ private fun ForumPageContent(
                         onBack = null,
                         expandable = false,
                         isContentScrolled = isTopBarScrolled,
-                        modifier = Modifier.align(Alignment.TopCenter),
+                        // Phase 494: counter the outer
+                        // refresh box's in-flow push so the
+                        // bar stays pinned while the content
+                        // (and the plate, via its mirror)
+                        // rides the pull.
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .offset {
+                                val outerPushPx =
+                                    with(forumDensity) {
+                                        56.dp.toPx() *
+                                            forumOuterPullState
+                                                .visualProgress
+                                    } + maxOf(
+                                        0f,
+                                        forumOuterPullState
+                                            .dragOffset -
+                                            forumWindowHeightPx /
+                                            24f,
+                                    )
+                                IntOffset(
+                                    x = 0,
+                                    y = -outerPushPx.roundToInt(),
+                                )
+                            },
                         leading = {
                             Row(
                                 verticalAlignment =
@@ -2211,10 +2264,19 @@ private fun ForumPageContent(
                                         // here also guarantees
                                         // this placement reruns
                                         // every pull frame.
+                                        // Phase 494: sum both
+                                        // pushes -- inner list
+                                        // pull or outer
+                                        // header/plate pull,
+                                        // never both at once.
                                         val pullVisual =
-                                            forumPullState.visualProgress
+                                            forumPullState.visualProgress +
+                                                forumOuterPullState
+                                                    .visualProgress
                                         val pullDragPx =
-                                            forumPullState.dragOffset
+                                            forumPullState.dragOffset +
+                                                forumOuterPullState
+                                                    .dragOffset
                                         val refreshPushPx =
                                             with(forumDensity) {
                                                 56.dp.toPx() * pullVisual
@@ -2387,6 +2449,8 @@ private fun ForumPageContent(
                             }
                         },
                     )
+                }
+                }
                     // Phase 61: the morph menu host lives at the
                     // activity root now (BaseComposeActivity); this
                     // page only publishes its backdrop and anchors.

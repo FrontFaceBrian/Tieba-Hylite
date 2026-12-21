@@ -258,6 +258,11 @@ fun ForumThreadListPage(
     // page's tab plate can follow the stock pull push
     // (the 443 reserve was removed in 446).
     pullToRefreshState: PullToRefreshState? = null,
+    // Phase 494: a pull that starts on the forum header /
+    // tab plate refreshes through the outer box; suppress
+    // this box's programmatic indicator while that runs,
+    // or both headers push the content twice.
+    suppressPullIndicator: Boolean = false,
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -377,7 +382,8 @@ fun ForumThreadListPage(
         },
     ) {
         HyperPullRefreshBox(
-            isRefreshing = isRefreshing && threadList.isNotEmpty(),
+            isRefreshing = isRefreshing && threadList.isNotEmpty() &&
+                !suppressPullIndicator,
             onRefresh = { viewModel.send(getRefreshIntent(context, forumName, isGood, isHot = isHot)) },
             modifier = Modifier.fillMaxSize(),
             topPadding = refreshTopPadding ?: topPadding,

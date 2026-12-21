@@ -92,6 +92,8 @@ fun GeneralTabListPage(
     refreshTopPadding: Dp? = null,
     // Phase 443: see ForumThreadListPage.
     pullToRefreshState: PullToRefreshState? = null,
+    // Phase 494: see ForumThreadListPage.
+    suppressPullIndicator: Boolean = false,
     // Phase 40: hoisted so the forum page can follow this list's
     // scroll offset for the collapsing header.
     lazyListState: LazyListState = rememberLazyListState(),
@@ -203,7 +205,8 @@ fun GeneralTabListPage(
         },
     ) {
         HyperPullRefreshBox(
-            isRefreshing = isRefreshing && threadList.isNotEmpty(),
+            isRefreshing = isRefreshing && threadList.isNotEmpty() &&
+                !suppressPullIndicator,
             onRefresh = {
                 viewModel.send(
                     GeneralTabListUiIntent.Refresh(
