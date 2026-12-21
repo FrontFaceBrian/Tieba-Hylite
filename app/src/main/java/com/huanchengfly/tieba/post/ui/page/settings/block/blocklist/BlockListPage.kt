@@ -401,6 +401,17 @@ fun BlockListPage(
                         backdrop = dualBackdrops.miuix,
                         modifier = Modifier.fillMaxWidth(),
                         surfaceAlpha = if (performanceMode) 0f else 1f,
+                        // Phase 459: themed indicator (stock default is a
+                        // near-grey 13%/6% tint); selected label unchanged.
+                        indicatorColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.22f),
+                        // Phase 460: no material colour layers --
+                        // the stock puredThinGlass layers (plus the
+                        // top bar's actionBarMask underlay inside
+                        // bottomContent) flattened the sampled
+                        // content into a solid-looking track; null
+                        // keeps only the style blur so content
+                        // scrolling under the track stays visible.
+                        material = null,
                         shadow = if (performanceMode) {
                             null
                         } else {

@@ -23,6 +23,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -191,6 +194,31 @@ fun TeakMorphMenuOverlay(
     LaunchedEffect(generation) {
         // 首帧以未展开状态组合，下一帧再打开，Miuix 的形变才有起点可插值。
         withFrameNanos { }
+        // Phase 456: never open on a zero anchor. The panel morphs
+        // out of the top-left corner, and the next tap (dismiss)
+        // crashed the app in that state.
+        // Anchors that report their bounds (TeakMorphMenuAnchor /
+        // TeakMorphPointAnchor) get a few frames to register --
+        // e.g. a lazy-list card tapped in its first frame -- and
+        // the open is dropped if they never do (card recycled
+        // before the open frame). Untracked anchors (forum tab
+        // pills registering glassPopupAnchor directly) open as
+        // before; the synchronous anchor assignment in
+        // rememberTeakMorphMenuState fixed their registration.
+        var frames = 0
+        while (
+            controller.state === state && !state.open &&
+            state.anchorBoundsTracked && state.anchorBounds.isEmpty &&
+            frames < 30
+        ) {
+            withFrameNanos { }
+            frames++
+        }
+        if (controller.state !== state) return@LaunchedEffect
+        if (state.anchorBoundsTracked && state.anchorBounds.isEmpty) {
+            controller.clear()
+            return@LaunchedEffect
+        }
         state.openWithAnchorCopy(controller.showAnchorCopy)
     }
     LaunchedEffect(state, state.open) {
@@ -272,6 +300,31 @@ class TeakMorphMenuState {
     internal var anchor: GlassPopupAnchor = GlassPopupAnchor()
         internal set
 
+    /**
+     * Phase 456: last bounds reported by [TeakMorphMenuAnchor] /
+     * [TeakMorphPointAnchor], mirroring what the Miuix anchor node
+     * registered (its own bounds are internal to the library).
+     * [anchorBoundsTracked] stays true once an anchor composable
+     * has reported, so the overlay can tell "not registered yet"
+     * (wait, then drop the open) from anchors that never report
+     * here (forum tab pills).
+     */
+    internal var anchorBounds by mutableStateOf(Rect.Zero)
+        private set
+    internal var anchorBoundsTracked by mutableStateOf(false)
+        private set
+
+    internal fun reportAnchorBounds(bounds: Rect) {
+        anchorBoundsTracked = true
+        if (anchorBounds != bounds) anchorBounds = bounds
+    }
+
+    internal fun clearAnchorBounds(bounds: Rect) {
+        // Only clear our own registration: a recycled anchor may
+        // already have reported newer bounds for this state.
+        if (anchorBounds == bounds) anchorBounds = Rect.Zero
+    }
+
     /** Register a trigger copy for anchors not using [TeakMorphMenuAnchor]. */
     internal fun registerTriggerContent(content: @Composable () -> Unit) {
         if (triggerContent !== content) triggerContent = content
@@ -284,12 +337,23 @@ class TeakMorphMenuState {
 /** Phase 419: the only supported way to create a [TeakMorphMenuState]. */
 @Composable
 fun rememberTeakMorphMenuState(): TeakMorphMenuState {
-    val state = remember { TeakMorphMenuState() }
     val anchor = rememberGlassPopupAnchor()
-    SideEffect {
-        if (state.anchor !== anchor) state.anchor = anchor
+    // Phase 456: assign the anchor synchronously, before any
+    // caller reads state.anchor in this same composition. The
+    // old SideEffect assignment ran after the first composition
+    // had already bound glassPopupAnchor to the state's bare
+    // GlassPopupAnchor(), and since anchor is a plain var the
+    // assignment triggered no recomposition -- the node stayed
+    // registered on the bare anchor (Rect.Zero) until something
+    // unrelated recomposed the trigger. Tapping before that
+    // (a static lazy-list card, e.g. the explore page's dislike
+    // arrow) opened the menu from the top-left corner, and the
+    // next tap crashed in that zero-anchor state. Busy pages
+    // (forum tabs) recompose
+    // constantly, which is why it only showed up intermittently.
+    return remember(anchor) {
+        TeakMorphMenuState().also { it.anchor = anchor }
     }
-    return state
 }
 
 /** 菜单收起后等待形变回落完再执行的动作延迟。 */
@@ -319,10 +383,21 @@ fun TeakMorphMenuAnchor(
     SideEffect {
         if (state.triggerContent !== copy) state.triggerContent = copy
     }
+    // Phase 456: mirror the registered bounds into the state so
+    // the overlay can refuse a zero-anchor open (see overlay).
+    val lastBounds = remember { mutableStateOf(Rect.Zero) }
+    DisposableEffect(state, lastBounds) {
+        onDispose { state.clearAnchorBounds(lastBounds.value) }
+    }
 
     Box(
         modifier = modifier
-            .glassPopupAnchor(state.anchor, cornerRadius = cornerRadius),
+            .glassPopupAnchor(state.anchor, cornerRadius = cornerRadius)
+            .onGloballyPositioned {
+                val bounds = it.boundsInWindow()
+                lastBounds.value = bounds
+                state.reportAnchorBounds(bounds)
+            },
     ) {
         val scope = rememberCoroutineScope()
         content {
@@ -347,11 +422,21 @@ fun TeakMorphPointAnchor(
     state: TeakMorphMenuState,
     position: Offset,
 ) {
+    // Phase 456: same bounds reporting as TeakMorphMenuAnchor.
+    val lastBounds = remember { mutableStateOf(Rect.Zero) }
+    DisposableEffect(state, lastBounds) {
+        onDispose { state.clearAnchorBounds(lastBounds.value) }
+    }
     Box(
         Modifier
             .offset { IntOffset(position.x.toInt(), position.y.toInt()) }
             .size(1.dp)
-            .glassPopupAnchor(state.anchor, cornerRadius = 1.dp),
+            .glassPopupAnchor(state.anchor, cornerRadius = 1.dp)
+            .onGloballyPositioned {
+                val bounds = it.boundsInWindow()
+                lastBounds.value = bounds
+                state.reportAnchorBounds(bounds)
+            },
     )
 }
 

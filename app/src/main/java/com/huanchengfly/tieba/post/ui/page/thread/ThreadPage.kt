@@ -65,6 +65,7 @@ import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberScaffoldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -90,6 +91,8 @@ import com.huanchengfly.tieba.post.ui.page.subposts.SubPostsViewModel
 import androidx.compose.ui.unit.DpSize
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassBottomSheetDefaults
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import androidx.compose.ui.geometry.Offset
@@ -142,6 +145,8 @@ import com.huanchengfly.tieba.post.ui.common.PicContentRender
 import com.huanchengfly.tieba.post.ui.common.PbContentText
 import com.huanchengfly.tieba.post.ui.common.PicWaterfallContentRender
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalForumSeedColorArgb
+import com.huanchengfly.tieba.post.ui.common.theme.compose.SeedColorThemeOverride
 import com.huanchengfly.tieba.post.ui.common.theme.compose.invertChipBackground
 import com.huanchengfly.tieba.post.ui.common.theme.compose.invertChipContent
 import com.huanchengfly.tieba.post.ui.common.theme.compose.loadMoreIndicator
@@ -545,6 +550,64 @@ private fun ThreadLoadMoreIndicator(
 )
 @Composable
 fun ThreadPage(
+    threadId: Long,
+    navigator: DestinationsNavigator,
+    forumId: Long? = null,
+    postId: Long = 0,
+    seeLz: Boolean = false,
+    sortType: Int = 0,
+    from: String = "",
+    extra: ThreadPageExtra? = null,
+    threadInfo: ThreadInfo? = null,
+    scrollToReply: Boolean = false,
+    // Phase 464: forum head-image seed colour (ARGB),
+    // handed over by the forum page when the thread is
+    // opened from inside the forum; 0 = no seed.
+    forumSeedColor: Long = 0L,
+    viewModel: ThreadViewModel = pageViewModel(),
+) {
+    // Phase 464: the 462 forum theme follows into the
+    // thread page. The personalization switch is read
+    // read-only (359 lesson) and collected, so turning
+    // it off recolours back to the app theme. The seed
+    // is re-provided for thread-to-thread navigation.
+    val context = LocalContext.current
+    val forumThemeFromHeadImage by context.dataStore
+        .collectPreferenceAsState(
+            key = booleanPreferencesKey(
+                "forum_theme_from_head_image"
+            ),
+            defaultValue = false,
+        )
+    val seed = if (forumThemeFromHeadImage && forumSeedColor != 0L) {
+        Color(forumSeedColor.toInt())
+    } else {
+        null
+    }
+    SeedColorThemeOverride(seed = seed) {
+        CompositionLocalProvider(
+            LocalForumSeedColorArgb provides forumSeedColor
+        ) {
+            ThreadPageContent(
+                threadId = threadId,
+                navigator = navigator,
+                forumId = forumId,
+                postId = postId,
+                seeLz = seeLz,
+                sortType = sortType,
+                from = from,
+                extra = extra,
+                threadInfo = threadInfo,
+                scrollToReply = scrollToReply,
+                viewModel = viewModel,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ThreadPageContent(
     threadId: Long,
     navigator: DestinationsNavigator,
     forumId: Long? = null,
@@ -1627,6 +1690,21 @@ fun ThreadPage(
                                                 thread?.getNullableImmutable { origin_thread_info }
                                                     .takeIf { thread?.get { is_share_thread } == 1 }
                                                     ?.let {
+                                                        // Phase 464: keep
+                                                        // the forum seed
+                                                        // only within the
+                                                        // same forum.
+                                                        val seedArgb =
+                                                            LocalForumSeedColorArgb.current
+                                                        val originSeedArgb =
+                                                            if (it.get { fid } ==
+                                                                (forum?.get { id }
+                                                                    ?: forumId)
+                                                            ) {
+                                                                seedArgb
+                                                            } else {
+                                                                0L
+                                                            }
                                                         OriginThreadCard(
                                                             originThreadInfo = it,
                                                             modifier = Modifier
@@ -1639,6 +1717,7 @@ fun ThreadPage(
                                                                         ThreadPageDestination(
                                                                             threadId = it.get { tid.toLong() },
                                                                             forumId = it.get { fid },
+                                                                            forumSeedColor = originSeedArgb,
                                                                         )
                                                                     )
                                                                 })
@@ -2228,6 +2307,23 @@ fun ThreadPage(
                     // content's list state). The content
                     // receives the header PaddingValues so
                     // its list clears the overlay header.
+                    // Phase 455: containerColor feeds the
+                    // band's scrim gradient + blur blend
+                    // (stock default: theme background at
+                    // 0.5 alpha over the drag-handle row),
+                    // which read as a colour strip against
+                    // the glass panel below -- the panel's
+                    // effective tint is surfaceContainer
+                    // glass over the dimmed page, not the
+                    // page background the top bars match.
+                    // The band already samples the sheet
+                    // scene (panel surface + body), so a
+                    // transparent container leaves the
+                    // header the same material as the body
+                    // with only the progressive blur on
+                    // top. Without runtime shaders the
+                    // panel falls back to an opaque fill,
+                    // so keep the stock container there.
                     GlassBottomSheet(
                         show = subPostsSheetShow,
                         renderInRootScaffold = false,
@@ -2236,6 +2332,14 @@ fun ThreadPage(
                         backdrop = threadMiuixBackdrop,
                         insideMargin = DpSize(0.dp, 0.dp),
                         progressiveBlur = true,
+                        containerColor = if (
+                            isRuntimeShaderSupported()
+                        ) {
+                            Color.Transparent
+                        } else {
+                            GlassBottomSheetDefaults
+                                .containerColor()
+                        },
                         title = subPostsSheetHeaderState.title,
                         scrollOffset = {
                             subPostsSheetHeaderState.scrollOffset()

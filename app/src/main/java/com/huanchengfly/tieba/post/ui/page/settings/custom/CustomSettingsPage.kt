@@ -270,6 +270,15 @@ fun CustomSettingsPage(
                     "flat" to "平铺式",
                 ),
             )
+            // Phase 462: forum-page theme seeded by the
+            // head image (avatar colour when the forum has
+            // none), forum page only. Default off.
+            SettingsSwitchRow(
+                key = "forum_theme_from_head_image",
+                icon = AppIcons.ColorLensIcon,
+                title = "吧页主题色跟随头图",
+                defaultChecked = false,
+            )
             SettingsSwitchRow(
                 key = "hideExplore",
                 icon = AppIcons.ExploreIcon,

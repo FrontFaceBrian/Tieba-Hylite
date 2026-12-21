@@ -7,7 +7,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
-import com.huanchengfly.tieba.post.ui.widgets.compose.InsertionAwareScrolled
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
@@ -74,6 +73,7 @@ import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberScaffoldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
@@ -98,6 +98,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import com.github.panpf.sketch.compose.AsyncImage
 import com.github.panpf.sketch.request.DisplayRequest
@@ -119,6 +120,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import com.eygraber.compose.placeholder.PlaceholderHighlight
@@ -134,6 +136,7 @@ import com.huanchengfly.tieba.post.arch.emitGlobalEventSuspend
 import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
+import com.huanchengfly.tieba.post.collectPreferenceAsState
 import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.getString
 import com.huanchengfly.tieba.post.getInt
@@ -141,6 +144,8 @@ import com.huanchengfly.tieba.post.models.ForumHistoryExtra
 import com.huanchengfly.tieba.post.models.database.History
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalForumSeedColorArgb
+import com.huanchengfly.tieba.post.ui.common.theme.compose.SeedColorThemeOverride
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumDetailPageDestination
@@ -273,42 +278,50 @@ suspend fun setSortType(
     }
 }
 
-// Phase 421: avatar gradient colours, cached per avatar
+// Phase 421: image gradient colours (avatar banner, and
+// phase 462 the head-image theme seed), cached per image
 // URL so re-entering a forum does not re-extract (or flash
 // the banner in again). Bounded crudely: cleared wholesale
 // past 64 entries, colours are cheap to recompute.
-private val avatarGradientCache =
+private val imageGradientCache =
     ConcurrentHashMap<String, Pair<Color, Color>>()
 
 /**
- * Extracts a two-stop gradient from the forum avatar via
- * androidx Palette, off the main thread. Null while loading
- * or on any failure (caller keeps the plain header).
+ * Extracts a two-stop gradient from an image (forum avatar
+ * or head image) via androidx Palette, off the main
+ * thread. Null while loading or on any failure (caller
+ * keeps the plain header / ambient theme). The first stop
+ * (vibrant, else dominant, else muted) doubles as the
+ * phase-462 theme seed.
  */
 @Composable
-private fun rememberAvatarGradientColors(avatarUrl: String?): Pair<Color, Color>? {
+private fun rememberImageGradientColors(imageUrl: String?): Pair<Color, Color>? {
     val context = LocalContext.current
     val colors by produceState<Pair<Color, Color>?>(
-        initialValue = avatarUrl?.let { avatarGradientCache[it] },
-        avatarUrl,
+        initialValue = imageUrl?.let { imageGradientCache[it] },
+        imageUrl,
     ) {
-        if (avatarUrl.isNullOrBlank()) return@produceState
-        avatarGradientCache[avatarUrl]?.let {
+        if (imageUrl.isNullOrBlank()) return@produceState
+        imageGradientCache[imageUrl]?.let {
             value = it
             return@produceState
         }
         value = withContext(Dispatchers.Default) {
             runCatching {
-                val result = DisplayRequest(context, avatarUrl).execute()
+                val result = DisplayRequest(context, imageUrl).execute()
                 if (result !is DisplayResult.Success) return@runCatching null
                 val bitmap = ImageUtil.drawableToBitmap(result.drawable)
                 // Palette quantizes anyway; downscale first so
-                // a large avatar never costs real time.
+                // a large image never costs real time.
                 val scaled = if (bitmap.width > 128 || bitmap.height > 128) {
+                    val scale = minOf(
+                        128f / bitmap.width,
+                        128f / bitmap.height,
+                    )
                     android.graphics.Bitmap.createScaledBitmap(
                         bitmap,
-                        128,
-                        (128f * bitmap.height / bitmap.width).toInt().coerceAtLeast(1),
+                        (bitmap.width * scale).toInt().coerceAtLeast(1),
+                        (bitmap.height * scale).toInt().coerceAtLeast(1),
                         true,
                     )
                 } else {
@@ -328,8 +341,8 @@ private fun rememberAvatarGradientColors(avatarUrl: String?): Pair<Color, Color>
                     ?.takeIf { it != start }
                     ?: lerp(start, Color.Black, 0.35f)
                 val pair = start to end
-                if (avatarGradientCache.size > 64) avatarGradientCache.clear()
-                avatarGradientCache[avatarUrl] = pair
+                if (imageGradientCache.size > 64) imageGradientCache.clear()
+                imageGradientCache[imageUrl] = pair
                 pair
             }.getOrNull()
         }
@@ -476,14 +489,18 @@ private fun ForumHeader(
       Column {
         // Phase 421: no head image -> avatar-colour gradient
         // banner in the same slot (card and flat alike).
-        // Only once the head request has resolved, so a
-        // late-arriving head image never flashes gradient
-        // first; extraction failure keeps the old layout.
-        val avatarGradient = rememberAvatarGradientColors(
+        // Extraction only once the head request has resolved,
+        // so a late-arriving head image never flashes gradient
+        // colours first. Phase 461: the banner slot itself is
+        // always present at head-image size (same height and
+        // flat top extension) -- while the head request or
+        // the extraction is pending, and if extraction fails,
+        // it shows a neutral gradient instead of collapsing
+        // to a shorter header than head-image forums.
+        val avatarGradient = rememberImageGradientColors(
             if (headImageUrl.isNullOrBlank() && headImageResolved) forum.avatar else null
         )
-        val bannerVisible =
-            !headImageUrl.isNullOrBlank() || avatarGradient != null
+        val bannerVisible = true
         SideEffect { onBannerPresenceChanged(bannerVisible) }
         val bannerHeight = 150.dp + bannerTopExtension
         // Keep the bottom fade zone the same absolute size
@@ -542,19 +559,32 @@ private fun ForumHeader(
                 }
             }
         }
-        if (headImageUrl.isNullOrBlank() && avatarGradient != null) {
+        if (headImageUrl.isNullOrBlank()) {
             val background = MiuixTheme.colorScheme.background
             val night = ExtendedTheme.colors.isNightMode
+            // Phase 461: neutral placeholder colours until the
+            // avatar colours land (or if extraction fails), so
+            // the slot is head-image sized from the start.
+            val rawStart = avatarGradient?.first
+                ?: MiuixTheme.colorScheme.surfaceContainer
+            val rawEnd = avatarGradient?.second
+                ?: MiuixTheme.colorScheme.surfaceContainer
             // Blend toward the background so pale avatars do
             // not glare in dark mode and saturated ones stay
-            // a wash, not a solid block, in light mode.
+            // a wash, not a solid block, in light mode. Phase
+            // 461: lighter blend than 421 (night 0.45/0.55,
+            // light 0.2/0.35) -- that washed the gradient so
+            // far toward the background that its visible area
+            // read much smaller than a head image in the same
+            // slot, especially the flat extension under the
+            // top bar.
             val startColor by animateColorAsState(
-                targetValue = lerp(avatarGradient.first, background, if (night) 0.45f else 0.2f),
+                targetValue = lerp(rawStart, background, if (night) 0.25f else 0.1f),
                 animationSpec = tween(350),
                 label = "avatarGradientStart",
             )
             val endColor by animateColorAsState(
-                targetValue = lerp(avatarGradient.second, background, if (night) 0.55f else 0.35f),
+                targetValue = lerp(rawEnd, background, if (night) 0.35f else 0.2f),
                 animationSpec = tween(350),
                 label = "avatarGradientEnd",
             )
@@ -584,6 +614,24 @@ private fun ForumHeader(
                             )
                         )
                 )
+                if (flat && bannerTopExtension > 0.dp) {
+                    // Phase 461: same top scrim as the head
+                    // image (422), so the extended gradient
+                    // reads as one banner under the top bar
+                    // and the bare icons stay readable over a
+                    // bright avatar colour.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to Color.Black.copy(alpha = 0.32f),
+                                    0.38f to Color.Transparent,
+                                    1f to Color.Transparent,
+                                )
+                            )
+                    )
+                }
             }
         }
         if (flat) {
@@ -919,6 +967,72 @@ fun ForumPage(
     viewModel: ForumViewModel = pageViewModel(),
     navigator: DestinationsNavigator
 ) {
+    // Phase 462: forum-page theme from the head image,
+    // behind the personalization switch (default off).
+    // The seed is the head image's vibrant/dominant
+    // colour (the 421 extraction, cached per URL); a
+    // forum without a head image falls back to its
+    // avatar colour -- the same colour its gradient
+    // banner (421/461) already wears -- but only once
+    // the head request has resolved, so a late head
+    // image never flips the theme twice. The override
+    // wraps only this destination's subtree: leaving the
+    // forum restores the app theme, and dialogs/menus
+    // hosted at the activity root keep the app theme.
+    // The switch is read read-only (359 lesson) and
+    // collected, so flipping it in personalization and
+    // coming back recolours in place.
+    val context = LocalContext.current
+    val forumThemeFromHeadImage by context.dataStore
+        .collectPreferenceAsState(
+            key = booleanPreferencesKey(
+                "forum_theme_from_head_image"
+            ),
+            defaultValue = false,
+        )
+    val headImageUrl by viewModel.uiState.collectPartialAsState(
+        prop1 = ForumUiState::headImageUrl,
+        initial = null
+    )
+    val headImageResolved by viewModel.uiState.collectPartialAsState(
+        prop1 = ForumUiState::headImageResolved,
+        initial = false
+    )
+    val forumInfo by viewModel.uiState.collectPartialAsState(
+        prop1 = ForumUiState::forum,
+        initial = null
+    )
+    val seedImageUrl = when {
+        !forumThemeFromHeadImage -> null
+        !headImageUrl.isNullOrBlank() -> headImageUrl
+        headImageResolved -> forumInfo?.get { avatar }
+        else -> null
+    }
+    val seed = rememberImageGradientColors(seedImageUrl)?.first
+    SeedColorThemeOverride(seed = seed) {
+        // Phase 464: publish the seed so the thread lists
+        // can pass it to the thread page (and the in-forum
+        // search page) as a navigation argument.
+        CompositionLocalProvider(
+            LocalForumSeedColorArgb provides
+                (seed?.toArgb()?.toLong() ?: 0L)
+        ) {
+            ForumPageContent(
+                forumName = forumName,
+                viewModel = viewModel,
+                navigator = navigator,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ForumPageContent(
+    forumName: String,
+    viewModel: ForumViewModel,
+    navigator: DestinationsNavigator
+) {
     val context = LocalContext.current
     LazyLoad(loaded = viewModel.initialized) {
         viewModel.send(ForumUiIntent.Load(forumName, getSortType(context, forumName)))
@@ -1143,18 +1257,17 @@ fun ForumPage(
         )
     }
 
-    // Phase 222: one insertion tracker per tab list, so
-    // switching tabs keeps each list's compensation for
-    // items inserted above its anchored first item.
-    val collapseTrackers = remember {
-        mutableMapOf<LazyListState, InsertionAwareScrolled>()
-    }
-
-    var initialCollapseSettled by remember { mutableStateOf(false) }
+    // Phase 454: card style runs the same shared-overlay
+    // logic as flat (447) -- item-0 geometry, held value,
+    // off-screen tab sync, pull mirror. The card-only
+    // insertion tracker + spring chase are gone; only the
+    // card appearance (inset, glass, radius, shadow)
+    // differs.
     val collapseAnim = remember { Animatable(0f) }
 
-    // Phase 447: flat header back to a shared overlay (the
-    // Oolong SharedHeaderPager arrangement), undoing 428's
+    // Phase 447/454: header is a shared overlay in both
+    // styles -- the Oolong SharedHeaderPager arrangement,
+    // undoing 428's
     // in-list first item. The lists leave room for it in
     // their top padding; how far the current list has
     // scrolled is item 0's layout offset negated (item
@@ -1174,11 +1287,11 @@ fun ForumPage(
                 null
             }
 
-    // How far the flat header had moved up when the list in
+    // How far the header had moved up when the list in
     // view last stopped (Oolong's held): holds the header
     // while no list reports, and every other tab's list is
     // kept in line with it.
-    var flatHeldMoved by remember { mutableFloatStateOf(0f) }
+    var headerHeldMoved by remember { mutableFloatStateOf(0f) }
     val forumClearancePx = with(density) {
         (WindowInsets.statusBars.asPaddingValues()
             .calculateTopPadding() + 56.dp).toPx()
@@ -1206,125 +1319,87 @@ fun ForumPage(
     // offset, so the header, the tab bar and the content move
     // together in one motion instead of two stages.
     LaunchedEffect(currentListState) {
-        val tracker = collapseTrackers.getOrPut(currentListState) {
-            InsertionAwareScrolled()
-        }
-        // Phase 41.4: back to the original scroll source — the
-        // layoutInfo geometry tried in 41.3 reported a large
-        // scrolled distance while the list was still at rest,
-        // which collapsed the header the moment the page opened.
-        // The 41.3 rendering fix (inline progress) stays.
         snapshotFlow {
             val info = currentListState.layoutInfo
             ForumScrollReading(
                 index = currentListState.firstVisibleItemIndex,
                 offset = currentListState.firstVisibleItemScrollOffset,
                 itemCount = info.totalItemsCount,
-                flatScrolled = forumListScrolledPx(currentListState) ?: -1,
+                scrolledPx = forumListScrolledPx(currentListState) ?: -1,
             )
         }.collect { reading ->
-            val (index, offset, itemCount) = reading
             // Phase 217: before the list's first layout
             // (the phase 96 data gate holds it back) its
             // reported position is meaningless; a
             // transient scrolled reading here collapsed
             // the header on entry for good.
-            if (itemCount == 0) return@collect
-            val trackerScrolled =
-                tracker.onReading(index, offset.toFloat(), itemCount)
-            // Phase 447: flat follows item 0's geometry
-            // (see forumListScrolledPx); the top padding
-            // must NOT be added (427). No reading (list
-            // empty / not laid out) keeps the held value.
-            // Card style keeps the tracker reading.
-            val scrolled = if (flatHeader) {
-                if (reading.flatScrolled >= 0) {
-                    reading.flatScrolled.toFloat()
-                } else {
-                    flatHeldMoved
-                }
+            if (reading.itemCount == 0) return@collect
+            // Phase 447/454: both styles follow item 0's
+            // geometry (see forumListScrolledPx); the top
+            // padding must NOT be added (427). No reading
+            // (list empty / not laid out) keeps the held
+            // value.
+            val scrolled = if (reading.scrolledPx >= 0) {
+                reading.scrolledPx.toFloat()
             } else {
-                trackerScrolled
+                headerHeldMoved
             }
-            val collapseCap = if (flatHeader) {
-                headerHeight + forumClearancePx
-            } else {
-                headerHeight
-            }
+            val collapseCap = headerHeight + forumClearancePx
             val newOffset = -scrolled.coerceIn(0f, collapseCap)
             heightOffset = newOffset
-            if (!initialCollapseSettled) {
-                initialCollapseSettled = true
-                collapseAnim.snapTo(newOffset)
-            } else if (flatHeader) {
-                // Phase 425: no spring chase in flat style --
-                // the header is glued to the scroll position
-                // (the spring below is what made it lag and
-                // then adsorb upward). Card style keeps it.
-                collapseAnim.snapTo(newOffset)
-            }
-            if (tracker.lastWasInsertion) {
-                currentListState.scrollToItem(0)
-            }
+            // Phase 425/454: no spring chase in either
+            // style -- the header is glued to the scroll
+            // position (the spring is what made card style
+            // lag and then adsorb upward).
+            collapseAnim.snapTo(newOffset)
         }
     }
 
-    // Phase 447: keep the off-screen tabs in line with the
-    // shared flat header, Oolong's timing: sync when the
+    // Phase 447/454: keep the off-screen tabs in line with
+    // the shared header (both styles), Oolong's timing:
+    // sync when the
     // vertical scroll settles or as soon as a horizontal
     // swipe starts, not per frame on invisible lists.
-    if (flatHeader) {
-        LaunchedEffect(pagerState) {
-            var wasScrolling = false
-            var syncedPage = -1
-            var syncedMoved = Int.MIN_VALUE
-            snapshotFlow {
-                val away = (headerHeight + forumClearancePx)
-                    .roundToInt()
-                val moved = (forumListScrolledPx(currentListState)
-                    ?.coerceAtMost(away)
-                    ?: flatHeldMoved.roundToInt())
-                Triple(
-                    pagerState.currentPage,
-                    currentListState.isScrollInProgress,
-                    pagerState.isScrollInProgress ||
-                        pagerState.currentPageOffsetFraction != 0f,
-                ) to moved
-            }.collect { (state, moved) ->
-                val (page, scrolling, swiping) = state
-                val stopped = !scrolling && wasScrolling
-                wasScrolling = scrolling
-                if (scrolling && !swiping) {
-                    flatHeldMoved = moved.toFloat()
-                    return@collect
-                }
-                if (!stopped && !swiping) return@collect
-                flatHeldMoved = moved.toFloat()
-                if (page == syncedPage && moved == syncedMoved) {
-                    return@collect
-                }
-                syncedPage = page
-                syncedMoved = moved
-                val away = (headerHeight + forumClearancePx)
-                    .roundToInt()
-                (listOf(latestListState, hotListState, goodListState) +
-                    generalListStates.values)
-                    .filter { it !== currentListState }
-                    .forEach { alignForumList(it, moved, away) }
+    LaunchedEffect(pagerState) {
+        var wasScrolling = false
+        var syncedPage = -1
+        var syncedMoved = Int.MIN_VALUE
+        snapshotFlow {
+            val away = (headerHeight + forumClearancePx)
+                .roundToInt()
+            val moved = (forumListScrolledPx(currentListState)
+                ?.coerceAtMost(away)
+                ?: headerHeldMoved.roundToInt())
+            Triple(
+                pagerState.currentPage,
+                currentListState.isScrollInProgress,
+                pagerState.isScrollInProgress ||
+                    pagerState.currentPageOffsetFraction != 0f,
+            ) to moved
+        }.collect { (state, moved) ->
+            val (page, scrolling, swiping) = state
+            val stopped = !scrolling && wasScrolling
+            wasScrolling = scrolling
+            if (scrolling && !swiping) {
+                headerHeldMoved = moved.toFloat()
+                return@collect
             }
+            if (!stopped && !swiping) return@collect
+            headerHeldMoved = moved.toFloat()
+            if (page == syncedPage && moved == syncedMoved) {
+                return@collect
+            }
+            syncedPage = page
+            syncedMoved = moved
+            val away = (headerHeight + forumClearancePx)
+                .roundToInt()
+            (listOf(latestListState, hotListState, goodListState) +
+                generalListStates.values)
+                .filter { it !== currentListState }
+                .forEach { alignForumList(it, moved, away) }
         }
     }
 
-    LaunchedEffect(heightOffset) {
-        // Phase 425: flat style snaps 1:1 in the collector
-        // above; the spring chase is card-only.
-        if (initialCollapseSettled && !flatHeader) {
-            collapseAnim.animateTo(
-                targetValue = heightOffset,
-                animationSpec = spring(dampingRatio = 1f, stiffness = 1000f),
-            )
-        }
-    }
     val collapseAnimValue by collapseAnim.asState()
 
     // Phase 115.2: the old layout's refresh gate (page < 2 &&
@@ -1539,7 +1614,11 @@ fun ForumPage(
                 // and list padding stay where they were and
                 // the bar floats transparent over the image
                 // until collapse floats its material in.
-                var flatBannerVisible by remember { mutableStateOf(false) }
+                // Phase 461: the banner slot always exists
+                // (head image, avatar gradient, or neutral
+                // placeholder), so start extended instead of
+                // jumping up once the header first reports.
+                var flatBannerVisible by remember { mutableStateOf(true) }
                 val flatExtended = flatHeader && flatBannerVisible
                 // Phase 447: the header is a shared overlay
                 // in both styles (flat back from 428's
@@ -1904,11 +1983,15 @@ fun ForumPage(
                                             // no banner: inset is
                                             // the clearance, the
                                             // blank below the bar.
-                                            refreshTopPadding = if (flatHeader) {
-                                                headerTopInset
-                                            } else {
-                                                null
-                                            },
+                                            // Phase 454: card
+                                            // style too -- the
+                                            // indicator sits in
+                                            // the blank above
+                                            // the header
+                                            // (inset = clearance
+                                            // for card).
+                                            refreshTopPadding =
+                                                headerTopInset,
                                             pullToRefreshState = forumPullState,
                                         )
                                         else -> {
@@ -1919,25 +2002,24 @@ fun ForumPage(
                                                 LaunchedEffect(pageListState) {
                                                     generalListStates[pageIndex] =
                                                         pageListState
-                                                    // Phase 447: a
+                                                    // Phase 447/454: a
                                                     // general tab first
                                                     // composing under a
                                                     // moved shared
                                                     // header aligns to
                                                     // it (Oolong's
-                                                    // register align).
-                                                    if (flatHeader) {
-                                                        alignForumList(
-                                                            pageListState,
-                                                            flatHeldMoved
-                                                                .roundToInt(),
-                                                            (headerHeight +
-                                                                with(density) {
-                                                                    forumTopClearance
-                                                                        .toPx()
-                                                                }).roundToInt(),
-                                                        )
-                                                    }
+                                                    // register align),
+                                                    // both styles.
+                                                    alignForumList(
+                                                        pageListState,
+                                                        headerHeldMoved
+                                                            .roundToInt(),
+                                                        (headerHeight +
+                                                            with(density) {
+                                                                forumTopClearance
+                                                                    .toPx()
+                                                            }).roundToInt(),
+                                                    )
                                                 }
                                                 GeneralTabListPage(
                                                     lazyListState = pageListState,
@@ -1948,11 +2030,8 @@ fun ForumPage(
                                                     topPadding = headerTopInset + with(density) { headerHeight.toDp() } + 66.dp,
                                                     // Phase 440/448: see
                                                     // thread list above.
-                                                    refreshTopPadding = if (flatHeader) {
-                                                        headerTopInset
-                                                    } else {
-                                                        null
-                                                    },
+                                                    refreshTopPadding =
+                                                        headerTopInset,
                                                     pullToRefreshState =
                                                         forumPullState,
                                                 )
@@ -1998,65 +2077,62 @@ fun ForumPage(
                             val fadeBlurPx = with(density) { 20.dp.toPx() }
                             val fadeLensHeightPx = with(density) { 20.dp.toPx() }
                             val fadeLensAmountPx = with(density) { 32.dp.toPx() }
-                            // Phase 447: shared overlay header
-                            // in both styles. Flat placement
-                            // reads the current list's item-0
-                            // geometry in the layout phase --
-                            // the pager is laid out earlier in
+                            // Phase 447/454: shared overlay
+                            // header, same logic both
+                            // styles. Placement reads the
+                            // current list's item-0 geometry
+                            // in the layout phase -- the
+                            // pager is laid out earlier in
                             // this same Box, so this is the
                             // current frame's scroll, glued
                             // 1:1 with no snapshotFlow hop
                             // (Oolong's offset = clearance -
                             // moved). It also rides the pull
                             // push (446 mirror) so it stays
-                            // glued while pulling. Card keeps
-                            // its spring collapse value.
+                            // glued while pulling. Card only
+                            // differs in appearance below
+                            // (padding, shadow, glass,
+                            // radius).
                             Box(
                                 modifier = Modifier
                                     .offset {
-                                        if (flatHeader) {
-                                            val clearancePx =
-                                                with(density) {
-                                                    forumTopClearance
-                                                        .toPx()
-                                                }
-                                            val awayPx =
-                                                headerHeight + clearancePx
-                                            val movedPx =
-                                                (forumListScrolledPx(
-                                                    currentListState
-                                                )?.toFloat()
-                                                    ?: flatHeldMoved)
-                                                    .coerceIn(0f, awayPx)
-                                            val pullPushPx =
-                                                with(density) {
-                                                    56.dp.toPx() *
-                                                        forumPullState
-                                                            .visualProgress
-                                                } + maxOf(
-                                                    0f,
+                                        // Phase 447/454: both
+                                        // styles read item-0
+                                        // geometry in placement
+                                        // and ride the pull
+                                        // push (446 mirror).
+                                        val clearancePx =
+                                            with(density) {
+                                                forumTopClearance
+                                                    .toPx()
+                                            }
+                                        val awayPx =
+                                            headerHeight + clearancePx
+                                        val movedPx =
+                                            (forumListScrolledPx(
+                                                currentListState
+                                            )?.toFloat()
+                                                ?: headerHeldMoved)
+                                                .coerceIn(0f, awayPx)
+                                        val pullPushPx =
+                                            with(density) {
+                                                56.dp.toPx() *
                                                     forumPullState
-                                                        .dragOffset -
-                                                        forumWindowHeightPx /
-                                                        24f,
-                                                )
-                                            IntOffset(
-                                                x = 0,
-                                                y = (with(density) {
-                                                    headerTopInset.toPx()
-                                                } - movedPx + pullPushPx)
-                                                    .roundToInt(),
+                                                        .visualProgress
+                                            } + maxOf(
+                                                0f,
+                                                forumPullState
+                                                    .dragOffset -
+                                                    forumWindowHeightPx /
+                                                    24f,
                                             )
-                                        } else {
-                                            IntOffset(
-                                                x = 0,
-                                                y = with(density) {
-                                                    headerTopInset.toPx()
-                                                }.roundToInt() +
-                                                    collapseAnimValue
-                                                        .roundToInt()
-                                            )
-                                        }
+                                        IntOffset(
+                                            x = 0,
+                                            y = (with(density) {
+                                                headerTopInset.toPx()
+                                            } - movedPx + pullPushPx)
+                                                .roundToInt(),
+                                        )
                                     }
                                     .fillMaxWidth()
                                     .padding(horizontal = if (flatHeader) 0.dp else 16.dp)
@@ -2200,7 +2276,7 @@ fun ForumPage(
                             if (flatExtended) headImageUrl else null
                         )
                     val bannerGradient =
-                        rememberAvatarGradientColors(
+                        rememberImageGradientColors(
                             if (flatExtended &&
                                 headImageUrl.isNullOrBlank() &&
                                 headImageResolved
@@ -2217,19 +2293,23 @@ fun ForumPage(
                             // scrim over the icon/status zone.
                             headTopLuminance?.times(0.88f)
                         bannerGradient != null -> {
+                            // Phase 461: blend factors match
+                            // the gradient's lighter 461 blend;
+                            // 0.88 discounts its new top scrim,
+                            // same as the head image above.
                             val night =
                                 ExtendedTheme.colors.isNightMode
                             val start = lerp(
                                 bannerGradient.first,
                                 forumPageBackground,
-                                if (night) 0.45f else 0.2f,
+                                if (night) 0.25f else 0.1f,
                             )
                             val end = lerp(
                                 bannerGradient.second,
                                 forumPageBackground,
-                                if (night) 0.55f else 0.35f,
+                                if (night) 0.35f else 0.2f,
                             )
-                            (start.luminance() + end.luminance()) / 2f
+                            (start.luminance() + end.luminance()) / 2f * 0.88f
                         }
                         else -> null
                     }
@@ -2433,45 +2513,28 @@ fun ForumPage(
                                                     forumWindowHeightPx /
                                                     24f,
                                             )
-                                        val targetYPx = if (flatHeader) {
-                                            // Phase 447: plate
-                                            // under the shared
-                                            // header's bottom,
-                                            // read in placement
-                                            // from item-0
-                                            // geometry (same
-                                            // moved as the
-                                            // header offset).
-                                            val awayPx =
-                                                headerHeight + clearancePx
-                                            val movedPx =
-                                                (forumListScrolledPx(
-                                                    currentListState
-                                                )?.toFloat()
-                                                    ?: flatHeldMoved)
-                                                    .coerceIn(0f, awayPx)
-                                            maxOf(
-                                                with(forumDensity) {
-                                                    headerTopInset.toPx()
-                                                } + headerHeight -
-                                                    movedPx,
-                                                clearancePx,
-                                            ) + gapPx + refreshPushPx
-                                        } else {
-                                            // Phase 445: card style
-                                            // rides the pull too
-                                            // (it had no push term
-                                            // at all).
+                                        // Phase 447/454: plate
+                                        // under the shared
+                                        // header's bottom, read
+                                        // in placement from
+                                        // item-0 geometry (same
+                                        // moved as the header
+                                        // offset), both styles.
+                                        val awayPx =
+                                            headerHeight + clearancePx
+                                        val movedPx =
+                                            (forumListScrolledPx(
+                                                currentListState
+                                            )?.toFloat()
+                                                ?: headerHeldMoved)
+                                                .coerceIn(0f, awayPx)
+                                        val targetYPx = maxOf(
                                             with(forumDensity) {
-                                                (maxOf(
-                                                    headerTopInset +
-                                                        (headerHeight +
-                                                            collapseAnimValue)
-                                                            .toDp(),
-                                                    forumTopClearance,
-                                                ) + 4.dp).toPx()
-                                            } + refreshPushPx
-                                        }
+                                                headerTopInset.toPx()
+                                            } + headerHeight -
+                                                movedPx,
+                                            clearancePx,
+                                        ) + gapPx + refreshPushPx
                                         IntOffset(
                                             x = 0,
                                             y = (targetYPx - clearancePx)
@@ -2486,6 +2549,10 @@ fun ForumPage(
                         trailing = {
                             val overlayForumId = forumInfo?.get { id }
                             if (overlayForumId != null) {
+                                // Phase 464: seed for the
+                                // thread page theme.
+                                val seedArgb =
+                                    LocalForumSeedColorArgb.current
                                 var lastSearchClickTime by remember {
                                     mutableLongStateOf(0L)
                                 }
@@ -2497,7 +2564,8 @@ fun ForumPage(
                                             forumNavigator.navigate(
                                                 ForumSearchPostPageDestination(
                                                     forumName,
-                                                    overlayForumId
+                                                    overlayForumId,
+                                                    forumSeedColor = seedArgb
                                                 )
                                             )
                                         }
@@ -3181,13 +3249,21 @@ private fun ForumToolbar(
         },
         actions = {
             if (forumId != null) {
+                // Phase 464: seed for the thread page theme.
+                val seedArgb = LocalForumSeedColorArgb.current
                 var lastClickTime by remember { mutableLongStateOf(0L) }
                 MiuixIconButton(
                     onClick = {
                         val currentTime = System.currentTimeMillis()
                         val delayMillis = 500L
                         if (currentTime - lastClickTime >= delayMillis) {
-                            navigator.navigate(ForumSearchPostPageDestination(forumName, forumId))
+                            navigator.navigate(
+                                ForumSearchPostPageDestination(
+                                    forumName,
+                                    forumId,
+                                    forumSeedColor = seedArgb
+                                )
+                            )
                         }
                         lastClickTime = currentTime
                     }
@@ -3251,13 +3327,14 @@ private fun RowScope.StatCardItem(
 }
 
 /**
- * Phase 425/447: one scroll reading of the current tab
- * list -- the tracker fields plus item 0's geometry
- * distance for the shared flat header (-1 = no reading).
+ * Phase 425/447/454: one scroll reading of the current
+ * tab list -- item 0's geometry distance for the shared
+ * header (-1 = no reading); index/offset keep the flow
+ * emitting while scrolling.
  */
 private data class ForumScrollReading(
     val index: Int,
     val offset: Int,
     val itemCount: Int,
-    val flatScrolled: Int,
+    val scrolledPx: Int,
 )

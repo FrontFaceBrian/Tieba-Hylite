@@ -1,7 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.search
 
-import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
-
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import androidx.compose.animation.animateContentSize
@@ -12,18 +10,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.offset
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.IntOffset
-import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -32,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.PagerState
@@ -43,11 +30,15 @@ import androidx.compose.foundation.verticalScroll
 import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
-import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.InputField as MiuixInputField
-import top.yukonga.miuix.kmp.basic.SearchBar as MiuixSearchBar
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -63,7 +54,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -82,39 +72,26 @@ import com.huanchengfly.tieba.post.models.database.SearchHistory
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
-import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.search.forum.SearchForumPage
 import com.huanchengfly.tieba.post.ui.page.search.thread.SearchThreadPage
 import com.huanchengfly.tieba.post.ui.page.search.thread.SearchThreadSortType
 import com.huanchengfly.tieba.post.ui.page.search.thread.SearchThreadUiEvent
 import com.huanchengfly.tieba.post.ui.page.search.user.SearchUserPage
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
-import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyBackHandler
-import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
-import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.GlassTopBarIconButton
-import com.huanchengfly.tieba.post.ui.common.glassTintColor
-import com.huanchengfly.tieba.post.ui.common.glassContentColor
-import com.huanchengfly.tieba.post.ui.common.G2Capsule
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.draw.shadow
-import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import com.huanchengfly.tieba.post.ui.widgets.compose.SearchBox
-import com.huanchengfly.tieba.post.ui.widgets.compose.TabClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
-import com.huanchengfly.tieba.post.ui.widgets.compose.TabRow
-import com.huanchengfly.tieba.post.ui.widgets.compose.TopAppBarContainer
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.picker.ListSinglePicker
 import com.ramcosta.composedestinations.annotation.DeepLink
@@ -127,12 +104,13 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Immutable
 data class SearchPageItem(
     val id: String,
-    val text: @Composable (selected: Boolean) -> Unit,
+    val titleRes: Int,
     val content: @Composable () -> Unit,
     val supportSort: Boolean = false,
     val sortTypes: ImmutableMap<String, Int> = persistentMapOf(),
@@ -176,10 +154,33 @@ fun SearchPage(
         derivedStateOf { suggestions.isNotEmpty() }
     }
 
-    var inputKeyword by remember { mutableStateOf("") }
+    // Phase 457: stock Miuix GlassSearchOverlay replaces the
+    // self-built glass search row + GlassTopAppBar shell. The
+    // overlay owns the search pill, cancel button, focus/keyboard
+    // and the 400ms expand/collapse animation; it clears the
+    // query whenever `expanded` flips, so it stays expanded for
+    // the page's whole life and only collapses on the way out.
+    var overlayExpanded by remember { mutableStateOf(false) }
+    var closing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { overlayExpanded = true }
+    LaunchedEffect(closing) {
+        if (closing) {
+            // Let the stock collapse animation finish before popping.
+            delay(420)
+            navigator.navigateUp()
+        }
+    }
+    val queryState = rememberTextFieldState()
+    var lastSubmitted by remember { mutableStateOf("") }
+    fun submitKeyword(raw: String) {
+        val target = raw.trim()
+        if (target.isEmpty() || target == lastSubmitted) return
+        lastSubmitted = target
+        viewModel.send(SearchUiIntent.SubmitKeyword(target))
+    }
 
     LaunchedEffect(Unit) {
-        snapshotFlow { inputKeyword }
+        snapshotFlow { queryState.text.toString() }
             .debounce(500)
             .collect {
                 viewModel.send(SearchUiIntent.KeywordInputChanged(it))
@@ -187,16 +188,24 @@ fun SearchPage(
     }
 
     LaunchedEffect(keyword) {
-        if (keyword.isNotEmpty() && keyword != inputKeyword) {
-            inputKeyword = keyword
+        if (keyword.isNotEmpty() && keyword != queryState.text.toString()) {
+            queryState.setTextAndPlaceCursorAtEnd(keyword)
         }
     }
 
-    MyBackHandler(
-        enabled = !isKeywordEmpty,
-        currentScreen = SearchPageDestination
-    ) {
-        viewModel.send(SearchUiIntent.SubmitKeyword(""))
+    // The stock overlay has no submit callback (its Done IME
+    // action only hides the keyboard), so a keyboard hide with a
+    // fresh query is the submit gesture, like pressing search.
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
+    var imeWasVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(imeVisible) {
+        if (imeVisible) {
+            imeWasVisible = true
+        } else if (imeWasVisible) {
+            imeWasVisible = false
+            if (!closing) submitKeyword(queryState.text.toString())
+        }
     }
 
     var expanded by remember { mutableStateOf(false) }
@@ -207,47 +216,29 @@ fun SearchPage(
         emitGlobalEvent(SearchThreadUiEvent.SwitchSortType(searchThreadSortType))
     }
     viewModel.onEvent<SearchUiEvent.KeywordChanged> {
-        inputKeyword = it.keyword
+        if (it.keyword != queryState.text.toString()) {
+            queryState.setTextAndPlaceCursorAtEnd(it.keyword)
+        }
         if (it.keyword.isNotBlank()) emitGlobalEventSuspend(it)
     }
 
-    // Phase 199: results lists run full height under
-    // the floating search row and tab row; this is the
-    // top inset their own content padding carries.
-    val resultsTopPadding = glassTopClearance() + 52.dp
+    // Phase 457: the overlay search pill sits at status bar +
+    // 4dp + 44dp; the segmented tabs float just under it and the
+    // result lists keep running full height underneath both.
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val contentTopPadding = statusTop + 52.dp
+    val resultsTopPadding = statusTop + 108.dp
     val pages by remember {
         derivedStateOf {
             persistentListOf(
                 SearchPageItem(
                     id = "forum",
-                    text = { selected ->
-                        Text(
-                            text = stringResource(id = R.string.title_search_forum),
-                            style = MiuixTheme.textStyles.body2,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selected) {
-                                MiuixTheme.colorScheme.onPrimary
-                            } else {
-                                MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            }
-                        )
-                    },
+                    titleRes = R.string.title_search_forum,
                     content = { SearchForumPage(keyword = keyword, topPadding = resultsTopPadding) }
                 ),
                 SearchPageItem(
                     id = "thread",
-                    text = { selected ->
-                        Text(
-                            text = stringResource(id = R.string.title_search_thread),
-                            style = MiuixTheme.textStyles.body2,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selected) {
-                                MiuixTheme.colorScheme.onPrimary
-                            } else {
-                                MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            }
-                        )
-                    },
+                    titleRes = R.string.title_search_thread,
                     content = {
                         SearchThreadPage(
                             keyword = keyword,
@@ -266,191 +257,109 @@ fun SearchPage(
                 ),
                 SearchPageItem(
                     id = "user",
-                    text = { selected ->
-                        Text(
-                            text = stringResource(id = R.string.title_search_user),
-                            style = MiuixTheme.textStyles.body2,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selected) {
-                                MiuixTheme.colorScheme.onPrimary
-                            } else {
-                                MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            }
-                        )
-                    },
+                    titleRes = R.string.title_search_user,
                     content = { SearchUserPage(keyword = keyword, topPadding = resultsTopPadding) }
                 ),
             )
         }
     }
     val pagerState = rememberPagerState { pages.size }
-    // HyperOS 4 shell (phase 7): Miuix search header — a back icon button
-    // beside a real Miuix SearchBar. The bar starts collapsed and expands
-    // immediately, which makes the InputField request focus and raise
-    // the keyboard, like the old page did. Results stay in the page body
-    // (the SearchBar's own expanded content is intentionally empty).
-    // Phase 97: the Miuix SearchBar header is replaced by a
-    // floating glass search row (forum-search pattern); focus is
-    // requested on open so the keyboard comes up like before.
-    val focusRequester = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    // Phase 97: HyperOS chrome -- the page records dual
-    // backdrops on its content; the glass search row and the
-    // tab capsule float as siblings outside the recorded subtree
-    // (phase 89 self-sampling rule). Phase 366: recording moved
-    // off the scaffold body (popup host outside, audit 8).
+    // Phase 97/366: the page records its content so the tabs
+    // and morph menus sample it; both float as siblings
+    // outside the recorded subtree (phase 89 self-sampling rule).
+    // The overlay records its own content for the search pill.
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
-    val topClearance = glassTopClearance()
-    val searchGlassTint = glassTintColor(GlassDefaults.GlassTintAlpha)
-    val searchBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val searchLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val searchLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
-    Box(modifier = Modifier.fillMaxSize()) {
-    MyScaffold(
-        backgroundColor = Color.Transparent,
-    ) { paddingValues ->
-        Box(modifier = Modifier
-            .fillMaxSize()
-            .glassRecord(dualBackdrops)
-            .padding(paddingValues)
-            .padding(top = if (!isKeywordEmpty) 0.dp else topClearance)) {
+    val performanceMode = rememberGlassPerformanceMode()
+    GlassSearchOverlay(
+        expanded = overlayExpanded,
+        onDismissRequest = {
             if (!isKeywordEmpty) {
-                ProvideNavigator(navigator = navigator) {
-                    LazyLoadHorizontalPager(
-                        state = pagerState,
-                        key = { pages[it].id },
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        pages[it].content()
-                    }
-                }
+                // Back/cancel from results returns to history,
+                // like the old back button; a second one leaves.
+                lastSubmitted = ""
+                queryState.clearText()
+                viewModel.send(SearchUiIntent.SubmitKeyword(""))
+            } else if (!closing) {
+                closing = true
+                overlayExpanded = false
+            }
+        },
+        label = stringResource(id = R.string.hint_search),
+        blurEnabled = !performanceMode,
+        queryState = queryState,
+        modifier = Modifier.onPreviewKeyEvent {
+            if ((it.key == Key.Enter || it.key == Key.NumPadEnter) &&
+                it.type == KeyEventType.KeyUp
+            ) {
+                submitKeyword(queryState.text.toString())
+                true
             } else {
-                if (showSuggestions) {
-                    SearchSuggestionList(
-                        suggestions = suggestions,
-                        onItemClick = {
-                            inputKeyword = it
-                            viewModel.send(SearchUiIntent.SubmitKeyword(it))
+                false
+            }
+        },
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .glassRecord(dualBackdrops)
+                    .padding(top = if (!isKeywordEmpty) 0.dp else contentTopPadding)
+            ) {
+                if (!isKeywordEmpty) {
+                    ProvideNavigator(navigator = navigator) {
+                        LazyLoadHorizontalPager(
+                            state = pagerState,
+                            key = { pages[it].id },
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            pages[it].content()
                         }
-                    )
+                    }
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        Container {
-                            SearchHistoryList(
-                                searchHistories = searchHistories,
-                                onSearchHistoryClick = {
-                                    inputKeyword = it.content
-                                    viewModel.send(SearchUiIntent.SubmitKeyword(it.content))
-                                },
-                                expanded = expanded,
-                                onToggleExpand = { expanded = !expanded },
-                                onDelete = { viewModel.send(SearchUiIntent.DeleteSearchHistory(it.id)) },
-                                onClear = { viewModel.send(SearchUiIntent.ClearSearchHistory) }
-                            )
+                    if (showSuggestions) {
+                        SearchSuggestionList(
+                            suggestions = suggestions,
+                            onItemClick = {
+                                queryState.setTextAndPlaceCursorAtEnd(it)
+                                submitKeyword(it)
+                            }
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            Container {
+                                SearchHistoryList(
+                                    searchHistories = searchHistories,
+                                    onSearchHistoryClick = {
+                                        queryState.setTextAndPlaceCursorAtEnd(it.content)
+                                        submitKeyword(it.content)
+                                    },
+                                    expanded = expanded,
+                                    onToggleExpand = { expanded = !expanded },
+                                    onDelete = { viewModel.send(SearchUiIntent.DeleteSearchHistory(it.id)) },
+                                    onClear = { viewModel.send(SearchUiIntent.ClearSearchHistory) }
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
-    }
-        // Phase 416: stock GlassTopAppBar (373 wrapper);
-        // its progressiveBlur band replaces the separate
-        // ProgressiveBlurEdge. Material pinned (379 pattern)
-        // because the search row is always visible. The bar
-        // stays a sibling of the recorded content (366), and
-        // the tab capsule rides bottomContent like the
-        // follow-list tabs (378).
-        GlassCollapsingTopBar(
-            backdrop = dualBackdrops.miuix,
-            title = "",
-            onBack = null,
-            expandable = false,
-            alwaysShowMaterial = true,
-            modifier = Modifier.align(Alignment.TopCenter),
-            leading = {
-                Row(
+            if (!isKeywordEmpty) {
+                SearchSegmentedTabs(
+                    pagerState = pagerState,
+                    pages = pages,
+                    backdrop = dualBackdrops.miuix,
+                    performanceMode = performanceMode,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(end = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    GlassTopBarIconButton(
-                        onClick = {
-                            if (isKeywordEmpty) {
-                                navigator.navigateUp()
-                            } else {
-                                viewModel.send(SearchUiIntent.SubmitKeyword(""))
-                            }
-                        },
-                        icon = AppIcons.ArrowBackIcon,
-                        contentDescription = stringResource(
-                            id = R.string.button_back
-                        ),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
-                            .shadow(6.dp, G2Capsule, clip = false)
-                            .clip(G2Capsule)
-                            .miuixRecipeGlass(
-                                backdrop = dualBackdrops.miuix,
-                                shape = G2Capsule,
-                            )
-                    ) {
-                        SearchBox(
-                            keyword = inputKeyword,
-                            onKeywordChange = { inputKeyword = it },
-                            modifier = Modifier.fillMaxSize(),
-                            onKeywordSubmit = {
-                                focusRequester.freeFocus()
-                                keyboardController?.hide()
-                                viewModel.send(SearchUiIntent.SubmitKeyword(it))
-                            },
-                            placeholder = {
-                                Text(
-                                    text = stringResource(id = R.string.hint_search),
-                                    style = MiuixTheme.textStyles.body2,
-                                    color = glassContentColor().copy(alpha = 0.55f)
-                                )
-                            },
-                            prependIcon = {
-                                Icon(
-                                    imageVector = AppIcons.SearchIcon,
-                                    contentDescription = null,
-                                    tint = glassContentColor().copy(alpha = 0.55f),
-                                )
-                            },
-                            focusRequester = focusRequester,
-                            shape = RectangleShape,
-                            color = Color.Transparent,
-                            contentColor = glassContentColor(),
-                        )
-                    }
-                }
-            },
-            bottomContent = {
-                if (!isKeywordEmpty) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        SearchTabCapsule(
-                            pagerState = pagerState,
-                            pages = pages,
-                            backdrop = dualBackdrops.miuix
-                        )
-                    }
-                }
-            },
-        )
+                        .align(Alignment.TopCenter)
+                        .padding(top = contentTopPadding + 4.dp),
+                )
+            }
+        }
     }
 }
 
@@ -513,134 +422,97 @@ private fun SearchSuggestionListPreview() {
 }
 
 @Composable
-private fun ColumnScope.SearchTabCapsule(
+private fun SearchSegmentedTabs(
     pagerState: PagerState,
     pages: ImmutableList<SearchPageItem>,
     backdrop: top.yukonga.miuix.kmp.blur.LayerBackdrop,
+    performanceMode: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val segmentWidth = 76.dp
-    val segmentWidthPx = with(LocalDensity.current) { segmentWidth.toPx() }
-    // The selector rides the pager (page + swipe offset),
-    // and can also be dragged, like the follow-list
-    // capsule (phase 191).
-    val fraction = pagerState.currentPage + pagerState.currentPageOffsetFraction
-    val dragFraction = remember { Animatable(0f) }
-    val fractionState = rememberUpdatedState(fraction)
-    val effectiveFraction = (fraction + dragFraction.value)
-        .coerceIn(0f, (pages.size - 1).toFloat())
+    val sortPageIndex = pages.indexOfFirst { it.supportSort }
     Box(
-        modifier = Modifier
-            .align(Alignment.CenterHorizontally)
-            .shadow(6.dp, G2Capsule)
-            .clip(G2Capsule)
-            .miuixRecipeGlass(
-                backdrop = backdrop,
-                shape = G2Capsule,
-            )
-            .pointerInput(pages.size) {
-                detectHorizontalDragGestures(
-                    onDragEnd = {
-                        val current = fractionState.value
-                        val target = (current + dragFraction.value)
-                            .roundToInt()
-                            .coerceIn(0, pages.size - 1)
-                        coroutineScope.launch {
-                            launch {
-                                dragFraction.animateTo(
-                                    0f,
-                                    spring(
-                                        dampingRatio = Spring.DampingRatioLowBouncy,
-                                        stiffness = Spring.StiffnessMediumLow,
-                                    ),
-                                )
-                            }
-                            if (target != pagerState.currentPage) {
-                                pagerState.animateScrollToPage(target)
-                            }
-                        }
-                    },
-                    onDragCancel = {
-                        coroutineScope.launch { dragFraction.animateTo(0f) }
-                    },
-                ) { change, dragAmount ->
-                    change.consume()
-                    val current = fractionState.value
-                    val next = (dragFraction.value + dragAmount / segmentWidthPx)
-                        .coerceIn(-current, (pages.size - 1) - current)
-                    coroutineScope.launch { dragFraction.snapTo(next) }
-                }
-            }
-            .padding(2.dp)
-            .height(36.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .offset {
-                    IntOffset((effectiveFraction * segmentWidthPx).roundToInt(), 0)
+        // Phase 458: stock Miuix segmented tabs replace the
+        // self-built capsule, matching history/block-list
+        // (phases 450/451). The pager stays swipeable; the
+        // stock indicator springs over once a swipe passes
+        // halfway instead of tracking the finger per frame.
+        GlassSegmentedTabRow(
+            tabs = pages.map { stringResource(id = it.titleRes) },
+            selectedIndex = pagerState.currentPage,
+            onSelect = { page ->
+                if (page != pagerState.currentPage) {
+                    coroutineScope.launch {
+                        pagerState.animateScrollToPage(page)
+                    }
                 }
-                .width(segmentWidth)
-                .fillMaxHeight()
-                .clip(G2Capsule)
-                .background(MiuixTheme.colorScheme.primary),
+            },
+            backdrop = backdrop,
+            modifier = Modifier.fillMaxWidth(),
+            surfaceAlpha = if (performanceMode) 0f else 1f,
+            // Phase 459: themed indicator (stock default is a
+            // near-grey 13%/6% tint); selected label unchanged.
+            indicatorColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.22f),
+            // Phase 460: no material colour layers --
+            // the stock puredThinGlass layers (plus the
+            // top bar's actionBarMask underlay inside
+            // bottomContent) flattened the sampled
+            // content into a solid-looking track; null
+            // keeps only the style blur so content
+            // scrolling under the track stays visible.
+            material = null,
+            shadow = if (performanceMode) {
+                null
+            } else {
+                GlassShadows.Float
+            },
         )
-        Row {
-            pages.fastForEachIndexed { index, item ->
-                val selected = pagerState.currentPage == index
-                val segmentContent: @Composable () -> Unit = {
+        if (sortPageIndex >= 0 && pagerState.currentPage == sortPageIndex) {
+            val sortPage = pages[sortPageIndex]
+            // The stock row has no re-tap hook, so a transparent
+            // anchor over the selected sort segment keeps the
+            // old re-tap-to-sort menu. It mirrors the stock
+            // geometry (3dp track padding, 8dp gaps); dragging
+            // the indicator still works from the other segments
+            // and by swiping the pager.
+            Row(
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(horizontal = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                pages.fastForEachIndexed { index, _ ->
                     Box(
                         modifier = Modifier
-                            .width(segmentWidth)
+                            .weight(1f)
                             .fillMaxHeight(),
-                        contentAlignment = Alignment.Center,
                     ) {
-                        item.text(selected)
-                    }
-                }
-                if (item.supportSort) {
-                    val menuState = rememberMenuState()
-                    ClickMenu(
-                        menuContent = {
-                            ListSinglePicker(
-                                itemTitles = item.sortTypes.keys.toImmutableList(),
-                                itemValues = item.sortTypes.values.toImmutableList(),
-                                selectedPosition = item.sortTypes.values.indexOf(item.selectedSortType()),
-                                onItemSelected = { _, _, value, changed ->
-                                    if (changed) {
-                                        item.onSelectedSortTypeChange(value)
-                                    }
-                                    dismiss()
-                                }
-                            )
-                        },
-                        menuState = menuState,
-                        indication = null,
-                    ) {
-                        Box(
-                            modifier = Modifier.debounceClickable(onClick = {
-                                if (selected) {
-                                    menuState.toggle()
-                                } else {
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(index)
-                                    }
-                                }
-                            }),
-                        ) {
-                            segmentContent()
-                        }
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier.debounceClickable(onClick = {
-                            if (!selected) {
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(index)
-                                }
+                        if (index == sortPageIndex) {
+                            ClickMenu(
+                                menuContent = {
+                                    ListSinglePicker(
+                                        itemTitles = sortPage.sortTypes.keys.toImmutableList(),
+                                        itemValues = sortPage.sortTypes.values.toImmutableList(),
+                                        selectedPosition = sortPage.sortTypes.values.indexOf(
+                                            sortPage.selectedSortType()
+                                        ),
+                                        onItemSelected = { _, _, value, changed ->
+                                            if (changed) {
+                                                sortPage.onSelectedSortTypeChange(value)
+                                            }
+                                            dismiss()
+                                        }
+                                    )
+                                },
+                                indication = null,
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize())
                             }
-                        }),
-                    ) {
-                        segmentContent()
+                        }
                     }
                 }
             }

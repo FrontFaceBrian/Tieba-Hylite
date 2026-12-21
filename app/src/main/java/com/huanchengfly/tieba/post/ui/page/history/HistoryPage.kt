@@ -44,6 +44,7 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.utils.HistoryUtil
 import com.ramcosta.composedestinations.annotation.DeepLink
 import com.ramcosta.composedestinations.annotation.Destination
@@ -216,6 +217,17 @@ fun HistoryPage(
                             backdrop = historyMiuixBackdrop,
                             modifier = Modifier.fillMaxWidth(),
                             surfaceAlpha = if (performanceMode) 0f else 1f,
+                            // Phase 459: themed indicator (stock default is a
+                            // near-grey 13%/6% tint); selected label unchanged.
+                            indicatorColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.22f),
+                            // Phase 460: no material colour layers --
+                            // the stock puredThinGlass layers (plus the
+                            // top bar's actionBarMask underlay inside
+                            // bottomContent) flattened the sampled
+                            // content into a solid-looking track; null
+                            // keeps only the style blur so content
+                            // scrolling under the track stays visible.
+                            material = null,
                             shadow = if (performanceMode) {
                                 null
                             } else {

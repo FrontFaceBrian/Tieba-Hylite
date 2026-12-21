@@ -236,6 +236,9 @@ fun ForumSearchPostPage(
     forumName: String,
     forumId: Long,
     navigator: DestinationsNavigator,
+    // Phase 464: forum head-image seed, passed through
+    // to the thread page; 0 = no seed.
+    forumSeedColor: Long = 0L,
     viewModel: ForumSearchPostViewModel = pageViewModel<ForumSearchPostUiIntent, ForumSearchPostViewModel>(
         listOf(ForumSearchPostUiIntent.Init)
     ),
@@ -422,12 +425,14 @@ fun ForumSearchPostPage(
                                                     threadId = it.tid.toLong(),
                                                     postId = it.pid.toLong(),
                                                     scrollToReply = true,
+                                                    forumSeedColor = forumSeedColor,
                                                 )
                                             )
                                         } else {
                                             navigator.navigate(
                                                 ThreadPageDestination(
-                                                    threadId = it.tid.toLong()
+                                                    threadId = it.tid.toLong(),
+                                                    forumSeedColor = forumSeedColor
                                                 )
                                             )
                                         }
@@ -449,7 +454,8 @@ fun ForumSearchPostPage(
                                             ThreadPageDestination(
                                                 threadId = it.tid,
                                                 postId = it.pid,
-                                                scrollToReply = true
+                                                scrollToReply = true,
+                                                forumSeedColor = forumSeedColor
                                             )
                                         )
                                     },
@@ -457,7 +463,8 @@ fun ForumSearchPostPage(
                                         navigator.navigate(
                                             ThreadPageDestination(
                                                 threadId = it.tid,
-                                                scrollToReply = true
+                                                scrollToReply = true,
+                                                forumSeedColor = forumSeedColor
                                             )
                                         )
                                     },

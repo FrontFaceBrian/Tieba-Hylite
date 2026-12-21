@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -65,6 +66,36 @@ val LocalExtendedColors = staticCompositionLocalOf {
         false,
     )
 }
+
+/**
+ * Phase 462: everything a local seed override needs to
+ * regenerate a palette the same way [TiebaLiteTheme] does
+ * (same dark/light side, palette style and color spec),
+ * published by the root theme for [SeedColorThemeOverride].
+ */
+@Stable
+data class ThemeGenerationConfig(
+    val themeName: String,
+    val dark: Boolean,
+    val paletteStyle: ThemePaletteStyle,
+    val colorSpec: ThemeColorSpec,
+    val pureBlackBackground: Boolean,
+)
+
+val LocalThemeGenerationConfig =
+    staticCompositionLocalOf<ThemeGenerationConfig?> { null }
+
+/**
+ * Phase 464: the forum head-image seed colour (462) as
+ * an ARGB long, 0 when the switch is off or no seed has
+ * resolved yet. The forum page provides it so its thread
+ * lists can hand the seed to the thread page as a
+ * navigation argument (destinations do not inherit the
+ * forum subtree's composition locals); the thread page
+ * re-provides it for thread-to-thread navigation.
+ */
+val LocalForumSeedColorArgb =
+    staticCompositionLocalOf { 0L }
 
 @Composable
 fun TiebaLiteTheme(
@@ -250,11 +281,122 @@ fun TiebaLiteTheme(
         )
     }
 
+    val generationConfig = remember(
+        themeName,
+        dark,
+        paletteStyle,
+        colorSpec,
+        pureBlackBackground,
+    ) {
+        ThemeGenerationConfig(
+            themeName = themeName,
+            dark = dark,
+            paletteStyle = paletteStyle,
+            colorSpec = colorSpec,
+            pureBlackBackground = pureBlackBackground,
+        )
+    }
+
+    CompositionLocalProvider(
+        LocalExtendedColors provides extendedColors,
+        LocalTextSelectionColors provides textSelectionColors,
+        LocalThemeGenerationConfig provides generationConfig,
+    ) {
+        MiuixTheme(colors = miuixColors, content = content)
+    }
+}
+
+/**
+ * Phase 462: re-themes [content] from a local seed colour
+ * (the forum page, seeded by its head image) without
+ * touching the app theme. The palette is generated with
+ * the root theme's own style/spec/dark side, so the page
+ * keeps the user's Monet settings and only the hue
+ * follows the seed; the AMOLED theme's black surfaces and
+ * the pure-black overlay (391) still apply on top. The
+ * grey-dark primary override deliberately does not: it
+ * exists to keep the app blue over neutral surfaces, and
+ * here the seed IS the point.
+ *
+ * A null [seed] serves the ambient theme unchanged. The
+ * provider structure is identical either way (the
+ * controller is always created and read), so the seed
+ * arriving asynchronously -- or the controlling switch
+ * flipping -- recolours the subtree in place instead of
+ * resetting its remembered state (pager, list positions).
+ */
+@Composable
+fun SeedColorThemeOverride(
+    seed: Color?,
+    content: @Composable () -> Unit,
+) {
+    val ambientColors = MiuixTheme.colorScheme
+    val ambientExtended = ExtendedTheme.colors
+    val config = LocalThemeGenerationConfig.current
+        ?: ThemeGenerationConfig(
+            themeName = ambientExtended.theme,
+            dark = ambientColors.background.luminance() < 0.5f,
+            paletteStyle = ThemePaletteStyle.TonalSpot,
+            colorSpec = ThemeColorSpec.Spec2021,
+            pureBlackBackground = false,
+        )
+    val controller = remember(seed, ambientColors.primary, config) {
+        ThemeController(
+            colorSchemeMode = if (config.dark) {
+                ColorSchemeMode.MonetDark
+            } else {
+                ColorSchemeMode.MonetLight
+            },
+            keyColor = seed ?: ambientColors.primary,
+            colorSpec = config.colorSpec,
+            paletteStyle = config.paletteStyle,
+        )
+    }
+    val generated = controller.currentColors()
+    val colors = if (seed == null) {
+        ambientColors
+    } else {
+        var seeded = generated
+        if (config.themeName == ThemeUtil.THEME_AMOLED_DARK) {
+            seeded = seeded.copy(
+                background = Color.Black,
+                surface = Color.Black,
+                surfaceContainer = Color(0xFF101010),
+                surfaceContainerHigh = Color(0xFF1A1A1A),
+                surfaceContainerHighest = Color(0xFF242424),
+            )
+        }
+        if (config.dark && config.pureBlackBackground) {
+            seeded = seeded.copy(
+                background = Color.Black,
+                surface = Color.Black,
+            )
+        }
+        seeded
+    }
+    val seededExtended = remember(colors, config) {
+        extendedColorsFromMiuix(
+            colors,
+            config.themeName,
+            config.dark,
+        )
+    }
+    val extendedColors = if (seed == null) {
+        ambientExtended
+    } else {
+        seededExtended
+    }
+    val textSelectionColors = remember(colors.primary) {
+        TextSelectionColors(
+            handleColor = colors.primary,
+            backgroundColor = colors.primary.copy(alpha = 0.4f),
+        )
+    }
     CompositionLocalProvider(
         LocalExtendedColors provides extendedColors,
         LocalTextSelectionColors provides textSelectionColors,
     ) {
-        MiuixTheme(colors = miuixColors, content = content)
+        MiuixTheme(colors = colors, content = content)
     }
 }
 

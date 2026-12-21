@@ -582,6 +582,9 @@
     <string name="title_forum_intro">本吧简介</string>
     <string name="title_forum_rule">本吧吧规</string>
     <string name="desc_forum_rule">吧规</string>
+    <string name="forum_top_section_count">共 %d 条</string>
+    <string name="button_expand_top_section">展开吧规和置顶</string>
+    <string name="button_collapse_top_section">收起吧规和置顶</string>
     <string name="pull_down_to_refresh">继续下拉以刷新</string>
     <string name="release_to_refresh">松手刷新</string>
     <string name="text_stat_agrees">获赞</string>

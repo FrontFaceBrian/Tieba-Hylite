@@ -7,7 +7,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
@@ -51,6 +49,7 @@ import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalForumSeedColorArgb
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.models.ThreadItemData
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
@@ -59,8 +58,9 @@ import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestinati
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockTip
 import com.huanchengfly.tieba.post.ui.widgets.compose.BlockableContent
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
+import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsibleTopThreadSection
+import com.huanchengfly.tieba.post.ui.widgets.compose.TopThreadEntry
 import com.huanchengfly.tieba.post.ui.widgets.compose.FeedCard
-import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
@@ -87,8 +87,8 @@ fun GeneralTabListPage(
     // floating glass tab bar on the forum page.
     topPadding: Dp = 0.dp,
     // Phase 440/448: refresh indicator offset, split from
-    // topPadding; see ForumThreadListPage. Null keeps
-    // the old topPadding offset (card style).
+    // topPadding; see ForumThreadListPage (both styles
+    // since 454). Null keeps the topPadding offset.
     refreshTopPadding: Dp? = null,
     // Phase 443: see ForumThreadListPage.
     pullToRefreshState: PullToRefreshState? = null,
@@ -98,6 +98,8 @@ fun GeneralTabListPage(
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
+    // Phase 464: forum head-image seed for the thread page.
+    val forumSeedArgb = LocalForumSeedColorArgb.current
     val coroutineScope = rememberCoroutineScope()
 
     LazyLoad(loaded = viewModel.initialized) {
@@ -255,7 +257,8 @@ fun GeneralTabListPage(
                                     ThreadPageDestination(
                                         it.threadId,
                                         forumId = it.forumId,
-                                        threadInfo = it
+                                        threadInfo = it,
+                                        forumSeedColor = forumSeedArgb
                                     )
                                 )
                             },
@@ -264,7 +267,8 @@ fun GeneralTabListPage(
                                     ThreadPageDestination(
                                         it.threadId,
                                         forumId = it.forumId,
-                                        scrollToReply = true
+                                        scrollToReply = true,
+                                        forumSeedColor = forumSeedArgb
                                     )
                                 )
                             },
@@ -285,39 +289,7 @@ fun GeneralTabListPage(
         }
     }
 }
-private enum class ItemType { Top, PlainText, SingleMedia, MultiMedia, Video }
-
-@Composable
-private fun TopThreadItem(
-    title: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    type: String = stringResource(id = R.string.content_top),
-) {
-    Row(
-        modifier = modifier
-            .debounceClickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // Phase 453: pinned / forum-rule badge as a full
-        // capsule in the theme tint (primaryContainer via
-        // ExtendedColors.chip), replacing the square 3dp
-        // block; tighter padding hugs the two-char label.
-        Chip(
-            text = type,
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp)
-        )
-        Text(
-            text = title,
-            style = MiuixTheme.textStyles.headline2,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
+private enum class ItemType { PlainText, SingleMedia, MultiMedia, Video }
 
 @Composable
 private fun ThreadList(
@@ -335,6 +307,19 @@ private fun ThreadList(
         WindowWidthSizeClass.Expanded -> 0.5f
         else -> 1f
     }
+    // Phase 463: pinned entries fold into one
+    // collapsed-by-default section (see
+    // ForumThreadListPage); regular order is unchanged.
+    val topEntries = items.filter { it.thread.get { isTop } == 1 }.map { data ->
+        val item = data.thread.get()
+        TopThreadEntry(
+            title = item.title.takeUnless { it.isBlank() } ?: item.abstractText,
+            type = stringResource(id = R.string.content_top),
+            blocked = data.blocked,
+            onClick = { onItemClicked(item) }
+        )
+    }
+    val regularItems = items.filter { it.thread.get { isTop } != 1 }
     MyLazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize(),
@@ -374,21 +359,26 @@ private fun ThreadList(
                 }
             }
         }
+        if (topEntries.isNotEmpty()) {
+            item(key = "TopSection", contentType = "TopSection") {
+                CollapsibleTopThreadSection(
+                    entries = topEntries,
+                    modifier = Modifier.fillMaxWidth(itemFraction)
+                )
+            }
+        }
         itemsIndexed(
-            items = items,
+            items = regularItems,
             key = { index, (holder) ->
                 val (item) = holder
                 "${index}_${item.id}"
             },
             contentType = { _, (holder) ->
                 val (item) = holder
-                if (item.isTop == 1) ItemType.Top
-                else {
-                    if (item.media.isNotEmpty())
-                        if (item.media.size == 1) ItemType.SingleMedia else ItemType.MultiMedia
-                    else if (item.videoInfo != null) ItemType.Video
-                    else ItemType.PlainText
-                }
+                if (item.media.isNotEmpty())
+                    if (item.media.size == 1) ItemType.SingleMedia else ItemType.MultiMedia
+                else if (item.videoInfo != null) ItemType.Video
+                else ItemType.PlainText
             }
         ) { index, (holder, blocked) ->
             BlockableContent(
@@ -398,29 +388,14 @@ private fun ThreadList(
                     .fillMaxWidth()
                     .padding(vertical = 8.dp, horizontal = 16.dp),
             ) {
-                val (item) = holder
                 Column(
                     modifier = Modifier.fillMaxWidth(itemFraction)
                 ) {
-                    if (item.isTop == 1) {
-                        val title = item.title.takeUnless { it.isBlank() } ?: item.abstractText
-                        MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(), 
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                            insideMargin = PaddingValues(0.dp),
-                            colors = hyperCardColors(),
-                        ) {
-                            TopThreadItem(
-                                title = title,
-                                onClick = { onItemClicked(item) },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    } else {
-                        MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(), 
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                            insideMargin = PaddingValues(0.dp),
-                            colors = hyperCardColors(),
-                        ) {
+                    MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        insideMargin = PaddingValues(0.dp),
+                        colors = hyperCardColors(),
+                    ) {
                         FeedCard(
                             item = holder,
                             onClick = onItemClicked,
@@ -428,7 +403,6 @@ private fun ThreadList(
                             onAgree = onAgree,
                             onClickUser = onUserClicked,
                         )
-                        }
                     }
                 }
             }
