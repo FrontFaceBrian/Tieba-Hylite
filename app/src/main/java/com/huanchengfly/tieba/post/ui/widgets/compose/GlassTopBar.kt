@@ -83,18 +83,20 @@ fun GlassCollapsingTopBar(
     // sampling the raw backdrop). The forum-rules page
     // no longer needs it -- see bandOverhang below.
     progressiveBlur: Boolean = true,
-    // Phase 442: how far the band reaches past the bar.
-    // Stock 10dp compresses the progressive gradient tail
-    // into a steep ramp once the bar settles fully
-    // collapsed (band height is shortest then), and dense
-    // bare text sitting in that tail downsamples into
-    // jagged blocks. A longer overhang stretches the tail
-    // so the radius ramp stays gentle at settle.
+    // Phase 442/481: how far the band reaches past the
+    // bar. Keep the stock overhang: 442 tried 40dp on
+    // the forum-rules page and it made jagged aliasing
+    // worse -- the 32dp progressive radius sits in the
+    // 8x downsample tier, and a longer overhang pulls
+    // the visible tail back into that low-res blend
+    // (stock 10dp keeps it in the saturated 2x bridge).
     bandOverhang: Dp =
         GlassTopAppBarDefaults.BandOverhang,
-    // Phase 442: draw-phase cap on band opacity. Pages
-    // with high-contrast bare text can keep the settled
-    // band from going fully opaque over it.
+    // Phase 442/481: draw-phase cap on band opacity.
+    // Keep 1f for progressive bands: below 1 the
+    // unblurred content leaks through the band as a
+    // double image (481). ReplyPage sheet mode passes
+    // 0f deliberately (478, scrim off entirely).
     backgroundAlpha: () -> Float = { 1f },
     leading: (@Composable () -> Unit)? = null,
     // Phase 378: tab band pinned below the title inside

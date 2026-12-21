@@ -14,6 +14,7 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.MessageListBean
 import com.huanchengfly.tieba.post.pendingIntentFlagImmutable
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
+import com.huanchengfly.tieba.post.utils.AccountUtil
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -35,6 +36,24 @@ import kotlinx.coroutines.flow.StateFlow
  *   per-conversation counter; opening that chat clears it.
  *   Pushes that arrive while the process is dead cannot be
  *   counted -- there is no server-side PM unread source.
+ *   Phase 484: the counter is keyed by peer, not group --
+ *   every private message flows through ONE type-6 group,
+ *   so the old group key made any non-private push (other
+ *   IM groups, read receipts, system notices, own-message
+ *   echoes from another client) bump a counter that
+ *   opening a chat could never clear, leaving a stuck dot
+ *   with no unread message behind it. Pushes are now
+ *   verified against the pulled message before bumping,
+ *   deduped by a msgId watermark, and reconciled against
+ *   the conversation list (which also prunes pre-484
+ *   group-keyed counters).
+ *
+ * Phase 483: every counter is scoped to the account that
+ * earned it (keys prefixed with the uid). The store used
+ * to be global, so the unread dot followed the user
+ * across an account switch even though the new account
+ * had no unread messages; each account now keeps its own
+ * counts and switching back restores them.
  */
 object MessageBadgeStore {
     private const val PREFS = "message_badge"
@@ -45,9 +64,15 @@ object MessageBadgeStore {
     private const val KEY_AT = "at_count"
     private const val PM_PREFIX = "pm_unread_"
 
-    /** Group id of the chat currently on screen, if any. */
+    // Phase 484: per-peer counters live under
+    // pm_unread_p<peerId>; a bare pm_unread_<number> key is
+    // a pre-484 group-keyed counter awaiting reconcile.
+    private const val PM_PEER_PREFIX = "pm_unread_p"
+    private const val KEY_PM_LAST_PUSH_MSG_ID = "pm_last_push_msg_id"
+
+    /** Peer id of the chat currently on screen, if any. */
     @Volatile
-    var activeChatGroupId: Long = 0L
+    var activeChatPeerId: Long = 0L
 
     private val prefs by lazy {
         App.INSTANCE.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -73,12 +98,77 @@ object MessageBadgeStore {
         publish()
     }
 
-    private fun computeCounts(): Counts = Counts(
-        reply = prefs.getInt(KEY_REPLY, 0),
-        at = prefs.getInt(KEY_AT, 0),
-        like = prefs.getInt(KEY_LIKE_NEW, 0),
-        pm = pmUnreadTotal(),
-    )
+    /** Phase 483: the account the counters belong to. */
+    private fun ownerUid(): String = AccountUtil.getUid().orEmpty()
+
+    private fun key(name: String): String {
+        val uid = ownerUid()
+        return if (uid.isEmpty()) name else "$uid:$name"
+    }
+
+    @Volatile
+    private var legacyClaimedFor: String? = null
+
+    /**
+     * Phase 483: pre-483 counters are unscoped. The
+     * account active at first use after the upgrade claims
+     * them (same rule as the IM store); afterwards no
+     * unscoped keys remain to leak across a switch.
+     */
+    private fun claimLegacyKeys() {
+        val uid = ownerUid()
+        if (uid.isEmpty() || legacyClaimedFor == uid) return
+        synchronized(this) {
+            if (legacyClaimedFor == uid) return
+            val editor = prefs.edit()
+            val legacyNames = listOf(
+                KEY_LIKE_MARKER, KEY_LIKE_NOTIFIED, KEY_LIKE_NEW,
+                KEY_REPLY, KEY_AT,
+            )
+            for (name in legacyNames) {
+                val value = prefs.all[name] ?: continue
+                if (!prefs.contains(key(name))) {
+                    when (value) {
+                        is Int -> editor.putInt(key(name), value)
+                        is String -> editor.putString(key(name), value)
+                    }
+                }
+                editor.remove(name)
+            }
+            for ((name, value) in prefs.all) {
+                if (!name.startsWith(PM_PREFIX)) continue
+                if (!prefs.contains(key(name)) && value is Int) {
+                    editor.putInt(key(name), value)
+                }
+                editor.remove(name)
+            }
+            editor.apply()
+            legacyClaimedFor = uid
+        }
+    }
+
+    private fun computeCounts(): Counts {
+        // Phase 483: logged out means no badge, whatever a
+        // previous account left behind.
+        if (ownerUid().isEmpty()) return Counts()
+        claimLegacyKeys()
+        return Counts(
+            reply = prefs.getInt(key(KEY_REPLY), 0),
+            at = prefs.getInt(key(KEY_AT), 0),
+            like = prefs.getInt(key(KEY_LIKE_NEW), 0),
+            pm = pmUnreadTotal(),
+        )
+    }
+
+    /**
+     * Phase 483: account switched (or logged out) -- drop
+     * the on-screen chat marker and republish the new
+     * account's own counts so the dot updates at once.
+     */
+    fun onAccountSwitched() {
+        activeChatPeerId = 0L
+        publish()
+    }
 
     private fun publish(): Counts {
         val counts = computeCounts()
@@ -92,20 +182,20 @@ object MessageBadgeStore {
 
     fun setReplyAt(reply: Int, at: Int) {
         prefs.edit()
-            .putInt(KEY_REPLY, reply)
-            .putInt(KEY_AT, at)
+            .putInt(key(KEY_REPLY), reply)
+            .putInt(key(KEY_AT), at)
             .apply()
         publish()
     }
 
     /** Opening the reply list marks it read server-side. */
     fun clearReply() {
-        prefs.edit().putInt(KEY_REPLY, 0).apply()
+        prefs.edit().putInt(key(KEY_REPLY), 0).apply()
         publish()
     }
 
     fun clearAt() {
-        prefs.edit().putInt(KEY_AT, 0).apply()
+        prefs.edit().putInt(key(KEY_AT), 0).apply()
         publish()
     }
 
@@ -122,15 +212,15 @@ object MessageBadgeStore {
      */
     fun onAgreePolled(list: List<MessageListBean.AgreeInfoBean>): Int {
         if (list.isEmpty()) {
-            prefs.edit().putInt(KEY_LIKE_NEW, 0).apply()
+            prefs.edit().putInt(key(KEY_LIKE_NEW), 0).apply()
             total()
             return 0
         }
-        val marker = prefs.getString(KEY_LIKE_MARKER, null)
+        val marker = prefs.getString(key(KEY_LIKE_MARKER), null)
         val newest = agreeKey(list.first())
         val count = when {
             marker == null -> {
-                prefs.edit().putString(KEY_LIKE_MARKER, newest).apply()
+                prefs.edit().putString(key(KEY_LIKE_MARKER), newest).apply()
                 0
             }
             marker == newest -> 0
@@ -143,7 +233,7 @@ object MessageBadgeStore {
                 n
             }
         }
-        prefs.edit().putInt(KEY_LIKE_NEW, count).apply()
+        prefs.edit().putInt(key(KEY_LIKE_NEW), count).apply()
         total()
         return count
     }
@@ -152,8 +242,11 @@ object MessageBadgeStore {
     fun onAgreeListSeen(list: List<MessageListBean.AgreeInfoBean>) {
         val newest = list.firstOrNull()?.let { agreeKey(it) }
         prefs.edit()
-            .putString(KEY_LIKE_MARKER, newest ?: prefs.getString(KEY_LIKE_MARKER, null))
-            .putInt(KEY_LIKE_NEW, 0)
+            .putString(
+                key(KEY_LIKE_MARKER),
+                newest ?: prefs.getString(key(KEY_LIKE_MARKER), null),
+            )
+            .putInt(key(KEY_LIKE_NEW), 0)
             .apply()
         total()
     }
@@ -161,33 +254,114 @@ object MessageBadgeStore {
     /** True once per batch of new likes. */
     fun shouldNotifyLike(list: List<MessageListBean.AgreeInfoBean>): Boolean {
         val newest = list.firstOrNull()?.let { agreeKey(it) } ?: return false
-        return prefs.getInt(KEY_LIKE_NEW, 0) > 0 &&
-            prefs.getString(KEY_LIKE_NOTIFIED, null) != newest
+        return prefs.getInt(key(KEY_LIKE_NEW), 0) > 0 &&
+            prefs.getString(key(KEY_LIKE_NOTIFIED), null) != newest
     }
 
     fun markLikeNotified(list: List<MessageListBean.AgreeInfoBean>) {
         val newest = list.firstOrNull()?.let { agreeKey(it) } ?: return
-        prefs.edit().putString(KEY_LIKE_NOTIFIED, newest).apply()
+        prefs.edit().putString(key(KEY_LIKE_NOTIFIED), newest).apply()
     }
 
     // ---- private messages ----
 
-    fun pmUnreadTotal(): Int =
-        prefs.all.entries
-            .filter { it.key.startsWith(PM_PREFIX) }
+    fun pmUnreadTotal(): Int {
+        if (ownerUid().isEmpty()) return 0
+        claimLegacyKeys()
+        val prefix = key(PM_PREFIX)
+        return prefs.all.entries
+            .filter { it.key.startsWith(prefix) }
             .sumOf { (it.value as? Int) ?: 0 }
+    }
 
-    fun bumpPmUnread(groupId: Long) {
-        if (groupId == 0L) return
-        val key = PM_PREFIX + groupId
-        prefs.edit().putInt(key, prefs.getInt(key, 0) + 1).apply()
+    /**
+     * Phase 484: highest push msgId already accounted for
+     * (bumped, or verified as not-an-unread: own echo,
+     * read receipt, system notice, the chat on screen).
+     * Replayed/duplicate pushes at or below it never
+     * re-bump. Private-group msgIds are monotonic, so one
+     * watermark per account covers every conversation.
+     */
+    fun isPmPushAccounted(msgId: Long): Boolean {
+        if (msgId <= 0L || ownerUid().isEmpty()) return false
+        return msgId <= prefs.getLong(key(KEY_PM_LAST_PUSH_MSG_ID), 0L)
+    }
+
+    /** Mark a verified non-unread push as accounted for. */
+    fun accountPmPush(msgId: Long) {
+        if (msgId <= 0L || ownerUid().isEmpty()) return
+        val prefKey = key(KEY_PM_LAST_PUSH_MSG_ID)
+        if (msgId > prefs.getLong(prefKey, 0L)) {
+            prefs.edit().putLong(prefKey, msgId).apply()
+        }
+    }
+
+    /**
+     * Phase 484: bump [peerId]'s counter for a verified
+     * incoming message. Returns false when the push was
+     * already accounted for (duplicate/replay).
+     */
+    fun bumpPmUnread(peerId: Long, msgId: Long): Boolean {
+        if (peerId == 0L || ownerUid().isEmpty()) return false
+        if (isPmPushAccounted(msgId)) return false
+        accountPmPush(msgId)
+        val prefKey = key(PM_PEER_PREFIX + peerId)
+        prefs.edit().putInt(prefKey, prefs.getInt(prefKey, 0) + 1).apply()
+        total()
+        return true
+    }
+
+    fun clearPmUnread(peerId: Long) {
+        if (peerId == 0L) return
+        val editor = prefs.edit()
+            .remove(key(PM_PEER_PREFIX + peerId))
+        // Phase 484: placeholder counters (negative peer
+        // id, from a push whose verification pull failed)
+        // belong to no openable chat; any chat opening
+        // clears them so they cannot stick.
+        val peerPrefix = key(PM_PEER_PREFIX)
+        for (name in prefs.all.keys) {
+            if (name.startsWith(peerPrefix) &&
+                (name.removePrefix(peerPrefix).toLongOrNull() ?: 0L) < 0L
+            ) {
+                editor.remove(name)
+            }
+        }
+        editor.apply()
         total()
     }
 
-    fun clearPmUnread(groupId: Long) {
-        if (groupId == 0L) return
-        prefs.edit().remove(PM_PREFIX + groupId).apply()
-        total()
+    /**
+     * Phase 484 self-heal: the conversation list just
+     * loaded successfully and [visiblePeerIds] is what the
+     * user can actually open. Drop every counter that
+     * cannot correspond to a visible unread message:
+     * pre-484 group-keyed counters (unverifiable, and the
+     * stuck dot this phase fixes) and per-peer counters
+     * whose conversation is gone/hidden. Counters for
+     * visible conversations stay until that chat opens.
+     */
+    fun reconcilePmUnread(visiblePeerIds: Set<Long>) {
+        if (ownerUid().isEmpty()) return
+        claimLegacyKeys()
+        val prefix = key(PM_PREFIX)
+        val peerPrefix = key(PM_PEER_PREFIX)
+        val editor = prefs.edit()
+        var changed = false
+        for (name in prefs.all.keys) {
+            if (!name.startsWith(prefix)) continue
+            val keep = name.startsWith(peerPrefix) &&
+                name.removePrefix(peerPrefix).toLongOrNull()
+                    ?.let { it in visiblePeerIds } == true
+            if (!keep) {
+                editor.remove(name)
+                changed = true
+            }
+        }
+        if (changed) {
+            editor.apply()
+            total()
+        }
     }
 }
 

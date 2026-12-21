@@ -93,7 +93,17 @@ fun CollapsibleTopThreadSection(
         insideMargin = PaddingValues(0.dp),
         colors = hyperCardColors(),
     ) {
-        Column(modifier = Modifier.animateContentSize()) {
+        // Phase 480: keep the expand/collapse animation,
+        // anchored to the top so the entries unfold
+        // uniformly downward from under the header. The
+        // animated height is this LazyColumn item's height,
+        // so the posts below are pushed down (or pulled up)
+        // in the same layout pass, in step with the card.
+        Column(
+            modifier = Modifier.animateContentSize(
+                alignment = Alignment.TopStart
+            )
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

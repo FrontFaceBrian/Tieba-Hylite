@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -65,7 +64,9 @@ import com.huanchengfly.tieba.post.models.PhotoViewData
 import com.huanchengfly.tieba.post.models.PicItem
 import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
-import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassTopBarIconButton
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.draw.shadow
@@ -136,20 +137,23 @@ fun PrivateChatPage(
     var groupId by remember { mutableStateOf(0L) }
     // Phase 204: while this chat is on screen its pushes
     // are not unread, and entering it clears the counter
-    // the bottom-bar dot feeds on.
-    androidx.compose.runtime.DisposableEffect(groupId) {
-        if (groupId != 0L) {
-            com.huanchengfly.tieba.post.services.MessageBadgeStore
-                .activeChatGroupId = groupId
-            com.huanchengfly.tieba.post.services.MessageBadgeStore
-                .clearPmUnread(groupId)
-        }
+    // the bottom-bar dot feeds on. Phase 484: keyed by
+    // peer, not group (every private message shares one
+    // group, so the group key suppressed other peers'
+    // unreads while a chat was open and could stay set
+    // when the group never resolved, leaving the counter
+    // unclearable).
+    androidx.compose.runtime.DisposableEffect(userId) {
+        com.huanchengfly.tieba.post.services.MessageBadgeStore
+            .activeChatPeerId = userId
+        com.huanchengfly.tieba.post.services.MessageBadgeStore
+            .clearPmUnread(userId)
         onDispose {
             if (com.huanchengfly.tieba.post.services.MessageBadgeStore
-                    .activeChatGroupId == groupId
+                    .activeChatPeerId == userId
             ) {
                 com.huanchengfly.tieba.post.services.MessageBadgeStore
-                    .activeChatGroupId = 0L
+                    .activeChatPeerId = 0L
             }
         }
     }
@@ -202,7 +206,17 @@ fun PrivateChatPage(
         }
     }
 
-    LaunchedEffect(sessionKey) {
+    // Phase 483: keyed by account too -- switching while
+    // this chat sits in the back stack must not keep the
+    // old account's messages/session on return.
+    LaunchedEffect(sessionKey, account?.uid) {
+        messages.clear()
+        seenIds.clear()
+        groupId = 0L
+        currId = 0L
+        lastId = 0L
+        client = null
+        selfUser = null
         val bduss = AccountUtil.getBduss()
         if (account == null || bduss.isNullOrEmpty()) {
             status = ImStatus.Failed(context.getString(R.string.tip_im_not_login))
@@ -543,42 +557,60 @@ fun PrivateChatPage(
                         )
                     }
                 }
-                ProgressiveBlurEdge(
+                // Phase 485: stock GlassTopAppBar (373
+                // wrapper); material pinned shown so the
+                // back button is always visible (no
+                // float-in), avatar + name ride the
+                // leading slot (ThreadPage pattern). The
+                // stock progressive band replaces the
+                // top ProgressiveBlurEdge.
+                GlassCollapsingTopBar(
                     backdrop = chatBackdrops.miuix,
-                    isTop = true,
-                    height = chatTopClearance,
+                    title = "",
+                    onBack = null,
+                    expandable = false,
+                    alwaysShowMaterial = true,
                     modifier = Modifier.align(Alignment.TopCenter),
+                    leading = {
+                        Row(
+                            verticalAlignment =
+                                Alignment.CenterVertically,
+                        ) {
+                            GlassTopBarIconButton(
+                                onClick = {
+                                    navigator.navigateUp()
+                                },
+                                icon = AppIcons.ArrowBackIcon,
+                                contentDescription =
+                                    stringResource(
+                                        id = R.string.button_back,
+                                    ),
+                            )
+                            Spacer(
+                                modifier = Modifier.width(6.dp)
+                            )
+                            Avatar(
+                                data = StringUtil
+                                    .getAvatarUrl(portrait),
+                                size = 32.dp,
+                                contentDescription = null,
+                            )
+                            Spacer(
+                                modifier = Modifier.width(8.dp)
+                            )
+                            Text(
+                                text = userName,
+                                style = MiuixTheme.textStyles
+                                    .headline2,
+                                fontWeight = FontWeight.Medium,
+                                color = MiuixTheme.colorScheme
+                                    .onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
                 )
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 4.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // Phase 130: the settings pages' glass
-                    // back button (HyperGlassBackButton, the
-                    // shared recipe surface) instead of a
-                    // plain material icon button.
-                    HyperGlassBackButton(
-                        backdrop = chatBackdrops.miuix,
-                        onClick = { navigator.navigateUp() },
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Avatar(
-                        data = StringUtil.getAvatarUrl(portrait),
-                        size = 32.dp,
-                        contentDescription = null,
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = userName,
-                        style = MiuixTheme.textStyles.headline2,
-                        fontWeight = FontWeight.Medium,
-                        color = MiuixTheme.colorScheme.onBackground,
-                    )
-                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

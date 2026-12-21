@@ -103,14 +103,20 @@ fun PrivateConversationList(topPadding: Dp) {
     val scope = rememberCoroutineScope()
     val cacheHit = ImConversationCache.loaded &&
         ImConversationCache.accountUid == account?.uid
-    var conversations by remember {
+    // Phase 483: keyed by account -- this tab stays
+    // composed across an account switch (pager), and
+    // unkeyed remember kept rendering the previous
+    // account's list until the reload landed.
+    var conversations by remember(account?.uid) {
         mutableStateOf(
             if (cacheHit) ImConversationCache.conversations else emptyList()
         )
     }
-    var loading by remember { mutableStateOf(!cacheHit) }
-    var refreshing by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf<String?>(null) }
+    var loading by remember(account?.uid) { mutableStateOf(!cacheHit) }
+    var refreshing by remember(account?.uid) { mutableStateOf(false) }
+    var failed by remember(account?.uid) {
+        mutableStateOf<String?>(null)
+    }
     fun togglePin(conv: ImConversation) {
         val updated = conversations
             .map {
@@ -139,10 +145,21 @@ fun PrivateConversationList(topPadding: Dp) {
     }
 
     suspend fun refresh() {
+        // Phase 483: a reload that started under one
+        // account must not land in another's list/cache
+        // if the user switches mid-flight.
+        val refreshUid = account?.uid
         try {
             val list = loadImConversations(context, store)
+            if (AccountUtil.getUid() != refreshUid) return
+            // Phase 484: self-heal the unread dot against
+            // what is actually openable -- pre-484
+            // group-keyed counters and counters for
+            // gone/hidden conversations are pruned here.
+            com.huanchengfly.tieba.post.services.MessageBadgeStore
+                .reconcilePmUnread(list.map { it.peerId }.toSet())
             conversations = list
-            ImConversationCache.accountUid = account?.uid
+            ImConversationCache.accountUid = refreshUid
             ImConversationCache.conversations = list
             ImConversationCache.loaded = true
             failed = null
@@ -156,12 +173,35 @@ fun PrivateConversationList(topPadding: Dp) {
 
     LaunchedEffect(account?.uid) {
         if (cacheHit) {
+            // Phase 484: reconcile against the cached list
+            // too, so a stuck counter heals on opening the
+            // tab even when no reload happens.
+            com.huanchengfly.tieba.post.services.MessageBadgeStore
+                .reconcilePmUnread(
+                    ImConversationCache.conversations
+                        .map { it.peerId }.toSet()
+                )
             loading = false
             return@LaunchedEffect
         }
         loading = true
         refresh()
         loading = false
+    }
+
+    // Phase 484: a push while the list is on screen used
+    // to bump the dot without the list ever showing the
+    // new message (cache-first, no reload) -- another
+    // "dot but no message" shape. Reload on private-group
+    // pushes; refresh() reconciles the counter after.
+    LaunchedEffect(account?.uid) {
+        ImSession.pushes.collect { push ->
+            if (push.groupType == 0 ||
+                push.groupType == ImClient.GROUP_TYPE_PRIVATE
+            ) {
+                refresh()
+            }
+        }
     }
 
     SkeletonCrossfade(

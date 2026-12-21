@@ -21,8 +21,8 @@ import kotlinx.coroutines.sync.withLock
  */
 object ImSession {
 
-    /** (groupId, msgId) of every CMD 202006 server push. */
-    val pushes = MutableSharedFlow<Pair<Long, Long>>(
+    /** Every CMD 202006 server push (phase 484: typed). */
+    val pushes = MutableSharedFlow<ImPush>(
         extraBufferCapacity = 32,
     )
 
@@ -47,7 +47,7 @@ object ImSession {
             }
             current?.close()
             val fresh = ImClient(bduss, ClientVersion.TIEBA_V12.version)
-            fresh.onPushNotify = { gid, mid -> pushes.tryEmit(gid to mid) }
+            fresh.onPushNotify = { push -> pushes.tryEmit(push) }
             fresh.connect()
             client = fresh
             clientBduss = bduss

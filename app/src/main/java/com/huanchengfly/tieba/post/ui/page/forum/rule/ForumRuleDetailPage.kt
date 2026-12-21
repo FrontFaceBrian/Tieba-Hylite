@@ -190,22 +190,25 @@ fun ForumRuleDetailPage(
             }
             GlassCollapsingTopBar(
                 backdrop = dualBackdrops.miuix,
-                // Phase 442: stock progressive band restored
-                // (441 turned it off). The jagged blocks were
-                // state-triggered, not content-inherent:
-                // continuous scrolling never showed them, but
-                // scroll-once-then-tap ends the gesture, the
-                // nested-scroll onPostFling settles the bar
-                // fully collapsed (collapsedFraction = 1, so
-                // band alpha is full) at its shortest band
-                // height, compressing the gradient tail into
-                // a steep ramp -- dense bare text sitting in
-                // that tail downsamples into jagged blocks.
-                // A 40dp overhang stretches the tail back out
-                // and the alpha cap keeps the settled band
-                // from going fully opaque over the text.
-                bandOverhang = 40.dp,
-                backgroundAlpha = { 0.85f },
+                // Phase 481: band params back to stock
+                // defaults (442's 40dp overhang / 0.85 alpha
+                // reverted). Root-cause analysis: the stock
+                // 32dp progressive radius lands in the 8x
+                // downsample tier on this density, so most
+                // of the band is a 1/8-resolution texture
+                // bilinearly upscaled; the 2x bridge only
+                // saturates near the band's bottom. The
+                // 40dp overhang lengthened that low-res
+                // zone and moved the visible tail below the
+                // bar back into the 8x blend (stock 10dp
+                // keeps the tail in the saturated 2x zone),
+                // and alpha 0.85 let the unblurred text
+                // leak through as a double image. Dense
+                // small bare text here made the aliasing
+                // visible; other pages on stock params
+                // never showed it. No explicit bandOverhang
+                // / backgroundAlpha: wrapper defaults are
+                // GlassTopAppBarDefaults.BandOverhang / 1f.
                 title = stringResource(id = R.string.title_forum_rule),
                 scrollBehavior = topBarScrollBehavior,
                 onBack = { navigator.navigateUp() },

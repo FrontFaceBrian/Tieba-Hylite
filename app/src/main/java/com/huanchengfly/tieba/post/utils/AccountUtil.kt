@@ -16,7 +16,9 @@ import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.models.LoginBean
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
+import com.huanchengfly.tieba.post.api.im.ImSession
 import com.huanchengfly.tieba.post.models.database.Account
+import com.huanchengfly.tieba.post.services.MessageBadgeStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.GlobalScope
@@ -116,7 +118,15 @@ object AccountUtil {
         context.sendBroadcast(Intent().setAction(ACTION_SWITCH_ACCOUNT))
         val account = runCatching { getAccountInfo(id) }.getOrNull() ?: return false
         mutableCurrentAccountState.value = account
+        // Phase 483: the old account's IM connection must
+        // not keep pushing (its pushes would bump the new
+        // account's unread counters), and the badge dot
+        // republishes from the new account's own counts.
+        // Private-message rows and counters themselves are
+        // account-scoped now, so nothing is deleted here.
+        MessageBadgeStore.onAccountSwitched()
         GlobalScope.launch {
+            ImSession.invalidate()
             emitGlobalEvent(GlobalEvent.AccountSwitched)
         }
         return context.getSharedPreferences("accountData", Context.MODE_PRIVATE).edit()
@@ -229,6 +239,10 @@ object AccountUtil {
             return
         }
         mutableCurrentAccountState.value = null
+        // Phase 483: logged out -- no badge, no IM pushes
+        // from the departed account (see switchAccount).
+        MessageBadgeStore.onAccountSwitched()
+        GlobalScope.launch { ImSession.invalidate() }
         context.getSharedPreferences("accountData", Context.MODE_PRIVATE).edit().clear().commit()
         context.toastShort(R.string.toast_exit_account_success)
     }

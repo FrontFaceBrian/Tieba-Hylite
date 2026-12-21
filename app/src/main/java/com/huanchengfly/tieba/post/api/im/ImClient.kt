@@ -92,6 +92,21 @@ data class ImSendResult(
     val groupId: Long,
 )
 
+/**
+ * Phase 484: one CMD 202006 server push, with the fields
+ * the unread counter needs to tell a private message from
+ * everything else the IM channel pushes (other groups,
+ * read receipts, system notices). [type] semantics are
+ * undocumented, so consumers verify against the pulled
+ * message instead of trusting it.
+ */
+data class ImPush(
+    val groupId: Long,
+    val msgId: Long,
+    val groupType: Int,
+    val type: Int,
+)
+
 class ImClient(
     private val bduss: String,
     private val clientVersion: String,
@@ -145,12 +160,12 @@ class ImClient(
 
     /**
      * Phase 131: invoked from the reader thread for every
-     * CMD 202006 push (groupId, msgId). Keep the handler
-     * trivial (signal a channel); the payload carries no
-     * message content, only that something new exists.
+     * CMD 202006 push. Keep the handler trivial (signal a
+     * channel); the payload carries no message content,
+     * only that something new exists.
      */
     @Volatile
-    var onPushNotify: ((Long, Long) -> Unit)? = null
+    var onPushNotify: ((ImPush) -> Unit)? = null
 
     var groups: List<ImGroupInfo> = emptyList()
         private set
@@ -483,7 +498,14 @@ class ImClient(
                 val res = PushNotifyResIdl.ADAPTER.decode(payload)
                 for (pusher in res.multiMsg) {
                     val info = pusher.data_ ?: continue
-                    onPushNotify?.invoke(info.groupId, info.msgId)
+                    onPushNotify?.invoke(
+                        ImPush(
+                            groupId = info.groupId,
+                            msgId = info.msgId,
+                            groupType = info.groupType,
+                            type = info.type,
+                        )
+                    )
                 }
             }
             return

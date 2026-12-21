@@ -11,6 +11,26 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
+private val MIGRATION_43_44 = Migration(43, 44) { db ->
+    // Phase 483: private-message rows gain an owning
+    // account. Existing rows keep ownerUid = '' and are
+    // claimed by the account active at first use (see
+    // ImMessageDao.claimLegacy*); unclaimed rows never
+    // surface in any account.
+    db.execSQL("CREATE TABLE IF NOT EXISTS `im_peer_new` (`ownerUid` TEXT NOT NULL, `peerId` INTEGER NOT NULL, `name` TEXT NOT NULL, `portrait` TEXT NOT NULL, `groupId` INTEGER NOT NULL, `lastLocalId` INTEGER NOT NULL, `pinned` INTEGER NOT NULL, `hiddenUntilMsgId` INTEGER NOT NULL, PRIMARY KEY(`ownerUid`, `peerId`))")
+    db.execSQL("INSERT OR IGNORE INTO `im_peer_new` (`ownerUid`, `peerId`, `name`, `portrait`, `groupId`, `lastLocalId`, `pinned`, `hiddenUntilMsgId`) SELECT '', `peerId`, `name`, `portrait`, `groupId`, `lastLocalId`, `pinned`, `hiddenUntilMsgId` FROM `im_peer`")
+    db.execSQL("DROP TABLE IF EXISTS `im_peer`")
+    db.execSQL("ALTER TABLE `im_peer_new` RENAME TO `im_peer`")
+    db.execSQL("CREATE TABLE IF NOT EXISTS `im_own_message_new` (`ownerUid` TEXT NOT NULL, `peerId` INTEGER NOT NULL, `msgId` INTEGER NOT NULL, `msgType` INTEGER NOT NULL, `content` TEXT NOT NULL, `createTime` INTEGER NOT NULL, PRIMARY KEY(`ownerUid`, `peerId`, `msgId`))")
+    db.execSQL("INSERT OR IGNORE INTO `im_own_message_new` (`ownerUid`, `peerId`, `msgId`, `msgType`, `content`, `createTime`) SELECT '', `peerId`, `msgId`, `msgType`, `content`, `createTime` FROM `im_own_message`")
+    db.execSQL("DROP TABLE IF EXISTS `im_own_message`")
+    db.execSQL("ALTER TABLE `im_own_message_new` RENAME TO `im_own_message`")
+    db.execSQL("CREATE TABLE IF NOT EXISTS `im_peer_message_new` (`ownerUid` TEXT NOT NULL, `peerId` INTEGER NOT NULL, `msgId` INTEGER NOT NULL, `msgType` INTEGER NOT NULL, `content` TEXT NOT NULL, `createTime` INTEGER NOT NULL, PRIMARY KEY(`ownerUid`, `peerId`, `msgId`))")
+    db.execSQL("INSERT OR IGNORE INTO `im_peer_message_new` (`ownerUid`, `peerId`, `msgId`, `msgType`, `content`, `createTime`) SELECT '', `peerId`, `msgId`, `msgType`, `content`, `createTime` FROM `im_peer_message`")
+    db.execSQL("DROP TABLE IF EXISTS `im_peer_message`")
+    db.execSQL("ALTER TABLE `im_peer_message_new` RENAME TO `im_peer_message`")
+}
+
 private val MIGRATION_42_43 = Migration(42, 43) { db ->
     // Phase 284: cached counterpart private messages.
     db.execSQL("CREATE TABLE IF NOT EXISTS `im_peer_message` (`peerId` INTEGER NOT NULL, `msgId` INTEGER NOT NULL, `msgType` INTEGER NOT NULL, `content` TEXT NOT NULL, `createTime` INTEGER NOT NULL, PRIMARY KEY(`peerId`, `msgId`))")
@@ -89,7 +109,7 @@ object DatabaseModule {
     @Singleton
     fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase {
         return Room.databaseBuilder(context, AppDatabase::class.java, "tblite.db")
-            .addMigrations(MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43)
+            .addMigrations(MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44)
             .build()
     }
 

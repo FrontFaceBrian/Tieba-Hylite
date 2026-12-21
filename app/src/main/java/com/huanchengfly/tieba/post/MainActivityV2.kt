@@ -341,40 +341,114 @@ class MainActivityV2 : BaseComposeActivity() {
         }
         lifecycleScope.launch {
             com.huanchengfly.tieba.post.api.im.ImSession.pushes
-                .collect { (gid, _) ->
-                    if (gid ==
-                        com.huanchengfly.tieba.post.services
-                            .MessageBadgeStore.activeChatGroupId
-                    ) {
-                        return@collect
-                    }
-                    val peer = runCatching {
-                        com.huanchengfly.tieba.post.api.im
-                            .ImStore(this@MainActivityV2)
-                            .peerByGroupId(gid)
-                    }.getOrNull()
-                    com.huanchengfly.tieba.post.services
-                        .MessageBadgeStore.bumpPmUnread(gid)
-                    notificationCountFlow.emit(
-                        com.huanchengfly.tieba.post.services
-                            .MessageBadgeStore.total()
-                    )
-                    if (!lifecycle.currentState.isAtLeast(
-                            androidx.lifecycle.Lifecycle.State.STARTED
-                        )
-                    ) {
-                        com.huanchengfly.tieba.post.services
-                            .MessageNotifier.postPm(
-                                this@MainActivityV2,
-                                gid,
-                                peer?.name,
-                            )
-                    }
-                }
+                .collect { push -> handleImPush(push) }
         }
         launch {
             delay(100)
             requestNotificationPermission()
+        }
+    }
+
+    /**
+     * Phase 484: a CMD 202006 push only says "something
+     * new exists" -- it fires for other IM groups, read
+     * receipts (type 22), system notices (type 11) and
+     * own messages sent from another client, none of which
+     * is an unread private message. The old handler bumped
+     * a group-keyed counter for every push, and opening a
+     * chat only ever cleared the private group's key, so
+     * any other push left a dot no chat could clear.
+     * Now: non-private groups are dropped outright, and a
+     * private-group push is verified by pulling the
+     * message -- only a renderable peer-authored message
+     * bumps that peer's counter (and not while that peer's
+     * chat is on screen).
+     */
+    private suspend fun handleImPush(
+        push: com.huanchengfly.tieba.post.api.im.ImPush,
+    ) {
+        val badge = com.huanchengfly.tieba.post.services.MessageBadgeStore
+        if (push.groupId == 0L || push.msgId <= 0L) return
+        if (push.groupType != 0 &&
+            push.groupType != com.huanchengfly.tieba.post.api.im.ImClient.GROUP_TYPE_PRIVATE
+        ) {
+            return
+        }
+        if (badge.isPmPushAccounted(push.msgId)) return
+        val bduss = AccountUtil.getBduss()
+        if (bduss.isNullOrEmpty()) return
+        val im = runCatching {
+            com.huanchengfly.tieba.post.api.im.ImSession.acquire(bduss)
+        }.getOrNull() ?: return
+        val selfId = im.self?.userId ?: 0L
+        suspend fun pull(): com.huanchengfly.tieba.post.api.im.ImMessage? {
+            val groups = im.fetchMessages(
+                mapOf(push.groupId to maxOf(1L, push.msgId - 1))
+            )
+            val group = groups.firstOrNull {
+                it.groupId == push.groupId
+            } ?: return null
+            // groupType 0 on the push means "unspecified";
+            // the pulled group is the authority.
+            if (group.groupType != 0 &&
+                group.groupType != com.huanchengfly.tieba.post.api.im.ImClient.GROUP_TYPE_PRIVATE
+            ) {
+                return null
+            }
+            return group.messages.firstOrNull { it.msgId == push.msgId }
+        }
+        var message = runCatching { pull() }
+        if (message.isSuccess && message.getOrNull() == null) {
+            // The push can land a beat before the message is
+            // pullable; one retry before giving up on it.
+            delay(1_500)
+            message = runCatching { pull() }
+        }
+        if (message.isFailure) {
+            // Pull failed (socket/network): keep the old
+            // behaviour for a declared private group rather
+            // than lose a genuine unread; the list reconcile
+            // prunes it later if it was not real. The peer
+            // is unknown, so key it by group under the peer
+            // prefix is wrong -- use the negative group id
+            // as a placeholder peer that reconcile drops
+            // once the list loads.
+            if (push.groupType == com.huanchengfly.tieba.post.api.im.ImClient.GROUP_TYPE_PRIVATE &&
+                badge.bumpPmUnread(-push.groupId, push.msgId)
+            ) {
+                notificationCountFlow.emit(badge.total())
+            }
+            return
+        }
+        val msg = message.getOrNull()
+        val renderable = msg != null &&
+            (msg.msgType == com.huanchengfly.tieba.post.api.im.ImClient.MSG_TYPE_TEXT ||
+                msg.msgType == com.huanchengfly.tieba.post.api.im.ImClient.MSG_TYPE_IMAGE ||
+                msg.msgType == com.huanchengfly.tieba.post.api.im.ImClient.MSG_TYPE_FOLLOW_NOTICE) &&
+            msg.user.userId != 0L && msg.user.userId != selfId
+        if (!renderable) {
+            // Own echo / read receipt / system notice /
+            // vanished message: account for it so a replay
+            // cannot bump later, but never count it.
+            badge.accountPmPush(push.msgId)
+            return
+        }
+        val peerId = msg!!.user.userId
+        if (peerId == badge.activeChatPeerId) {
+            badge.accountPmPush(push.msgId)
+            return
+        }
+        if (!badge.bumpPmUnread(peerId, push.msgId)) return
+        notificationCountFlow.emit(badge.total())
+        if (!lifecycle.currentState.isAtLeast(
+                androidx.lifecycle.Lifecycle.State.STARTED
+            )
+        ) {
+            com.huanchengfly.tieba.post.services.MessageNotifier.postPm(
+                this,
+                peerId,
+                msg.user.userName.takeIf { it.isNotEmpty() },
+            )
         }
     }
 

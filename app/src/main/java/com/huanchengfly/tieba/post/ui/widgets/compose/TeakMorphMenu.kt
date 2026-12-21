@@ -24,11 +24,13 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.huanchengfly.tieba.post.ui.common.theme.compose.SeedColorThemeOverride
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -116,11 +118,23 @@ class TeakMorphMenuController {
      */
     var backdrop by mutableStateOf<Backdrop?>(null)
 
+    /**
+     * Phase 482: optional seed colour for the panel's theme.
+     * The overlay renders at the activity root, outside any
+     * page-local theme override (e.g. the forum page's
+     * head-image seed, 462), so a page that wants its menu
+     * recoloured hands the seed over here, the same way it
+     * publishes its backdrop. Null keeps the app theme.
+     */
+    var themeSeed by mutableStateOf<Color?>(null)
+        private set
+
     fun showContent(
         state: TeakMorphMenuState,
         onDismiss: () -> Unit = {},
         showAnchorCopy: Boolean = true,
         point: Offset? = null,
+        themeSeed: Color? = null,
         content: @Composable ColumnScope.(dismiss: (after: () -> Unit) -> Unit) -> Unit,
     ) {
         this.state = state
@@ -128,6 +142,7 @@ class TeakMorphMenuController {
         this.onDismiss = onDismiss
         this.showAnchorCopy = showAnchorCopy
         this.point = point
+        this.themeSeed = themeSeed
         this.customContent = content
         generation += 1
     }
@@ -138,12 +153,14 @@ class TeakMorphMenuController {
         onDismiss: () -> Unit,
         showAnchorCopy: Boolean = true,
         point: Offset? = null,
+        themeSeed: Color? = null,
     ) {
         this.state = state
         this.items = items
         this.onDismiss = onDismiss
         this.showAnchorCopy = showAnchorCopy
         this.point = point
+        this.themeSeed = themeSeed
         this.customContent = null
         generation += 1
     }
@@ -158,6 +175,7 @@ class TeakMorphMenuController {
         items = emptyList()
         onDismiss = null
         point = null
+        themeSeed = null
         customContent = null
     }
 }
@@ -228,34 +246,43 @@ fun TeakMorphMenuOverlay(
         }
     }
     val customContent = controller.customContent
-    TeakMorphMenuHost(
-        state = state,
-        backdrop = backdrop,
-        onDismiss = {
-            dismiss?.invoke()
-            controller.hide()
-        },
-    ) { close ->
-        if (customContent != null) {
-            customContent(close)
-        } else items.forEach { item ->
-            GlassPopupItem(
-                text = item.text,
-                enabled = item.enabled,
-                // Phase 74: do NOT pass Color.Unspecified here --
-                // it overrides GlassPopupItem's theme default and
-                // falls back to LocalContentColor, which at the
-                // activity root is the M2 light palette's black:
-                // black text on the dark glass in dark mode.
-                contentColor = if (item.danger) MiuixTheme.colorScheme.error
-                else MiuixTheme.colorScheme.onSurfaceContainer,
-                onClick = {
-                    if (!item.enabled) return@GlassPopupItem
-                    close { item.onClick() }
-                    dismiss?.invoke()
-                    controller.hide()
-                },
-            )
+    // Phase 482: wrap the whole host, not just the content
+    // rows -- the panel's glass tint (GlassPopupDefaults
+    // visuals, surfaceContainer) is resolved inside
+    // GlassTransformPopup at this root composition, so
+    // re-theming only the rows would leave the panel itself
+    // on the app theme. A null seed serves the ambient
+    // theme unchanged (462), so unseeded menus are as before.
+    SeedColorThemeOverride(seed = controller.themeSeed) {
+        TeakMorphMenuHost(
+            state = state,
+            backdrop = backdrop,
+            onDismiss = {
+                dismiss?.invoke()
+                controller.hide()
+            },
+        ) { close ->
+            if (customContent != null) {
+                customContent(close)
+            } else items.forEach { item ->
+                GlassPopupItem(
+                    text = item.text,
+                    enabled = item.enabled,
+                    // Phase 74: do NOT pass Color.Unspecified here --
+                    // it overrides GlassPopupItem's theme default and
+                    // falls back to LocalContentColor, which at the
+                    // activity root is the M2 light palette's black:
+                    // black text on the dark glass in dark mode.
+                    contentColor = if (item.danger) MiuixTheme.colorScheme.error
+                    else MiuixTheme.colorScheme.onSurfaceContainer,
+                    onClick = {
+                        if (!item.enabled) return@GlassPopupItem
+                        close { item.onClick() }
+                        dismiss?.invoke()
+                        controller.hide()
+                    },
+                )
+            }
         }
     }
 }

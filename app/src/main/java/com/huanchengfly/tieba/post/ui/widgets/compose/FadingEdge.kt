@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.ln
+import kotlin.math.pow
 
 /**
  * Phase 356: HyperOS-style fading edges for horizontal scrollers.
@@ -101,8 +103,19 @@ fun Modifier.horizontalFadingEdge(
  * show through. Content stays fully opaque until [height]
  * above the bottom edge, then dissolves to transparent
  * at the edge; [midAlpha] is the remaining alpha halfway
- * through the fade (0.5 = linear, higher eases most of
+ * through the fade (0.5 = symmetric, higher eases most of
  * the fade into the lower half, phase 475).
+ *
+ * Phase 487: the alpha profile is a smootherstep curve
+ * sampled into stops, not the old three-stop piecewise
+ * linear ramp -- that had slope kinks at the fade start,
+ * midpoint and bottom edge, and the steep slope right at
+ * the edge read as a hard seam against the page below
+ * (user screenshot of the avatar-gradient banner). The
+ * smootherstep slope is zero at both ends, so the fade
+ * feathers in and out; raising it to the power that
+ * passes through [midAlpha] at the halfway point keeps
+ * the 475 late-fade shaping.
  *
  * Apply BEFORE any background/placeholder modifier in the
  * chain so that drawing sits inside the offscreen layer
@@ -118,13 +131,27 @@ fun Modifier.bottomFadingEdge(
         val fadePx = height.toPx().coerceAtMost(size.height)
         if (fadePx <= 0f) return@drawWithContent
         val fadeStart = 1f - fadePx / size.height
-        val fadeMid = 1f - fadePx / 2f / size.height
+        // Exponent so alpha(midpoint) == midAlpha:
+        // alpha = 1 - smootherstep(t)^k, smootherstep(0.5)
+        // is 0.5, so k = ln(1 - midAlpha) / ln(0.5).
+        val exponent = ln(1f - midAlpha.coerceIn(0.05f, 0.95f)) /
+            ln(0.5f)
+        val stops = buildList {
+            add(0f to Color.Black)
+            add(fadeStart to Color.Black)
+            for (i in 1..8) {
+                val t = i / 8f
+                val smoother = t * t * t * (t * (t * 6f - 15f) + 10f)
+                val alpha = 1f - smoother.pow(exponent)
+                add(
+                    fadeStart + (1f - fadeStart) * t to
+                        Color.Black.copy(alpha = alpha),
+                )
+            }
+        }
         drawRect(
             brush = Brush.verticalGradient(
-                0f to Color.Black,
-                fadeStart to Color.Black,
-                fadeMid to Color.Black.copy(alpha = midAlpha),
-                1f to Color.Transparent,
+                *stops.toTypedArray(),
             ),
             size = size,
             blendMode = BlendMode.DstIn,

@@ -7,6 +7,7 @@ import com.huanchengfly.tieba.post.database.ImMessageDao
 import com.huanchengfly.tieba.post.models.database.ImOwnMessage
 import com.huanchengfly.tieba.post.models.database.ImPeer
 import com.huanchengfly.tieba.post.models.database.ImPeerMessage
+import com.huanchengfly.tieba.post.utils.AccountUtil
 import dagger.hilt.android.EntryPointAccessors
 
 /**
@@ -27,6 +28,13 @@ import dagger.hilt.android.EntryPointAccessors
  * keep their type -- own image messages survive leaving
  * and re-entering a chat now (before, only text was kept
  * and own images vanished on re-entry).
+ *
+ * Phase 483: every row is scoped to the account active
+ * when it was written (ownerUid, read per call -- store
+ * instances survive account switches via remember). The
+ * store used to be global, so after switching accounts
+ * the conversation list merged the previous account's
+ * peers and own messages into the new account.
  */
 class ImStore(context: Context) {
     private val prefs = context.applicationContext
@@ -42,20 +50,45 @@ class ImStore(context: Context) {
     @Volatile
     private var migrated = false
 
+    /** Phase 483: the account every row belongs to. */
+    private fun ownerUid(): String = AccountUtil.getUid().orEmpty()
+
+    private companion object {
+        const val KEY_MIGRATED = "db_migrated_v151"
+
+        /** Phase 483: legacy rows claimed once per process. */
+        @Volatile
+        private var legacyClaimedFor: String? = null
+    }
+
     /**
      * One-time import of the phase-128 SharedPreferences
      * data. Runs inside the first call, whichever it is;
      * failures leave the prefs untouched for a later retry.
      */
     private suspend fun ensureMigrated() {
+        val owner = ownerUid()
+        if (owner.isNotEmpty() && legacyClaimedFor != owner) {
+            // Phase 483: claim pre-483 unscoped rows for
+            // the account active at first use (see DAO).
+            dao.claimLegacyPeers(owner)
+            dao.claimLegacyOwnMessages(owner)
+            dao.claimLegacyPeerMessages(owner)
+            legacyClaimedFor = owner
+        }
         if (migrated) return
         if (prefs.getBoolean(KEY_MIGRATED, false)) {
             migrated = true
             return
         }
+        // Phase 483: the one-time prefs import belongs to
+        // whoever is logged in; wait for an account rather
+        // than importing it unscoped.
+        if (owner.isEmpty()) return
         val own = mutableListOf<ImOwnMessage>()
         val peers = mutableMapOf<Long, ImPeer>()
-        fun peer(id: Long): ImPeer = peers.getOrPut(id) { ImPeer(peerId = id) }
+        fun peer(id: Long): ImPeer =
+            peers.getOrPut(id) { ImPeer(ownerUid = owner, peerId = id) }
         for ((key, value) in prefs.all) {
             val userId = key.substringAfter('_').toLongOrNull() ?: continue
             when {
@@ -67,6 +100,7 @@ class ImStore(context: Context) {
                         val id = parts[0].toLongOrNull() ?: continue
                         val time = parts[1].toIntOrNull() ?: continue
                         own += ImOwnMessage(
+                            ownerUid = owner,
                             peerId = userId,
                             msgId = id,
                             msgType = ImClient.MSG_TYPE_TEXT,
@@ -97,13 +131,15 @@ class ImStore(context: Context) {
         }
         if (own.isNotEmpty()) dao.insertOwnMessages(own)
         for (row in peers.values) {
-            dao.ensurePeer(ImPeer(peerId = row.peerId))
+            dao.ensurePeer(ImPeer(ownerUid = owner, peerId = row.peerId))
             if (row.name.isNotEmpty() || row.portrait.isNotEmpty()) {
-                dao.updatePeerInfo(row.peerId, row.name, row.portrait)
+                dao.updatePeerInfo(owner, row.peerId, row.name, row.portrait)
             }
-            if (row.groupId != 0L) dao.updatePeerGroupId(row.peerId, row.groupId)
+            if (row.groupId != 0L) {
+                dao.updatePeerGroupId(owner, row.peerId, row.groupId)
+            }
             if (row.lastLocalId != 0L) {
-                dao.updatePeerLocalId(row.peerId, row.lastLocalId)
+                dao.updatePeerLocalId(owner, row.peerId, row.lastLocalId)
             }
         }
         prefs.edit()
@@ -115,21 +151,21 @@ class ImStore(context: Context) {
 
     suspend fun groupIdOf(userId: Long): Long {
         ensureMigrated()
-        return dao.peer(userId)?.groupId ?: 0
+        return dao.peer(ownerUid(), userId)?.groupId ?: 0
     }
 
     suspend fun saveGroup(userId: Long, groupId: Long) {
         if (userId == 0L || groupId == 0L) return
         ensureMigrated()
-        dao.ensurePeer(ImPeer(peerId = userId))
-        dao.updatePeerGroupId(userId, groupId)
+        dao.ensurePeer(ImPeer(ownerUid = ownerUid(), peerId = userId))
+        dao.updatePeerGroupId(ownerUid(), userId, groupId)
     }
 
     suspend fun savePeerInfo(userId: Long, name: String, portrait: String) {
         if (userId == 0L) return
         ensureMigrated()
-        dao.ensurePeer(ImPeer(peerId = userId))
-        dao.updatePeerInfo(userId, name, portrait)
+        dao.ensurePeer(ImPeer(ownerUid = ownerUid(), peerId = userId))
+        dao.updatePeerInfo(ownerUid(), userId, name, portrait)
     }
 
     /** Phase 204: reverse lookup for IM pushes, which
@@ -137,30 +173,31 @@ class ImStore(context: Context) {
     suspend fun peerByGroupId(groupId: Long): ImPeer? {
         ensureMigrated()
         if (groupId == 0L) return null
-        return dao.allPeers().firstOrNull { it.groupId == groupId }
+        return dao.allPeers(ownerUid()).firstOrNull { it.groupId == groupId }
     }
 
     suspend fun peerInfo(userId: Long): Pair<String, String>? {
         ensureMigrated()
-        val row = dao.peer(userId) ?: return null
+        val row = dao.peer(ownerUid(), userId) ?: return null
         return row.name to row.portrait
     }
 
     /** Every peer this device has any local trace of. */
     suspend fun knownPeerIds(): Set<Long> {
         ensureMigrated()
-        return dao.allPeerIds().toSet() + dao.ownMessagePeerIds()
+        return dao.allPeerIds(ownerUid()).toSet() +
+            dao.ownMessagePeerIds(ownerUid())
     }
 
     suspend fun lastLocalId(userId: Long): Long {
         ensureMigrated()
-        return dao.peer(userId)?.lastLocalId ?: 0
+        return dao.peer(ownerUid(), userId)?.lastLocalId ?: 0
     }
 
     suspend fun saveLocalId(userId: Long, localId: Long) {
         ensureMigrated()
-        dao.ensurePeer(ImPeer(peerId = userId))
-        dao.updatePeerLocalId(userId, localId)
+        dao.ensurePeer(ImPeer(ownerUid = ownerUid(), peerId = userId))
+        dao.updatePeerLocalId(ownerUid(), userId, localId)
     }
 
     /** One own sent message, kept locally (see class doc). */
@@ -181,6 +218,7 @@ class ImStore(context: Context) {
         ensureMigrated()
         dao.insertOwnMessage(
             ImOwnMessage(
+                ownerUid = ownerUid(),
                 peerId = userId,
                 msgId = msgId,
                 msgType = msgType,
@@ -203,6 +241,7 @@ class ImStore(context: Context) {
                     it.msgType == ImClient.MSG_TYPE_FOLLOW_NOTICE
             }.map {
                 ImPeerMessage(
+                    ownerUid = ownerUid(),
                     peerId = userId,
                     msgId = it.msgId,
                     msgType = it.msgType,
@@ -217,14 +256,14 @@ class ImStore(context: Context) {
     suspend fun peerMessages(userId: Long): List<OwnMessage> {
         ensureMigrated()
         dao.purgeNonRenderablePeerMessages()
-        return dao.peerMessages(userId).map {
+        return dao.peerMessages(ownerUid(), userId).map {
             OwnMessage(it.msgId, it.msgType, it.content, it.createTime)
         }
     }
 
     suspend fun ownMessages(userId: Long): List<OwnMessage> {
         ensureMigrated()
-        return dao.ownMessages(userId).map {
+        return dao.ownMessages(ownerUid(), userId).map {
             OwnMessage(it.msgId, it.msgType, it.content, it.createTime)
         }
     }
@@ -232,15 +271,15 @@ class ImStore(context: Context) {
     /** Phase 157: every peer row (pin / hide flags included). */
     suspend fun peerRows(): List<ImPeer> {
         ensureMigrated()
-        return dao.allPeers()
+        return dao.allPeers(ownerUid())
     }
 
     /** Phase 157: pin or unpin a conversation. */
     suspend fun setPinned(userId: Long, pinned: Boolean) {
         if (userId == 0L) return
         ensureMigrated()
-        dao.ensurePeer(ImPeer(peerId = userId))
-        dao.updatePeerPinned(userId, pinned)
+        dao.ensurePeer(ImPeer(ownerUid = ownerUid(), peerId = userId))
+        dao.updatePeerPinned(ownerUid(), userId, pinned)
     }
 
     /**
@@ -253,10 +292,10 @@ class ImStore(context: Context) {
     suspend fun deleteConversation(userId: Long, untilMsgId: Long) {
         if (userId == 0L) return
         ensureMigrated()
-        dao.ensurePeer(ImPeer(peerId = userId))
-        dao.deleteOwnMessages(userId)
-        dao.deletePeerMessages(userId)
-        dao.updatePeerHiddenUntil(userId, untilMsgId)
+        dao.ensurePeer(ImPeer(ownerUid = ownerUid(), peerId = userId))
+        dao.deleteOwnMessages(ownerUid(), userId)
+        dao.deletePeerMessages(ownerUid(), userId)
+        dao.updatePeerHiddenUntil(ownerUid(), userId, untilMsgId)
     }
 
     private fun unescape(text: String): String {
@@ -280,7 +319,5 @@ class ImStore(context: Context) {
         return out.toString()
     }
 
-    private companion object {
-        const val KEY_MIGRATED = "db_migrated_v151"
-    }
+
 }

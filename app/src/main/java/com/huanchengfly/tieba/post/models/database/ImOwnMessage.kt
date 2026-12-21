@@ -11,8 +11,13 @@ import androidx.room.Entity
  * SharedPreferences and are Room rows now.
  */
 @Immutable
-@Entity(tableName = "im_own_message", primaryKeys = ["peerId", "msgId"])
+@Entity(
+    tableName = "im_own_message",
+    primaryKeys = ["ownerUid", "peerId", "msgId"],
+)
 data class ImOwnMessage(
+    // Phase 483: owning account (see ImPeer).
+    val ownerUid: String = "",
     val peerId: Long = 0L,
     val msgId: Long = 0L,
     val msgType: Int = 1,

@@ -281,7 +281,7 @@ suspend fun setSortType(
     }
 }
 
-// Phase 421: image gradient colours (avatar banner, and
+// Phase 421: image gradient colours (theme seed, and
 // phase 462 the head-image theme seed), cached per image
 // URL so re-entering a forum does not re-extract (or flash
 // the banner in again). Bounded crudely: cleared wholesale
@@ -431,6 +431,10 @@ private fun ForumHeader(
     onBtnClick: () -> Unit,
     modifier: Modifier = Modifier,
     headImageUrl: String? = null,
+    // Phase 486: whether the head-image request has
+    // resolved; the avatar-colour gradient banner only
+    // extracts once it has, so a late head image never
+    // flips the banner twice.
     headImageResolved: Boolean = false,
     // Phase 422: the banner extends up under
     // the top bar; the parent passes the top clearance
@@ -443,22 +447,59 @@ private fun ForumHeader(
     // Phase 472: flat only -- no card container; the
     // banner runs full-bleed and the info row carries
     // the 16dp padding.
+    // Phase 486: the avatar-colour gradient banner is
+    // back (421/461, deleted in 477 at the user's word
+    // then restored at their word): the banner slot
+    // always exists at head-image size, so the skeleton,
+    // the unresolved state and both resolved states
+    // share one geometry and nothing shifts. Extraction
+    // waits for the head request to resolve without an
+    // image; until then (or on failure) a neutral
+    // surfaceContainer gradient holds the slot and the
+    // colours animate in over 350ms.
+    val hasHeadImage = !headImageUrl.isNullOrBlank()
+    val avatarGradient = rememberImageGradientColors(
+        if (!hasHeadImage && headImageResolved) {
+            forum.avatar
+        } else {
+            null
+        }
+    )
+    val gradientNight = ExtendedTheme.colors.isNightMode
+    val gradientBackground = MiuixTheme.colorScheme.background
+    val gradientNeutral = MiuixTheme.colorScheme.surfaceContainer
+    // Phase 461 blend toward the background (lightened
+    // from 421's wash): dark 0.25/0.35, light 0.1/0.2.
+    val gradientStart by animateColorAsState(
+        targetValue = avatarGradient?.first?.let {
+            lerp(
+                it,
+                gradientBackground,
+                if (gradientNight) 0.25f else 0.1f,
+            )
+        } ?: gradientNeutral,
+        animationSpec = tween(350),
+        label = "avatarGradientStart",
+    )
+    val gradientEnd by animateColorAsState(
+        targetValue = avatarGradient?.second?.let {
+            lerp(
+                it,
+                gradientBackground,
+                if (gradientNight) 0.35f else 0.2f,
+            )
+        } ?: gradientNeutral,
+        animationSpec = tween(350),
+        label = "avatarGradientEnd",
+    )
     Column(modifier = modifier) {
-        // Phase 421: no head image -> avatar-colour gradient
-        // banner in the same slot (card and flat alike).
-        // Extraction only once the head request has resolved,
-        // so a late-arriving head image never flashes gradient
-        // colours first. Phase 461: the banner slot itself is
-        // always present at head-image size (same height and
-        // flat top extension) -- while the head request or
-        // the extraction is pending, and if extraction fails,
-        // it shows a neutral gradient instead of collapsing
-        // to a shorter header than head-image forums.
-        val avatarGradient = rememberImageGradientColors(
-            if (headImageUrl.isNullOrBlank() && headImageResolved) forum.avatar else null
-        )
         val bannerHeight = 150.dp + bannerTopExtension
-        if (!headImageUrl.isNullOrBlank()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(bannerHeight)
+        ) {
+        if (hasHeadImage) {
             // Forum head image (activityhead from frsBottom_pc;
             // endpoint; commercial images show too, with no
             // click-through). Phase 476: bottom fade is a
@@ -466,11 +507,7 @@ private fun ForumHeader(
             // background-colour scrim) instead of painting
             // the theme background over the image, so dark /
             // pure-black / seed themes cannot mismatch.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(bannerHeight)
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 AsyncImage(
                     request = DisplayRequest(LocalContext.current, headImageUrl) {
                         crossfade()
@@ -499,75 +536,60 @@ private fun ForumHeader(
                     )
                 }
             }
-        }
-        if (headImageUrl.isNullOrBlank()) {
-            val background = MiuixTheme.colorScheme.background
-            val night = ExtendedTheme.colors.isNightMode
-            // Phase 461: neutral placeholder colours until the
-            // avatar colours land (or if extraction fails), so
-            // the slot is head-image sized from the start.
-            val rawStart = avatarGradient?.first
-                ?: MiuixTheme.colorScheme.surfaceContainer
-            val rawEnd = avatarGradient?.second
-                ?: MiuixTheme.colorScheme.surfaceContainer
-            // Blend toward the background so pale avatars do
-            // not glare in dark mode and saturated ones stay
-            // a wash, not a solid block, in light mode. Phase
-            // 461: lighter blend than 421 (night 0.45/0.55,
-            // light 0.2/0.35) -- that washed the gradient so
-            // far toward the background that its visible area
-            // read much smaller than a head image in the same
-            // slot, especially the flat extension under the
-            // top bar.
-            val startColor by animateColorAsState(
-                targetValue = lerp(rawStart, background, if (night) 0.25f else 0.1f),
-                animationSpec = tween(350),
-                label = "avatarGradientStart",
-            )
-            val endColor by animateColorAsState(
-                targetValue = lerp(rawEnd, background, if (night) 0.35f else 0.2f),
-                animationSpec = tween(350),
-                label = "avatarGradientEnd",
-            )
-            // Phase 468/475: the gradient must not dissolve
-            // earlier than a head image does. The info row
-            // overlaps the banner by 28dp, so the avatar
-            // top sits exactly 28dp above the banner
-            // bottom: keep the wash fully solid until the
-            // avatar top and run the whole fade inside
-            // that last 28dp, eased so most of it happens
-            // in the lower half (behind the avatar).
-            val gradientFadeStart =
-                (1f - 28f / bannerHeight.value).coerceIn(0f, 1f)
-            val gradientFadeMid =
-                (1f - 14f / bannerHeight.value).coerceIn(0f, 1f)
+        } else {
+            // Phase 486: avatar-colour gradient at the
+            // same size as a head image. Solid start
+            // colour until the fade zone (468: a wash
+            // gradient read as fading far above the
+            // avatar), no top scrim (475: it pressed
+            // the solid gradient into a top-down
+            // lightening; the top-bar icons adapt by
+            // luminance instead).
+            // Phase 487: the 475/476 junction (28dp
+            // fade, saturated end colour) read as a
+            // hard seam against the page below. The
+            // fade now runs over the last 64dp with
+            // midAlpha 0.85 -- still mostly solid at
+            // the avatar top (28dp above the banner
+            // bottom, 426 overlap), dissolving through
+            // the info overlap -- on the smootherstep
+            // profile (487 in FadingEdge), and the
+            // gradient colour itself leans toward the
+            // page background through the fade zone
+            // (lightly by the avatar, strongly at the
+            // edge) so colour and alpha land together.
+            // bottomFadingEdge precedes background so
+            // the gradient sits inside the erased
+            // offscreen layer.
+            val fadeStartFraction =
+                1f - 64.dp / bannerHeight
+            val avatarFraction =
+                1f - 28.dp / bannerHeight
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(bannerHeight)
-                    // Phase 476: DstIn alpha erase instead of
-                    // the background-colour scrim; midAlpha
-                    // 0.65 keeps the 475 easing (35% faded at
-                    // the midpoint). Must precede background
-                    // so the wash is inside the erased layer.
-                    .bottomFadingEdge(28.dp, midAlpha = 0.65f)
+                    .fillMaxSize()
+                    .bottomFadingEdge(
+                        height = 64.dp,
+                        midAlpha = 0.85f,
+                    )
                     .background(
                         Brush.verticalGradient(
-                            0f to startColor,
-                            gradientFadeStart to startColor,
-                            gradientFadeMid to lerp(startColor, endColor, 0.35f),
-                            1f to endColor,
+                            0f to gradientStart,
+                            fadeStartFraction to gradientStart,
+                            avatarFraction to lerp(
+                                gradientEnd,
+                                gradientBackground,
+                                0.25f,
+                            ),
+                            1f to lerp(
+                                gradientEnd,
+                                gradientBackground,
+                                0.7f,
+                            ),
                         )
                     )
-            ) {
-                // Phase 475: no top scrim on the gradient
-                // (unlike the head image) -- black 0.32
-                // fading out over the top 38% made the
-                // solid wash read as already dissolving
-                // far above the avatar. Top-bar icons
-                // adapt to the banner luminance (430), so
-                // the scrim is not needed here.
-            }
+            )
+        }
         }
         // Phase 423: flat style info layout (official-like):
         // big round avatar + forum name + slogan, level bar
@@ -578,8 +600,9 @@ private fun ForumHeader(
         // faded bottom edge (covering part of the head
         // image is fine, user-specified); reported height
         // shrinks by the same amount so no blank gap is
-        // left below. No banner -> no overlap, so the
-        // info never slides under the top bar.
+        // left below. Phase 486: the banner slot always
+        // exists (head image or avatar gradient), so
+        // the overlap is unconditional again.
         val infoOverlap = 28.dp
         Column(
             modifier = Modifier
@@ -803,13 +826,15 @@ fun ForumPage(
     // The seed is the head image's dominant/vibrant
     // colour (the 421 extraction, cached per URL); a
     // forum without a head image falls back to its
-    // avatar colour -- the same colour its gradient
-    // banner (421/461) already wears -- but only once
+    // avatar colour (the same colour the phase-486
+    // gradient banner shows) -- but only once
     // the head request has resolved, so a late head
     // image never flips the theme twice. The override
     // wraps only this destination's subtree: leaving the
     // forum restores the app theme, and dialogs/menus
-    // hosted at the activity root keep the app theme.
+    // hosted at the activity root keep the app theme
+    // (except the tab dropdown, which carries the seed
+    // over explicitly -- phase 482).
     // The switch is read read-only (359 lesson) and
     // collected, so flipping it in personalization and
     // coming back recolours in place.
@@ -955,6 +980,9 @@ private fun ForumPageContent(
         prop1 = ForumUiState::headImageUrl,
         initial = null
     )
+    // Phase 486: the gradient banner (and the top-bar
+    // icon luminance over it) needs the resolved flag
+    // in the content scope too, not just the seed scope.
     val headImageResolved by viewModel.uiState.collectPartialAsState(
         prop1 = ForumUiState::headImageResolved,
         initial = false
@@ -1470,19 +1498,16 @@ private fun ForumPageContent(
                 // and list padding stay where they were and
                 // the bar floats transparent over the image
                 // until collapse floats its material in.
-                // Phase 461: the banner slot always exists
-                // (head image, avatar gradient, or neutral
-                // placeholder), so start extended instead of
-                // jumping up once the header first reports.
                 // Phase 447: the header is a shared overlay
-                // in both styles (flat back from 428's
-                // in-list item, Oolong-style); the lists'
-                // top padding leaves its room. Its top inset
-                // is the clearance, except a flat banner
-                // extended under the bar starts at y=0 (its
-                // measured height then includes the
-                // extension). Header bottom at rest is
-                // headerTopInset + headerHeight either way.
+                // (flat back from 428's in-list item,
+                // Oolong-style); the lists' top padding
+                // leaves its room. Phase 486: the banner
+                // slot always exists (head image or the
+                // restored avatar-colour gradient, neutral
+                // while unresolved), extended under the
+                // bar from y=0, so the inset is always 0
+                // and the header bottom at rest is just
+                // headerHeight.
                 val headerTopInset = 0.dp
                 // Phase 443/446: one pull state shared by the
                 // tab lists (only the current page composes),
@@ -1559,6 +1584,14 @@ private fun ForumPageContent(
                     }
                     val tabMorphController =
                         LocalTeakMorphMenu.current
+                    // Phase 482: the dropdown panel renders
+                    // in the root morph host, outside this
+                    // page's seed override (462), so hand
+                    // the seed over with the open call --
+                    // 0 (switch off / unresolved) keeps the
+                    // app theme, as before.
+                    val tabDropdownSeedArgb =
+                        LocalForumSeedColorArgb.current
                     // Phase 414: one morph state per
                     // dropdown tab, anchored on the pill
                     // itself so the popup morphs out of
@@ -1591,6 +1624,9 @@ private fun ForumPageContent(
                         tabMorphController?.showContent(
                             state = tabMorphState(index),
                             showAnchorCopy = true,
+                            themeSeed = tabDropdownSeedArgb
+                                .takeIf { it != 0L }
+                                ?.let { Color(it.toInt()) },
                         ) { dismiss ->
                             ProvideContentColor(
                                 color = ExtendedTheme.colors.text
@@ -1829,13 +1865,12 @@ private fun ForumPageContent(
                                             // bottom meets the
                                             // banner top -- never
                                             // under the overlay
-                                            // header. Extended
-                                            // banner: inset 0, the
+                                            // header. Phase 486:
+                                            // the banner slot
+                                            // always exists, so
+                                            // inset is 0 and the
                                             // blank is the strip
-                                            // above the image;
-                                            // no banner: inset is
-                                            // the clearance, the
-                                            // blank below the bar.
+                                            // above the banner.
                                             // Phase 454: card
                                             // style too -- the
                                             // indicator sits in
@@ -2097,7 +2132,19 @@ private fun ForumPageContent(
                         rememberHeadImageTopLuminance(
                             headImageUrl
                         )
-                    val bannerGradient =
+                    // Phase 486: over the restored
+                    // avatar-colour gradient the icons
+                    // adapt by the gradient start colour's
+                    // luminance (same 461 blend as the
+                    // banner, no top scrim to discount --
+                    // 475); while unresolved / on failure
+                    // the neutral placeholder's luminance
+                    // stands in. The extraction is cached
+                    // per URL, shared with the banner.
+                    // Head image: 0.88 discounts the
+                    // phase-422 top scrim over the
+                    // icon/status zone.
+                    val avatarGradientForIcons =
                         rememberImageGradientColors(
                             if (headImageUrl.isNullOrBlank() &&
                                 headImageResolved
@@ -2107,32 +2154,23 @@ private fun ForumPageContent(
                                 null
                             }
                         )
-                    val bannerTopLuminance: Float? = when {
-                        !headImageUrl.isNullOrBlank() ->
-                            // 0.88 discounts the phase-422 top
-                            // scrim over the icon/status zone.
+                    val bannerTopLuminance: Float? =
+                        if (!headImageUrl.isNullOrBlank()) {
                             headTopLuminance?.times(0.88f)
-                        bannerGradient != null -> {
-                            // Phase 461: blend factors match
-                            // the gradient's lighter 461 blend;
-                            // 0.88 discounts its new top scrim,
-                            // same as the head image above.
-                            val night =
-                                ExtendedTheme.colors.isNightMode
-                            val start = lerp(
-                                bannerGradient.first,
-                                forumPageBackground,
-                                if (night) 0.25f else 0.1f,
-                            )
-                            val end = lerp(
-                                bannerGradient.second,
-                                forumPageBackground,
-                                if (night) 0.35f else 0.2f,
-                            )
-                            (start.luminance() + end.luminance()) / 2f * 0.88f
+                        } else {
+                            avatarGradientForIcons?.first?.let {
+                                lerp(
+                                    it,
+                                    MiuixTheme.colorScheme.background,
+                                    if (ExtendedTheme.colors.isNightMode) {
+                                        0.25f
+                                    } else {
+                                        0.1f
+                                    },
+                                ).luminance()
+                            } ?: MiuixTheme.colorScheme
+                                .surfaceContainer.luminance()
                         }
-                        else -> null
-                    }
                     val adaptTopBarIcons =
                         bannerTopLuminance != null && !isTopBarScrolled
                     val bannerIsLight =
@@ -2854,34 +2892,41 @@ fun LoadingPlaceholder(
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
-    // Phase 471/472: flat skeleton (full-bleed banner,
-    // tiled info, bare tab capsules); card skeleton
-    // deleted with card style.
+    // Phase 471/472/486: flat skeleton (banner
+    // placeholder, tiled info, bare tab capsules);
+    // card skeleton deleted with card style.
     val topClearance =
         WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
             56.dp
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Phase 471: flat skeleton mirroring the loaded
-        // flat header (422/423/426/449/461/468): the
-        // banner runs full-bleed from y=0 under the top
-        // bar (150dp + clearance extension), the info
-        // block rides 28dp up over its faded bottom, and
-        // the tab capsules sit bare below it (no plate).
+        // Phase 486: skeleton mirrors the loaded page
+        // again -- the banner slot always exists there
+        // (head image or avatar gradient), so the
+        // placeholder banner is back at the same size
+        // (150dp + top clearance extension, 422/461)
+        // and the info rides up over its faded bottom
+        // by the same 28dp (426); loading no longer
+        // shifts the info in either direction.
         Column(modifier = Modifier.fillMaxSize()) {
-            val bannerHeight = 150.dp + topClearance
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(bannerHeight)
+                    .height(150.dp + topClearance)
             ) {
+                // Breathing neutral placeholder with the
+                // gradient banner's 64dp / midAlpha 0.85
+                // DstIn fade (475/476/487);
+                // bottomFadingEdge precedes placeholder
+                // so the fill sits inside the erased
+                // offscreen layer.
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        // Phase 476: DstIn alpha erase, same
-                        // 28dp / 475 easing as the loaded
-                        // gradient banner.
-                        .bottomFadingEdge(28.dp, midAlpha = 0.65f)
+                        .bottomFadingEdge(
+                            height = 64.dp,
+                            midAlpha = 0.85f,
+                        )
                         .placeholder(
                             visible = true,
                             color = MiuixTheme.colorScheme.surfaceContainer,
@@ -2889,8 +2934,8 @@ fun LoadingPlaceholder(
                             shape = RoundedCornerShape(0.dp),
                         )
                 )
-                // Top scrim (422) so the bare top-bar
-                // icons stay readable over the banner.
+                // Top scrim as on the head image (422),
+                // kept on the skeleton in 476.
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -2908,11 +2953,13 @@ fun LoadingPlaceholder(
                     .padding(horizontal = 16.dp)
                     .offset(y = (-28).dp)
                     .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints)
+                        val placeable =
+                            measurable.measure(constraints)
                         val overlapPx = 28.dp.roundToPx()
                         layout(
                             placeable.width,
-                            (placeable.height - overlapPx).coerceAtLeast(0),
+                            (placeable.height - overlapPx)
+                                .coerceAtLeast(0),
                         ) {
                             placeable.placeRelative(0, 0)
                         }
@@ -3003,17 +3050,20 @@ fun LoadingPlaceholder(
                         Spacer(modifier = Modifier.weight(1f))
                         // Sign-in pill after the counts
                         // (426/429/432: min width 152dp).
+                        // Phase 479: static primary, no
+                        // breathing placeholder -- the card
+                        // highlight over saturated primary
+                        // pulsed the pill (and its white
+                        // label) to near-white every 350ms,
+                        // reading as flicker; the selected
+                        // tab capsule below is static the
+                        // same way.
                         Box(
                             modifier = Modifier
                                 .widthIn(min = 152.dp)
                                 .height(44.dp)
                                 .clip(RoundedCornerShape(100))
-                                .placeholder(
-                                    visible = true,
-                                    color = ExtendedTheme.colors.primary,
-                                    highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
-                                    shape = RoundedCornerShape(100),
-                                ),
+                                .background(ExtendedTheme.colors.primary),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -3083,8 +3133,10 @@ fun LoadingPlaceholder(
             title = "",
             onBack = { navigator.navigateUp() },
             expandable = false,
-            // Phase 471: no material over the banner at
-            // rest (422).
+            // Phase 471/486: no material at rest, same
+            // as the loaded page before scrolling; the
+            // bare buttons sit over the banner
+            // placeholder.
             alwaysShowMaterial = false,
             isContentScrolled = false,
             modifier = Modifier.align(Alignment.TopCenter),

@@ -53,14 +53,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleCapsule
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassIconVisual
-import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.Row
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.WebView
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
@@ -219,31 +213,22 @@ fun LoginPage(
             }
         }
     }
-        ProgressiveBlurEdge(
+        // Phase 485: stock GlassTopAppBar (373
+        // wrapper); material pinned shown so the back
+        // and menu buttons are always visible, page
+        // title/host are the stock centred
+        // title/subtitle. The stock progressive band
+        // replaces ProgressiveBlurEdge (the recording
+        // layer stays empty, 97.2).
+        GlassCollapsingTopBar(
             backdrop = dualBackdrops.miuix,
-            isTop = true,
-            height = topClearance,
+            title = displayPageTitle,
+            subtitle = if (isExternalHost) currentHost else "",
+            onBack = { navigator.navigateUp() },
+            expandable = false,
+            alwaysShowMaterial = true,
             modifier = Modifier.align(Alignment.TopCenter),
-        )
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            HyperGlassBackButton(
-                backdrop = dualBackdrops.miuix,
-                onClick = { navigator.navigateUp() }
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            HyperGlassTitleCapsule(
-                backdrop = dualBackdrops.miuix,
-                title = displayPageTitle,
-                subtitle = if (isExternalHost) currentHost else null,
-            )
-            Spacer(modifier = Modifier.weight(1f))
+            trailing = {
             val menuState = rememberMenuState()
             ClickMenu(
                 menuContent = {
@@ -271,7 +256,8 @@ fun LoginPage(
                     contentDescription = stringResource(id = R.string.btn_more),
                 )
             }
-        }
+            },
+        )
     }
 }
 

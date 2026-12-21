@@ -90,7 +90,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.ChatroomListSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseScrollState
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.draw.clip
@@ -98,9 +97,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
-import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassTopBarIconButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
@@ -782,36 +781,40 @@ fun ChatroomPage(
                 }
             }
         }
-        // Phase 293: progressive-blur header (no solid bar).
-        ProgressiveBlurEdge(
+        // Phase 485: stock GlassTopAppBar (373 wrapper),
+        // progressive-blur band, no solid bar and no
+        // large title (293/322 rules kept); material
+        // pinned shown so the back button is always
+        // visible, room name rides the leading slot.
+        GlassCollapsingTopBar(
             backdrop = dualBackdrops.miuix,
-            isTop = true,
-            height = topClearance,
+            title = "",
+            onBack = null,
+            expandable = false,
+            alwaysShowMaterial = true,
             modifier = Modifier.align(Alignment.TopCenter),
+            leading = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GlassTopBarIconButton(
+                        onClick = { navigator.navigateUp() },
+                        icon = AppIcons.ArrowBackIcon,
+                        contentDescription = "返回",
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = roomName,
+                        style = MiuixTheme.textStyles.headline2,
+                        fontWeight = FontWeight.Medium,
+                        color = MiuixTheme.colorScheme
+                            .onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            },
         )
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 4.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            HyperGlassBackButton(
-                backdrop = dualBackdrops.miuix,
-                onClick = { navigator.navigateUp() },
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = roomName,
-                style = MiuixTheme.textStyles.headline2,
-                fontWeight = FontWeight.Medium,
-                color = MiuixTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-        }
         // Phase 297: tapping the capsule or the emoticon
         // button opens a Miuix GlassBottomSheet for text /
         // emoticon input (replaces the inline panel).

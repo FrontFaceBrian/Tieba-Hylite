@@ -11,8 +11,13 @@ import androidx.room.Entity
  * instantly on re-entry, with the stream syncing on top.
  */
 @Immutable
-@Entity(tableName = "im_peer_message", primaryKeys = ["peerId", "msgId"])
+@Entity(
+    tableName = "im_peer_message",
+    primaryKeys = ["ownerUid", "peerId", "msgId"],
+)
 data class ImPeerMessage(
+    // Phase 483: owning account (see ImPeer).
+    val ownerUid: String = "",
     val peerId: Long = 0L,
     val msgId: Long = 0L,
     val msgType: Int = 1,

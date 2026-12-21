@@ -583,6 +583,21 @@ internal fun ReplyPageContent(
         // pinned, and the status-bar inset is consumed.
         // Title centres stock-style; the character count
         // stays as the trailing slot.
+        // Phase 478: in sheet mode the bar sits inside the
+        // composer's glass panel, under its grabber row.
+        // With backdrop = null the stock bar paints its
+        // bandBrush scrim (theme background, up to 0.9
+        // alpha) over the header only, so the grabber row
+        // above it -- panel glass alone -- read as an
+        // opaque white strip against the tinted header
+        // below (same colour-strip class as the sub-posts
+        // sheet's drag-handle row, 455). Nothing scrolls
+        // under this header, so the scrim has no job:
+        // backgroundAlpha 0 leaves grabber, header and
+        // body one panel material with the panel's own
+        // backdrop blur throughout. Dialog / destination
+        // modes paint their own opaque surface and keep
+        // the stock band.
         GlassCollapsingTopBar(
             backdrop = null,
             title = topTitle,
@@ -590,6 +605,7 @@ internal fun ReplyPageContent(
             expandable = false,
             alwaysShowMaterial = true,
             consumeTopInset = true,
+            backgroundAlpha = { if (isSheet) 0f else 1f },
             leading = {
                 GlassTopBarIconButton(
                     onClick = onBack,

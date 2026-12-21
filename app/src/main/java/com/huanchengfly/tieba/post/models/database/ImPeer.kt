@@ -2,7 +2,6 @@ package com.huanchengfly.tieba.post.models.database
 
 import androidx.compose.runtime.Immutable
 import androidx.room.Entity
-import androidx.room.PrimaryKey
 
 /**
  * Phase 151: per-peer private-message bookkeeping -- the
@@ -12,9 +11,13 @@ import androidx.room.PrimaryKey
  * SharedPreferences keys before phase 151.
  */
 @Immutable
-@Entity(tableName = "im_peer")
+@Entity(tableName = "im_peer", primaryKeys = ["ownerUid", "peerId"])
 data class ImPeer(
-    @PrimaryKey val peerId: Long = 0L,
+    // Phase 483: rows are scoped to the account that
+    // created them; switching accounts used to surface the
+    // previous account's peers in the conversation list.
+    val ownerUid: String = "",
+    val peerId: Long = 0L,
     val name: String = "",
     val portrait: String = "",
     val groupId: Long = 0L,

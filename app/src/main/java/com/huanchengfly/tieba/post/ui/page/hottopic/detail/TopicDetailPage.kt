@@ -67,17 +67,12 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
-import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleCapsule
-import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassBackButton
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.layout.statusBarsPadding
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import androidx.compose.animation.core.animateFloatAsState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
@@ -345,36 +340,30 @@ fun TopicDetailPage(
                             }
                 }
             }
-                ProgressiveBlurEdge(
+                // Phase 485: stock GlassTopAppBar (373
+                // wrapper). The scrolled-up topic name is
+                // the stock centred title (no capsule),
+                // faded in via titleAlpha once the header
+                // scrolls away; material/band follow the
+                // same scroll state. The stock
+                // progressive band replaces
+                // ProgressiveBlurEdge.
+                val topicTitleAlpha by animateFloatAsState(
+                    targetValue = if (isShowTopBarArea) 0f else 1f,
+                    label = "topicTitleAlpha"
+                )
+                GlassCollapsingTopBar(
                     backdrop = dualBackdrops.miuix,
-                    isTop = true,
-                    height = topClearance,
+                    title = stringResource(
+                        id = R.string.title_topic,
+                        topicName,
+                    ),
+                    onBack = { navigator.navigateUp() },
+                    expandable = false,
+                    isContentScrolled = !isShowTopBarArea,
+                    titleAlpha = { topicTitleAlpha },
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(start = 12.dp, end = 12.dp, top = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    HyperGlassBackButton(
-                        backdrop = dualBackdrops.miuix,
-                        onClick = { navigator.navigateUp() }
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    val topicTitleAlpha by animateFloatAsState(
-                        targetValue = if (isShowTopBarArea) 0f else 1f,
-                        label = "topicTitleAlpha"
-                    )
-                    Box(modifier = Modifier.graphicsLayer { alpha = topicTitleAlpha }) {
-                        HyperGlassTitleCapsule(
-                            backdrop = dualBackdrops.miuix,
-                            title = stringResource(id = R.string.title_topic, topicName),
-                        )
-                    }
-                }
             }
         }
     }
