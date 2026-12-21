@@ -448,7 +448,7 @@ fun UserPage(
                         )
                         SettingsCustomRow(
                             icon = AppIcons.ColorLensIcon,
-                            title = stringResource(id = R.string.title_theme),
+                            title = stringResource(id = R.string.title_theme_settings),
                             onClick = {
                                 navigator.navigate(AppThemePageDestination)
                             },

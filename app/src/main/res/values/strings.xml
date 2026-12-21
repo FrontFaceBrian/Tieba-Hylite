@@ -101,7 +101,6 @@
     <string name="tips_message_like">你有 %1$s 条新点赞</string>
     <string name="tips_message_pm">给你发了一条私信</string>
     <string name="my_info_night">夜间</string>
-    <string name="title_theme">主题选择</string>
     <string name="title_theme_appearance">外观</string>
     <string name="theme_appearance_system">跟随系统</string>
     <string name="title_theme_settings">主题设置</string>
@@ -111,7 +110,6 @@
     <string name="title_palette_style">色彩风格</string>
     <string name="title_pure_black_background">纯黑背景</string>
     <string name="summary_pure_black_background">深色模式下使用纯黑背景</string>
-    <string name="title_theme_list">主题列表</string>
     <string name="palette_style_follow">跟随主题</string>
     <string name="palette_style_tonal_spot">柔和</string>
     <string name="palette_style_neutral">中性</string>
@@ -415,10 +413,13 @@
     <string name="profile_sex_female">女</string>
     <string name="profile_sex_male">男</string>
     <string name="profile_sex_unset" />
+    <string name="title_portrait">头像</string>
     <string name="upload_portrait">上传头像</string>
     <string name="user_portrait">用户头像</string>
     <string name="forum_portrait">吧头像</string>
     <string name="title_intro">简介</string>
+    <string name="title_profile_account_group">账号资料</string>
+    <string name="title_profile_personal_group">个人信息</string>
     <string name="toast_intro_length_beyond_restrict">你输入的字数超出限制</string>
     <string name="title_modify_sex">选择性别</string>
     <string name="desc_checked">已选中</string>
@@ -569,7 +570,6 @@
     <string name="button_expand_less_history">收起历史</string>
     <string name="button_clear_all">清除全部</string>
     <string name="title_dynamic_theme">动态取色</string>
-    <string name="desc_night_theme">夜间主题</string>
     <string name="settings_image_darken_when_night_mode">夜间模式压暗缩略图</string>
     <string name="settings_predictive_back_animation">预见式返回动画</string>
     <string name="settings_predictive_back_animation_summary">手势返回时预览上一页（需 Android 14 及以上系统）</string>

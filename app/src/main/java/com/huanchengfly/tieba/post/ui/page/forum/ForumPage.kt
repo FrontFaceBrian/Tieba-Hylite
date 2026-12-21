@@ -745,19 +745,47 @@ fun ForumPage(
     }
     Box(modifier = Modifier.fillMaxSize()) {
         SeedColorThemeOverride(seed = seed) {
-            // Phase 464: publish the seed so the thread
-            // lists can pass it to the thread page (and
-            // the in-forum search page) as a navigation
-            // argument.
-            CompositionLocalProvider(
-                LocalForumSeedColorArgb provides
-                    (seed?.toArgb()?.toLong() ?: 0L)
+            // Phase 556: paint the seeded background as
+            // this page's bottom layer. MyScaffold below
+            // is transparent, so without this the gaps
+            // between cards, the blank a pull-refresh
+            // opens above the header and the page edge
+            // during the nav slide all showed the
+            // activity root Surface -- the app theme's
+            // background -- under the seeded content.
+            // Seed off stays transparent, so the root
+            // (and a translucent-theme wallpaper) shows
+            // exactly as before; the colour animates so
+            // the seed arriving asynchronously fades the
+            // bottom layer in with the recolour.
+            val pageBackground by animateColorAsState(
+                targetValue = if (seed == null) {
+                    Color.Transparent
+                } else {
+                    MiuixTheme.colorScheme.background
+                },
+                animationSpec = tween(300),
+                label = "forumSeededPageBackground",
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(pageBackground)
             ) {
-                ForumPageContent(
-                    forumName = forumName,
-                    viewModel = viewModel,
-                    navigator = navigator,
-                )
+                // Phase 464: publish the seed so the
+                // thread lists can pass it to the thread
+                // page (and the in-forum search page) as
+                // a navigation argument.
+                CompositionLocalProvider(
+                    LocalForumSeedColorArgb provides
+                        (seed?.toArgb()?.toLong() ?: 0L)
+                ) {
+                    ForumPageContent(
+                        forumName = forumName,
+                        viewModel = viewModel,
+                        navigator = navigator,
+                    )
+                }
             }
         }
     }

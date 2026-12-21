@@ -410,6 +410,12 @@ class ShowPermissionTipInterceptor(val permissions: List<String>, val descriptio
         callback: OnPermissionCallback?
     ) {
         mRequestFlag = true
+        // Phase 555: overriding onRequestPermissionStart replaces
+        // the library default, which is what actually dispatches
+        // the request to the system. Without this call the tip
+        // dialog showed but no system permission dialog ever
+        // appeared and the request hung forever.
+        dispatchPermissionRequest(activity, allPermissions, factory, description, callback)
         HANDLER.postDelayed({
             if (!mRequestFlag) {
                 return@postDelayed
@@ -426,7 +432,8 @@ class ShowPermissionTipInterceptor(val permissions: List<String>, val descriptio
 
     override fun onRequestPermissionEnd(
         activity: Activity,
-        allGranted: Boolean,
+        // Library semantics: skipRequest, not allGranted.
+        skipRequest: Boolean,
         allPermissions: MutableList<IPermission>,
         grantedPermissions: MutableList<IPermission>,
         deniedPermissions: MutableList<IPermission>,
@@ -434,6 +441,11 @@ class ShowPermissionTipInterceptor(val permissions: List<String>, val descriptio
     ) {
         mRequestFlag = false
         runCatching { tipDialog?.dismiss() }
+        // Phase 555: same trap as onRequestPermissionStart --
+        // the library default forwards the result to the
+        // callback; overriding without forwarding would swallow
+        // onGranted/onDenied entirely.
+        callback?.onResult(grantedPermissions, deniedPermissions)
     }
 }
 

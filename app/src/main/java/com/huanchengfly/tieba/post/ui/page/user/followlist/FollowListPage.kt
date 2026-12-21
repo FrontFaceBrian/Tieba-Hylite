@@ -1,23 +1,10 @@
 package com.huanchengfly.tieba.post.ui.page.user.followlist
 
-import kotlinx.coroutines.launch
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,18 +27,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.ui.common.G2Capsule
-import com.huanchengfly.tieba.post.ui.common.glassContentColor
-import kotlin.math.roundToInt
 import com.huanchengfly.tieba.post.api.models.FollowListBean
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.getOrNull
@@ -59,11 +41,7 @@ import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
-import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
-import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
-import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
@@ -78,17 +56,13 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
-import androidx.compose.ui.platform.LocalDensity
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.foundation.layout.PaddingValues
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import com.huanchengfly.tieba.post.utils.AccountUtil
@@ -97,6 +71,9 @@ import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.collections.immutable.persistentListOf
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.material.GlassShadows
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
 
 private enum class FollowListFilter { All, Mutual }
 
@@ -177,12 +154,15 @@ fun FollowListPage(
     val topClearance = glassTopClearance()
     // Phase 119: the list state is hoisted so the collapsing
     // bar can follow it. Phase 134: the bar's extra chrome
-    // band is now a fixed 48dp holding the history-style
-    // glass filter capsule.
+    // band is a fixed 48dp holding the filter tab row
+    // (phase 550: stock GlassSegmentedTabRow).
     val followListState = rememberLazyListState()
     // Phase 378: stock GlassTopAppBar scroll behavior,
     // fed to the bar and the list alike.
     val followScrollBehavior = rememberGlassTopBarScrollBehavior()
+    // Phase 550: 关闭模糊 gate for the segmented tab row,
+    // same as phase 450.
+    val performanceMode = rememberGlassPerformanceMode()
     val followContentTop = topClearance +
         (if (showActions) FollowTabsBandHeight else 0.dp) +
         CollapseChromeDefaults.LargeTitleBlockHeight
@@ -276,7 +256,7 @@ fun FollowListPage(
                 }
         }
     }
-        // Phase 378: stock glass bar; the filter capsule
+        // Phase 378: stock glass bar; the filter tab row
         // is pinned in bottomContent (48dp band, as before)
         // when this is the signed-in user's own list.
         GlassCollapsingTopBar(
@@ -289,17 +269,45 @@ fun FollowListPage(
             modifier = Modifier.align(Alignment.TopCenter),
             bottomContent = {
                 if (showActions) {
+                    // Phase 550: stock Miuix GlassSegmentedTabRow
+                    // (450/501 recipe), full width on the 12dp
+                    // content margin; its default 40dp track
+                    // plus 4dp above/below keeps the old 48dp
+                    // band, so the list top padding is unchanged.
                     Box(
-                        modifier = Modifier.padding(
-                            start = 12.dp,
-                            top = 4.dp,
-                            bottom = 4.dp,
-                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal = 12.dp,
+                                vertical = 4.dp,
+                            ),
                     ) {
-                        FollowFilterCapsule(
-                            selected = filter,
+                        GlassSegmentedTabRow(
+                            tabs = listOf(
+                                stringResource(
+                                    id = R.string.filter_follow_all,
+                                ),
+                                stringResource(
+                                    id = R.string.filter_follow_mutual,
+                                ),
+                            ),
+                            selectedIndex = filter.ordinal,
+                            onSelect = { index ->
+                                filter = FollowListFilter.entries[index]
+                            },
                             backdrop = dualBackdrops.miuix,
-                            onSelect = { filter = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            surfaceAlpha = if (performanceMode) 0f else 1f,
+                            // Phase 459: themed indicator.
+                            indicatorColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.22f),
+                            // Phase 460: no material colour layers,
+                            // only the style blur.
+                            material = null,
+                            shadow = if (performanceMode) {
+                                null
+                            } else {
+                                GlassShadows.Float
+                            },
                         )
                     }
                 }
@@ -308,119 +316,8 @@ fun FollowListPage(
     }
 }
 
-/** Height of the pinned filter-capsule band under the bar (phase 134). */
+/** Height of the pinned filter tab-row band under the bar (phase 134). */
 private val FollowTabsBandHeight = 48.dp
-
-/**
- * Phase 134: the follow filter as a floating glass segmented
- * capsule -- same recipe as the history page's tab capsule
- * (glass base, sliding primary selector), state-driven
- * instead of pager-driven.
- */
-@Composable
-private fun FollowFilterCapsule(
-    selected: FollowListFilter,
-    backdrop: MiuixLayerBackdrop,
-    onSelect: (FollowListFilter) -> Unit,
-) {
-    val segmentWidth = 76.dp
-    val segmentWidthPx = with(LocalDensity.current) { segmentWidth.toPx() }
-    val fraction by animateFloatAsState(
-        targetValue = if (selected == FollowListFilter.All) 0f else 1f,
-        label = "followFilterCapsule",
-    )
-    // Phase 191: the capsule can be dragged to switch the
-    // filter, like the explore and history capsules. The
-    // selector follows the drag on top of the animated
-    // fraction and settles on release.
-    val coroutineScope = rememberCoroutineScope()
-    val dragFraction = remember { Animatable(0f) }
-    val fractionState = rememberUpdatedState(fraction)
-    val effectiveFraction = (fraction + dragFraction.value).coerceIn(0f, 1f)
-    val entries = listOf(
-        FollowListFilter.All to stringResource(id = R.string.filter_follow_all),
-        FollowListFilter.Mutual to stringResource(id = R.string.filter_follow_mutual),
-    )
-    Box(
-        modifier = Modifier
-            .height(40.dp)
-            .shadow(6.dp, G2Capsule, clip = false)
-            .clip(G2Capsule)
-            .miuixRecipeGlass(
-                backdrop = backdrop,
-                shape = G2Capsule,
-            )
-            .pointerInput(entries.size) {
-                detectHorizontalDragGestures(
-                    onDragEnd = {
-                        val current = fractionState.value
-                        val target = (current + dragFraction.value)
-                            .roundToInt()
-                            .coerceIn(0, entries.size - 1)
-                        coroutineScope.launch {
-                            launch {
-                                dragFraction.animateTo(
-                                    0f,
-                                    spring(
-                                        dampingRatio = Spring.DampingRatioLowBouncy,
-                                        stiffness = Spring.StiffnessMediumLow,
-                                    ),
-                                )
-                            }
-                            val targetFilter = entries[target].first
-                            if (targetFilter != selected) {
-                                onSelect(targetFilter)
-                            }
-                        }
-                    },
-                    onDragCancel = {
-                        coroutineScope.launch { dragFraction.animateTo(0f) }
-                    },
-                ) { change, dragAmount ->
-                    change.consume()
-                    val current = fractionState.value
-                    val next = (dragFraction.value + dragAmount / segmentWidthPx)
-                        .coerceIn(-current, (entries.size - 1) - current)
-                    coroutineScope.launch { dragFraction.snapTo(next) }
-                }
-            }
-            .padding(4.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .offset {
-                    IntOffset((effectiveFraction * segmentWidthPx).roundToInt(), 0)
-                }
-                .width(segmentWidth)
-                .fillMaxHeight()
-                .clip(G2Capsule)
-                .background(ExtendedTheme.colors.primary),
-        )
-        Row {
-            entries.forEach { (entryFilter, label) ->
-                val isSelected = entryFilter == selected
-                Box(
-                    modifier = Modifier
-                        .width(segmentWidth)
-                        .fillMaxHeight()
-                        .debounceClickable(onClick = { onSelect(entryFilter) }),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = label,
-                        style = MiuixTheme.textStyles.body2,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isSelected) {
-                            ExtendedTheme.colors.onPrimary
-                        } else {
-                            glassContentColor().copy(alpha = 0.6f)
-                        },
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun FollowList(

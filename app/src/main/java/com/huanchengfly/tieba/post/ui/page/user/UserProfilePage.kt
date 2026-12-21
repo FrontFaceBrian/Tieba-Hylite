@@ -6,7 +6,6 @@ import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -804,20 +803,19 @@ private fun UserProfileContentNormal(
         initialPage = initialTab.coerceIn(0, pages.size - 1)
     ) { pages.size }
 
-    // Phase 95: visuals read this spring-smoothed copy
-    // of heightOffset (ForumPage 41.8 pattern) so the
-    // header glide is continuous even though scroll
-    // offsets arrive in steps.
-    val collapseAnimValue by animateFloatAsState(
-        targetValue = heightOffset,
-        animationSpec = spring(1f, 1000f),
-        label = "profileCollapseAnim",
-    )
+    // Phase 554: no spring smoothing (95) -- the forum
+    // plate / history tabs (447/553) read the list
+    // geometry directly, and the spring only made the
+    // card and the tab band trail the content. The
+    // offset lambdas below read heightOffset in the
+    // layout phase, so card, band and content move in
+    // the same frame the geometry lands.
 
-    // Phase 95: collapse follows the visible list's
-    // own scroll offset -- the list and the header
-    // now move together in one motion, and switching
-    // tabs re-derives the collapse from that list.
+    // Phase 95/554: collapse follows the visible
+    // list's own geometry -- the list, the header card
+    // and the tab band move together in one motion,
+    // and switching tabs re-derives the collapse from
+    // that list.
     val listStatesById = mapOf(
         "threads" to threadsListState,
         "posts" to postsListState,
@@ -834,20 +832,46 @@ private fun UserProfileContentNormal(
         val tracker = collapseTrackers.getOrPut(currentListState) {
             InsertionAwareScrolled()
         }
+        // Phase 554: item 0's layout offset is the
+        // scroll distance (origin at the content-
+        // padding edge, 427), same drive as the forum
+        // plate / history tabs (447/553): card and tab
+        // band move 1:1 with the content, pin when the
+        // card is gone, expand in the same motion on
+        // the way back, no snap mid-collapse (425).
+        // The lists' top padding (clearance + header +
+        // band) is taller than the collapse range, so
+        // item 0 stays laid out across the whole range;
+        // past it the list counts as far, and an empty
+        // list reports nothing (held collapse stands).
+        // The insertion tracker (222) still watches
+        // index/offset/count: items prepended above
+        // jump the index with the offset unchanged, and
+        // the list goes back to the top instead of
+        // collapsing.
         snapshotFlow {
+            val info = currentListState.layoutInfo
             Triple(
-                currentListState.firstVisibleItemIndex,
-                currentListState.firstVisibleItemScrollOffset,
-                currentListState.layoutInfo.totalItemsCount,
+                info.totalItemsCount,
+                currentListState.firstVisibleItemIndex to
+                    currentListState.firstVisibleItemScrollOffset,
+                info.visibleItemsInfo
+                    .firstOrNull { it.index == 0 }?.offset,
             )
-        }.collect { (index, offset, itemCount) ->
+        }.collect { (itemCount, first, item0Offset) ->
             if (itemCount == 0) return@collect
-            val scrolled =
-                tracker.onReading(index, offset.toFloat(), itemCount)
-            heightOffset = -scrolled.coerceIn(0f, headerHeight)
+            val (index, offset) = first
+            tracker.onReading(index, offset.toFloat(), itemCount)
             if (tracker.lastWasInsertion) {
                 currentListState.scrollToItem(0)
+                return@collect
             }
+            val scrolledPx = when {
+                item0Offset != null -> -item0Offset.toFloat()
+                index > 0 -> Float.MAX_VALUE
+                else -> return@collect
+            }
+            heightOffset = -scrolledPx.coerceIn(0f, headerHeight)
         }
     }
     val profilePullState = rememberPullToRefreshState()
@@ -917,7 +941,7 @@ private fun UserProfileContentNormal(
                         .offset {
                             IntOffset(
                                 0,
-                                collapseAnimValue.roundToInt()
+                                heightOffset.roundToInt()
                             )
                         }
                 ) {
@@ -939,7 +963,7 @@ private fun UserProfileContentNormal(
                                     profileTopClearance.toPx()
                                 }
                                 val extra = if (headerHeight > 0f) {
-                                    collapseAnimValue *
+                                    heightOffset *
                                         clearancePx / headerHeight
                                 } else {
                                     0f
@@ -1036,7 +1060,7 @@ private fun UserProfileContentNormal(
                                 IntOffset(
                                     x = 0,
                                     y = (headerHeight +
-                                        collapseAnimValue +
+                                        heightOffset +
                                         refreshPushPx).roundToInt(),
                                 )
                             }

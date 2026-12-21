@@ -9,10 +9,16 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,9 +46,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.CustomTarget
@@ -54,9 +64,8 @@ import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
-import com.huanchengfly.tieba.post.ui.common.hyperCardColors
-import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
+import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
 import com.huanchengfly.tieba.post.ui.widgets.compose.BaseTextField
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
@@ -85,10 +94,8 @@ import com.yalantis.ucrop.UCrop
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.filterIsInstance
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import java.io.File
 
 /**
@@ -272,7 +279,8 @@ fun EditProfilePage(
                     )
                     .verticalScroll(scrollState)
                     .imePadding()
-                    .padding(horizontal = 12.dp)
+                    .padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Spacer(modifier = Modifier.height(glassTopClearance() + CollapseChromeDefaults.LargeTitleBlockHeight + 8.dp))
                 EditProfileCard(
@@ -351,6 +359,13 @@ fun EditProfilePage(
     }
 }
 
+/**
+ * Phase 552: Xiaomi-account style grouped rows -- group
+ * title over a card, label left, value right, chevron on
+ * tappable rows. Items are Tieba's own fields (avatar /
+ * username / nickname, sex / intro); editing, upload and
+ * submit logic are unchanged.
+ */
 @Composable
 fun EditProfileCard(
     portrait: String,
@@ -364,178 +379,196 @@ fun EditProfileCard(
     onUploadPortrait: (() -> Unit)? = null,
     onSexChange: ((Int) -> Unit)? = null,
 ) {
-    MiuixCard(
-        modifier = Modifier.fillMaxWidth(),
-        colors = hyperCardColors(),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 20.dp)
+    SettingsGroup(title = stringResource(id = R.string.title_profile_account_group)) {
+        ProfileRow(
+            label = stringResource(id = R.string.title_portrait),
+            onClick = { onUploadPortrait?.invoke() },
         ) {
             Box(
                 modifier = Modifier
-                    .size(72.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .align(Alignment.CenterHorizontally)
                     .placeholder(visible = loading, color = MiuixTheme.colorScheme.surface)
             ) {
                 AsyncImage(
                     imageUri = StringUtil.getAvatarUrl(portrait),
-                    contentDescription = null,
+                    contentDescription = stringResource(id = R.string.upload_portrait),
                     modifier = Modifier.fillMaxSize()
                 )
-                IconButton(
-                    modifier = Modifier
-                        .background(color = Color(0x77000000))
-                        .fillMaxSize(),
-                    onClick = {
-                        onUploadPortrait?.invoke()
-                    }
-                ) {
-                    Icon(
-                        imageVector = AppIcons.PhotoCameraIcon,
-                        contentDescription = stringResource(id = R.string.upload_portrait),
-                        modifier = Modifier.size(24.dp),
-                        tint = Color.White
-                    )
-                }
             }
-            Spacer(modifier = Modifier.height(20.dp))
-            ProfileFieldRow(label = stringResource(id = R.string.title_username)) {
+            ProfileChevron()
+        }
+        ProfileRow(label = stringResource(id = R.string.title_username)) {
+            Text(
+                text = name,
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.placeholder(
+                    visible = loading,
+                    color = MiuixTheme.colorScheme.surface
+                )
+            )
+        }
+        ProfileRow(label = stringResource(id = R.string.title_nickname)) {
+            BaseTextField(
+                value = nickName,
+                onValueChange = { onNickNameChange?.invoke(it) },
+                modifier = Modifier
+                    .weight(1f)
+                    .placeholder(
+                        visible = loading,
+                        color = MiuixTheme.colorScheme.surface
+                    ),
+                textStyle = MiuixTheme.textStyles.body1.merge(
+                    TextStyle(
+                        textAlign = TextAlign.End,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                ),
+                singleLine = true,
+                maxLines = 1,
+            )
+        }
+    }
+    SettingsGroup(title = stringResource(id = R.string.title_profile_personal_group)) {
+        val menuState = rememberMenuState()
+        ClickMenu(
+            menuContent = {
+                ListSinglePicker(
+                    itemTitles = persistentListOf(
+                        stringResource(id = R.string.profile_sex_male),
+                        stringResource(id = R.string.profile_sex_female)
+                    ),
+                    itemValues = persistentListOf(1, 2),
+                    selectedPosition = if (sex == 1) 0 else if (sex == 2) 1 else -1,
+                    onItemSelected = { _, _, value, _ ->
+                        onSexChange?.invoke(value)
+                        dismiss()
+                    }
+                )
+            },
+            menuState = menuState,
+        ) {
+            ProfileRow(label = stringResource(id = R.string.profile_sex)) {
                 Text(
-                    text = name,
+                    text = stringResource(
+                        id = when (sex) {
+                            1 -> R.string.profile_sex_male
+                            2 -> R.string.profile_sex_female
+                            else -> R.string.profile_sex_unset
+                        }
+                    ),
                     style = MiuixTheme.textStyles.body1,
-                    color = ExtendedTheme.colors.textDisabled,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.placeholder(
                         visible = loading,
                         color = MiuixTheme.colorScheme.surface
                     )
                 )
+                ProfileChevron()
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            ProfileFieldRow(label = stringResource(id = R.string.title_nickname)) {
-                BaseTextField(
-                    value = nickName,
-                    onValueChange = { onNickNameChange?.invoke(it) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .placeholder(
-                            visible = loading,
-                            color = MiuixTheme.colorScheme.surface
-                        ),
-                    singleLine = true,
-                    maxLines = 1,
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            ProfileFieldRow(label = stringResource(id = R.string.profile_sex)) {
-                val menuState = rememberMenuState()
-                ClickMenu(
-                    menuContent = {
-                        ListSinglePicker(
-                            itemTitles = persistentListOf(
-                                stringResource(id = R.string.profile_sex_male),
-                                stringResource(id = R.string.profile_sex_female)
-                            ),
-                            itemValues = persistentListOf(1, 2),
-                            selectedPosition = if (sex == 1) 0 else if (sex == 2) 1 else -1,
-                            onItemSelected = { _, _, value, _ ->
-                                onSexChange?.invoke(value)
-                                dismiss()
-                            }
-                        )
-                    },
-                    menuState = menuState,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .placeholder(
-                                visible = loading,
-                                color = MiuixTheme.colorScheme.surface
-                            )
-                    ) {
-                        Text(
-                            text = stringResource(
-                                id = when (sex) {
-                                    1 -> R.string.profile_sex_male
-                                    2 -> R.string.profile_sex_female
-                                    else -> R.string.profile_sex_unset
-                                }
-                            ),
-                            style = MiuixTheme.textStyles.body1,
-                            color = ExtendedTheme.colors.text,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            imageVector = AppIcons.ChevronRightIcon,
-                            contentDescription = null,
-                            tint = ExtendedTheme.colors.textSecondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = stringResource(id = R.string.title_intro),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                style = MiuixTheme.textStyles.headline2
+        }
+        var introExpanded by remember { mutableStateOf(false) }
+        Column(
+            modifier = Modifier.animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = 1f,
+                    stiffness = 246.7f,
+                    visibilityThreshold = IntSize.VisibilityThreshold,
+                ),
+                alignment = Alignment.TopStart,
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MiuixTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            ProfileRow(
+                label = stringResource(id = R.string.title_intro),
+                onClick = { introExpanded = !introExpanded },
             ) {
-                val context = LocalContext.current
-                CounterTextField(
-                    value = intro,
-                    onValueChange = { onIntroChange?.invoke(it) },
-                    maxLength = 500,
-                    countWhitespace = false,
-                    onLengthBeyondRestrict = {
-                        context.toastShort(R.string.toast_intro_length_beyond_restrict)
+                Text(
+                    text = intro.ifEmpty {
+                        stringResource(id = R.string.tip_no_intro)
                     },
-                    placeholder = {
-                        Text(
-                            text = stringResource(id = R.string.tip_no_intro),
-                            style = MiuixTheme.textStyles.body1,
-                        )
-                    },
+                    style = MiuixTheme.textStyles.body1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End,
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .weight(1f)
                         .placeholder(
                             visible = loading,
                             color = MiuixTheme.colorScheme.surface
-                        ),
+                        )
                 )
+                ProfileChevron()
+            }
+            if (introExpanded) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 16.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MiuixTheme.colorScheme.surfaceContainer)
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    val context = LocalContext.current
+                    CounterTextField(
+                        value = intro,
+                        onValueChange = { onIntroChange?.invoke(it) },
+                        maxLength = 500,
+                        countWhitespace = false,
+                        onLengthBeyondRestrict = {
+                            context.toastShort(R.string.toast_intro_length_beyond_restrict)
+                        },
+                        placeholder = {
+                            Text(
+                                text = stringResource(id = R.string.tip_no_intro),
+                                style = MiuixTheme.textStyles.body1,
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ProfileFieldRow(
+private fun ProfileRow(
     label: String,
-    content: @Composable () -> Unit,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable RowScope.() -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) Modifier.clickable { onClick() }
+                else Modifier
+            )
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
             style = MiuixTheme.textStyles.headline2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.width(72.dp)
+            fontWeight = FontWeight.Medium,
+            color = MiuixTheme.colorScheme.onSurface,
         )
-        Box(modifier = Modifier.weight(1f)) {
-            content()
-        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.weight(1f))
+        trailing()
     }
+}
+
+@Composable
+private fun ProfileChevron() {
+    Spacer(modifier = Modifier.width(8.dp))
+    Icon(
+        imageVector = AppIcons.ChevronRightIcon,
+        contentDescription = null,
+        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        modifier = Modifier.size(20.dp)
+    )
 }

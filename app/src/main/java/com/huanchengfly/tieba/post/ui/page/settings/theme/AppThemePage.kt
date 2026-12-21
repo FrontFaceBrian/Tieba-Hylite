@@ -27,19 +27,16 @@ import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -73,7 +70,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -188,8 +184,10 @@ fun AppThemePage(
     // Phase 384: theme page rebuilt after the Miuix example
     // ThemeSettingsPage (user screenshot): light/dark preview
     // cards, one grouped card (follow system / Monet / accent /
-    // palette style / color spec / pure black), then the
-    // preset theme list. Phase 387: interface/blur group
+    // palette style / color spec / pure black). Phase 549:
+    // preset theme list below the card removed at user
+    // request (presets still pickable via the accent
+    // dropdown). Phase 387: interface/blur group
     // removed at user request (blur switch stays in custom
     // settings).
     // All preference keys and the 373 stock top bar (via
@@ -531,49 +529,6 @@ fun AppThemePage(
                 enabled = effectiveDark,
             )
         }
-        SettingsGroup(
-            title = stringResource(id = R.string.title_theme_list),
-        ) {
-            themeValues.forEachIndexed { index, item ->
-                // Phase 372: preview generates with the same
-                // style/spec the theme itself would use.
-                val previewController = remember(
-                    item,
-                    userStyle,
-                    colorSpec,
-                ) {
-                    ThemeController(
-                        colorSchemeMode = if (ThemeUtil.isNightMode(item)) {
-                            ColorSchemeMode.MonetDark
-                        } else {
-                            ColorSchemeMode.MonetLight
-                        },
-                        keyColor = themeSeedColor(item),
-                        colorSpec = colorSpec,
-                        paletteStyle = userStyle
-                            ?: themePaletteStyle(item),
-                    )
-                }
-                var previewColors = previewController.currentColors()
-                if (item == ThemeUtil.THEME_GREY_DARK ||
-                    item == ThemeUtil.THEME_AMOLED_DARK
-                ) {
-                    previewColors = previewColors.copy(primary = TiebaSeed)
-                }
-                ThemeItem(
-                    themeName = themeNames[index],
-                    themeValue = item,
-                    primaryColor = previewColors.primary,
-                    accentColor = previewColors.primaryContainer,
-                    contentColor = previewColors.onBackground,
-                    selected = !isDynamicTheme && currentTheme == item,
-                    onClick = {
-                        ThemeUtil.switchTheme(item)
-                        ThemeUtil.setUseDynamicTheme(false)
-                    },
-                )
-            }
-        }
         // Phase 407: custom accent dialog composed inside
         // SettingsScaffold so it samples the recorded column
         // (true-glass panel, 364); it previously sat outside
@@ -854,66 +809,3 @@ private fun ThemeModePreview(
 private val ThemeIllustrationRowTops = floatArrayOf(148f, 356f)
 private val ThemeIllustrationLineOffsets = floatArrayOf(52f, 100f)
 private val ThemeIllustrationLineWidths = floatArrayOf(460f, 312f)
-
-@Composable
-private fun ThemeItem(
-    themeName: String,
-    themeValue: String,
-    primaryColor: Color,
-    accentColor: Color,
-    contentColor: Color,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    // Phase 78: theme entries ride in Miuix cards like the
-    // rest of the app.
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .clickable(
-                onClickLabel = themeName,
-                onClick = onClick
-            )
-            .padding(horizontal = 16.dp, vertical = 13.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(
-                    brush = Brush.radialGradient(
-                        listOf(
-                            primaryColor,
-                            accentColor,
-                        )
-                    )
-                )
-                .padding(9.dp),
-        ) {
-            if (ThemeUtil.isNightMode(themeValue)) {
-                Icon(
-                    imageVector = AppIcons.NightsStayIcon,
-                    contentDescription = stringResource(id = R.string.desc_night_theme),
-                    tint = contentColor
-                )
-            }
-        }
-        Text(
-            text = themeName,
-            style = MiuixTheme.textStyles.headline2,
-            fontWeight = FontWeight.Medium,
-            color = MiuixTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f)
-        )
-        if (selected) {
-            Icon(
-                imageVector = AppIcons.CheckIcon,
-                contentDescription = stringResource(id = R.string.desc_checked),
-                tint = ExtendedTheme.colors.primary
-            )
-        }
-    }
-}

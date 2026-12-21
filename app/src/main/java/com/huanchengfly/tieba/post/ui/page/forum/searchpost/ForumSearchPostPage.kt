@@ -55,7 +55,11 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.models.database.SearchPostHistory
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import com.huanchengfly.tieba.post.collectPreferenceAsState
+import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.SeedColorThemeOverride
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsPageDestination
@@ -233,11 +237,50 @@ fun ForumSearchPostPage(
     forumId: Long,
     navigator: DestinationsNavigator,
     // Phase 464: forum head-image seed, passed through
-    // to the thread page; 0 = no seed.
+    // to the thread page; 0 = no seed. Phase 551: the
+    // search page itself now follows it too.
     forumSeedColor: Long = 0L,
     viewModel: ForumSearchPostViewModel = pageViewModel<ForumSearchPostUiIntent, ForumSearchPostViewModel>(
         listOf(ForumSearchPostUiIntent.Init)
     ),
+) {
+    // Phase 551: same route as the thread page (464) --
+    // read the personalization switch read-only (359
+    // lesson) and re-seed this page's subtree; switch
+    // off or no seed keeps the app theme. The seed is
+    // still passed through to opened threads below.
+    val context = LocalContext.current
+    val forumThemeFromHeadImage by context.dataStore
+        .collectPreferenceAsState(
+            key = booleanPreferencesKey(
+                "forum_theme_from_head_image"
+            ),
+            defaultValue = false,
+        )
+    val seed = if (forumThemeFromHeadImage && forumSeedColor != 0L) {
+        Color(forumSeedColor.toInt())
+    } else {
+        null
+    }
+    SeedColorThemeOverride(seed = seed) {
+        ForumSearchPostContent(
+            forumName = forumName,
+            forumId = forumId,
+            navigator = navigator,
+            forumSeedColor = forumSeedColor,
+            viewModel = viewModel,
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ForumSearchPostContent(
+    forumName: String,
+    forumId: Long,
+    navigator: DestinationsNavigator,
+    forumSeedColor: Long,
+    viewModel: ForumSearchPostViewModel,
 ) {
     val context = LocalContext.current
     val currentKeyword by viewModel.uiState.collectPartialAsState(
