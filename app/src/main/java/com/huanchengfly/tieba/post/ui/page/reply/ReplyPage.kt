@@ -92,7 +92,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.github.panpf.sketch.compose.AsyncImage
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
-import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
@@ -100,16 +99,10 @@ import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
-import com.huanchengfly.tieba.post.models.database.Draft
 import com.huanchengfly.tieba.post.pxToDpFloat
 import com.huanchengfly.tieba.post.toMD5
 import com.huanchengfly.tieba.post.toastShort
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import com.huanchengfly.tieba.post.collectPreferenceAsState
-import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.SeedColorThemeOverride
-import com.huanchengfly.tieba.post.ui.page.destinations.ReplyPageDestination
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyPanelType.EMOJI
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyPanelType.IMAGE
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyPanelType.NONE
@@ -119,14 +112,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
-import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.horizontalFadingEdge
 import androidx.compose.ui.draw.clip
-import com.huanchengfly.tieba.post.api.TiebaApi
-import com.huanchengfly.tieba.post.api.models.protos.topicList.NewTopicList
-import com.huanchengfly.tieba.post.ui.widgets.compose.BaseTextField
-import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
-import com.huanchengfly.tieba.post.ui.widgets.compose.Switch
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogPositiveButton
@@ -141,11 +128,8 @@ import com.huanchengfly.tieba.post.utils.Emoticon
 import com.huanchengfly.tieba.post.utils.EmoticonManager
 import com.huanchengfly.tieba.post.utils.PickMediasRequest
 import com.huanchengfly.tieba.post.utils.appPreferences
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -240,14 +224,9 @@ internal fun ReplyPageContent(
     // [composerState] (focus-driven editing, hooks).
     isSheet: Boolean = false,
     composerState: ReplyComposerState? = null,
-    // Phase 531: full-page mode -- the new-thread editor
-    // is its own destination now, not the bottom composer
-    // sheet. The page paints the theme background edge to
-    // edge, the stock top bar takes the status-bar inset,
-    // the body field stretches between title and toolbar,
-    // and the toolbar/panel stay pinned above the IME.
-    // Send, draft and panel logic are shared unchanged.
-    isFullPage: Boolean = false,
+    // Phase 536: the 531 full-page new-thread mode is
+    // removed -- posting is the rewritten NewThreadPage
+    // (ui/page/post). This editor serves replies only.
 ) {
     val hash = remember(forumId, threadId, postId, subPostId) {
         "${threadId}_${postId}_${subPostId}".toMD5()
@@ -282,51 +261,7 @@ internal fun ReplyPageContent(
         initial = false
     )
 
-    val replyType by viewModel.uiState.collectPartialAsState(
-        prop1 = ReplyUiState::replyType,
-        initial = NONE
-    )
-    val isTopicThread = replyType == ReplyType.TOPIC_THREAD
-    //threadId为0时切换为发主题帖
-    if (forumId != 0L && threadId == 0L) viewModel.send(ReplyUiIntent.SwitchReplyType(ReplyType.TOPIC_THREAD))
     val keyboardController = LocalSoftwareKeyboardController.current
-    var threadTitle by remember { mutableStateOf("") }
-
-    // Phase 532: topic tag + poll editor (full-page
-    // new-thread only). The topic tag is wired end to
-    // end: the picker lists the stock topic chart
-    // (topicListFlow) and the chosen id rides the
-    // AddThread topic_id field. Poll creation has no
-    // known protocol in-tree (only voting on an
-    // existing poll, addPollPost), so the poll editor
-    // is UI + local state for now and sending with a
-    // filled poll is blocked with a toast instead of
-    // silently dropping the options -- no guessed
-    // fields.
-    var selectedTopic by remember { mutableStateOf<NewTopicList?>(null) }
-    var topicOptions by remember { mutableStateOf<List<NewTopicList>>(emptyList()) }
-    val topicDialogState = rememberDialogState()
-    var pollEnabled by remember { mutableStateOf(false) }
-    var pollMulti by remember { mutableStateOf(false) }
-    var pollOptions by remember { mutableStateOf(listOf("", "")) }
-    // Phase 533: visibility scope for a new thread,
-    // wired to AddThread is_hide (field 29). The
-    // in-tree doc reads "personal homepage display
-    // (0 = shown, 1 = only visible to self)" and the
-    // send path has always hardcoded 1, so the
-    // switch defaults ON to keep the wire value
-    // unchanged until the user verifies on device
-    // what 0/1 actually do -- the UI says so.
-    var hideThread by remember { mutableStateOf(true) }
-    LaunchedEffect(isFullPage, isTopicThread) {
-        if (isFullPage && isTopicThread && topicOptions.isEmpty()) {
-            runCatching {
-                TiebaApi.getInstance().topicListFlow().first()
-            }.onSuccess { response ->
-                topicOptions = response.data_?.topic_list ?: emptyList()
-            }
-        }
-    }
 
     // Phase 144: the input field is a Compose
     // BasicTextField on a TextFieldState (the
@@ -390,20 +325,10 @@ internal fun ReplyPageContent(
     }
     val textLength by remember { derivedStateOf { curText.length } }
     val isTextEmpty by remember { derivedStateOf { curText.isEmpty() } }
-    var topTitle = when (replyType) {
-        ReplyType.TOPIC_THREAD -> context.getString(R.string.title_thread)
-        else -> context.getString(R.string.title_reply)
-    }
-    LaunchedEffect(replyType) {
-        topTitle = when (replyType) {
-            ReplyType.TOPIC_THREAD -> context.getString(R.string.title_thread)
-            else -> context.getString(R.string.title_reply)
-        }
-    }
+    val topTitle = context.getString(R.string.title_reply)
     // Phase 144: the hint is a composed value now (the
     // Compose field draws it as a placeholder).
     val hintText = when {
-        isTopicThread -> context.getString(R.string.tip_thread_content)
         subPostId != null && subPostId != 0L && replyUserName != null ->
             context.getString(R.string.hint_reply, replyUserName)
         else -> context.getString(R.string.tip_reply)
@@ -446,12 +371,9 @@ internal fun ReplyPageContent(
                     forumName,
                     threadId,
                     curTbs,
-                    title = threadTitle.takeIf { isTopicThread },
-                    postId,
-                    subPostId,
-                    replyUserId,
-                    topicId = selectedTopic?.topic_id?.takeIf { isTopicThread },
-                    isHide = if (hideThread) 1 else 0,
+                    postId = postId,
+                    subPostId = subPostId,
+                    replyUserId = replyUserId,
                 )
             )
         }
@@ -504,7 +426,7 @@ internal fun ReplyPageContent(
         // the destination / dialog hosts keep the
         // panel-first behaviour.
         enabled = curKeyboardType != NONE && !isSheet,
-        currentScreen = if (isSheet || isDialog) null else ReplyPageDestination
+        currentScreen = null
     ) {
         switchToPanel(NONE)
     }
@@ -600,16 +522,7 @@ internal fun ReplyPageContent(
     // ReplyComposerHost shell paints the glass surface
     // and owns the IME motion + bottom inset, so the
     // content keeps only its column.
-    val parentModifier = if (isFullPage) {
-        // No navigationBarsPadding here: the IME bottom
-        // padding below already covers the nav bar (it
-        // takes the max of the two), so adding both would
-        // float the toolbar a nav-bar height too high.
-        Modifier
-            .fillMaxSize()
-            .background(MiuixTheme.colorScheme.background)
-            .consumeWindowInsets(WindowInsets.ime)
-    } else if (isSheet) {
+    val parentModifier = if (isSheet) {
         Modifier.fillMaxWidth()
     } else {
         Modifier
@@ -632,24 +545,13 @@ internal fun ReplyPageContent(
                 }
             }
             .padding(bottom = with(density) {
-                // Phase 531: full page has no nav padding
-                // of its own, so the bottom inset is the
-                // taller of keyboard and navigation bar.
-                if (isFullPage) {
-                    max(imeAnimationTargetHeight, navBottomPx).toDp()
-                } else {
-                    imeAnimationTargetHeight.toDp()
-                }
+                imeAnimationTargetHeight.toDp()
             })
     }
 
     Column(
         modifier = columnModifier,
-        verticalArrangement = if (isFullPage) {
-            Arrangement.Top
-        } else {
-            Arrangement.Bottom
-        }
+        verticalArrangement = Arrangement.Bottom
     ) {
         // Phase 416: stock GlassTopAppBar (373 wrapper) as
         // the editor header. The editor is sheet/dialog
@@ -679,20 +581,12 @@ internal fun ReplyPageContent(
             onBack = null,
             expandable = false,
             alwaysShowMaterial = true,
-            // Phase 531: a full page sits under the status
-            // bar itself, so the stock bar keeps its
-            // systemBars top padding; sheet/dialog hosts
-            // already sit below it and consume the inset.
-            consumeTopInset = !isFullPage,
+            consumeTopInset = true,
             backgroundAlpha = { if (isSheet) 0f else 1f },
             leading = {
                 GlassTopBarIconButton(
                     onClick = onBack,
-                    icon = if (isFullPage) {
-                        AppIcons.ArrowBackIcon
-                    } else {
-                        AppIcons.CloseIcon
-                    },
+                    icon = AppIcons.CloseIcon,
                     contentDescription = stringResource(
                         id = R.string.button_back
                     ),
@@ -707,129 +601,19 @@ internal fun ReplyPageContent(
             },
         )
         ReplySheetDivider()
-        if (isTopicThread) {
-            BaseTextField(
-                value = threadTitle,
-                onValueChange = { if (it.length <= 31) threadTitle = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                singleLine = true,
-                textStyle = MiuixTheme.textStyles.headline2.copy(
-                    fontWeight = FontWeight.Bold,
-                ),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                ),
-                placeholder = {
-                    Text(
-                        text = stringResource(id = R.string.hint_thread_title),
-                        style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.Bold),
-                        color = ExtendedTheme.colors.textSecondary,
-                    )
-                },
-            )
-            ReplySheetDivider()
-        }
-        if (isFullPage && isTopicThread) {
-            Row(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Chip(
-                    text = selectedTopic?.let { "# ${it.topic_name} ×" } ?: "# 话题",
-                    invertColor = selectedTopic != null,
-                    onClick = {
-                        if (selectedTopic != null) {
-                            selectedTopic = null
-                        } else {
-                            topicDialogState.show()
-                        }
-                    },
-                )
-                Chip(
-                    text = "投票",
-                    invertColor = pollEnabled,
-                    onClick = { pollEnabled = !pollEnabled },
-                )
-            }
-            // Phase 533: visibility scope switch
-            // (is_hide). Default on = the value every
-            // thread sent before this switch existed;
-            // the exact 0/1 semantics are unverified,
-            // hence the note.
-            Row(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "仅自己可见",
-                        style = MiuixTheme.textStyles.body2,
-                    )
-                    Text(
-                        text = "可见范围取值待实测，默认与此前一致",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = ExtendedTheme.colors.textSecondary,
-                    )
-                }
-                Switch(
-                    checked = hideThread,
-                    onCheckedChange = { hideThread = it },
-                )
-            }
-            ReplySheetDivider()
-        }
         Box(
             modifier = Modifier
-                .then(
-                    if (isFullPage) {
-                        Modifier.weight(1f)
-                    } else {
-                        Modifier.wrapContentHeight()
-                    }
-                )
+                .wrapContentHeight()
                 .fillMaxWidth()
-                .imeNestedScroll(textFieldScrollState)
-                .then(
-                    // Phase 531: tapping anywhere in the
-                    // full-page body area focuses the field
-                    // (the field itself only wraps its text
-                    // inside the scroll viewport).
-                    if (isFullPage) {
-                        Modifier.clickable(
-                            interactionSource = remember {
-                                MutableInteractionSource()
-                            },
-                            indication = null
-                        ) { showKeyboard() }
-                    } else {
-                        Modifier
-                    }
-                ),
+                .imeNestedScroll(textFieldScrollState),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (isFullPage) {
-                            Modifier.fillMaxHeight()
-                        } else {
-                            Modifier
-                        }
-                    )
                     .padding(horizontal = 20.dp, vertical = 16.dp)
-                    .then(
-                        if (isFullPage) {
-                            Modifier
-                        } else {
-                            Modifier.requiredHeightIn(
-                                min = minResult,
-                                max = maxResult
-                            )
-                        }
+                    .requiredHeightIn(
+                        min = minResult,
+                        max = maxResult
                     )
                     .verticalScroll(textFieldScrollState)
             ) {
@@ -878,82 +662,6 @@ internal fun ReplyPageContent(
                     }
                 )
             }
-        }
-        if (isFullPage && isTopicThread && pollEnabled) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = "投票选项",
-                        style = MiuixTheme.textStyles.subtitle,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                    Text(
-                        text = "多选",
-                        style = MiuixTheme.textStyles.body2,
-                        color = ExtendedTheme.colors.textSecondary,
-                    )
-                    Switch(
-                        checked = pollMulti,
-                        onCheckedChange = { pollMulti = it },
-                    )
-                }
-                pollOptions.forEachIndexed { index, option ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        BaseTextField(
-                            value = option,
-                            onValueChange = { value ->
-                                pollOptions = pollOptions.toMutableList()
-                                    .also { it[index] = value }
-                            },
-                            modifier = Modifier.weight(1f),
-                            singleLine = true,
-                            textStyle = MiuixTheme.textStyles.body2,
-                            placeholder = {
-                                Text(
-                                    text = "选项 ${index + 1}",
-                                    style = MiuixTheme.textStyles.body2,
-                                    color = ExtendedTheme.colors.textSecondary,
-                                )
-                            },
-                        )
-                        if (pollOptions.size > 2) {
-                            Chip(
-                                text = "删除",
-                                neutral = true,
-                                onClick = {
-                                    pollOptions = pollOptions
-                                        .filterIndexed { i, _ -> i != index }
-                                },
-                            )
-                        }
-                    }
-                }
-                if (pollOptions.size < 10) {
-                    Chip(
-                        text = "+ 添加选项",
-                        neutral = true,
-                        onClick = { pollOptions = pollOptions + "" },
-                    )
-                }
-                Text(
-                    text = "投票创建协议未接通，填写后暂不能发送",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = ExtendedTheme.colors.textSecondary,
-                )
-            }
-            ReplySheetDivider()
         }
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1036,19 +744,6 @@ internal fun ReplyPageContent(
                 // the send logic is unchanged.
                 MiuixButton(
                     onClick = {
-                        // Phase 532: never silently drop a
-                        // filled poll -- its creation
-                        // protocol is not wired yet.
-                        if (pollEnabled &&
-                            pollOptions.count { it.isNotBlank() } >= 2
-                        ) {
-                            context.toastShort("投票帖协议未接通，暂不能发送")
-                            return@MiuixButton
-                        }
-                        if (pollEnabled) {
-                            context.toastShort("投票至少填写两个选项")
-                            return@MiuixButton
-                        }
                         val replyContent = if (subPostId == null || subPostId == 0L) {
                             getText()
                         } else {
@@ -1062,13 +757,9 @@ internal fun ReplyPageContent(
                                     forumName = forumName,
                                     threadId = threadId,
                                     tbs = curTbs,
-                                    title = threadTitle.takeIf { isTopicThread },
                                     postId = postId,
                                     subPostId = subPostId,
-                                    replyUserId = replyUserId,
-                                    topicId = selectedTopic?.topic_id
-                                        ?.takeIf { isTopicThread },
-                                    isHide = if (hideThread) 1 else 0
+                                    replyUserId = replyUserId
                                 )
                             )
                         } else {
@@ -1204,63 +895,6 @@ internal fun ReplyPageContent(
         }
     }
 
-    // Phase 532: topic picker over the stock topic
-    // chart; tapping a row selects it and closes.
-    Dialog(
-        dialogState = topicDialogState,
-        title = {
-            Text(
-                text = "选择话题",
-                style = MiuixTheme.textStyles.title3.copy(
-                    fontWeight = FontWeight.Bold
-                ),
-            )
-        },
-        buttons = {
-            DialogNegativeButton(text = "取消")
-        },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(360.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp),
-        ) {
-            if (topicOptions.isEmpty()) {
-                Text(
-                    text = "话题加载中…",
-                    style = MiuixTheme.textStyles.body2,
-                    color = ExtendedTheme.colors.textSecondary,
-                    modifier = Modifier.padding(12.dp),
-                )
-            }
-            topicOptions.forEach { topic ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            selectedTopic = topic
-                            topicDialogState.show = false
-                        }
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "# ${topic.topic_name}",
-                        style = MiuixTheme.textStyles.body1,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = "${topic.discuss_num}",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = ExtendedTheme.colors.textSecondary,
-                    )
-                }
-            }
-        }
-    }
-
     val warningDialogState = rememberDialogState()
     Dialog(
         dialogState = warningDialogState,
@@ -1349,64 +983,6 @@ internal fun ReplyPageContent(
                 composerState.flushDraftHook = null
             }
         }
-    }
-}
-
-// TODO: 将软键盘状态相关逻辑抽离出来
-// Phase 531: the destination is the standalone full-page
-// editor (user asked for 发帖 as its own screen, not a
-// popup). ForumPage's new-thread entry navigates here
-// with threadId 0; thread/sub-post replies keep the
-// in-page ReplyEditorSheet composer. The route arguments
-// and navigateUp-on-send behaviour are unchanged.
-@Destination
-@Composable
-fun ReplyPage(
-    navigator: DestinationsNavigator,
-    forumId: Long,
-    forumName: String,
-    threadId: Long,
-    postId: Long? = null,
-    subPostId: Long? = null,
-    replyUserId: Long? = null,
-    replyUserName: String? = null,
-    replyUserPortrait: String? = null,
-    tbs: String? = null,
-    // Phase 531: forum head-image seed colour (ARGB),
-    // handed over by the forum page so the standalone
-    // editor keeps the 462 forum theme the in-page
-    // composer had; 0 = no seed.
-    forumSeedColor: Long = 0L,
-    viewModel: ReplyViewModel = pageViewModel(),
-) {
-    val context = LocalContext.current
-    val forumThemeFromHeadImage by context.dataStore
-        .collectPreferenceAsState(
-            key = booleanPreferencesKey(
-                "forum_theme_from_head_image"
-            ),
-            defaultValue = false,
-        )
-    val seed = if (forumThemeFromHeadImage && forumSeedColor != 0L) {
-        Color(forumSeedColor.toInt())
-    } else {
-        null
-    }
-    SeedColorThemeOverride(seed = seed) {
-        ReplyPageContent(
-            viewModel = viewModel,
-            onBack = { navigator.navigateUp() },
-            forumId = forumId,
-            forumName = forumName,
-            threadId = threadId,
-            postId = postId,
-            subPostId = subPostId,
-            replyUserId = replyUserId,
-            replyUserName = replyUserName,
-            replyUserPortrait = replyUserPortrait,
-            tbs = tbs,
-            isFullPage = true
-        )
     }
 }
 

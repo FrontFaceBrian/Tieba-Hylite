@@ -159,7 +159,7 @@ import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumDetailPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ChatroomListPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
-import com.huanchengfly.tieba.post.ui.page.destinations.ReplyPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.NewThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListPage
 import com.huanchengfly.tieba.post.ui.page.forum.generaltablist.GeneralTabListUiEvent
 import com.huanchengfly.tieba.post.ui.page.forum.threadlist.ForumThreadListPage
@@ -1261,15 +1261,14 @@ private fun ForumPageContent(
         if (account == null) {
             context.toastShort(R.string.title_not_logged_in)
         } else if (forumInfo != null) {
-            // Phase 531: 发帖 is a standalone full-page
-            // editor now (threadId 0 = new topic thread);
-            // the in-page composer sheet (156) is retired
-            // for new threads. Replies keep their composer.
+            // Phase 536: 发帖 is the rewritten standalone
+            // NewThreadPage (531's full-page mode of the
+            // old reply editor is removed). Replies keep
+            // their composer.
             navigator.navigate(
-                ReplyPageDestination(
+                NewThreadPageDestination(
                     forumId = forumInfo!!.get { id },
                     forumName = forumName,
-                    threadId = 0L,
                     forumSeedColor = addThreadSeedArgb,
                 )
             )
