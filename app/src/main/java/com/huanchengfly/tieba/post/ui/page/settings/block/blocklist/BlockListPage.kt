@@ -9,7 +9,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.InsertionSnapEffect
 import com.huanchengfly.tieba.post.toastShort
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -56,9 +55,6 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.models.database.Block
-import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.page.main.BottomNavigationDivider
-import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.MorphMenuItem
@@ -83,19 +79,18 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.material.GlassShadows
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.platform.LocalDensity
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import androidx.compose.foundation.layout.Box
-import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog
-import com.huanchengfly.tieba.post.ui.widgets.compose.TabRow
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.DefaultEmptyScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
@@ -184,6 +179,13 @@ fun BlockListPage(
     val whiteListState = rememberLazyListState()
     val blackScrollBehavior = rememberGlassTopBarScrollBehavior()
     val whiteScrollBehavior = rememberGlassTopBarScrollBehavior()
+    // Phase 451: 关闭模糊 -- as phase 450 on the history
+    // page, the stock tab row takes a non-null backdrop
+    // and falls back to it when the bar's own backdrop is
+    // null (performance mode), so gate the material here:
+    // surfaceAlpha 0 keeps the resting track fill and
+    // disables the glass layer, shadow goes with it.
+    val performanceMode = rememberGlassPerformanceMode()
     InsertionSnapEffect(blackListState)
     InsertionSnapEffect(whiteListState)
     Box(modifier = Modifier.fillMaxSize()) {
@@ -216,16 +218,35 @@ fun BlockListPage(
                     if (position == 0) blackList else whiteList
                 }
             }
+            // Phase 452: empty (and loading) pages scroll
+            // like every other page. All three states share
+            // the tab's list state, the bar's nested-scroll
+            // connection and the measured bottom padding
+            // (phase 125 travel), so an empty tab still
+            // slides and collapses the large title instead
+            // of sitting in a static Box.
+            val pageListState = if (position == 0) blackListState else whiteListState
+            val pageScrollBehavior = if (position == 0) {
+                blackScrollBehavior
+            } else {
+                whiteScrollBehavior
+            }
+            val pageBottomPadding = rememberLazyBottomPadding(pageListState, min = 96.dp)
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val pageHeight = maxHeight
             StateScreen(
                 isEmpty = items.isEmpty(),
                 isError = false,
                 isLoading = isLoading,
                 loadingScreen = {
                     MyLazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .nestedScroll(pageScrollBehavior.nestedScrollConnection),
+                        state = pageListState,
                         contentPadding = PaddingValues(
                             top = topClearance + 52.dp + CollapseChromeDefaults.LargeTitleBlockHeight,
-                            bottom = 96.dp,
+                            bottom = pageBottomPadding,
                         ),
                     ) {
                         items(4) {
@@ -234,31 +255,47 @@ fun BlockListPage(
                     }
                 },
                 emptyScreen = {
-                    Box(
+                    // Phase 452: the empty art is the single
+                    // item of the same scrollable list, sized
+                    // to the old static Box's area (below the
+                    // chrome, above the action row) so it
+                    // stays centred; the bottom travel
+                    // padding gives the slide its range.
+                    MyLazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(top = topClearance + 52.dp + CollapseChromeDefaults.LargeTitleBlockHeight, bottom = 96.dp),
-                        contentAlignment = Alignment.Center,
+                            .nestedScroll(pageScrollBehavior.nestedScrollConnection),
+                        state = pageListState,
+                        contentPadding = PaddingValues(
+                            top = topClearance + 52.dp + CollapseChromeDefaults.LargeTitleBlockHeight,
+                            bottom = pageBottomPadding,
+                        ),
                     ) {
-                        DefaultEmptyScreen()
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(
+                                        (
+                                            pageHeight - topClearance - 52.dp -
+                                                CollapseChromeDefaults.LargeTitleBlockHeight - 96.dp
+                                            ).coerceAtLeast(200.dp)
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                DefaultEmptyScreen()
+                            }
+                        }
                     }
                 },
                 modifier = Modifier.fillMaxSize()
             ) {
                 val clipboardManager = LocalClipboardManager.current
                 val context = LocalContext.current
-                val pageListState = if (position == 0) blackListState else whiteListState
-                val pageBottomPadding = rememberLazyBottomPadding(pageListState, min = 96.dp)
                 MyLazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .nestedScroll(
-                            if (position == 0) {
-                                blackScrollBehavior.nestedScrollConnection
-                            } else {
-                                whiteScrollBehavior.nestedScrollConnection
-                            },
-                        ),
+                        .nestedScroll(pageScrollBehavior.nestedScrollConnection),
                     state = pageListState,
                     contentPadding = PaddingValues(
                         start = 12.dp,
@@ -306,11 +343,22 @@ fun BlockListPage(
                     }
                 }
             }
+            }
         }
     }
-        // Phase 378: stock glass bar; black/white switch
-        // pinned in bottomContent (52dp band, as before).
-        // Phase 369 full-height clearance below is unchanged.
+        // Phase 378: stock glass bar (GlassCollapsingTopBar
+        // wraps the stock GlassTopAppBar + GlassIconButton
+        // back button, phase 373); black/white switch pinned
+        // in bottomContent. Phase 451: the two hand-rolled
+        // glass capsules are the stock Miuix
+        // GlassSegmentedTabRow now (as phase 450), full
+        // width on the 12dp content margin; its default
+        // 40dp track plus 4dp above / 8dp below keeps the
+        // old 52dp band, so list clearance is unchanged.
+        // The pager stays swipeable; selectedIndex reads
+        // currentPage, tapping or dragging a tab animates
+        // the pager. Phase 369 full-height clearance below
+        // is unchanged.
         GlassCollapsingTopBar(
             backdrop = dualBackdrops.miuix,
             title = stringResource(id = R.string.title_block_list),
@@ -327,33 +375,36 @@ fun BlockListPage(
             },
             modifier = Modifier.align(Alignment.TopCenter),
             bottomContent = {
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(
-                        8.dp,
-                        Alignment.CenterHorizontally,
-                    ),
+                        .padding(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = 4.dp,
+                            bottom = 8.dp,
+                        ),
                 ) {
-                    BlockListGlassTab(
-                        backdrop = dualBackdrops.miuix,
-                        text = stringResource(id = R.string.title_black_list),
-                        selected = pagerState.currentPage == 0,
-                        onClick = {
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(0)
+                    GlassSegmentedTabRow(
+                        tabs = listOf(
+                            stringResource(id = R.string.title_black_list),
+                            stringResource(id = R.string.title_white_list),
+                        ),
+                        selectedIndex = pagerState.currentPage,
+                        onSelect = { page ->
+                            if (page != pagerState.currentPage) {
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(page)
+                                }
                             }
                         },
-                    )
-                    BlockListGlassTab(
                         backdrop = dualBackdrops.miuix,
-                        text = stringResource(id = R.string.title_white_list),
-                        selected = pagerState.currentPage == 1,
-                        onClick = {
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(1)
-                            }
+                        modifier = Modifier.fillMaxWidth(),
+                        surfaceAlpha = if (performanceMode) 0f else 1f,
+                        shadow = if (performanceMode) {
+                            null
+                        } else {
+                            GlassShadows.Float
                         },
                     )
                 }
@@ -499,42 +550,10 @@ private fun BlockItem(
     }
 }
 
-// Phase 97: glass capsule tab / action for the block list page,
+// Phase 97: glass capsule action for the block list page,
 // following the shared glass recipe (Kyant backdrop sampling).
-@Composable
-private fun BlockListGlassTab(
-    backdrop: MiuixLayerBackdrop,
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val tint = glassTintColor(if (selected) GlassDefaults.TabTintAlphaSelected else GlassDefaults.TabTintAlphaUnselected)
-    val blurPx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
-    val lensAmountPx = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
-    Box(
-        modifier = Modifier
-            .height(36.dp)
-            .shadow(6.dp, G2Capsule, clip = false)
-            .clip(G2Capsule)
-            .miuixRecipeGlass(
-                backdrop = backdrop,
-                shape = G2Capsule,
-            )
-            .debounceClickable(onClick = onClick)
-            .padding(horizontal = 18.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            color = glassContentColor(),
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            style = MiuixTheme.textStyles.body2,
-            maxLines = 1,
-        )
-    }
-}
-
+// Phase 451: the capsule tab is gone -- the category strip
+// is the stock GlassSegmentedTabRow in the bar above.
 @Composable
 private fun BlockListGlassAction(
     backdrop: MiuixLayerBackdrop,

@@ -1,59 +1,28 @@
 package com.huanchengfly.tieba.post.ui.page.history
 
-import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
-
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.Animatable
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import com.huanchengfly.tieba.post.ui.widgets.compose.InsertionSnapEffect
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
-import com.huanchengfly.tieba.post.ui.common.G2Capsule
-import com.huanchengfly.tieba.post.ui.common.glassContentColor
-import com.huanchengfly.tieba.post.ui.common.glassTintColor
-import kotlin.math.roundToInt
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
@@ -65,15 +34,16 @@ import com.huanchengfly.tieba.post.ui.page.history.list.HistoryListUiEvent
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassTopBarIconButton
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
-import androidx.compose.runtime.remember
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.material.GlassShadows
 import com.huanchengfly.tieba.post.utils.HistoryUtil
 import com.ramcosta.composedestinations.annotation.DeepLink
 import com.ramcosta.composedestinations.annotation.Destination
@@ -98,7 +68,10 @@ fun HistoryPage(
 
     // Phase 78: HyperOS pass -- floating glass top row and a
     // glass segmented capsule for the two tabs; the pager
-    // records the backdrops they sample.
+    // records the backdrops they sample. Phase 450: the
+    // hand-rolled capsule is the stock Miuix
+    // GlassSegmentedTabRow now (same joined track with a
+    // sliding indicator, drag-to-switch built in).
     val pageBackground = ExtendedTheme.colors.background
     val wallpaperSource = rememberWallpaperBackdropSource()
     val historyMiuixBackdrop = rememberMiuixLayerBackdrop {
@@ -108,8 +81,8 @@ fun HistoryPage(
     // Phase 378: stock GlassTopAppBar (batch 2). Each tab
     // keeps its own scroll behavior so the bar's collapse
     // follows whichever tab is in front, like the old
-    // provider-driven CollapseScrollState did; the tab
-    // capsule is pinned in the bar's bottomContent.
+    // provider-driven CollapseScrollState did; the tab row
+    // is pinned in the bar's bottomContent.
     val threadListState = rememberLazyListState()
     val forumListState = rememberLazyListState()
     val threadScrollBehavior = rememberGlassTopBarScrollBehavior()
@@ -121,6 +94,14 @@ fun HistoryPage(
     InsertionSnapEffect(forumListState)
     val historyContentTop = statusBarTop + CollapseChromeDefaults.TopBarHeight +
         HistoryTabsBandHeight + CollapseChromeDefaults.LargeTitleBlockHeight
+    // Phase 450: 关闭模糊 -- the stock tab row takes a
+    // non-null backdrop and, inside the bar, falls back to
+    // it when the bar's own backdrop is null (performance
+    // mode), so gate the material here: surfaceAlpha 0
+    // keeps the resting track fill and disables the glass
+    // layer, and the shadow goes with it, matching the
+    // bar's own performance treatment.
+    val performanceMode = rememberGlassPerformanceMode()
     val onDeleteAll: () -> Unit = {
         coroutineScope.launch {
             HistoryUtil.deleteAll()
@@ -148,6 +129,12 @@ fun HistoryPage(
                     .miuixLayerBackdrop(historyMiuixBackdrop)
             ) {
                 ProvideNavigator(navigator = navigator) {
+                    // Phase 450: the pager stays swipeable;
+                    // the tab row reads currentPage, so a
+                    // swipe flips the selection (and the
+                    // stock indicator springs over) as the
+                    // page settles past halfway, and tapping
+                    // or dragging a tab animates the pager.
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier
@@ -179,8 +166,12 @@ fun HistoryPage(
                 }
             }
             // Phase 378: stock glass bar; delete action in
-            // the trailing slot, tab capsule pinned in
-            // bottomContent (48dp band, as before).
+            // the trailing slot. Phase 450: the category
+            // strip is the stock Miuix GlassSegmentedTabRow
+            // pinned in bottomContent, full width on the
+            // 12dp content margin; its default 40dp track
+            // plus 4dp above/below keeps the old 48dp band,
+            // so the lists' top padding is unchanged.
             GlassCollapsingTopBar(
                 backdrop = historyMiuixBackdrop,
                 title = stringResource(id = R.string.title_history),
@@ -198,19 +189,37 @@ fun HistoryPage(
                 modifier = Modifier.align(Alignment.TopCenter),
                 bottomContent = {
                     Box(
-                        modifier = Modifier.padding(
-                            start = 12.dp,
-                            top = 4.dp,
-                            bottom = 4.dp,
-                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal = 12.dp,
+                                vertical = 4.dp,
+                            ),
                     ) {
-                        HistoryTabsCapsule(
-                            pagerState = pagerState,
-                            backdrop = historyMiuixBackdrop,
+                        GlassSegmentedTabRow(
+                            tabs = listOf(
+                                stringResource(
+                                    id = R.string.title_history_thread,
+                                ),
+                                stringResource(
+                                    id = R.string.title_history_forum,
+                                ),
+                            ),
+                            selectedIndex = pagerState.currentPage,
                             onSelect = { page ->
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(page)
+                                if (page != pagerState.currentPage) {
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(page)
+                                    }
                                 }
+                            },
+                            backdrop = historyMiuixBackdrop,
+                            modifier = Modifier.fillMaxWidth(),
+                            surfaceAlpha = if (performanceMode) 0f else 1f,
+                            shadow = if (performanceMode) {
+                                null
+                            } else {
+                                GlassShadows.Float
                             },
                         )
                     }
@@ -229,119 +238,6 @@ fun HistoryPage(
     }
 
 }
-/** Height of the pinned tab-capsule band under the bar (phase 103). */
+
+/** Height of the pinned tab-row band under the bar (phase 103). */
 private val HistoryTabsBandHeight = 48.dp
-
-/**
- * Phase 78: the history tabs as a floating glass capsule --
- * same recipe as the explore page's segmented capsule (glass
- * base, sliding primary selector that follows the pager).
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun HistoryTabsCapsule(
-    pagerState: PagerState,
-    backdrop: MiuixLayerBackdrop,
-    onSelect: (Int) -> Unit,
-) {
-    val tint = glassTintColor(GlassDefaults.GlassTintAlpha)
-    val blurPx = with(LocalDensity.current) { 20.dp.toPx() }
-    val lensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
-    val lensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
-    val segmentWidth = 76.dp
-    val segmentWidthPx = with(LocalDensity.current) { segmentWidth.toPx() }
-    val fraction = pagerState.currentPage + pagerState.currentPageOffsetFraction
-    val labels = listOf(
-        stringResource(id = R.string.title_history_thread),
-        stringResource(id = R.string.title_history_forum),
-    )
-    // Phase 187: the pill itself can be dragged to switch
-    // tabs, like the explore page's floating capsule
-    // (phase 56 there). The selector follows the drag and
-    // settles on the nearest tab when released.
-    val coroutineScope = rememberCoroutineScope()
-    val dragFraction = remember { Animatable(0f) }
-    val effectiveFraction = (fraction + dragFraction.value)
-        .coerceIn(0f, (labels.size - 1).toFloat())
-    Box(
-        modifier = Modifier
-            .height(40.dp)
-            .shadow(6.dp, G2Capsule, clip = false)
-            .clip(G2Capsule)
-            .miuixRecipeGlass(
-                backdrop = backdrop,
-                shape = G2Capsule,
-            )
-            .pointerInput(labels.size) {
-                detectHorizontalDragGestures(
-                    onDragEnd = {
-                        val current = pagerState.currentPage +
-                            pagerState.currentPageOffsetFraction
-                        val target = (current + dragFraction.value)
-                            .roundToInt()
-                            .coerceIn(0, labels.size - 1)
-                        coroutineScope.launch {
-                            launch {
-                                dragFraction.animateTo(
-                                    0f,
-                                    spring(
-                                        dampingRatio = Spring.DampingRatioLowBouncy,
-                                        stiffness = Spring.StiffnessMediumLow,
-                                    ),
-                                )
-                            }
-                            if (target != pagerState.currentPage) {
-                                onSelect(target)
-                            }
-                        }
-                    },
-                    onDragCancel = {
-                        coroutineScope.launch { dragFraction.animateTo(0f) }
-                    },
-                ) { change, dragAmount ->
-                    change.consume()
-                    val current = pagerState.currentPage +
-                        pagerState.currentPageOffsetFraction
-                    val next = (dragFraction.value + dragAmount / segmentWidthPx)
-                        .coerceIn(-current, (labels.size - 1) - current)
-                    coroutineScope.launch { dragFraction.snapTo(next) }
-                }
-            }
-            .padding(4.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .offset {
-                    IntOffset((effectiveFraction * segmentWidthPx).roundToInt(), 0)
-                }
-                .width(segmentWidth)
-                .fillMaxHeight()
-                .clip(G2Capsule)
-                .background(ExtendedTheme.colors.primary),
-        )
-        Row {
-            labels.forEachIndexed { index, label ->
-                val selected = pagerState.currentPage == index
-                Box(
-                    modifier = Modifier
-                        .width(segmentWidth)
-                        .fillMaxHeight()
-                        .debounceClickable(onClick = { onSelect(index) }),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = label,
-                        style = MiuixTheme.textStyles.body2,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (selected) {
-                            ExtendedTheme.colors.onPrimary
-                        } else {
-                            glassContentColor().copy(alpha = 0.6f)
-                        },
-                    )
-                }
-            }
-        }
-    }
-}
-

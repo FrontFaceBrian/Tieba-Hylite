@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +34,10 @@ fun Chip(
     invertColor: Boolean = false,
     neutral: Boolean = false,
     shape: Shape = RoundedCornerShape(100),
+    // Phase 453: small type badges (pinned / forum rules)
+    // pass tighter padding so the capsule hugs the label
+    // instead of the wide default pill.
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
 ) {
     val color =
         when {
@@ -61,7 +66,7 @@ fun Chip(
                 .clickable(enabled = onClick != null) {
                     onClick?.invoke()
                 }
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(contentPadding),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {

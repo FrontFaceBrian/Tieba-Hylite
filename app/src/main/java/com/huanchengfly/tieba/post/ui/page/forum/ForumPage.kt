@@ -1560,9 +1560,13 @@ fun ForumPage(
                 // 445's smoothstep easing of it) changed the
                 // pull feel and was removed in 446, back to
                 // the 442 motion: the stock 56dp header push
-                // is the whole content movement, and the
-                // indicator overlays the head image's top
-                // blank as it did in 442 (440 offset kept).
+                // is the whole content movement. Phase 448:
+                // the flat indicator sits in the blank the
+                // pull opens above the header (offset =
+                // headerTopInset, see the list calls), not
+                // at the top-bar clearance -- that landed it
+                // on the banner, under the 447 overlay
+                // header, so it was covered.
                 val forumPullState = rememberPullToRefreshState()
                 // Phase 445: Miuix's visual scale end /
                 // refresh threshold offset is
@@ -1869,20 +1873,39 @@ fun ForumPage(
                                                 1 -> hotListState
                                                 else -> goodListState
                                             },
-                                            // Phase 161: 78 = tab plate
-                                            // (8 offset + ~60 plate)
-                                            // + a real gap above the
-                                            // first card (forum rule);
-                                            // at 64 they touched.
-                                            topPadding = headerTopInset + with(density) { headerHeight.toDp() } + 78.dp,
-                                            // Phase 440: flat style
+                                            // Phase 161/449: 66 =
+                                            // 4 gap + 44 plate + 18
+                                            // below it to the first
+                                            // card (was 8 + 44 + 26
+                                            // = 78; user asked the
+                                            // plate's top/bottom
+                                            // whitespace tightened).
+                                            topPadding = headerTopInset + with(density) { headerHeight.toDp() } + 66.dp,
+                                            // Phase 440/448: flat
                                             // refresh indicator in
                                             // the blank above the
-                                            // head image (below the
-                                            // top bar), not under
-                                            // the whole header.
+                                            // header. Its height
+                                            // grows exactly with
+                                            // the header's pull
+                                            // push (56dp x
+                                            // visualProgress +
+                                            // stretch, the 446
+                                            // mirror), so offset
+                                            // by the header's rest
+                                            // top inset it fills
+                                            // that blank and its
+                                            // bottom meets the
+                                            // banner top -- never
+                                            // under the overlay
+                                            // header. Extended
+                                            // banner: inset 0, the
+                                            // blank is the strip
+                                            // above the image;
+                                            // no banner: inset is
+                                            // the clearance, the
+                                            // blank below the bar.
                                             refreshTopPadding = if (flatHeader) {
-                                                forumTopClearance
+                                                headerTopInset
                                             } else {
                                                 null
                                             },
@@ -1922,11 +1945,11 @@ fun ForumPage(
                                                     forumName = forumInfo!!.get { name },
                                                     navTabInfo = generalTabs[tabIndex],
                                                     viewModel = pageViewModel(key = "general_tab_$tabIndex"),
-                                                    topPadding = headerTopInset + with(density) { headerHeight.toDp() } + 78.dp,
-                                                    // Phase 440: see
+                                                    topPadding = headerTopInset + with(density) { headerHeight.toDp() } + 66.dp,
+                                                    // Phase 440/448: see
                                                     // thread list above.
                                                     refreshTopPadding = if (flatHeader) {
-                                                        forumTopClearance
+                                                        headerTopInset
                                                     } else {
                                                         null
                                                     },
@@ -2332,7 +2355,7 @@ fun ForumPage(
                         // (status bar + 52dp collapsed row +
                         // 4dp bottom padding = status + 56dp),
                         // which is exactly the pinned stop
-                        // minus the 8dp gap, so placement only
+                        // minus the 4dp gap (449), so placement only
                         // pushes it down to under the forum
                         // info until scrolling pins it there.
                         // The slot reports zero height: the
@@ -2375,8 +2398,10 @@ fun ForumPage(
                                         val clearancePx = with(forumDensity) {
                                             forumTopClearance.toPx()
                                         }
+                                        // Phase 449: gap above
+                                        // the plate 8 -> 4dp.
                                         val gapPx = with(forumDensity) {
-                                            8.dp.toPx()
+                                            4.dp.toPx()
                                         }
                                         // Phase 445/446: mirror the
                                         // actual stock content push
@@ -2444,7 +2469,7 @@ fun ForumPage(
                                                             collapseAnimValue)
                                                             .toDp(),
                                                     forumTopClearance,
-                                                ) + 8.dp).toPx()
+                                                ) + 4.dp).toPx()
                                             } + refreshPushPx
                                         }
                                         IntOffset(
@@ -2959,7 +2984,7 @@ fun LoadingPlaceholder(
                         .padding(16.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp)) // Phase 449: mirror plate top gap
             Box(
                 modifier = Modifier
                     .padding(horizontal = 16.dp)

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -87,7 +86,7 @@ fun GeneralTabListPage(
     // Phase 39: extra top inset so the first card clears the
     // floating glass tab bar on the forum page.
     topPadding: Dp = 0.dp,
-    // Phase 440: refresh indicator offset, split from
+    // Phase 440/448: refresh indicator offset, split from
     // topPadding; see ForumThreadListPage. Null keeps
     // the old topPadding offset (card style).
     refreshTopPadding: Dp? = null,
@@ -300,11 +299,15 @@ private fun TopThreadItem(
             .debounceClickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Phase 453: pinned / forum-rule badge as a full
+        // capsule in the theme tint (primaryContainer via
+        // ExtendedColors.chip), replacing the square 3dp
+        // block; tighter padding hugs the two-char label.
         Chip(
             text = type,
-            shape = RoundedCornerShape(3.dp)
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp)
         )
         Text(
             text = title,

@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.basic.PullToRefreshState
 import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.basic.Text
@@ -140,11 +139,15 @@ private fun TopThreadItem(
             .debounceClickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Phase 453: pinned / forum-rule badge as a full
+        // capsule in the theme tint (primaryContainer via
+        // ExtendedColors.chip), replacing the square 3dp
+        // block; tighter padding hugs the two-char label.
         Chip(
             text = type,
-            shape = RoundedCornerShape(3.dp)
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp)
         )
         Text(
             text = title,
@@ -281,13 +284,14 @@ fun ForumThreadListPage(
     // Phase 39: extra top inset so the first card clears the
     // floating glass tab bar on the forum page.
     topPadding: Dp = 0.dp,
-    // Phase 440: refresh indicator offset, split from
+    // Phase 440/448: refresh indicator offset, split from
     // topPadding (skeleton / first-card clearance). Flat
-    // style passes just the top-bar clearance so the
-    // indicator lands in the blank that opens above the
-    // head image while pulling, instead of down by the
-    // first card under the whole header. Null keeps the
-    // old topPadding offset (card style).
+    // style passes the header's rest top inset so the
+    // indicator fills the blank that opens above the
+    // header while pulling (its height tracks the pull
+    // push), instead of landing on the banner under the
+    // overlay header or down by the first card. Null
+    // keeps the old topPadding offset (card style).
     refreshTopPadding: Dp? = null,
     // Phase 443/446: hoisted pull state so the forum
     // page's tab plate can follow the stock pull push
