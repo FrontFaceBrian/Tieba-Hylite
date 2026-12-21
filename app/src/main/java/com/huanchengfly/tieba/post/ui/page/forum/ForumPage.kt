@@ -1090,8 +1090,8 @@ fun ForumPage(
     // card-style overlay header (head image + info, a sibling of
     // the pager) was never in the sample and the top-bar overflow
     // popup over it showed plain background instead of the header.
-    // forumTopMiuixBackdrop records pager + overlay header (flat
-    // header is in-list, inside both). The popup panel is drawn
+    // forumTopMiuixBackdrop records pager + overlay header
+    // (both styles, 447). The popup panel is drawn
     // by the root overlay outside both recording subtrees, so no
     // self-sampling -- same channel dialogs already use (392).
     ProvideTeakMorphBackdrop(forumTopMiuixBackdrop)
@@ -1150,16 +1150,57 @@ fun ForumPage(
         mutableMapOf<LazyListState, InsertionAwareScrolled>()
     }
 
-    // Phase 425: flat style follows the list's real scroll
-    // distance (see the collector below), which needs the
-    // heights of items that have already scrolled past the
-    // top; capture them per tab list as they are visible.
-    val flatItemSizes = remember {
-        mutableMapOf<LazyListState, MutableMap<Int, Int>>()
-    }
-
     var initialCollapseSettled by remember { mutableStateOf(false) }
     val collapseAnim = remember { Animatable(0f) }
+
+    // Phase 447: flat header back to a shared overlay (the
+    // Oolong SharedHeaderPager arrangement), undoing 428's
+    // in-list first item. The lists leave room for it in
+    // their top padding; how far the current list has
+    // scrolled is item 0's layout offset negated (item
+    // offsets start at the content-padding edge, 427), and
+    // item 0 stays laid out well past the header's collapse
+    // range because the padding above it is taller than the
+    // header -- once it is gone the list counts as far.
+    // Null while no item reports (empty / not laid out yet),
+    // when the held value below stands in.
+    fun forumListScrolledPx(list: LazyListState): Int? =
+        list.layoutInfo.visibleItemsInfo
+            .firstOrNull { it.index == 0 }
+            ?.let { -it.offset }
+            ?: if (list.firstVisibleItemIndex > 0) {
+                Int.MAX_VALUE
+            } else {
+                null
+            }
+
+    // How far the flat header had moved up when the list in
+    // view last stopped (Oolong's held): holds the header
+    // while no list reports, and every other tab's list is
+    // kept in line with it.
+    var flatHeldMoved by remember { mutableFloatStateOf(0f) }
+    val forumClearancePx = with(density) {
+        (WindowInsets.statusBars.asPaddingValues()
+            .calculateTopPadding() + 56.dp).toPx()
+    }
+
+    // Puts a tab list where it belongs under the shared
+    // header: as far down as the header has moved while any
+    // of it shows; once it has left, anywhere below it, so
+    // a list further down keeps its place (Oolong's
+    // alignWithHeader).
+    fun alignForumList(list: LazyListState, moved: Int, away: Int) {
+        if (away <= 0) return
+        val scrolled = forumListScrolledPx(list) ?: return
+        val target = if (moved < away) {
+            moved
+        } else {
+            maxOf(scrolled, away)
+        }
+        if (target != scrolled) {
+            list.requestScrollToItem(0, target)
+        }
+    }
 
     // Phase 40: the collapse follows the current list's own scroll
     // offset, so the header, the tab bar and the content move
@@ -1175,20 +1216,11 @@ fun ForumPage(
         // The 41.3 rendering fix (inline progress) stays.
         snapshotFlow {
             val info = currentListState.layoutInfo
-            // Phase 439: the tab plate is back to a floating
-            // overlay (438's in-list stickyHeader cost it the
-            // glass sampling), so the first visible item is
-            // again a plain content item.
-            val firstContentItem = info.visibleItemsInfo.firstOrNull()
             ForumScrollReading(
                 index = currentListState.firstVisibleItemIndex,
                 offset = currentListState.firstVisibleItemScrollOffset,
                 itemCount = info.totalItemsCount,
-                firstItemOffset = info.visibleItemsInfo.firstOrNull()?.offset ?: 0,
-                visibleSizes = info.visibleItemsInfo.map { it.index to it.size },
-                flatIndex = firstContentItem?.index
-                    ?: currentListState.firstVisibleItemIndex,
-                flatFirstOffset = firstContentItem?.offset ?: 0,
+                flatScrolled = forumListScrolledPx(currentListState) ?: -1,
             )
         }.collect { reading ->
             val (index, offset, itemCount) = reading
@@ -1200,56 +1232,26 @@ fun ForumPage(
             if (itemCount == 0) return@collect
             val trackerScrolled =
                 tracker.onReading(index, offset.toFloat(), itemCount)
-            // Phase 425: flat style must not snap up. The
-            // tracker reading is the first item's own scroll
-            // offset: it ignores the list's top padding, so
-            // the tall flat header stayed pinned while the
-            // padding scrolled away, then collapsed in one
-            // rush (and jumped to fully collapsed the moment
-            // the first post left the top). Flat instead
-            // follows the real scroll distance -- the heights
-            // of items already past the top, minus the first
-            // visible item's layout offset -- so the header
-            // rides up 1:1 with the content from the first
-            // pixel. Card style keeps the tracker reading
-            // untouched.
-            // Phase 427: item offsets are measured from the
-            // content-padding edge (first item offset is 0 at
-            // rest, viewportStartOffset is -beforeContentPadding),
-            // so the top padding must NOT be added here --
-            // phase 425 added it, which put the flat header
-            // past full collapse (moved up + alpha 0) the
-            // moment the page opened: head image and info
-            // both gone.
+            // Phase 447: flat follows item 0's geometry
+            // (see forumListScrolledPx); the top padding
+            // must NOT be added (427). No reading (list
+            // empty / not laid out) keeps the held value.
+            // Card style keeps the tracker reading.
             val scrolled = if (flatHeader) {
-                val sizes = flatItemSizes.getOrPut(currentListState) {
-                    mutableMapOf()
-                }
-                reading.visibleSizes.forEach { (itemIndex, size) ->
-                    sizes[itemIndex] = size
-                }
-                var pastItemsHeight = 0
-                var sizesKnown = true
-                for (itemIndex in 0 until reading.flatIndex) {
-                    val size = sizes[itemIndex]
-                    if (size == null) {
-                        sizesKnown = false
-                        break
-                    }
-                    pastItemsHeight += size
-                }
-                if (sizesKnown) {
-                    (pastItemsHeight - reading.flatFirstOffset).toFloat()
+                if (reading.flatScrolled >= 0) {
+                    reading.flatScrolled.toFloat()
                 } else {
-                    // A past item was never seen visible (tab
-                    // switch onto an already-scrolled list):
-                    // the header is past its collapse range.
-                    headerHeight
+                    flatHeldMoved
                 }
             } else {
                 trackerScrolled
             }
-            val newOffset = -scrolled.coerceIn(0f, headerHeight)
+            val collapseCap = if (flatHeader) {
+                headerHeight + forumClearancePx
+            } else {
+                headerHeight
+            }
+            val newOffset = -scrolled.coerceIn(0f, collapseCap)
             heightOffset = newOffset
             if (!initialCollapseSettled) {
                 initialCollapseSettled = true
@@ -1263,6 +1265,52 @@ fun ForumPage(
             }
             if (tracker.lastWasInsertion) {
                 currentListState.scrollToItem(0)
+            }
+        }
+    }
+
+    // Phase 447: keep the off-screen tabs in line with the
+    // shared flat header, Oolong's timing: sync when the
+    // vertical scroll settles or as soon as a horizontal
+    // swipe starts, not per frame on invisible lists.
+    if (flatHeader) {
+        LaunchedEffect(pagerState) {
+            var wasScrolling = false
+            var syncedPage = -1
+            var syncedMoved = Int.MIN_VALUE
+            snapshotFlow {
+                val away = (headerHeight + forumClearancePx)
+                    .roundToInt()
+                val moved = (forumListScrolledPx(currentListState)
+                    ?.coerceAtMost(away)
+                    ?: flatHeldMoved.roundToInt())
+                Triple(
+                    pagerState.currentPage,
+                    currentListState.isScrollInProgress,
+                    pagerState.isScrollInProgress ||
+                        pagerState.currentPageOffsetFraction != 0f,
+                ) to moved
+            }.collect { (state, moved) ->
+                val (page, scrolling, swiping) = state
+                val stopped = !scrolling && wasScrolling
+                wasScrolling = scrolling
+                if (scrolling && !swiping) {
+                    flatHeldMoved = moved.toFloat()
+                    return@collect
+                }
+                if (!stopped && !swiping) return@collect
+                flatHeldMoved = moved.toFloat()
+                if (page == syncedPage && moved == syncedMoved) {
+                    return@collect
+                }
+                syncedPage = page
+                syncedMoved = moved
+                val away = (headerHeight + forumClearancePx)
+                    .roundToInt()
+                (listOf(latestListState, hotListState, goodListState) +
+                    generalListStates.values)
+                    .filter { it !== currentListState }
+                    .forEach { alignForumList(it, moved, away) }
             }
         }
     }
@@ -1493,14 +1541,17 @@ fun ForumPage(
                 // until collapse floats its material in.
                 var flatBannerVisible by remember { mutableStateOf(false) }
                 val flatExtended = flatHeader && flatBannerVisible
-                // Phase 428: flat header is the list's first
-                // item and carries its own top clearance
-                // (banner extension, or padding when there is
-                // no banner), so formulas treat its measured
-                // height as starting at y=0. Card style keeps
-                // the clearance inset for the overlay card.
+                // Phase 447: the header is a shared overlay
+                // in both styles (flat back from 428's
+                // in-list item, Oolong-style); the lists'
+                // top padding leaves its room. Its top inset
+                // is the clearance, except a flat banner
+                // extended under the bar starts at y=0 (its
+                // measured height then includes the
+                // extension). Header bottom at rest is
+                // headerTopInset + headerHeight either way.
                 val headerTopInset =
-                    if (flatHeader) 0.dp else forumTopClearance
+                    if (flatExtended) 0.dp else forumTopClearance
                 // Phase 443/446: one pull state shared by the
                 // tab lists (only the current page composes),
                 // so the tab plate below can ride the stock
@@ -1742,89 +1793,6 @@ fun ForumPage(
                     )
                     }
                 }
-                // Phase 428: flat header content for the tab
-                // lists' first item -- head image + info in
-                // the same container as the post cards, so
-                // they scroll together with no offset-derived
-                // alignment (the jump the overlay had). Fade
-                // and measured height still feed the tab
-                // plate / capsule / top-bar derivations.
-                val flatHeaderContent: (@Composable () -> Unit)? =
-                    if (flatHeader) {
-                        {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(
-                                        top = if (flatExtended) {
-                                            0.dp
-                                        } else {
-                                            forumTopClearance
-                                        }
-                                    )
-                                    .graphicsLayer {
-                                        alpha = if (headerHeight > 0f) {
-                                            (1f + collapseAnimValue /
-                                                headerHeight)
-                                                .coerceIn(0f, 1f)
-                                        } else {
-                                            1f
-                                        }
-                                    }
-                                    .onSizeChanged {
-                                        headerHeight = it.height.toFloat()
-                                    }
-                            ) {
-                                forumInfo?.let { holder ->
-                                    ForumHeader(
-                                        forumInfoImmutableHolder = holder,
-                                        onOpenForumInfo = {
-                                            navigator.navigate(
-                                                ForumDetailPageDestination(
-                                                    forumId = holder.get { this.id }
-                                                )
-                                            )
-                                        },
-                                        onBtnClick = {
-                                            val (forum) = holder
-                                            when {
-                                                forum.is_like != 1 -> viewModel.send(
-                                                    ForumUiIntent.Like(
-                                                        forum.id,
-                                                        forum.name,
-                                                        tbs ?: account!!.tbs
-                                                    )
-                                                )
-                                                forum.sign_in_info?.user_info?.is_sign_in != 1 -> {
-                                                    viewModel.send(
-                                                        ForumUiIntent.SignIn(
-                                                            forum.id,
-                                                            forum.name,
-                                                            tbs ?: account!!.tbs
-                                                        )
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        headImageUrl = headImageUrl,
-                                        headImageResolved = headImageResolved,
-                                        flat = true,
-                                        bannerTopExtension = if (flatExtended) {
-                                            forumTopClearance
-                                        } else {
-                                            0.dp
-                                        },
-                                        onBannerPresenceChanged = {
-                                            flatBannerVisible = it
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        null
-                    }
                 var isFakeLoading by remember { mutableStateOf(false) }
                 LaunchedEffect(isFakeLoading) {
                     if (isFakeLoading) {
@@ -1919,7 +1887,6 @@ fun ForumPage(
                                                 null
                                             },
                                             pullToRefreshState = forumPullState,
-                                            headerContent = flatHeaderContent
                                         )
                                         else -> {
                                             val tabIndex = pageIndex - 3
@@ -1929,6 +1896,25 @@ fun ForumPage(
                                                 LaunchedEffect(pageListState) {
                                                     generalListStates[pageIndex] =
                                                         pageListState
+                                                    // Phase 447: a
+                                                    // general tab first
+                                                    // composing under a
+                                                    // moved shared
+                                                    // header aligns to
+                                                    // it (Oolong's
+                                                    // register align).
+                                                    if (flatHeader) {
+                                                        alignForumList(
+                                                            pageListState,
+                                                            flatHeldMoved
+                                                                .roundToInt(),
+                                                            (headerHeight +
+                                                                with(density) {
+                                                                    forumTopClearance
+                                                                        .toPx()
+                                                                }).roundToInt(),
+                                                        )
+                                                    }
                                                 }
                                                 GeneralTabListPage(
                                                     lazyListState = pageListState,
@@ -1946,7 +1932,6 @@ fun ForumPage(
                                                     },
                                                     pullToRefreshState =
                                                         forumPullState,
-                                                    headerContent = flatHeaderContent,
                                                 )
                                             }
                                         }
@@ -1963,8 +1948,15 @@ fun ForumPage(
                             // collapse up under the clip and simply fades out;
                             // a name capsule in the top row fades in instead.
                             val fadeP = {
-                                if (headerHeight > 0f) {
-                                    (-collapseAnimValue / headerHeight)
+                                // Phase 447: fade over the
+                                // header's full travel (inset
+                                // + height), as in-list did.
+                                val travelPx = headerHeight +
+                                    with(density) {
+                                        headerTopInset.toPx()
+                                    }
+                                if (travelPx > 0f) {
+                                    (-collapseAnimValue / travelPx)
                                         .coerceIn(0f, 1f)
                                 } else {
                                     0f
@@ -1983,20 +1975,65 @@ fun ForumPage(
                             val fadeBlurPx = with(density) { 20.dp.toPx() }
                             val fadeLensHeightPx = with(density) { 20.dp.toPx() }
                             val fadeLensAmountPx = with(density) { 32.dp.toPx() }
-                            // Phase 428: overlay header is
-                            // card-style only; flat renders
-                            // in-list (flatHeaderContent).
-                            if (!flatHeader) {
+                            // Phase 447: shared overlay header
+                            // in both styles. Flat placement
+                            // reads the current list's item-0
+                            // geometry in the layout phase --
+                            // the pager is laid out earlier in
+                            // this same Box, so this is the
+                            // current frame's scroll, glued
+                            // 1:1 with no snapshotFlow hop
+                            // (Oolong's offset = clearance -
+                            // moved). It also rides the pull
+                            // push (446 mirror) so it stays
+                            // glued while pulling. Card keeps
+                            // its spring collapse value.
                             Box(
                                 modifier = Modifier
                                     .offset {
-                                        IntOffset(
-                                            x = 0,
-                                            y = with(density) {
-                                                headerTopInset.toPx()
-                                            }.roundToInt() +
-                                                collapseAnimValue.roundToInt()
-                                        )
+                                        if (flatHeader) {
+                                            val clearancePx =
+                                                with(density) {
+                                                    forumTopClearance
+                                                        .toPx()
+                                                }
+                                            val awayPx =
+                                                headerHeight + clearancePx
+                                            val movedPx =
+                                                (forumListScrolledPx(
+                                                    currentListState
+                                                )?.toFloat()
+                                                    ?: flatHeldMoved)
+                                                    .coerceIn(0f, awayPx)
+                                            val pullPushPx =
+                                                with(density) {
+                                                    56.dp.toPx() *
+                                                        forumPullState
+                                                            .visualProgress
+                                                } + maxOf(
+                                                    0f,
+                                                    forumPullState
+                                                        .dragOffset -
+                                                        forumWindowHeightPx /
+                                                        24f,
+                                                )
+                                            IntOffset(
+                                                x = 0,
+                                                y = (with(density) {
+                                                    headerTopInset.toPx()
+                                                } - movedPx + pullPushPx)
+                                                    .roundToInt(),
+                                            )
+                                        } else {
+                                            IntOffset(
+                                                x = 0,
+                                                y = with(density) {
+                                                    headerTopInset.toPx()
+                                                }.roundToInt() +
+                                                    collapseAnimValue
+                                                        .roundToInt()
+                                            )
+                                        }
                                     }
                                     .fillMaxWidth()
                                     .padding(horizontal = if (flatHeader) 0.dp else 16.dp)
@@ -2080,7 +2117,6 @@ fun ForumPage(
                                     }
                                 }
                             }
-                            }
                     }
                     // Phase 400: stock Miuix GlassTopAppBar +
                     // GlassIconButton (373 wrapper), replacing
@@ -2107,8 +2143,12 @@ fun ForumPage(
                     val forumNavigator = LocalNavigator.current
                     val forumDensity = LocalDensity.current
                     val collapseProgress = {
-                        if (headerHeight > 0f) {
-                            (-collapseAnimValue / headerHeight)
+                        val travelPx = headerHeight +
+                            with(forumDensity) {
+                                headerTopInset.toPx()
+                            }
+                        if (travelPx > 0f) {
+                            (-collapseAnimValue / travelPx)
                                 .coerceIn(0f, 1f)
                         } else {
                             0f
@@ -2369,25 +2409,29 @@ fun ForumPage(
                                                     24f,
                                             )
                                         val targetYPx = if (flatHeader) {
-                                            val first = currentListState
-                                                .layoutInfo.visibleItemsInfo
-                                                .firstOrNull()
-                                            when {
-                                                first == null ->
-                                                    maxOf(
-                                                        headerHeight,
-                                                        clearancePx,
-                                                    ) + gapPx + refreshPushPx
-                                                first.index == 0 ->
-                                                    maxOf(
-                                                        (first.size +
-                                                            first.offset)
-                                                            .toFloat(),
-                                                        clearancePx,
-                                                    ) + gapPx + refreshPushPx
-                                                else -> clearancePx + gapPx +
-                                                    refreshPushPx
-                                            }
+                                            // Phase 447: plate
+                                            // under the shared
+                                            // header's bottom,
+                                            // read in placement
+                                            // from item-0
+                                            // geometry (same
+                                            // moved as the
+                                            // header offset).
+                                            val awayPx =
+                                                headerHeight + clearancePx
+                                            val movedPx =
+                                                (forumListScrolledPx(
+                                                    currentListState
+                                                )?.toFloat()
+                                                    ?: flatHeldMoved)
+                                                    .coerceIn(0f, awayPx)
+                                            maxOf(
+                                                with(forumDensity) {
+                                                    headerTopInset.toPx()
+                                                } + headerHeight -
+                                                    movedPx,
+                                                clearancePx,
+                                            ) + gapPx + refreshPushPx
                                         } else {
                                             // Phase 445: card style
                                             // rides the pull too
@@ -3182,17 +3226,13 @@ private fun RowScope.StatCardItem(
 }
 
 /**
- * Phase 425: one scroll reading of the current tab list --
- * the tracker fields plus the layout geometry the flat
- * header needs to follow the real scroll distance.
+ * Phase 425/447: one scroll reading of the current tab
+ * list -- the tracker fields plus item 0's geometry
+ * distance for the shared flat header (-1 = no reading).
  */
 private data class ForumScrollReading(
     val index: Int,
     val offset: Int,
     val itemCount: Int,
-    val firstItemOffset: Int,
-    val visibleSizes: List<Pair<Int, Int>>,
-    // First visible item (flat scroll-distance derivation).
-    val flatIndex: Int,
-    val flatFirstOffset: Int,
+    val flatScrolled: Int,
 )

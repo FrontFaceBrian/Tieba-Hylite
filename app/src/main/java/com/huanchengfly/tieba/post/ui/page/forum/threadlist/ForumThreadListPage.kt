@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
@@ -170,9 +168,6 @@ private fun ThreadList(
     onOpenForumRule: (() -> Unit)? = null,
     onOriginThreadClicked: (OriginThreadInfo) -> Unit = {},
     onUserClicked: (User) -> Unit = {},
-    // Phase 428: flat forum header as the list's first item,
-    // scrolling in the same container as the cards.
-    headerContent: (@Composable () -> Unit)? = null,
 ) {
     val windowSizeClass = LocalWindowSizeClass.current
     val itemFraction = when (windowSizeClass.widthSizeClass) {
@@ -184,24 +179,13 @@ private fun ThreadList(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(
-            // Phase 428: with an in-list header the header
-            // itself carries the top clearance; topPadding
-            // then only positions skeleton/refresh.
-            top = if (headerContent == null) topPadding else 0.dp,
+            // Phase 447: the shared overlay header (both
+            // styles) sits above this padding; topPadding
+            // leaves its room plus the tab plate gap.
+            top = topPadding,
             bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         )
     ) {
-        if (headerContent != null) {
-            item(key = "ForumHeader", contentType = "ForumHeader") {
-                headerContent()
-            }
-            // Gap the floating tab plate rests in at the top
-            // (439: plate is a separate overlay container
-            // following this list's geometry).
-            item(key = "ForumHeaderGap", contentType = "ForumHeaderGap") {
-                Spacer(modifier = Modifier.height(78.dp))
-            }
-        }
         if (!forumRuleTitle.isNullOrEmpty()) {
             item(key = "ForumRule") {
                 // Phase 36: the forum-rule row gets the same card as
@@ -309,8 +293,6 @@ fun ForumThreadListPage(
     // page's tab plate can follow the stock pull push
     // (the 443 reserve was removed in 446).
     pullToRefreshState: PullToRefreshState? = null,
-    // Phase 428: flat forum header, first list item.
-    headerContent: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
@@ -435,10 +417,7 @@ fun ForumThreadListPage(
             pullToRefreshState = pullToRefreshState,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Phase 428: with an in-list header keep the list
-                    // composed while empty-refreshing, or the
-                    // header would vanish with the cards.
-                    if (dataDelivered && (headerContent != null || !(threadList.isEmpty() && isRefreshing))) {
+                if (dataDelivered && !(threadList.isEmpty() && isRefreshing)) {
                     LoadMoreLayout(
                         isLoading = isLoadingMore,
                         onLoadMore = {
@@ -494,7 +473,6 @@ fun ForumThreadListPage(
                             onOpenForumRule = {
                                 navigator.navigate(ForumRuleDetailPageDestination(forumId))
                             },
-                            headerContent = headerContent,
                             onOriginThreadClicked = {
                                 navigator.navigate(
                                     ThreadPageDestination(
