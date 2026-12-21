@@ -1166,7 +1166,12 @@ object MixedTiebaApiImpl : ITiebaApi {
             tbs = tbs,
             sign = sign,
             referer = "https://tieba.baidu.com/f?kw=$kw"
-        ).map { it.head() }
+        ).map { raw ->
+            // Phase 546: raw JsonObject so the diagnostic
+            // can list response keys; bean parsing here.
+            Gson().fromJson(raw, FrsBottomBean::class.java)
+                .head(raw)
+        }
     }
 
     override fun frsPage(

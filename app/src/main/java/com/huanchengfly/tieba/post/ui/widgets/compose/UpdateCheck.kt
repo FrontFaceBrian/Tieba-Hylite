@@ -8,6 +8,8 @@
  * release exists; latest/failed stay silent.
  * Phase 545: the popup is a Miuix GlassDialog instead
  * of the 325-328 GlassBottomSheet.
+ * Phase 547: the changelog area animates its height
+ * when the body arrives, instead of the panel jumping.
  */
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
@@ -19,6 +21,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,8 +40,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.huanchengfly.tieba.post.BuildConfig
@@ -339,23 +346,48 @@ fun UpdateDialog(
         onDismissFinished = onDismiss,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            if (body.isNotBlank()) {
-                Text(
-                    text = body,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme
-                        .onSurfaceVariantSummary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        // Phase 545: the dialog panel has
-                        // no height cap on phones; cap
-                        // the changelog so a long body
-                        // scrolls instead of pushing
-                        // the actions off-panel.
-                        .heightIn(max = 320.dp)
-                        .verticalScroll(rememberScrollState()),
-                )
-                Spacer(modifier = Modifier.height(20.dp))
+            // Phase 547: checking opens with no body,
+            // then the changelog arrives and the panel
+            // height jumped in one frame. The changelog
+            // area alone animates its height (490 settle
+            // spring, damping 1 so the panel does not
+            // overshoot), anchored top-start so the text
+            // reveals downward and the action row below
+            // is pushed down smoothly instead of being
+            // clipped at its final offset. Opening with
+            // a body already present does not animate
+            // (animateContentSize skips the first size).
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize(
+                        animationSpec = spring(
+                            dampingRatio = 1f,
+                            stiffness = 246.7f,
+                            visibilityThreshold =
+                                IntSize.VisibilityThreshold,
+                        ),
+                        alignment = Alignment.TopStart,
+                    ),
+            ) {
+                if (body.isNotBlank()) {
+                    Text(
+                        text = body,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme
+                            .onSurfaceVariantSummary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            // Phase 545: the dialog panel has
+                            // no height cap on phones; cap
+                            // the changelog so a long body
+                            // scrolls instead of pushing
+                            // the actions off-panel.
+                            .heightIn(max = 320.dp)
+                            .verticalScroll(rememberScrollState()),
+                    )
+                    Spacer(modifier = Modifier.height(20.dp))
+                }
             }
             val canInstallDownloaded =
                 downloadedVersion.isNotEmpty() &&

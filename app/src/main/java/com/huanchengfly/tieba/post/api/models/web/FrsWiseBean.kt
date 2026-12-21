@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.api.models.web
 
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
 import com.google.gson.annotations.SerializedName
 
 /**
@@ -146,11 +148,91 @@ data class FrsBottomBean(
         }
     }
 
-    fun head(): ForumHead = ForumHead(
-        imageUrl = headImageUrl(),
-        themeColorArgb = themeColorArgb(),
-        themeColorDiagnostic = themeColorDiagnostic(),
-    )
+    fun head(raw: JsonObject? = null): ForumHead =
+        ForumHead(
+            imageUrl = headImageUrl(),
+            themeColorArgb = themeColorArgb(),
+            themeColorDiagnostic = themeColorDiagnostic() +
+                (raw?.let { "\n" + rawKeysDiagnostic(it) }
+                    ?: ""),
+        )
+
+    /**
+     * Phase 546 diagnostic: the modelled levels were
+     * all null on device, so list the raw response keys
+     * at root / data / activityhead / head_imgs[0] and
+     * every key anywhere whose name mentions theme or
+     * colour, with its path, to locate theme_color.
+     */
+    private fun rawKeysDiagnostic(root: JsonObject): String {
+        fun obj(element: JsonElement?): JsonObject? =
+            element?.takeIf { it.isJsonObject }?.asJsonObject
+        fun keys(label: String, element: JsonElement?): String {
+            val jsonObject = obj(element)
+                ?: return "$label keys=无"
+            return "$label keys=" +
+                jsonObject.keySet().joinToString(",")
+        }
+        val data = obj(root.get("data"))
+        val head = obj(root.get("activityhead"))
+            ?: obj(data?.get("activityhead"))
+        val headImg = head?.get("head_imgs")
+            ?.takeIf { it.isJsonArray }
+            ?.asJsonArray?.firstOrNull()
+        val hits = mutableListOf<String>()
+        fun walk(
+            element: JsonElement,
+            path: String,
+            depth: Int,
+        ) {
+            if (depth > 6 || hits.size >= 12) return
+            when {
+                element.isJsonObject ->
+                    element.asJsonObject.entrySet()
+                        .forEach { (key, value) ->
+                            val childPath =
+                                if (path.isEmpty()) key
+                                else "$path.$key"
+                            if (key.contains(
+                                    "theme", true
+                                ) || key.contains(
+                                    "color", true
+                                ) || key.contains(
+                                    "colour", true
+                                )
+                            ) {
+                                hits += childPath + "=" +
+                                    value.toString()
+                                        .take(40)
+                            }
+                            walk(value, childPath, depth + 1)
+                        }
+                element.isJsonArray ->
+                    element.asJsonArray.forEachIndexed {
+                            index, value ->
+                        walk(
+                            value,
+                            "$path[$index]",
+                            depth + 1,
+                        )
+                    }
+            }
+        }
+        walk(root, "", 0)
+        return buildString {
+            append(keys("root", root))
+            append("\n").append(keys("data", data))
+            append("\n")
+                .append(keys("activityhead", head))
+            append("\n")
+                .append(keys("head_imgs[0]", headImg))
+            append("\ntheme/color键=")
+                .append(
+                    if (hits.isEmpty()) "无"
+                    else hits.joinToString(" | ")
+                )
+        }
+    }
 }
 
 /** Phase 534: head image + official theme colour. */

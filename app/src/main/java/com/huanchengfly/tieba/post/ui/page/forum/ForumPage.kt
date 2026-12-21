@@ -785,7 +785,7 @@ fun ForumPage(
             color?.let { "#%08X".format(it.toArgb()) }
                 ?: "null"
         Text(
-            text = "537取色诊断 开关=" +
+            text = "546取色诊断 开关=" +
                 (if (forumThemeFromHeadImage) "开" else "关") +
                 " resolved=" + headImageResolved +
                 "\n" +
