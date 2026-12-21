@@ -37,7 +37,6 @@ import androidx.compose.ui.graphics.luminance
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.offset
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.PullToRefreshState
@@ -310,22 +309,14 @@ fun HyperPullRefreshBox(
     modifier: Modifier = Modifier,
     topPadding: Dp = 0.dp,
     enabled: Boolean = true,
-    // Phase 443: hoisted state so a caller can follow the
-    // pull (the forum page's tab plate rides the reserved
-    // space below). Null keeps the internal state.
+    // Phase 443/446: hoisted state so a caller can follow
+    // the pull (the forum page's tab plate rides the stock
+    // header push). Null keeps the internal state. The
+    // phase-443 content-top reserve was removed in 446:
+    // the extra clearance push changed the pull feel, so
+    // the stock header push is again the whole motion
+    // (the 442 feel).
     pullToRefreshState: PullToRefreshState? = null,
-    // Phase 443: extra space reserved above the content
-    // while pulling / refreshing, on top of the stock
-    // header height (circle 20dp + 36dp = 56dp) that
-    // already pushes the content down. The forum page
-    // passes its top-bar clearance in flat style so the
-    // indicator (offset by that clearance) sits in blank
-    // space above the head image instead of overlaying
-    // it, and the page genuinely makes room for the
-    // animation for the whole refresh. Scaled by
-    // visualProgress in the layout phase, so it grows
-    // and retracts with the pull, no recomposition.
-    contentTopReserve: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
     val internalRefreshState = rememberPullToRefreshState()
@@ -390,46 +381,7 @@ fun HyperPullRefreshBox(
         refreshTextStyle = MiuixTheme.textStyles.footnote1.copy(
             color = ExtendedTheme.colors.text.copy(alpha = 0.55f)
         ),
-        content = {
-            if (contentTopReserve > 0.dp) {
-                Box(
-                    modifier = Modifier.layout { measurable, constraints ->
-                        // Phase 445: visualProgress saturates
-                        // after only ~33dp of drag (Miuix
-                        // scale end = windowHeight / 24), so
-                        // scaling the whole clearance reserve
-                        // linearly by it made the content fly
-                        // down at the start of the pull and
-                        // then stop dead while the finger kept
-                        // moving -- the wrong pull feel. A
-                        // smoothstep spreads the reserve over
-                        // the same range with a damped start.
-                        // The content is also measured at its
-                        // full size now instead of shrinking
-                        // the LazyList viewport by the reserve
-                        // every frame (re-anchoring jitter);
-                        // the overflow is clipped below.
-                        val progress = refreshState.visualProgress
-                        val eased = progress * progress *
-                            (3f - 2f * progress)
-                        val reservePx = (
-                            contentTopReserve.toPx() * eased
-                            ).roundToInt()
-                        val placeable = measurable.measure(constraints)
-                        layout(
-                            placeable.width,
-                            placeable.height + reservePx,
-                        ) {
-                            placeable.placeRelative(0, reservePx)
-                        }
-                    }
-                ) {
-                    content()
-                }
-            } else {
-                content()
-            }
-        }
+        content = content,
     )
 }
 

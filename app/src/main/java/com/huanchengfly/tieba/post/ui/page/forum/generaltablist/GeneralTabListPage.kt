@@ -95,7 +95,6 @@ fun GeneralTabListPage(
     refreshTopPadding: Dp? = null,
     // Phase 443: see ForumThreadListPage.
     pullToRefreshState: PullToRefreshState? = null,
-    refreshContentReserve: Dp = 0.dp,
     // Phase 40: hoisted so the forum page can follow this list's
     // scroll offset for the collapsing header.
     lazyListState: LazyListState = rememberLazyListState(),
@@ -222,7 +221,6 @@ fun GeneralTabListPage(
                 .fillMaxSize(),
             topPadding = refreshTopPadding ?: topPadding,
             pullToRefreshState = pullToRefreshState,
-            contentTopReserve = refreshContentReserve
         ) {
             // Phase 369: true full-height -- the sub-tab row
             // is the list's first item (below), not a pinned

@@ -305,12 +305,10 @@ fun ForumThreadListPage(
     // first card under the whole header. Null keeps the
     // old topPadding offset (card style).
     refreshTopPadding: Dp? = null,
-    // Phase 443: hoisted pull state + extra content-top
-    // reserve while refreshing (flat style: the top-bar
-    // clearance, so the indicator gets blank space above
-    // the head image; see HyperPullRefreshBox).
+    // Phase 443/446: hoisted pull state so the forum
+    // page's tab plate can follow the stock pull push
+    // (the 443 reserve was removed in 446).
     pullToRefreshState: PullToRefreshState? = null,
-    refreshContentReserve: Dp = 0.dp,
     // Phase 428: flat forum header, first list item.
     headerContent: (@Composable () -> Unit)? = null,
 ) {
@@ -435,7 +433,6 @@ fun ForumThreadListPage(
             modifier = Modifier.fillMaxSize(),
             topPadding = refreshTopPadding ?: topPadding,
             pullToRefreshState = pullToRefreshState,
-            contentTopReserve = refreshContentReserve
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Phase 428: with an in-list header keep the list

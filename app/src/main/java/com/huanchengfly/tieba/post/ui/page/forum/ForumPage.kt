@@ -1501,21 +1501,17 @@ fun ForumPage(
                 // the clearance inset for the overlay card.
                 val headerTopInset =
                     if (flatHeader) 0.dp else forumTopClearance
-                // Phase 443: one pull state shared by the tab
-                // lists (only the current page composes), so
-                // the tab plate below can ride the space the
-                // refresh reserves. Flat style with a banner
-                // reserves the top-bar clearance above the
-                // content while pulling / refreshing: stock
-                // header (56dp) + clearance push puts the
-                // head image's top exactly under the
-                // indicator (offset by the clearance, 440),
-                // leaving it blank space above the image
-                // instead of overlaying it. No banner, the
-                // header already carries the clearance as
-                // padding, so the stock push alone lands
-                // the info under the indicator; card style
-                // reserves nothing (chrome pinned, 115.1).
+                // Phase 443/446: one pull state shared by the
+                // tab lists (only the current page composes),
+                // so the tab plate below can ride the stock
+                // header push while pulling. The phase-443
+                // clearance reserve above the content (and
+                // 445's smoothstep easing of it) changed the
+                // pull feel and was removed in 446, back to
+                // the 442 motion: the stock 56dp header push
+                // is the whole content movement, and the
+                // indicator overlays the head image's top
+                // blank as it did in 442 (440 offset kept).
                 val forumPullState = rememberPullToRefreshState()
                 // Phase 445: Miuix's visual scale end /
                 // refresh threshold offset is
@@ -1525,8 +1521,6 @@ fun ForumPage(
                 val forumWindowHeightPx =
                     LocalWindowInfo.current.containerSize.height
                         .toFloat()
-                val refreshContentReserve =
-                    if (flatExtended) forumTopClearance else 0.dp
                 // Phase 439/444: the tab plate is not in
                 // the list (438's stickyHeader cost it the
                 // glass sampling inside the recording
@@ -1925,8 +1919,6 @@ fun ForumPage(
                                                 null
                                             },
                                             pullToRefreshState = forumPullState,
-                                            refreshContentReserve =
-                                                refreshContentReserve,
                                             headerContent = flatHeaderContent
                                         )
                                         else -> {
@@ -1954,8 +1946,6 @@ fun ForumPage(
                                                     },
                                                     pullToRefreshState =
                                                         forumPullState,
-                                                    refreshContentReserve =
-                                                        refreshContentReserve,
                                                     headerContent = flatHeaderContent,
                                                 )
                                             }
@@ -2348,24 +2338,18 @@ fun ForumPage(
                                         val gapPx = with(forumDensity) {
                                             8.dp.toPx()
                                         }
-                                        // Phase 445: mirror the
-                                        // actual content push, not
-                                        // (56 + reserve) *
-                                        // visualProgress. That
-                                        // saturated after ~33dp of
-                                        // drag, so the plate
-                                        // stopped while the
-                                        // content kept stretching
-                                        // past the threshold --
-                                        // the plate did not follow
-                                        // the pull. Actual push =
-                                        // stock header
+                                        // Phase 445/446: mirror the
+                                        // actual stock content push
+                                        // so the plate follows the
+                                        // pull: stock header
                                         // (56dp * visualProgress,
                                         // plus the stretch extra
-                                        // past the threshold) +
-                                        // reserve on the same
-                                        // smoothstep curve as
-                                        // HyperPullRefreshBox.
+                                        // past the threshold, which
+                                        // visualProgress alone
+                                        // saturates before). The
+                                        // 443 reserve term is gone
+                                        // with the reserve itself
+                                        // (446, back to 442 feel).
                                         // Reading dragOffset (a
                                         // plain snapshot state)
                                         // here also guarantees
@@ -2375,15 +2359,9 @@ fun ForumPage(
                                             forumPullState.visualProgress
                                         val pullDragPx =
                                             forumPullState.dragOffset
-                                        val pullEased = pullVisual *
-                                            pullVisual *
-                                            (3f - 2f * pullVisual)
                                         val refreshPushPx =
                                             with(forumDensity) {
-                                                56.dp.toPx() *
-                                                    pullVisual +
-                                                    refreshContentReserve
-                                                        .toPx() * pullEased
+                                                56.dp.toPx() * pullVisual
                                             } + maxOf(
                                                 0f,
                                                 pullDragPx -
