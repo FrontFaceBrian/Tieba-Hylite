@@ -721,12 +721,6 @@ fun ForumPage(
             prop1 = ForumUiState::headThemeColorArgb,
             initial = null
         )
-    // Phase 537: theme_color diagnostic (screenshot).
-    val headThemeColorDiagnostic by viewModel.uiState
-        .collectPartialAsState(
-            prop1 = ForumUiState::headThemeColorDiagnostic,
-            initial = null
-        )
     val forumInfo by viewModel.uiState.collectPartialAsState(
         prop1 = ForumUiState::forum,
         initial = null
@@ -766,47 +760,6 @@ fun ForumPage(
                 )
             }
         }
-        // Phase 537 diagnostic: 534's official
-        // theme_color did not change the seed on
-        // device, and its nesting is not pinned down.
-        // Show the raw value at every modelled level,
-        // the parsed result, and which seed actually
-        // won, for a user screenshot. Sibling of the
-        // page (outside its backdrop recording), no
-        // click handling so touches pass through.
-        // Remove once the nesting is confirmed.
-        val seedSource = when {
-            !forumThemeFromHeadImage -> "开关关"
-            officialSeed != null -> "官方"
-            paletteSeed != null -> "Palette"
-            else -> "无"
-        }
-        fun hex(color: Color?): String =
-            color?.let { "#%08X".format(it.toArgb()) }
-                ?: "null"
-        Text(
-            text = "546取色诊断 开关=" +
-                (if (forumThemeFromHeadImage) "开" else "关") +
-                " resolved=" + headImageResolved +
-                "\n" +
-                (headThemeColorDiagnostic ?: "加载中") +
-                "\nofficial=" + hex(officialSeed) +
-                " palette=" + hex(paletteSeed) +
-                "\nseed=" + hex(seed) +
-                " 来源=" + seedSource,
-            color = MiuixTheme.colorScheme.onSurface,
-            style = MiuixTheme.textStyles.footnote2,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 12.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(
-                    MiuixTheme.colorScheme.surfaceContainer
-                )
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        )
     }
 }
 

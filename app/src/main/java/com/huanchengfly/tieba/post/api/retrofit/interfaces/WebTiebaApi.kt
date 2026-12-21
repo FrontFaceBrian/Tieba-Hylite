@@ -1,7 +1,6 @@
 package com.huanchengfly.tieba.post.api.retrofit.interfaces
 
 import android.text.TextUtils
-import com.google.gson.JsonObject
 import com.huanchengfly.tieba.post.api.Header
 import com.huanchengfly.tieba.post.api.models.*
 import com.huanchengfly.tieba.post.api.models.web.*
@@ -133,7 +132,7 @@ interface WebTiebaApi {
         @Field("_client_type") clientType: String = "20",
         @Field("sign") sign: String,
         @retrofit2.http.Header(Header.REFERER) referer: String,
-    ): Flow<JsonObject>
+    ): Flow<FrsBottomBean>
 
     @Headers(
         "${Header.ADD_WEB_COOKIE}: ${Header.ADD_WEB_COOKIE_FALSE}"

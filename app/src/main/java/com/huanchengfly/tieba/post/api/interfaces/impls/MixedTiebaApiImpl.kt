@@ -55,7 +55,6 @@ import com.huanchengfly.tieba.post.api.models.UserLikeForumBean
 import com.huanchengfly.tieba.post.api.models.UserPostBean
 import com.huanchengfly.tieba.post.api.models.WebReplyResultBean
 import com.huanchengfly.tieba.post.api.models.WebUploadPicBean
-import com.google.gson.Gson
 import com.huanchengfly.tieba.post.api.models.web.ForumHead
 import com.huanchengfly.tieba.post.api.models.web.FrsBottomBean
 import kotlinx.coroutines.flow.map
@@ -1166,12 +1165,7 @@ object MixedTiebaApiImpl : ITiebaApi {
             tbs = tbs,
             sign = sign,
             referer = "https://tieba.baidu.com/f?kw=$kw"
-        ).map { raw ->
-            // Phase 546: raw JsonObject so the diagnostic
-            // can list response keys; bean parsing here.
-            Gson().fromJson(raw, FrsBottomBean::class.java)
-                .head(raw)
-        }
+        ).map { it.head() }
     }
 
     override fun frsPage(

@@ -94,24 +94,11 @@ class ForumViewModel @Inject constructor() :
                         ForumPartialChange.HeadImage(
                             it.imageUrl,
                             it.themeColorArgb,
-                            it.themeColorDiagnostic,
                         )
                     }
                     .catch {
-                        // Phase 537: surface the failure
-                        // (e.g. Gson choking on a
-                        // theme_color object where a
-                        // String is modelled) instead of
-                        // silently falling back.
                         emit(
-                            ForumPartialChange.HeadImage(
-                                null,
-                                null,
-                                "请求/解析失败: " +
-                                    it.javaClass.simpleName +
-                                    ": " +
-                                    it.message?.take(200),
-                            )
+                            ForumPartialChange.HeadImage(null, null)
                         )
                     }
             )
@@ -205,7 +192,7 @@ sealed interface ForumUiIntent : UiIntent {
 sealed interface ForumPartialChange : PartialChange<ForumUiState> {
     sealed class Load : ForumPartialChange {
         override fun reduce(oldState: ForumUiState): ForumUiState = when (this) {
-            Start -> oldState.copy(isLoading = true, headImageUrl = null, headImageResolved = false, headThemeColorArgb = null, headThemeColorDiagnostic = null)
+            Start -> oldState.copy(isLoading = true, headImageUrl = null, headImageResolved = false, headThemeColorArgb = null)
             is Success -> oldState.copy(
                 isLoading = true,
                 isError = false,
@@ -306,17 +293,12 @@ sealed interface ForumPartialChange : PartialChange<ForumUiState> {
         val url: String?,
         // Phase 534: official theme_color, when present.
         val themeColorArgb: Int? = null,
-        // Phase 537: diagnostic text (raw values per
-        // level / failure), shown on the forum page.
-        val themeColorDiagnostic: String? = null,
     ) : ForumPartialChange {
         override fun reduce(oldState: ForumUiState): ForumUiState =
             oldState.copy(
                 headImageUrl = url,
                 headImageResolved = true,
                 headThemeColorArgb = themeColorArgb,
-                headThemeColorDiagnostic =
-                    themeColorDiagnostic,
             )
     }
 
@@ -341,9 +323,6 @@ data class ForumUiState(
     // Phase 534: official theme_color (ARGB), null when
     // the response carries none (Palette fallback).
     val headThemeColorArgb: Int? = null,
-    // Phase 537: theme_color diagnostic, null until
-    // the head request resolves.
-    val headThemeColorDiagnostic: String? = null,
 ) : UiState
 
 sealed interface ForumUiEvent : UiEvent {
