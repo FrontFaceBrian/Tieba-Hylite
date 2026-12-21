@@ -175,6 +175,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.Card
 import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
+import com.huanchengfly.tieba.post.ui.widgets.compose.CondenseEnter
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
@@ -219,6 +220,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.snapshotFlow
@@ -736,6 +738,44 @@ private fun ThreadPageContent(
 
     val isEmpty by remember {
         derivedStateOf { data.isEmpty() && firstPost == null }
+    }
+    // Phase 514: entering from a thread list hands over a
+    // preview first post (Init), so isEmpty is false from
+    // the first frame, the StateScreen skeleton never
+    // shows, and the comments used to pop in under the
+    // already-visible first post with no transition.
+    // Remember that the preview was on screen before the
+    // comments arrived; only then do the first comment
+    // cards condense in (490), each capturing the window
+    // on first composition. Without a preview the whole
+    // page already condenses from the skeleton, and
+    // refresh / sort changes / load-more stay still.
+    var firstPostPreviewSeen by remember {
+        mutableStateOf(false)
+    }
+    LaunchedEffect(firstPost, data.isEmpty()) {
+        if (firstPost != null && data.isEmpty()) {
+            firstPostPreviewSeen = true
+        }
+    }
+    // The window must already read open in the same
+    // composition that first shows the comments (an
+    // effect would run after the cards composed and
+    // captured it closed), so it derives from the
+    // preview flag and only the closing is timed: long
+    // enough for the visible cards to compose and
+    // capture it, cards scrolled to after it closes
+    // appear normally instead of replaying.
+    var commentsCondenseWindowClosed by remember {
+        mutableStateOf(false)
+    }
+    val commentsCondenseWindow =
+        firstPostPreviewSeen && !commentsCondenseWindowClosed
+    LaunchedEffect(data.isEmpty()) {
+        if (!data.isEmpty() && firstPostPreviewSeen) {
+            delay(700)
+            commentsCondenseWindowClosed = true
+        }
     }
     val enablePullRefresh by remember {
         derivedStateOf {
@@ -1828,12 +1868,20 @@ private fun ThreadPageContent(
                                         key = { (item) -> "Post_${item.get { id }}" }
                                     ) { (item, blocked, renders, subPosts) ->
                                         Container {
-                                            PostCard(
-                                                item,
-                                                renders,
-                                                subPosts,
-                                                blocked
-                                            )
+                                            // Phase 514: first
+                                            // comments under a
+                                            // previewed first post
+                                            // condense in.
+                                            CondenseEnter(
+                                                enabled = commentsCondenseWindow
+                                            ) {
+                                                PostCard(
+                                                    item,
+                                                    renders,
+                                                    subPosts,
+                                                    blocked
+                                                )
+                                            }
                                         }
                                     }
                                 }

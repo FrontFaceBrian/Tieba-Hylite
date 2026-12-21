@@ -1,18 +1,16 @@
 package com.huanchengfly.tieba.post.ui.page.settings.more
 
-import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.huanchengfly.tieba.post.BuildConfig
@@ -62,7 +60,6 @@ fun MoreSettingsPage(
             if (context.appPreferences.showExperimentalFeatures) {
                 SettingsSwitchRow(
                     key = "checkCIUpdate",
-                    icon = AppIcons.BugReportIcon,
                     title = stringResource(id = R.string.title_check_ci_update),
                     summary = { checkCiSummary },
                     defaultChecked = false,
@@ -70,14 +67,12 @@ fun MoreSettingsPage(
             }
             SettingsSwitchRow(
                 key = "use_webview",
-                icon = AppIcons.OpenInBrowserIcon,
                 title = stringResource(id = R.string.title_use_webview),
                 summary = { checked -> if (checked) webviewOn else webviewOff },
                 defaultChecked = true,
             )
             SettingsSwitchRow(
                 key = "use_custom_tabs",
-                icon = AppIcons.CustomTabsIcon,
                 title = stringResource(id = R.string.title_use_custom_tabs),
                 summary = { checked ->
                     if (checked) customTabOn else customTabOff
@@ -100,7 +95,6 @@ fun MoreSettingsPage(
                 ImageCacheUtil.getFormatSize(cacheUsage.otherBytes.toDouble()),
             )
             SettingsArrowRow(
-                icon = AppIcons.OfflineBoltIcon,
                 title = stringResource(id = R.string.title_clear_app_cache),
                 summary = cacheSummary,
                 onClick = {
@@ -116,7 +110,6 @@ fun MoreSettingsPage(
                 },
             )
             SettingsArrowRow(
-                icon = AppIcons.LinkIcon,
                 title = stringResource(id = R.string.title_open_by_default),
                 summary = stringResource(id = R.string.tip_open_by_default),
                 onClick = {
@@ -132,7 +125,6 @@ fun MoreSettingsPage(
                 },
             )
             SettingsArrowRow(
-                icon = AppIcons.InfoIcon,
                 title = stringResource(id = R.string.title_about),
                 summary = stringResource(
                     id = R.string.tip_about,

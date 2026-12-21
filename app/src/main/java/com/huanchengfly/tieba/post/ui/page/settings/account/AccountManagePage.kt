@@ -1,17 +1,12 @@
 package com.huanchengfly.tieba.post.ui.page.settings.account
 
-import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -20,12 +15,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsArrowRow
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsEditRow
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
-import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconChip
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.AllAccounts
@@ -82,25 +75,15 @@ fun AccountManagePage(
                     ),
                     showValue = false,
                     renderInRootScaffold = false,
-                    startAction = {
-                        Row {
-                            SettingsIconChip(
-                                icon = AppIcons.AccountCircleIcon,
-                            )
-                            Spacer(modifier = Modifier.width(14.dp))
-                        }
-                    },
                 )
             } else {
                 SettingsArrowRow(
-                    icon = AppIcons.AccountCircleIcon,
                     title = stringResource(id = R.string.title_switch_account),
                     enabled = false,
                     onClick = {},
                 )
             }
             SettingsArrowRow(
-                icon = AppIcons.AddCircleOutlineIcon,
                 title = stringResource(id = R.string.title_new_account),
                 onClick = { navigator.navigate(LoginPageDestination) },
             )
@@ -122,12 +105,10 @@ fun AccountManagePage(
         )
         SettingsGroup {
             SettingsArrowRow(
-                icon = AppIcons.CancelIcon,
                 title = stringResource(id = R.string.title_exit_account),
                 onClick = { AccountUtil.exit(context) },
             )
             SettingsArrowRow(
-                icon = AppIcons.SupervisedUserCircleIcon,
                 title = stringResource(id = R.string.title_modify_username),
                 enabled = account != null,
                 onClick = {
@@ -139,7 +120,6 @@ fun AccountManagePage(
                 },
             )
             SettingsArrowRow(
-                icon = AppIcons.ContentCopyIcon,
                 title = stringResource(id = R.string.title_copy_bduss),
                 summary = stringResource(id = R.string.summary_copy_bduss),
                 enabled = account != null,
@@ -150,7 +130,6 @@ fun AccountManagePage(
             val noLittleTail = stringResource(id = R.string.tip_no_little_tail)
             SettingsEditRow(
                 key = "little_tail",
-                icon = AppIcons.EditIcon,
                 title = stringResource(id = R.string.title_my_tail),
                 summary = { value ->
                     if (value.isNullOrEmpty()) noLittleTail else value

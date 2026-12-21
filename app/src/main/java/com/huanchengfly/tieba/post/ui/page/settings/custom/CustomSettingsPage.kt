@@ -36,7 +36,6 @@ import com.huanchengfly.tieba.post.ui.common.prefs.widgets.GlassDropDownPref
 import com.huanchengfly.tieba.post.ui.page.destinations.FontSizePageDestination
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsArrowRow
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
-import com.huanchengfly.tieba.post.ui.page.settings.SettingsIconChip
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsSwitchRow
 import com.huanchengfly.tieba.post.utils.AppIconUtil
@@ -66,7 +65,6 @@ fun CustomSettingsPage(
     ) { backdrop ->
         SettingsGroup {
             SettingsArrowRow(
-                icon = AppIcons.FontDownloadIcon,
                 title = stringResource(id = R.string.title_custom_font_size),
                 onClick = { navigator.navigate(FontSizePageDestination()) },
             )
@@ -94,7 +92,6 @@ fun CustomSettingsPage(
             )
             val iconDialogState = rememberDialogState()
             SettingsArrowRow(
-                icon = AppIcons.AppsIcon,
                 title = stringResource(id = R.string.settings_app_icon),
                 summary = iconOptions.firstOrNull { it.first == currentIcon }?.second,
                 onClick = { iconDialogState.show() },
@@ -103,7 +100,6 @@ fun CustomSettingsPage(
                 val supportThemed = LauncherIcons.SUPPORT_THEMED_ICON.contains(currentIcon)
                 SettingsSwitchRow(
                     key = "useThemedIcon",
-                    icon = AppIcons.ColorLensIcon,
                     title = stringResource(id = R.string.title_settings_use_themed_icon),
                     summary = {
                         if (supportThemed) null
@@ -189,14 +185,6 @@ fun CustomSettingsPage(
                 backdrop = backdrop,
                 title = stringResource(id = R.string.title_frame_rate),
                 defaultValue = "system",
-                leadingIcon = {
-                    Row {
-                        SettingsIconChip(
-                            icon = AppIcons.SpeedIcon,
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                    }
-                },
                 entries = mapOf(
                     "system" to stringResource(id = R.string.frame_rate_system),
                     "60" to "60 Hz",
@@ -212,14 +200,6 @@ fun CustomSettingsPage(
                 backdrop = backdrop,
                 title = stringResource(id = R.string.title_glass_blur),
                 defaultValue = "0.25",
-                leadingIcon = {
-                    Row {
-                        SettingsIconChip(
-                            icon = AppIcons.BlurOnIcon,
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                    }
-                },
                 entries = mapOf(
                     "0.10" to "10%",
                     "0.25" to "25%",
@@ -233,13 +213,11 @@ fun CustomSettingsPage(
             // used. No summary, per the user's naming call.
             SettingsSwitchRow(
                 key = "disable_card_press",
-                icon = AppIcons.TouchAppIcon,
                 title = stringResource(id = R.string.title_disable_card_press),
                 defaultChecked = false,
             )
             SettingsSwitchRow(
                 key = "glass_performance_mode",
-                icon = AppIcons.BlurOffIcon,
                 title = stringResource(id = R.string.title_glass_performance_mode),
                 defaultChecked = false,
             )
@@ -247,7 +225,6 @@ fun CustomSettingsPage(
         SettingsGroup {
             SettingsSwitchRow(
                 key = "listSingle",
-                icon = AppIcons.ViewAgendaIcon,
                 title = stringResource(id = R.string.settings_forum_single),
                 defaultChecked = false,
             )
@@ -256,13 +233,11 @@ fun CustomSettingsPage(
             // none), forum page only. Default off.
             SettingsSwitchRow(
                 key = "forum_theme_from_head_image",
-                icon = AppIcons.ColorLensIcon,
                 title = "吧页主题色跟随头图",
                 defaultChecked = false,
             )
             SettingsSwitchRow(
                 key = "hideExplore",
-                icon = AppIcons.ExploreIcon,
                 title = stringResource(id = R.string.title_hide_explore),
                 defaultChecked = false,
             )

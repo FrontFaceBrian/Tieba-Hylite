@@ -15,7 +15,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,7 +37,6 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 /**
@@ -117,31 +115,26 @@ fun SettingsPage(
             }
             SettingsGroup(title = stringResource(id = R.string.title_settings_general)) {
                 SettingsArrowRow(
-                    icon = AppIcons.BlockIcon,
                     title = stringResource(id = R.string.title_block_settings),
                     summary = stringResource(id = R.string.summary_block_settings),
                     onClick = { navigator.navigate(BlockSettingsPageDestination) },
                 )
                 SettingsArrowRow(
-                    icon = AppIcons.BrushIcon,
                     title = stringResource(id = R.string.title_settings_custom),
                     summary = stringResource(id = R.string.summary_settings_custom),
                     onClick = { navigator.navigate(CustomSettingsPageDestination) },
                 )
                 SettingsArrowRow(
-                    icon = AppIcons.DashboardCustomizeIcon,
                     title = stringResource(id = R.string.title_settings_read_habit),
                     summary = stringResource(id = R.string.summary_settings_habit),
                     onClick = { navigator.navigate(HabitSettingsPageDestination) },
                 )
                 SettingsArrowRow(
-                    icon = AppIcons.RocketLaunchIcon,
                     title = stringResource(id = R.string.title_oksign),
                     summary = stringResource(id = R.string.summary_settings_oksign),
                     onClick = { navigator.navigate(OKSignSettingsPageDestination) },
                 )
                 SettingsArrowRow(
-                    icon = AppIcons.MoreVertIcon,
                     title = stringResource(id = R.string.title_settings_more),
                     summary = stringResource(id = R.string.summary_settings_more),
                     onClick = { navigator.navigate(MoreSettingsPageDestination) },

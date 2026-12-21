@@ -1,6 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.settings.oksign
 
-import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import android.os.Build
 import androidx.compose.runtime.Composable
@@ -49,14 +48,12 @@ fun OKSignSettingsPage(
         SettingsGroup {
             SettingsSwitchRow(
                 key = "oksign_slow_mode",
-                icon = AppIcons.BrowseGalleryIcon,
                 title = stringResource(id = R.string.title_oksign_slow_mode),
                 summary = { checked -> if (checked) slowOn else slowOff },
                 defaultChecked = true,
             )
             SettingsSwitchRow(
                 key = "oksign_use_official_oksign",
-                icon = AppIcons.SpeedIcon,
                 title = stringResource(
                     id = R.string.title_oksign_use_official_oksign
                 ),
@@ -65,7 +62,6 @@ fun OKSignSettingsPage(
             )
             SettingsSwitchRow(
                 key = "oksign_fail_auto_stop",
-                icon = AppIcons.CancelIcon,
                 title = stringResource(id = R.string.title_oksign_fail_auto_stop),
                 summary = { failStopSummary },
                 defaultChecked = true,
@@ -74,7 +70,6 @@ fun OKSignSettingsPage(
         SettingsGroup {
             SettingsSwitchRow(
                 key = "auto_sign",
-                icon = AppIcons.OfflinePinIcon,
                 title = stringResource(id = R.string.title_auto_sign),
                 summary = { checked -> if (checked) autoOn else autoOff },
                 defaultChecked = false,
@@ -83,7 +78,6 @@ fun OKSignSettingsPage(
                 stringResource(id = R.string.summary_auto_sign_time, "%s")
             SettingsTimeRow(
                 key = "auto_sign_time",
-                icon = AppIcons.WatchLaterIcon,
                 title = stringResource(id = R.string.title_auto_sign_time),
                 summary = { time ->
                     autoSignTimeSummaryFormat.replace("%s", time)
@@ -97,7 +91,6 @@ fun OKSignSettingsPage(
                 ),
             )
             SettingsArrowRow(
-                icon = AppIcons.BatteryAlertIcon,
                 title = stringResource(
                     id = R.string.title_ignore_battery_optimization
                 ),

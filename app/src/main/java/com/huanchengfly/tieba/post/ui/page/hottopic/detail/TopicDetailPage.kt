@@ -279,7 +279,10 @@ fun TopicDetailPage(
                                             it,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(16.dp)
+                                                .padding(
+                                                    horizontal = 12.dp,
+                                                    vertical = 5.dp
+                                                )
                                         )
                                     }
                                 }
@@ -347,12 +350,15 @@ fun TopicDetailPage(
                 // scrolls away; material/band follow the
                 // same scroll state. The stock
                 // progressive band replaces
-                // ProgressiveBlurEdge. Phase 498/507: 6dp
-                // house band like the forum-rules page
-                // (stock 32dp mosaics dense small text,
-                // 481; 12dp still 4x tier, 507); Phase 489's flat banner header
-                // reverted at the user's word, the 485
-                // centred title stays.
+                // ProgressiveBlurEdge. Phase 513: the
+                // topic header sits on a visible card
+                // fill (508 forum-rules route), so the
+                // band samples card surface instead of
+                // bare dense text and the 498/507 6dp
+                // house band is dropped -- stock 32dp
+                // default again. Phase 489's flat
+                // banner header reverted at the user's
+                // word, the 485 centred title stays.
                 val topicTitleAlpha by animateFloatAsState(
                     targetValue = if (isShowTopBarArea) 0f else 1f,
                     label = "topicTitleAlpha"
@@ -364,7 +370,6 @@ fun TopicDetailPage(
                         topicName,
                     ),
                     onBack = { navigator.navigateUp() },
-                    progressiveBlurRadius = 6.dp,
                     expandable = false,
                     isContentScrolled = !isShowTopBarArea,
                     titleAlpha = { topicTitleAlpha },
@@ -475,8 +480,18 @@ private fun TopicHeader(
     topicInfo: TopicInfoBean,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    // Phase 513: visible card fill under the header
+    // (508 forum-rules route: hyperCardColors, 16dp
+    // inside margin, non-clickable overload so no
+    // press feedback). The fill is what the stock
+    // progressive band samples, so dense header text
+    // no longer mosaics under it.
+    MiuixCard(
         modifier = modifier,
+        insideMargin = PaddingValues(16.dp),
+        colors = hyperCardColors(),
+    ) {
+    Column(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(
@@ -518,4 +533,5 @@ private fun TopicHeader(
 
         }
     }
+}
 }

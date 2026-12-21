@@ -1,6 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.settings.block
 
-import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
@@ -32,26 +31,22 @@ fun BlockSettingsPage(
             stringResource(id = R.string.settings_show_followed_only_summary)
         SettingsGroup {
             SettingsArrowRow(
-                icon = AppIcons.BlockIcon,
                 title = stringResource(id = R.string.title_block_list),
                 onClick = { navigator.navigate(BlockListPageDestination) },
             )
             SettingsSwitchRow(
                 key = "hideBlockedContent",
-                icon = AppIcons.HideSourceIcon,
                 title = stringResource(id = R.string.settings_hide_blocked_content),
                 defaultChecked = false,
             )
             SettingsSwitchRow(
                 key = "blockVideo",
-                icon = AppIcons.VideocamOffIcon,
                 title = stringResource(id = R.string.settings_block_video),
                 summary = { blockVideoSummary },
                 defaultChecked = false,
             )
             SettingsSwitchRow(
                 key = "showFollowedOnly",
-                icon = AppIcons.FollowedOnlyIcon,
                 title = stringResource(id = R.string.settings_show_followed_only),
                 summary = { showFollowedOnlySummary },
                 defaultChecked = false,

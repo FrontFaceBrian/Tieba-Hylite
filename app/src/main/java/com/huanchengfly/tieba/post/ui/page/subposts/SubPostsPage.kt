@@ -12,7 +12,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,7 +20,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
-import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassTopBarIconButton
@@ -405,9 +403,6 @@ internal fun SubPostsContent(
         .calculateTopPadding() + 64.dp
     val showReplyBar = account != null && !context.appPreferences.hideReply
     val bottomClearance = if (showReplyBar) 88.dp else 24.dp
-    val titleText = post?.let {
-        stringResource(id = R.string.title_sub_posts, it.get { floor })
-    } ?: stringResource(id = R.string.title_sub_posts_default)
     val glassBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
     val glassLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
     val glassLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
@@ -647,8 +642,15 @@ internal fun SubPostsContent(
             // 455's transparent container turned them
             // black via copy(alpha = ...)) and button
             // material floating in
-            // on scroll. Full-page mode keeps the 416/418
-            // stock GlassTopAppBar with info capsules.
+            // on scroll. Phase 515: full-page mode now
+            // matches the sheet -- stock centered
+            // reply-count title, close left, style toggle
+            // right; the hand-rolled title / reply-count
+            // glass capsules are gone. The open-origin
+            // button stays in trailing beside the toggle
+            // (full page is also entered from
+            // notifications, where the origin thread is
+            // not already on screen).
             if (!isSheet) {
                 val styleToggleButton: @Composable () -> Unit = {
                     GlassTopBarIconButton(
@@ -669,69 +671,22 @@ internal fun SubPostsContent(
                 }
                 GlassCollapsingTopBar(
                     backdrop = pageMiuixBackdrop,
-                    title = "",
+                    title = stringResource(
+                        id = R.string.title_sub_posts_header,
+                        totalCount
+                    ),
                     onBack = null,
                     expandable = false,
                     isContentScrolled = lazyListState.canScrollBackward,
                     modifier = Modifier.align(Alignment.TopCenter),
                     leading = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            GlassTopBarIconButton(
-                                onClick = onNavigateUp,
-                                icon = AppIcons.ArrowBackIcon,
-                                contentDescription = stringResource(
-                                    id = R.string.btn_close
-                                ),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .height(40.dp)
-                                    .shadow(6.dp, G2Capsule, clip = false)
-                                    .clip(G2Capsule)
-                                    .miuixRecipeGlass(
-                                        backdrop = pageMiuixBackdrop,
-                                        shape = G2Capsule,
-                                    )
-                                    .padding(horizontal = 14.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = titleText,
-                                    color = glassContentColor(),
-                                    style = MiuixTheme.textStyles.subtitle,
-                                    maxLines = 1,
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            // Phase 76: the reply count rides in
-                            // the top row as a glass capsule.
-                            Box(
-                                modifier = Modifier
-                                    .height(40.dp)
-                                    .shadow(6.dp, G2Capsule, clip = false)
-                                    .clip(G2Capsule)
-                                    .miuixRecipeGlass(
-                                        backdrop = pageMiuixBackdrop,
-                                        shape = G2Capsule,
-                                    )
-                                    .padding(horizontal = 12.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        id = R.string.title_sub_posts_header,
-                                        totalCount
-                                    ),
-                                    color = glassContentColor(),
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    maxLines = 1,
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            // Phase 175: the comment style toggle.
-                            styleToggleButton()
-                        }
+                        GlassTopBarIconButton(
+                            onClick = onNavigateUp,
+                            icon = AppIcons.CloseIcon,
+                            contentDescription = stringResource(
+                                id = R.string.btn_close
+                            ),
+                        )
                     },
                     trailing = {
                         GlassTopBarIconButton(
@@ -749,6 +704,11 @@ internal fun SubPostsContent(
                                 id = R.string.btn_open_origin_thread
                             ),
                         )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        // Phase 175/515: the comment style
+                        // toggle, rightmost like the sheet's
+                        // end action.
+                        styleToggleButton()
                     },
                 )
             }

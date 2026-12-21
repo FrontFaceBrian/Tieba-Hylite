@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.InfiniteRepeatableSpec
 import androidx.compose.animation.core.RepeatMode
@@ -192,6 +193,69 @@ fun SkeletonCrossfade(
                 skeleton()
             }
         }
+    }
+}
+
+/**
+ * Phase 514: the 490 condense as a one-shot entrance for
+ * content that arrives into an already-visible page (the
+ * thread page's comments under a previewed first post),
+ * where there is no skeleton layer to crossfade from.
+ * Same settle spring, 8dp platform BlurEffect and 0.96
+ * scale as [SkeletonCrossfade]; [enabled] is captured on
+ * first composition, so flipping it off afterwards (the
+ * caller's load window closing) neither cancels a running
+ * entrance nor replays it when a lazy item is recycled
+ * back into view.
+ */
+@Composable
+fun CondenseEnter(
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val animate = remember { enabled }
+    if (!animate) {
+        Box(modifier = modifier) { content() }
+        return
+    }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = 1f,
+                stiffness = 246.7f,
+                visibilityThreshold = 0.001f,
+            ),
+        )
+    }
+    // Closing blur (performance mode) drops the blur only,
+    // same as SkeletonCrossfade.
+    val performanceMode = rememberGlassPerformanceMode()
+    Box(
+        modifier = modifier.graphicsLayer {
+            val value = progress.value
+            alpha = (value * CONDENSE_FADE_FASTER)
+                .coerceIn(0f, 1f)
+            val scale = CONDENSE_SCALE +
+                (1f - CONDENSE_SCALE) * value
+            scaleX = scale
+            scaleY = scale
+            val radius = if (performanceMode) {
+                0f
+            } else {
+                (1f - value.coerceAtMost(1f)) *
+                    CONDENSE_BLUR.toPx()
+            }
+            renderEffect = if (radius > 0.01f) {
+                BlurEffect(radius, radius, TileMode.Decal)
+            } else {
+                null
+            }
+        }
+    ) {
+        content()
     }
 }
 

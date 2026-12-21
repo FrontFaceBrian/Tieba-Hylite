@@ -150,32 +150,6 @@ fun ForumRuleDetailPage(
                     // inset is in-flow, so text slides under the
                     // progressive blur instead of hard-clipping.
                     Spacer(modifier = Modifier.height(topClearance + CollapseChromeDefaults.LargeTitleBlockHeight))
-                    Text(text = title, style = MiuixTheme.textStyles.title4.copy(fontWeight = FontWeight.Bold))
-                    author?.let {
-                        UserHeader(
-                            avatar = {
-                                Avatar(
-                                    data = StringUtil.getAvatarUrl(it.get { portrait }),
-                                    size = Sizes.Small,
-                                    contentDescription = null
-                                )
-                            },
-                            name = {
-                                Text(
-                                    text = StringUtil.getUsernameAnnotatedString(
-                                        LocalContext.current,
-                                        it.get { user_name },
-                                        it.get { name_show },
-                                        LocalContentColor.current
-                                    ),
-                                    style = MiuixTheme.textStyles.subtitle
-                                )
-                            },
-                            desc = (@Composable {
-                                Text(text = publishTime, style = MiuixTheme.textStyles.footnote2)
-                            }).takeIf { publishTime.isNotEmpty() }
-                        )
-                    }
                     // Phase 492: the rule body sits in a card
                     // container. Phase 508: user tries a
                     // visible card (was invisible in 492) --
@@ -185,16 +159,49 @@ fun ForumRuleDetailPage(
                     // overload so no press feedback. The
                     // fill under the text is also what the
                     // stock progressive band samples (see
-                    // top bar below). Title/author stay
-                    // outside as the page header.
+                    // top bar below). Phase 512: title and
+                    // author row move inside the card too
+                    // (user circled them in a screenshot),
+                    // so the whole rule -- header + body --
+                    // sits on the card fill the band
+                    // samples.
                     MiuixCard(
                         modifier = Modifier.fillMaxWidth(),
                         insideMargin = PaddingValues(16.dp),
                         colors = hyperCardColors(),
                     ) {
                         Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
+                            Text(text = title, style = MiuixTheme.textStyles.title4.copy(fontWeight = FontWeight.Bold))
+                            author?.let {
+                                UserHeader(
+                                    avatar = {
+                                        Avatar(
+                                            data = StringUtil.getAvatarUrl(it.get { portrait }),
+                                            size = Sizes.Small,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    name = {
+                                        Text(
+                                            text = StringUtil.getUsernameAnnotatedString(
+                                                LocalContext.current,
+                                                it.get { user_name },
+                                                it.get { name_show },
+                                                LocalContentColor.current
+                                            ),
+                                            style = MiuixTheme.textStyles.subtitle
+                                        )
+                                    },
+                                    desc = (@Composable {
+                                        Text(text = publishTime, style = MiuixTheme.textStyles.footnote2)
+                                    }).takeIf { publishTime.isNotEmpty() }
+                                )
+                            }
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                             ProvideTextStyle(value = MiuixTheme.textStyles.body2) {
                                 Text(text = preface, style = MiuixTheme.textStyles.body2)
                                 data.fastForEach {
@@ -212,6 +219,7 @@ fun ForumRuleDetailPage(
                                         }
                                     }
                                 }
+                            }
                             }
                         }
                     }

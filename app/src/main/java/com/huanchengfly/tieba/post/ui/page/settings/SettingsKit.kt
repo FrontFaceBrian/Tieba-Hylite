@@ -70,7 +70,9 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackT
  * Phase 236: the rebuilt settings kit. Every settings page
  * is composed from these pieces only -- Miuix scaffold host,
  * collapsing large-title glass bar, grouped Miuix cards and
- * HyperOS-style rows (coloured icon chip, title, summary).
+ * HyperOS-style rows (title, summary; phase 516 dropped
+ * the leading option icons on settings pages, the icon
+ * parameter stays for the Me page rows).
  * Preference keys and stored values are untouched; only the
  * rendering layer is new.
  */
@@ -187,7 +189,7 @@ fun SettingsIconChip(
 
 @Composable
 private fun SettingsRow(
-    icon: ImageVector?,
+    icon: ImageVector? = null,
     title: String,
     summary: String?,
     enabled: Boolean = true,
@@ -232,7 +234,7 @@ private fun SettingsRow(
 
 @Composable
 fun SettingsArrowRow(
-    icon: ImageVector?,
+    icon: ImageVector? = null,
     title: String,
     summary: String? = null,
     enabled: Boolean = true,
@@ -257,7 +259,7 @@ fun SettingsArrowRow(
 @Composable
 fun SettingsSwitchRow(
     key: String,
-    icon: ImageVector?,
+    icon: ImageVector? = null,
     title: String,
     summary: (Boolean) -> String? = { null },
     defaultChecked: Boolean = false,
@@ -322,7 +324,7 @@ internal fun LeadingIcon(
 @Composable
 fun SettingsEditRow(
     key: String,
-    icon: ImageVector?,
+    icon: ImageVector? = null,
     title: String,
     summary: (String?) -> String?,
     dialogTitle: String,
@@ -400,7 +402,7 @@ fun rememberPrefBoolean(
 @Composable
 fun SettingsTimeRow(
     key: String,
-    icon: ImageVector?,
+    icon: ImageVector? = null,
     title: String,
     summary: (String) -> String?,
     defaultValue: String,
@@ -461,7 +463,7 @@ fun SettingsTimeRow(
  */
 @Composable
 fun SettingsCustomRow(
-    icon: ImageVector?,
+    icon: ImageVector? = null,
     title: String,
     summary: String? = null,
     onClick: (() -> Unit)? = null,
