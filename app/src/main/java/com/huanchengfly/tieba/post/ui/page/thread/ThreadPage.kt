@@ -3088,7 +3088,8 @@ private fun SubPostItem(
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
                         if (subAuthor != null) {
-                            ProvideTextStyle(value = MiuixTheme.textStyles.subtitle) {
+                            // Phase 523: preview name/badges one
+                            // notch below the floor author row.
                             UserNameText(
                                 userName = StringUtil.getUsernameAnnotatedString(
                                     context,
@@ -3097,9 +3098,9 @@ private fun SubPostItem(
                                 ),
                                 userLevel = subAuthor.level_id,
                                 isLz = subAuthor.id == threadAuthorId,
-                                bawuType = subAuthor.bawuType
+                                bawuType = subAuthor.bawuType,
+                                compact = true
                             )
-                            }
                         }
                         Text(
                             text = getRelativeTimeString(
@@ -3163,7 +3164,16 @@ fun UserNameText(
     modifier: Modifier = Modifier,
     isLz: Boolean = false,
     bawuType: String? = null,
+    // Phase 523: sub-post preview drops the name from
+    // subtitle to footnote1 and the level/Lz/bawu chips
+    // from footnote1 to footnote2; floor and sheet rows
+    // keep the default sizes.
+    compact: Boolean = false,
 ) {
+    val chipStyle = LocalTextStyle.current.merge(
+        if (compact) MiuixTheme.textStyles.footnote2
+        else MiuixTheme.textStyles.footnote1
+    )
     val text = buildAnnotatedString {
         append(userName)
         append(" ")
@@ -3182,17 +3192,28 @@ fun UserNameText(
         inlineContent = mapOf(
             "Level" to buildChipInlineContent(
                 "18",
+                textStyle = chipStyle,
+                chipTextStyle = chipStyle,
                 color = Color(getIconColorByLevel("$userLevel")),
                 backgroundColor = Color(getIconColorByLevel("$userLevel")).copy(alpha = 0.25f)
             ),
             "Bawu" to buildChipInlineContent(
                 bawuType ?: "",
+                textStyle = chipStyle,
+                chipTextStyle = chipStyle,
                 color = ExtendedTheme.colors.primary,
                 backgroundColor = ExtendedTheme.colors.primary.copy(alpha = 0.1f)
             ),
-            "Lz" to buildChipInlineContent(stringResource(id = R.string.tip_lz)),
+            "Lz" to buildChipInlineContent(
+                stringResource(id = R.string.tip_lz),
+                textStyle = chipStyle,
+                chipTextStyle = chipStyle
+            ),
         ),
-        style = LocalTextStyle.current.merge(MiuixTheme.textStyles.subtitle),
+        style = LocalTextStyle.current.merge(
+            if (compact) MiuixTheme.textStyles.footnote1
+            else MiuixTheme.textStyles.subtitle
+        ),
         modifier = modifier
     )
 }

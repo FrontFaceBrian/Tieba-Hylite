@@ -427,7 +427,10 @@ fun UserPage(
                     SettingsGroup {
                         if (account != null) {
                             SettingsArrowRow(
-                                icon = AppIcons.FavoriteIcon,
+                                // Phase 522: outline heart,
+                                // matching the rows below
+                                // (FavoritesFill was solid).
+                                icon = AppIcons.FavoriteBorderIcon,
                                 title = stringResource(
                                     id = R.string.title_my_collect
                                 ),

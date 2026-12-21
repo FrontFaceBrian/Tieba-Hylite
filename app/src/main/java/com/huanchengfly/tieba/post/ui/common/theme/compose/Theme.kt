@@ -97,6 +97,52 @@ val LocalThemeGenerationConfig =
 val LocalForumSeedColorArgb =
     staticCompositionLocalOf { 0L }
 
+/**
+ * Phase 524: the ambient (app) theme colours as they were
+ * before the nearest [SeedColorThemeOverride], published
+ * by the override so a subtree inside it can opt back out
+ * of the seed via [AmbientThemeRestore] (the forum page's
+ * top bar: band, buttons and tab plate keep the app theme
+ * while the content follows the head-image seed).
+ */
+@Stable
+data class AmbientThemeColors(
+    val colors: MiuixColors,
+    val extended: ExtendedColors,
+)
+
+val LocalAmbientThemeColors =
+    staticCompositionLocalOf<AmbientThemeColors?> { null }
+
+/**
+ * Phase 524: re-provides the ambient app theme inside a
+ * [SeedColorThemeOverride] subtree. Outside an override it
+ * re-provides the current theme unchanged, so the provider
+ * structure is identical either way and a seed arriving
+ * asynchronously recolours in place without resetting the
+ * subtree's remembered state.
+ */
+@Composable
+fun AmbientThemeRestore(
+    content: @Composable () -> Unit,
+) {
+    val ambient = LocalAmbientThemeColors.current
+    val colors = ambient?.colors ?: MiuixTheme.colorScheme
+    val extended = ambient?.extended ?: ExtendedTheme.colors
+    val textSelectionColors = remember(colors.primary) {
+        TextSelectionColors(
+            handleColor = colors.primary,
+            backgroundColor = colors.primary.copy(alpha = 0.4f),
+        )
+    }
+    CompositionLocalProvider(
+        LocalExtendedColors provides extended,
+        LocalTextSelectionColors provides textSelectionColors,
+    ) {
+        MiuixTheme(colors = colors, content = content)
+    }
+}
+
 @Composable
 fun TiebaLiteTheme(
     content: @Composable () -> Unit
@@ -392,9 +438,15 @@ fun SeedColorThemeOverride(
             backgroundColor = colors.primary.copy(alpha = 0.4f),
         )
     }
+    // Phase 524: publish the pre-override ambient theme so
+    // a subtree can opt back out (AmbientThemeRestore).
+    val ambientTheme = remember(ambientColors, ambientExtended) {
+        AmbientThemeColors(ambientColors, ambientExtended)
+    }
     CompositionLocalProvider(
         LocalExtendedColors provides extendedColors,
         LocalTextSelectionColors provides textSelectionColors,
+        LocalAmbientThemeColors provides ambientTheme,
     ) {
         MiuixTheme(colors = colors, content = content)
     }

@@ -66,7 +66,7 @@ import top.yukonga.miuix.kmp.icon.symbol.PrivacyProtectionWatermark
 import top.yukonga.miuix.kmp.icon.symbol.Profile
 import top.yukonga.miuix.kmp.icon.symbol.QuietMode
 import top.yukonga.miuix.kmp.icon.symbol.Read
-import top.yukonga.miuix.kmp.icon.symbol.Recent
+import top.yukonga.miuix.kmp.icon.symbol.Waiting
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.RemoveContact
 import top.yukonga.miuix.kmp.icon.symbol.Report
@@ -206,7 +206,9 @@ object AppIcons {
     val VerticalAlignTopIcon: ImageVector by lazy { MiuixIcons.Symbol.PageUp.toImageVector() }
     val VideocamOffIcon: ImageVector by lazy { MiuixIcons.Symbol.Video.toImageVector() }
     val ViewAgendaIcon: ImageVector by lazy { MiuixIcons.Symbol.ListView.toImageVector() }
-    val WatchLaterIcon: ImageVector by lazy { MiuixIcons.Symbol.Recent.toImageVector() }
+    // Phase 522: Waiting (outline clock) instead of Recent
+    // (solid disc), matching the outline rows on the me page.
+    val WatchLaterIcon: ImageVector by lazy { MiuixIcons.Symbol.Waiting.toImageVector() }
     // Phase 368: last vectorResource drawables -> Symbol.
     val BrushIcon: ImageVector by lazy { MiuixIcons.Symbol.Tune.toImageVector() }
     val DashboardCustomizeIcon: ImageVector by lazy { MiuixIcons.Symbol.Custom.toImageVector() }

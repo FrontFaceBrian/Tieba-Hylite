@@ -120,6 +120,25 @@ fun GlassCollapsingTopBar(
     // the stock band untouched everywhere else.
     progressiveBlurRadius: Dp =
         GlassTopAppBarDefaults.ProgressiveBlurRadius,
+    // Phase 525: colourless progressive band (forum
+    // page). The stock band's scrim is hardcoded in
+    // rc06 ProgressiveTopAppBarBand (surface.copy(alpha
+    // = 0.56..0) stops, no parameter), and
+    // backgroundAlpha multiplies blur and scrim
+    // together, so there is no stock way to keep the
+    // blur and drop the tint. Passing a transparent
+    // surface does not work either: copy(alpha = ...)
+    // keeps the RGB, so Color.Transparent becomes a
+    // black gradient (the 509 sheet-band lesson).
+    // bandScrim = false therefore takes the 498 house
+    // band at the stock radius with the scrim draw
+    // omitted -- progressiveTextureBlur's default
+    // BlurColors has no blend, so the sampling itself
+    // is colourless. Only with a live backdrop and a
+    // supported runtime shader: without either there
+    // is no blur to keep, and the stock scrim band
+    // stays for legibility (performance mode).
+    bandScrim: Boolean = true,
     // Phase 442/481: how far the band reaches past the
     // bar. Keep the stock overhang: 442 tried 40dp on
     // the forum-rules page and it made jagged aliasing
@@ -179,12 +198,18 @@ fun GlassCollapsingTopBar(
     } else {
         modifier
     }
-    // Phase 498: house band only when a non-stock radius
-    // is requested; every other caller keeps the stock
-    // band bit for bit.
+    // Phase 498/525: house band only when a non-stock
+    // radius or a colourless band is requested; every
+    // other caller keeps the stock band bit for bit.
+    val shaderSupported = remember {
+        isRuntimeShaderSupported()
+    }
+    val colorlessBand = !bandScrim && progressiveBlur &&
+        effectiveBackdrop != null && shaderSupported
     val customBand = progressiveBlur &&
-        progressiveBlurRadius !=
-        GlassTopAppBarDefaults.ProgressiveBlurRadius
+        (progressiveBlurRadius !=
+            GlassTopAppBarDefaults.ProgressiveBlurRadius ||
+            colorlessBand)
     var bottomContentHeight by remember { mutableIntStateOf(0) }
     var progressiveStartFraction by remember {
         mutableFloatStateOf(0f)
@@ -320,12 +345,13 @@ fun GlassCollapsingTopBar(
     Layout(
         modifier = barModifier,
         content = {
-            ReducedRadiusProgressiveBand(
+            HouseProgressiveBand(
                 backdrop = effectiveBackdrop,
                 blurRadius = progressiveBlurRadius,
                 startFraction = progressiveStartFraction,
                 bandProgress = bandProgress,
                 backgroundAlpha = backgroundAlpha,
+                scrim = bandScrim,
             )
             bar(Modifier)
         },
@@ -393,7 +419,12 @@ fun GlassCollapsingTopBar(
  * ProgressiveTopAppBarBand with the blur radius as a
  * parameter (stock hardcodes 32dp). Gradient (Top,
  * curve 0.6), surface scrim stops and alpha drive are
- * verbatim; only the radius differs. Phase 507: rc06
+ * verbatim; only the radius differs. Phase 525:
+ * [scrim] = false omits the scrim draw entirely for
+ * a colourless band (blur sampling only); the stock
+ * band has no such switch and a transparent surface
+ * would resurrect as black via copy(alpha = ...).
+ * Phase 507: rc06
  * tiers progressive blur by sigma = 0.45 * radiusPx
  * (BackdropEffects.progressiveBlur: sigma < 12 -> 2x,
  * < 32 -> 4x, < 115 -> 8x), so the 498 choice of 12dp
@@ -407,12 +438,13 @@ fun GlassCollapsingTopBar(
  * (366 self-sampling rule).
  */
 @Composable
-private fun ReducedRadiusProgressiveBand(
+private fun HouseProgressiveBand(
     backdrop: MiuixLayerBackdrop?,
     blurRadius: Dp,
     startFraction: Float,
     bandProgress: () -> Float,
     backgroundAlpha: () -> Float,
+    scrim: Boolean,
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
     val progressiveGradient = remember(startFraction) {
@@ -459,7 +491,9 @@ private fun ReducedRadiusProgressiveBand(
             )
             .drawWithContent {
                 drawContent()
-                if (bandActive) {
+                // Phase 525: colourless band -- no
+                // scrim rect, blur sampling only.
+                if (bandActive && scrim) {
                     drawRect(brush = scrimBrush)
                 }
             },

@@ -150,7 +150,9 @@ import com.huanchengfly.tieba.post.getInt
 import com.huanchengfly.tieba.post.models.ForumHistoryExtra
 import com.huanchengfly.tieba.post.models.database.History
 import com.huanchengfly.tieba.post.toastShort
+import com.huanchengfly.tieba.post.ui.common.theme.compose.AmbientThemeRestore
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalAmbientThemeColors
 import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalForumSeedColorArgb
 import com.huanchengfly.tieba.post.ui.common.theme.compose.SeedColorThemeOverride
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
@@ -684,9 +686,9 @@ fun ForumPage(
     // image never flips the theme twice. The override
     // wraps only this destination's subtree: leaving the
     // forum restores the app theme, and dialogs/menus
-    // hosted at the activity root keep the app theme
-    // (except the tab dropdown, which carries the seed
-    // over explicitly -- phase 482).
+    // hosted at the activity root keep the app theme.
+    // Phase 524: the top bar opts back out of the seed
+    // inside the override (AmbientThemeRestore).
     // The switch is read read-only (359 lesson) and
     // collected, so flipping it in personalization and
     // coming back recolours in place.
@@ -1444,14 +1446,13 @@ private fun ForumPageContent(
                     }
                     val tabMorphController =
                         LocalTeakMorphMenu.current
-                    // Phase 482: the dropdown panel renders
-                    // in the root morph host, outside this
-                    // page's seed override (462), so hand
-                    // the seed over with the open call --
-                    // 0 (switch off / unresolved) keeps the
-                    // app theme, as before.
-                    val tabDropdownSeedArgb =
-                        LocalForumSeedColorArgb.current
+                    // Phase 482 handed the seed to the
+                    // dropdown panel (root morph host,
+                    // outside this page's seed override).
+                    // Phase 524: the top bar and tab plate
+                    // no longer follow the seed, so the
+                    // dropdown keeps the app theme too --
+                    // no seed is handed over any more.
                     // Phase 414: one morph state per
                     // dropdown tab, anchored on the pill
                     // itself so the popup morphs out of
@@ -1484,9 +1485,9 @@ private fun ForumPageContent(
                         tabMorphController?.showContent(
                             state = tabMorphState(index),
                             showAnchorCopy = true,
-                            themeSeed = tabDropdownSeedArgb
-                                .takeIf { it != 0L }
-                                ?.let { Color(it.toInt()) },
+                            // Phase 524: app theme, like
+                            // the plate it morphs from.
+                            themeSeed = null,
                         ) { dismiss ->
                             ProvideContentColor(
                                 color = ExtendedTheme.colors.text
@@ -2057,12 +2058,20 @@ private fun ForumPageContent(
                         bannerTopLuminance != null && !isTopBarScrolled
                     val bannerIsLight =
                         (bannerTopLuminance ?: 0f) > 0.22f
+                    // Phase 524: once the material is in,
+                    // the icons take the app theme's text
+                    // colour (the bar no longer follows
+                    // the seed), not this subtree's.
+                    val ambientTextColor =
+                        LocalAmbientThemeColors.current
+                            ?.extended?.text
+                            ?: glassContentColor()
                     val topBarIconTint by animateColorAsState(
                         targetValue = if (adaptTopBarIcons) {
                             if (bannerIsLight) Color.Black
                             else Color.White
                         } else {
-                            glassContentColor()
+                            ambientTextColor
                         },
                         animationSpec = tween(300),
                         label = "forumTopBarIconTint",
@@ -2092,6 +2101,26 @@ private fun ForumPageContent(
                             )
                         }
                     }
+                    // Phase 524: the top bar (buttons,
+                    // name capsule and the tab plate in
+                    // bottomContent) keeps the app
+                    // theme; only the content below
+                    // follows the head-image seed (462).
+                    // Phase 525: the progressive band
+                    // itself is colourless (bandScrim =
+                    // false) -- blur sampling of the
+                    // seeded content only, no tinted
+                    // veil over it.
+                    // The Box carries the align (the
+                    // restore lambda has no BoxScope);
+                    // the plate already places itself
+                    // outside the bar's bounds, so the
+                    // extra wrap changes no geometry.
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                    ) {
+                    AmbientThemeRestore {
                     GlassCollapsingTopBar(
                         backdrop = forumTopMiuixBackdrop,
                         title = "",
@@ -2099,13 +2128,14 @@ private fun ForumPageContent(
                         onBack = null,
                         expandable = false,
                         isContentScrolled = isTopBarScrolled,
+                        // Phase 525: colourless band.
+                        bandScrim = false,
                         // Phase 494: counter the outer
                         // refresh box's in-flow push so the
                         // bar stays pinned while the content
                         // (and the plate, via its mirror)
                         // rides the pull.
                         modifier = Modifier
-                            .align(Alignment.TopCenter)
                             .offset {
                                 val outerPushPx =
                                     with(forumDensity) {
@@ -2449,6 +2479,8 @@ private fun ForumPageContent(
                             }
                         },
                     )
+                    }
+                    }
                 }
                 }
                     // Phase 61: the morph menu host lives at the
@@ -2856,19 +2888,11 @@ fun LoadingPlaceholder(
                             shape = RoundedCornerShape(0.dp),
                         )
                 )
-                // Top scrim as on the head image (422),
-                // kept on the skeleton in 476.
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.32f),
-                                0.38f to Color.Transparent,
-                                1f to Color.Transparent,
-                            )
-                        )
-                )
+                // Phase 521: no top scrim on the skeleton
+                // (the 422 head-image scrim kept in 476 read
+                // as a dark band over the neutral banner);
+                // the top-bar icons use the text colour and
+                // stay legible on the placeholder.
             }
             Column(
                 modifier = Modifier
@@ -2897,11 +2921,18 @@ fun LoadingPlaceholder(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text(
-                            text = stringResource(id = R.string.title_forum, forumName),
-                            style = MiuixTheme.textStyles.title2.copy(fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                        // Phase 521: name as a neutral block,
+                        // no readable text on the skeleton.
+                        Box(
+                            modifier = Modifier
+                                .width(140.dp)
+                                .height(24.dp)
+                                .placeholder(
+                                    visible = true,
+                                    color = MiuixTheme.colorScheme.surfaceContainer,
+                                    highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
+                                    shape = RoundedCornerShape(4.dp),
+                                )
                         )
                         // Level bar (423: under the name).
                         Box(
@@ -2945,10 +2976,9 @@ fun LoadingPlaceholder(
                     horizontalArrangement = Arrangement.spacedBy(40.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    listOf(
-                        R.string.text_stat_follow,
-                        R.string.text_stat_threads,
-                    ).forEach { labelRes ->
+                    // Phase 521: count + label both neutral
+                    // blocks, no readable text.
+                    repeat(2) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Box(
                                 modifier = Modifier
@@ -2961,10 +2991,16 @@ fun LoadingPlaceholder(
                                         shape = RoundedCornerShape(4.dp),
                                     )
                             )
-                            Text(
-                                text = stringResource(id = labelRes),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = ExtendedTheme.colors.textSecondary,
+                            Box(
+                                modifier = Modifier
+                                    .width(28.dp)
+                                    .height(11.dp)
+                                    .placeholder(
+                                        visible = true,
+                                        color = MiuixTheme.colorScheme.surfaceContainer,
+                                        highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
+                                        shape = RoundedCornerShape(4.dp),
+                                    )
                             )
                         }
                     }
@@ -2972,28 +3008,25 @@ fun LoadingPlaceholder(
                         Spacer(modifier = Modifier.weight(1f))
                         // Sign-in pill after the counts
                         // (426/429/432: min width 152dp).
-                        // Phase 479: static primary, no
-                        // breathing placeholder -- the card
-                        // highlight over saturated primary
-                        // pulsed the pill (and its white
-                        // label) to near-white every 350ms,
-                        // reading as flicker; the selected
-                        // tab capsule below is static the
-                        // same way.
+                        // Phase 521: neutral breathing block
+                        // like every other skeleton piece --
+                        // 479's static primary pill with its
+                        // label was the loudest thing on the
+                        // loading page; the breathing card
+                        // highlight over neutral surface is
+                        // the same pulse as the blocks above,
+                        // not the flicker 479 fixed.
                         Box(
                             modifier = Modifier
                                 .widthIn(min = 152.dp)
                                 .height(44.dp)
-                                .clip(RoundedCornerShape(100))
-                                .background(ExtendedTheme.colors.primary),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(id = R.string.button_sign_in),
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onPrimary,
-                            )
-                        }
+                                .placeholder(
+                                    visible = true,
+                                    color = MiuixTheme.colorScheme.surfaceContainer,
+                                    highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
+                                    shape = RoundedCornerShape(100),
+                                )
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
@@ -3006,37 +3039,22 @@ fun LoadingPlaceholder(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                listOf(
-                    R.string.tab_forum_latest to true,
-                    R.string.tab_forum_hot to false,
-                    R.string.tab_forum_good to false,
-                ).forEach { (labelRes, selected) ->
+                // Phase 521: all capsules neutral blocks --
+                // no selected primary, no labels. 64dp is
+                // the loaded capsules' min width (two
+                // glyphs + 14dp padding each side).
+                repeat(3) {
                     Box(
                         modifier = Modifier
                             .height(44.dp)
-                            .widthIn(min = 64.dp)
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(
-                                if (selected) {
-                                    ExtendedTheme.colors.primary
-                                } else {
-                                    MiuixTheme.colorScheme.surfaceContainer
-                                }
+                            .width(64.dp)
+                            .placeholder(
+                                visible = true,
+                                color = MiuixTheme.colorScheme.surfaceContainer,
+                                highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
+                                shape = RoundedCornerShape(percent = 50),
                             )
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(id = labelRes),
-                            style = MiuixTheme.textStyles.body2,
-                            fontWeight = FontWeight.Medium,
-                            color = if (selected) {
-                                MiuixTheme.colorScheme.onPrimary
-                            } else {
-                                glassContentColor()
-                            },
-                        )
-                    }
+                    )
                 }
             }
             // 18dp below the capsules to the first card
@@ -3050,6 +3068,9 @@ fun LoadingPlaceholder(
         // Phase 400: mirror the loaded page's stock bar; no
         // backdrop yet, so the buttons use the solid fill and
         // the material is pinned shown.
+        // Phase 524: app theme, like the loaded bar.
+        Box(modifier = Modifier.align(Alignment.TopCenter)) {
+        AmbientThemeRestore {
         GlassCollapsingTopBar(
             backdrop = null,
             title = "",
@@ -3061,7 +3082,6 @@ fun LoadingPlaceholder(
             // placeholder.
             alwaysShowMaterial = false,
             isContentScrolled = false,
-            modifier = Modifier.align(Alignment.TopCenter),
             trailing = {
             val placeholderMenuState = rememberMenuState()
             ClickMenu(
@@ -3094,6 +3114,8 @@ fun LoadingPlaceholder(
             }
             },
         )
+        }
+        }
     }
 }
 
