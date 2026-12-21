@@ -120,22 +120,28 @@ fun GlassCollapsingTopBar(
     // the stock band untouched everywhere else.
     progressiveBlurRadius: Dp =
         GlassTopAppBarDefaults.ProgressiveBlurRadius,
-    // Phase 526: lighter progressive-band scrim (forum
-    // page). The stock band's scrim is hardcoded in
-    // rc06 ProgressiveTopAppBarBand (surface.copy(alpha
-    // = 0.56..0) stops, no parameter), and
+    // Phase 526/527: progressive-band scrim override
+    // (forum page). The stock band's scrim is hardcoded
+    // in rc06 ProgressiveTopAppBarBand (surface.copy(
+    // alpha = 0.56..0) stops, no parameter), and
     // backgroundAlpha multiplies blur and scrim
     // together, so there is no stock way to keep the
-    // blur and lighten only the tint. A scale below 1
-    // therefore takes the 498 house band at the stock
-    // radius, with the scrim drawn in the current
-    // theme's background colour (the seeded colour on
-    // the forum page) and every stock stop multiplied
-    // by this scale. Only with a live backdrop and a
+    // blur and change only the veil. A scale below 1
+    // (526) or an explicit [bandScrimColor] (527: the
+    // app theme's neutral background, so the seeded
+    // forum page's band is not dyed by the head-image
+    // seed while its buttons/capsules/tab plate keep
+    // following it) therefore takes the 498 house band
+    // at the stock radius, with the scrim drawn in
+    // [bandScrimColor] (default: the current theme's
+    // background) and every stock stop multiplied by
+    // this scale. Only with a live backdrop and a
     // supported runtime shader: without either there
-    // is no blur to keep, and the stock scrim band
-    // stays for legibility (performance mode).
+    // is no blur to keep, and the scrim-only bandBrush
+    // fallback paints the same colour for legibility
+    // (performance mode).
     bandScrimAlphaScale: Float = 1f,
+    bandScrimColor: Color? = null,
     // Phase 442/481: how far the band reaches past the
     // bar. Keep the stock overhang: 442 tried 40dp on
     // the forum-rules page and it made jagged aliasing
@@ -167,7 +173,11 @@ fun GlassCollapsingTopBar(
     } else {
         GlassTopAppBarDefaults.buttonFill()
     }
-    val bandColor = MiuixTheme.colorScheme.background
+    // Phase 527: explicit scrim colour wins; it also
+    // feeds bandBrush so the no-blur fallback veil
+    // matches the house band's.
+    val bandColor = bandScrimColor
+        ?: MiuixTheme.colorScheme.background
     val bandBrush = remember(bandColor) {
         GlassTopAppBarDefaults.bandBrush(bandColor)
     }
@@ -195,19 +205,21 @@ fun GlassCollapsingTopBar(
     } else {
         modifier
     }
-    // Phase 498/526: house band only when a non-stock
-    // radius or a lightened scrim is requested; every
-    // other caller keeps the stock band bit for bit.
+    // Phase 498/526/527: house band only when a
+    // non-stock radius or a scrim override is
+    // requested; every other caller keeps the stock
+    // band bit for bit.
     val shaderSupported = remember {
         isRuntimeShaderSupported()
     }
-    val lightenedScrimBand =
-        bandScrimAlphaScale != 1f && progressiveBlur &&
+    val customScrimBand =
+        (bandScrimAlphaScale != 1f ||
+            bandScrimColor != null) && progressiveBlur &&
             effectiveBackdrop != null && shaderSupported
     val customBand = progressiveBlur &&
         (progressiveBlurRadius !=
             GlassTopAppBarDefaults.ProgressiveBlurRadius ||
-            lightenedScrimBand)
+            customScrimBand)
     var bottomContentHeight by remember { mutableIntStateOf(0) }
     var progressiveStartFraction by remember {
         mutableFloatStateOf(0f)
@@ -350,6 +362,7 @@ fun GlassCollapsingTopBar(
                 bandProgress = bandProgress,
                 backgroundAlpha = backgroundAlpha,
                 scrimAlphaScale = bandScrimAlphaScale,
+                scrimColor = bandColor,
             )
             bar(Modifier)
         },
@@ -418,11 +431,12 @@ fun GlassCollapsingTopBar(
  * parameter (stock hardcodes 32dp). Gradient (Top,
  * curve 0.6), scrim stops and alpha drive are
  * verbatim; only the radius differs. Phase 526:
- * [scrimAlphaScale] multiplies every scrim stop and
- * the scrim colour is the current theme background
- * (seeded on the forum page), for a lighter tinted
- * veil than stock; the stock band has no such
- * switch.
+ * [scrimAlphaScale] multiplies every scrim stop for a
+ * lighter veil than stock; phase 527: [scrimColor]
+ * overrides the veil colour (the forum page passes
+ * the app theme's neutral background so its band is
+ * not dyed by the head-image seed). The stock band
+ * has neither switch.
  * Phase 507: rc06
  * tiers progressive blur by sigma = 0.45 * radiusPx
  * (BackdropEffects.progressiveBlur: sigma < 12 -> 2x,
@@ -444,11 +458,11 @@ private fun HouseProgressiveBand(
     bandProgress: () -> Float,
     backgroundAlpha: () -> Float,
     scrimAlphaScale: Float,
+    scrimColor: Color,
 ) {
-    // Phase 526: background, not stock surface -- on
-    // the forum page this is the head-image-seeded
-    // background, so the veil follows the seed.
-    val scrimColor = MiuixTheme.colorScheme.background
+    // Phase 526/527: caller-resolved veil colour
+    // (current theme background by default; the forum
+    // page passes the pre-seed app background).
     val progressiveGradient = remember(startFraction) {
         ProgressiveBlur.Top.copy(
             startFraction = startFraction,

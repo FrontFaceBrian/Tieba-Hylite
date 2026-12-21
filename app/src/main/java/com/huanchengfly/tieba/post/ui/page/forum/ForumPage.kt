@@ -151,6 +151,7 @@ import com.huanchengfly.tieba.post.models.ForumHistoryExtra
 import com.huanchengfly.tieba.post.models.database.History
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalAmbientBackground
 import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalForumSeedColorArgb
 import com.huanchengfly.tieba.post.ui.common.theme.compose.SeedColorThemeOverride
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
@@ -685,10 +686,12 @@ fun ForumPage(
     // wraps only this destination's subtree: leaving the
     // forum restores the app theme, and dialogs/menus
     // hosted at the activity root keep the app theme.
-    // Phase 526: the top bar follows the seed again
-    // (524's app-theme opt-out and 525's colourless
-    // band are reverted); only its progressive-band
-    // scrim is lightened, at half the stock alpha.
+    // Phase 527: the top bar follows the seed (526),
+    // except its progressive-band scrim, which takes
+    // the app theme's neutral background published by
+    // the override (LocalAmbientBackground) so the
+    // band is not dyed by the head image; buttons,
+    // name capsule and tab plate keep the seed.
     // The switch is read read-only (359 lesson) and
     // collected, so flipping it in personalization and
     // coming back recolours in place.
@@ -2108,14 +2111,15 @@ private fun ForumPageContent(
                             )
                         }
                     }
-                    // Phase 526: the top bar (buttons,
+                    // Phase 527: the top bar (buttons,
                     // name capsule and the tab plate in
                     // bottomContent) follows the
-                    // head-image seed again (462); the
-                    // progressive band keeps a tinted
-                    // veil in the seeded background
-                    // colour, at half the stock scrim
-                    // alpha so it reads lighter.
+                    // head-image seed (462/526); only
+                    // the progressive band's scrim veil
+                    // is neutral -- the app theme's
+                    // background from before the seed
+                    // override, at the stock scrim
+                    // alpha, like the seed-off page.
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -2127,9 +2131,9 @@ private fun ForumPageContent(
                         onBack = null,
                         expandable = false,
                         isContentScrolled = isTopBarScrolled,
-                        // Phase 526: seeded veil at
-                        // half the stock scrim alpha.
-                        bandScrimAlphaScale = 0.5f,
+                        // Phase 527: neutral veil.
+                        bandScrimColor =
+                            LocalAmbientBackground.current,
                         // Phase 494: counter the outer
                         // refresh box's in-flow push so the
                         // bar stays pinned while the content

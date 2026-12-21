@@ -97,6 +97,19 @@ val LocalThemeGenerationConfig =
 val LocalForumSeedColorArgb =
     staticCompositionLocalOf { 0L }
 
+/**
+ * Phase 527: the background colour in effect before
+ * [SeedColorThemeOverride] re-seeded the subtree (the
+ * app theme's neutral background on the forum page),
+ * published by the override for the one piece of chrome
+ * that must not follow the seed: the forum top bar's
+ * progressive-band scrim. Null outside an override.
+ * Only the scrim reads it -- buttons, capsules, the tab
+ * plate and the content keep the seeded palette.
+ */
+val LocalAmbientBackground =
+    staticCompositionLocalOf<Color?> { null }
+
 @Composable
 fun TiebaLiteTheme(
     content: @Composable () -> Unit
@@ -395,6 +408,13 @@ fun SeedColorThemeOverride(
     CompositionLocalProvider(
         LocalExtendedColors provides extendedColors,
         LocalTextSelectionColors provides textSelectionColors,
+        // Phase 527: pre-override (app-theme) background
+        // for the forum top bar's band scrim; null while
+        // no seed is active, so the seed-off page keeps
+        // the stock band untouched.
+        LocalAmbientBackground provides
+            if (seed == null) null
+            else ambientColors.background,
     ) {
         MiuixTheme(colors = colors, content = content)
     }
