@@ -93,7 +93,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEachIndexed
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.PermissionListBean
 import com.huanchengfly.tieba.post.api.models.protos.User
@@ -147,6 +146,17 @@ import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import kotlin.math.max
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
+import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalWindowInfo
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
+import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.material.GlassShadows
 
 @Destination
 @Composable
@@ -684,7 +694,12 @@ private fun UserProfileContentNormal(
 
     // Phase 94: measured tab-row height, part of the list top
     // padding now that the lists run full-height under the header.
-    var tabRowHeight by rememberSaveable { mutableFloatStateOf(0f) }
+    // Phase 501: seeded with the segmented band height
+    // (40dp track + 4dp above/below) so the lists do not
+    // jump when the first measure lands.
+    var tabRowHeight by rememberSaveable {
+        mutableFloatStateOf(with(density) { 48.dp.toPx() })
+    }
 
     // Phase 95: the page lists' states are hoisted here so the
     // header collapse can be driven by the visible list's own
@@ -713,6 +728,141 @@ private fun UserProfileContentNormal(
     ProvideTeakMorphBackdrop(profileMiuixBackdrop)
     val profileTopClearance = WindowInsets.statusBars.asPaddingValues()
         .calculateTopPadding() + 56.dp
+    // Phase 501: pages/pager/collapse hoisted out of the
+    // pull-refresh box so the tab row can live in the top
+    // bar's bottomContent (450 arrangement): the stock
+    // GlassSegmentedTabRow samples the recorded content,
+    // so it must sit outside that recording (366), like
+    // the forum tab plate (444).
+    val pages = remember {
+        listOfNotNull(
+            UserProfilePageData(
+                id = "threads",
+                title = {
+                    stringResource(
+                        id = R.string.title_profile_threads_tab,
+                        it.get { thread_num }.getShortNumString()
+                    )
+                },
+                content = { user, fluid ->
+                    UserPostPage(
+                        uid = user.get { id },
+                        isThread = true,
+                        fluid = fluid,
+                        topPadding = profileTopClearance +
+                            with(density) {
+                                (headerHeight + tabRowHeight).toDp()
+                            },
+                        lazyListState = threadsListState,
+                    )
+                }
+            ),
+            UserProfilePageData(
+                id = "posts",
+                title = {
+                    stringResource(
+                        id = R.string.title_profile_posts_tab,
+                        it.get { post_num }.getShortNumString()
+                    )
+                },
+                content = { user, fluid ->
+                    UserPostPage(
+                        uid = user.get { id },
+                        isThread = false,
+                        fluid = fluid,
+                        topPadding = profileTopClearance +
+                            with(density) {
+                                (headerHeight + tabRowHeight).toDp()
+                            },
+                        lazyListState = postsListState,
+                    )
+                }
+            ).takeIf { isSelf },
+            UserProfilePageData(
+                id = "concern_forums",
+                title = {
+                    stringResource(
+                        id = R.string.title_profile_concern_forums_tab,
+                        it.get { my_like_num }.toString()
+                    )
+                },
+                content = { user, fluid ->
+                    UserLikeForumPage(
+                        uid = user.get { id },
+                        fluid = fluid,
+                        topPadding = profileTopClearance +
+                            with(density) {
+                                (headerHeight + tabRowHeight).toDp()
+                            },
+                        lazyListState = forumsListState,
+                    )
+                }
+            ),
+        ).toImmutableList()
+    }
+    val pagerState = rememberPagerState(
+        initialPage = initialTab.coerceIn(0, pages.size - 1)
+    ) { pages.size }
+
+    // Phase 95: visuals read this spring-smoothed copy
+    // of heightOffset (ForumPage 41.8 pattern) so the
+    // header glide is continuous even though scroll
+    // offsets arrive in steps.
+    val collapseAnimValue by animateFloatAsState(
+        targetValue = heightOffset,
+        animationSpec = spring(1f, 1000f),
+        label = "profileCollapseAnim",
+    )
+
+    // Phase 95: collapse follows the visible list's
+    // own scroll offset -- the list and the header
+    // now move together in one motion, and switching
+    // tabs re-derives the collapse from that list.
+    val listStatesById = mapOf(
+        "threads" to threadsListState,
+        "posts" to postsListState,
+        "concern_forums" to forumsListState,
+    )
+    val currentListState =
+        listStatesById[pages[pagerState.currentPage].id] ?: threadsListState
+    // Phase 222: one insertion tracker per tab
+    // list (see InsertionAwareScrolled).
+    val collapseTrackers = remember {
+        mutableMapOf<LazyListState, InsertionAwareScrolled>()
+    }
+    LaunchedEffect(currentListState) {
+        val tracker = collapseTrackers.getOrPut(currentListState) {
+            InsertionAwareScrolled()
+        }
+        snapshotFlow {
+            Triple(
+                currentListState.firstVisibleItemIndex,
+                currentListState.firstVisibleItemScrollOffset,
+                currentListState.layoutInfo.totalItemsCount,
+            )
+        }.collect { (index, offset, itemCount) ->
+            if (itemCount == 0) return@collect
+            val scrolled =
+                tracker.onReading(index, offset.toFloat(), itemCount)
+            heightOffset = -scrolled.coerceIn(0f, headerHeight)
+            if (tracker.lastWasInsertion) {
+                currentListState.scrollToItem(0)
+            }
+        }
+    }
+    val profilePullState = rememberPullToRefreshState()
+    val performanceMode = rememberGlassPerformanceMode()
+    val profileWindowHeightPx =
+        LocalWindowInfo.current.containerSize.height.toFloat()
+    // Phase 501: vertical drags on the tab band scroll the
+    // current list (473 forwarding); the target is read
+    // per dispatch so tab switches retarget the drag.
+    val profileTabScrollable = remember {
+        ProfileListForwardingScrollable {
+            listStatesById[pages[pagerState.currentPage].id]
+                ?: threadsListState
+        }
+    }
     Box(modifier = modifier.fillMaxSize()) {
         var isFakeRefreshing by remember { mutableStateOf(false) }
 
@@ -733,226 +883,101 @@ private fun UserProfileContentNormal(
                 .fillMaxSize()
                 .miuixLayerBackdrop(profileMiuixBackdrop),
             topPadding = profileTopClearance,
+            pullToRefreshState = profilePullState,
         ) {
 
-            run {
-                val pages = remember {
-                        listOfNotNull(
-                            UserProfilePageData(
-                                id = "threads",
-                                title = {
-                                    stringResource(
-                                        id = R.string.title_profile_threads_tab,
-                                        it.get { thread_num }.getShortNumString()
-                                    )
-                                },
-                                content = { user, fluid ->
-                                    UserPostPage(
-                                        uid = user.get { id },
-                                        isThread = true,
-                                        fluid = fluid,
-                                        topPadding = profileTopClearance +
-                                            with(density) {
-                                                (headerHeight + tabRowHeight).toDp()
-                                            },
-                                        lazyListState = threadsListState,
-                                    )
-                                }
-                            ),
-                            UserProfilePageData(
-                                id = "posts",
-                                title = {
-                                    stringResource(
-                                        id = R.string.title_profile_posts_tab,
-                                        it.get { post_num }.getShortNumString()
-                                    )
-                                },
-                                content = { user, fluid ->
-                                    UserPostPage(
-                                        uid = user.get { id },
-                                        isThread = false,
-                                        fluid = fluid,
-                                        topPadding = profileTopClearance +
-                                            with(density) {
-                                                (headerHeight + tabRowHeight).toDp()
-                                            },
-                                        lazyListState = postsListState,
-                                    )
-                                }
-                            ).takeIf { isSelf },
-                            UserProfilePageData(
-                                id = "concern_forums",
-                                title = {
-                                    stringResource(
-                                        id = R.string.title_profile_concern_forums_tab,
-                                        it.get { my_like_num }.toString()
-                                    )
-                                },
-                                content = { user, fluid ->
-                                    UserLikeForumPage(
-                                        uid = user.get { id },
-                                        fluid = fluid,
-                                        topPadding = profileTopClearance +
-                                            with(density) {
-                                                (headerHeight + tabRowHeight).toDp()
-                                            },
-                                        lazyListState = forumsListState,
-                                    )
-                                }
-                            ),
-                        ).toImmutableList()
-                    }
-                    val pagerState = rememberPagerState(
-                        initialPage = initialTab.coerceIn(0, pages.size - 1)
-                    ) { pages.size }
+            // Phase 94: the pager fills the whole area so list
+            // content scrolls under the floating top row and the
+            // progressive blur edge at the top has moving content
+            // to blur. The header card and the tab row float as an
+            // overlay; the page lists pad their tops by clearance
+            // + header + tab row heights (see the pages above).
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+            ) {
+                LazyLoadHorizontalPager(
+                    state = pagerState,
+                    key = { pages[it].id },
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    pages[it].content(user, false)
+                }
 
-                    // Phase 95: visuals read this spring-smoothed copy
-                    // of heightOffset (ForumPage 41.8 pattern) so the
-                    // header glide is continuous even though scroll
-                    // offsets arrive in steps.
-                    val collapseAnimValue by animateFloatAsState(
-                        targetValue = heightOffset,
-                        animationSpec = spring(1f, 1000f),
-                        label = "profileCollapseAnim",
-                    )
-
-                    // Phase 95: collapse follows the visible list's
-                    // own scroll offset -- the list and the header
-                    // now move together in one motion, and switching
-                    // tabs re-derives the collapse from that list.
-                    val listStatesById = mapOf(
-                        "threads" to threadsListState,
-                        "posts" to postsListState,
-                        "concern_forums" to forumsListState,
-                    )
-                    val currentListState =
-                        listStatesById[pages[pagerState.currentPage].id] ?: threadsListState
-                    // Phase 222: one insertion tracker per tab
-                    // list (see InsertionAwareScrolled).
-                    val collapseTrackers = remember {
-                        mutableMapOf<LazyListState, InsertionAwareScrolled>()
-                    }
-                    LaunchedEffect(currentListState) {
-                        val tracker = collapseTrackers.getOrPut(currentListState) {
-                            InsertionAwareScrolled()
-                        }
-                        snapshotFlow {
-                            Triple(
-                                currentListState.firstVisibleItemIndex,
-                                currentListState.firstVisibleItemScrollOffset,
-                                currentListState.layoutInfo.totalItemsCount,
+                // Phase 281: slide the whole header
+                // overlay up instead of clipping it in
+                // a shrinking container. The clip cut
+                // the card off sharply at the clearance
+                // line, below the progressive blur
+                // edge, so it never blurred. Sliding
+                // lets the card pass under the edge.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .offset {
+                            IntOffset(
+                                0,
+                                collapseAnimValue.roundToInt()
                             )
-                        }.collect { (index, offset, itemCount) ->
-                            if (itemCount == 0) return@collect
-                            val scrolled =
-                                tracker.onReading(index, offset.toFloat(), itemCount)
-                            heightOffset = -scrolled.coerceIn(0f, headerHeight)
-                            if (tracker.lastWasInsertion) {
-                                currentListState.scrollToItem(0)
-                            }
                         }
-                    }
+                ) {
+                    Spacer(modifier = Modifier.height(profileTopClearance))
 
-                    // Phase 94: the pager fills the whole area so list
-                    // content scrolls under the floating top row and the
-                    // progressive blur edge at the top has moving content
-                    // to blur. The header card and the tab row float as an
-                    // overlay; the page lists pad their tops by clearance
-                    // + header + tab row heights (see the pages above).
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                    ) {
-                        LazyLoadHorizontalPager(
-                            state = pagerState,
-                            key = { pages[it].id },
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            pages[it].content(user, false)
-                        }
-
-                        // Phase 281: slide the whole header
-                        // overlay up instead of clipping it in
-                        // a shrinking container. The clip cut
-                        // the card off sharply at the clearance
-                        // line, below the progressive blur
-                        // edge, so it never blurred. Sliding
-                        // lets the card pass under the edge.
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .offset {
-                                    IntOffset(
-                                        0,
-                                        collapseAnimValue.roundToInt()
-                                    )
+                            // Phase 282: the column offset
+                            // stops at -headerHeight (tab
+                            // row parked at the clearance),
+                            // which left the card's bottom
+                            // strip parked inside the top
+                            // bar. The card itself travels
+                            // the extra clearance distance
+                            // so it fully exits under the
+                            // blur edge.
+                            .offset {
+                                val clearancePx = with(density) {
+                                    profileTopClearance.toPx()
                                 }
-                        ) {
-                            Spacer(modifier = Modifier.height(profileTopClearance))
-
-                            Box(
-                                modifier = Modifier
-                                    // Phase 282: the column offset
-                                    // stops at -headerHeight (tab
-                                    // row parked at the clearance),
-                                    // which left the card's bottom
-                                    // strip parked inside the top
-                                    // bar. The card itself travels
-                                    // the extra clearance distance
-                                    // so it fully exits under the
-                                    // blur edge.
-                                    .offset {
-                                        val clearancePx = with(density) {
-                                            profileTopClearance.toPx()
-                                        }
-                                        val extra = if (headerHeight > 0f) {
-                                            collapseAnimValue *
-                                                clearancePx / headerHeight
-                                        } else {
-                                            0f
-                                        }
-                                        IntOffset(0, extra.roundToInt())
-                                    }
-                                    .onSizeChanged {
-                                        headerHeight = it.height.toFloat()
-                                    }
-                            ) {
-                                UserProfileDetail(
-                                    user = user,
-                                    modifier = Modifier
-                                        .padding(horizontal = 12.dp, vertical = 5.dp),
-                                    showBtn = showActionBtn,
-                                    isSelf = isSelf,
-                                    onBtnClick = {
-                                        if (disableButton || !showActionBtn) {
-                                            return@UserProfileDetail
-                                        }
-                                        if (isSelf) {
-                                            navigator.navigate(EditProfilePageDestination())
-                                        } else if (user.get { has_concerned } == 0) {
-                                            onFollow()
-                                        } else {
-                                            onUnfollow()
-                                        }
-                                    },
-                                    onCopyIdClick = {
-                                        TiebaUtil.copyText(
-                                            context,
-                                            user.get { id }.toString()
-                                        )
-                                    }
+                                val extra = if (headerHeight > 0f) {
+                                    collapseAnimValue *
+                                        clearancePx / headerHeight
+                                } else {
+                                    0f
+                                }
+                                IntOffset(0, extra.roundToInt())
+                            }
+                            .onSizeChanged {
+                                headerHeight = it.height.toFloat()
+                            }
+                    ) {
+                        UserProfileDetail(
+                            user = user,
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                            showBtn = showActionBtn,
+                            isSelf = isSelf,
+                            onBtnClick = {
+                                if (disableButton || !showActionBtn) {
+                                    return@UserProfileDetail
+                                }
+                                if (isSelf) {
+                                    navigator.navigate(EditProfilePageDestination())
+                                } else if (user.get { has_concerned } == 0) {
+                                    onFollow()
+                                } else {
+                                    onUnfollow()
+                                }
+                            },
+                            onCopyIdClick = {
+                                TiebaUtil.copyText(
+                                    context,
+                                    user.get { id }.toString()
                                 )
                             }
-
-                        UserProfileTabRow(
-                            user = user,
-                            pages = pages,
-                            pagerState = pagerState,
-                            modifier = Modifier.onSizeChanged { tabRowHeight = it.height.toFloat() },
                         )
-                        }
                     }
                 }
+            }
             }
 
         // Phase 416: stock GlassTopAppBar (373 wrapper);
@@ -972,6 +997,68 @@ private fun UserProfileContentNormal(
             expandable = false,
             isContentScrolled = !isShowHeaderArea,
             modifier = Modifier.align(Alignment.TopCenter),
+            // Phase 501: category strip is the stock Miuix
+            // GlassSegmentedTabRow (450/451/458 arrangement:
+            // themed indicator 459, material = null 460),
+            // pinned in bottomContent like the forum tab
+            // plate (444): the slot reports zero height so
+            // the bar does not grow, and placement pushes
+            // the band below the profile card, riding the
+            // collapse up to its parked stop at the
+            // clearance and mirroring the pull-refresh push
+            // (445/446 formula) so it stays glued to the
+            // card. The pager stays swipeable; the stock
+            // indicator springs over past halfway.
+            bottomContent = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(
+                                constraints.copy(minHeight = 0)
+                            )
+                            layout(placeable.width, 0) {
+                                placeable.placeRelative(0, 0)
+                            }
+                        },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .offset {
+                                val refreshPushPx = with(density) {
+                                    56.dp.toPx()
+                                } * profilePullState.visualProgress +
+                                    maxOf(
+                                        0f,
+                                        profilePullState.dragOffset -
+                                            profileWindowHeightPx / 24f,
+                                    )
+                                IntOffset(
+                                    x = 0,
+                                    y = (headerHeight +
+                                        collapseAnimValue +
+                                        refreshPushPx).roundToInt(),
+                                )
+                            }
+                            .scrollable(
+                                profileTabScrollable,
+                                Orientation.Vertical,
+                                reverseDirection = true,
+                            )
+                            .onSizeChanged {
+                                tabRowHeight = it.height.toFloat()
+                            },
+                    ) {
+                        UserProfileTabRow(
+                            user = user,
+                            pages = pages,
+                            pagerState = pagerState,
+                            backdrop = profileMiuixBackdrop,
+                            performanceMode = performanceMode,
+                        )
+                    }
+                }
+            },
             leading = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     GlassTopBarIconButton(
@@ -1059,6 +1146,17 @@ private fun UserProfileContentExpanded(
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
+
+    // Phase 501: same segmented tab row as the normal
+    // layout; the pager column records its own backdrop
+    // for the tab band to sample (366: band stays outside
+    // the recording).
+    val expandedBackground = MiuixTheme.colorScheme.background
+    val expandedWallpaperSource = rememberWallpaperBackdropSource()
+    val expandedMiuixBackdrop = rememberMiuixLayerBackdrop {
+        drawBackdropBase(expandedBackground, expandedWallpaperSource)
+    }
+    val expandedPerformanceMode = rememberGlassPerformanceMode()
 
     MiuixScaffold(
         modifier = Modifier.fillMaxSize(),
@@ -1171,22 +1269,33 @@ private fun UserProfileContentExpanded(
                         }
                     )
 
-                    Column(
+                    Box(
                         modifier = Modifier.weight(2f)
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .miuixLayerBackdrop(expandedMiuixBackdrop)
+                        ) {
+                            LazyLoadHorizontalPager(
+                                state = pagerState,
+                                key = { pages[it].id },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(top = 48.dp)
+                            ) {
+                                pages[it].content(user, true)
+                            }
+                        }
+
                         UserProfileTabRow(
                             user = user,
                             pages = pages,
                             pagerState = pagerState,
+                            backdrop = expandedMiuixBackdrop,
+                            performanceMode = expandedPerformanceMode,
+                            modifier = Modifier.align(Alignment.TopCenter),
                         )
-
-                        LazyLoadHorizontalPager(
-                            state = pagerState,
-                            key = { pages[it].id },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            pages[it].content(user, true)
-                        }
                     }
                 }
             }
@@ -1207,43 +1316,78 @@ private fun UserProfileTabRow(
     user: ImmutableHolder<User>,
     pages: ImmutableList<UserProfilePageData>,
     pagerState: PagerState,
+    backdrop: MiuixLayerBackdrop,
+    performanceMode: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
 
-    // Phase 49: HyperOS capsule tabs instead of the Material tab row —
-    // selected is a solid primary capsule, the rest are gray capsules.
-    Row(
-        modifier = modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    // Phase 501: stock Miuix GlassSegmentedTabRow replaces
+    // the hand-rolled primary/grey capsules (450/451/458
+    // arrangement), full width on the 12dp content margin;
+    // its default 40dp track plus 4dp above/below is the
+    // 48dp band the lists pad for. The pager stays
+    // swipeable; selectedIndex reads currentPage, tapping
+    // or dragging a tab animates the pager.
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
-        pages.fastForEachIndexed { i, pageData ->
-            val selected = pagerState.currentPage == i
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(
-                        if (selected) MiuixTheme.colorScheme.primary
-                        else MiuixTheme.colorScheme.secondaryContainer
-                    )
-                    .clickable {
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(i)
-                        }
+        GlassSegmentedTabRow(
+            tabs = pages.map { it.title(user) },
+            selectedIndex = pagerState.currentPage,
+            onSelect = { page ->
+                if (page != pagerState.currentPage) {
+                    coroutineScope.launch {
+                        pagerState.animateScrollToPage(page)
                     }
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = pageData.title(user),
-                    style = MiuixTheme.textStyles.body2,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (selected) MiuixTheme.colorScheme.onPrimary
-                    else MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
-        }
+                }
+            },
+            backdrop = backdrop,
+            modifier = Modifier.fillMaxWidth(),
+            // Phase 450: performance mode gates the glass
+            // layer and shadow, keeping the resting track.
+            surfaceAlpha = if (performanceMode) 0f else 1f,
+            // Phase 459: themed indicator (stock default is
+            // a near-grey tint); selected label unchanged.
+            indicatorColor = MiuixTheme.colorScheme.primary
+                .copy(alpha = 0.22f),
+            // Phase 460: no material colour layers, only
+            // the style blur, so content scrolling under
+            // the track stays visible.
+            material = null,
+            shadow = if (performanceMode) {
+                null
+            } else {
+                GlassShadows.Float
+            },
+        )
     }
+}
+
+/**
+ * Phase 501: passes scrolling on to whichever tab list is
+ * in view, so dragging the tab band scrolls it like
+ * dragging the list itself would (473 forum arrangement).
+ * The target is a lambda read per dispatch, so tab
+ * switches retarget without recreating the gesture.
+ */
+private class ProfileListForwardingScrollable(
+    private val target: () -> LazyListState,
+) : ScrollableState {
+    override suspend fun scroll(
+        scrollPriority: MutatePriority,
+        block: suspend ScrollScope.() -> Unit,
+    ) {
+        target().scroll(scrollPriority, block)
+    }
+
+    override fun dispatchRawDelta(delta: Float): Float =
+        target().dispatchRawDelta(delta)
+
+    override val isScrollInProgress: Boolean
+        get() = target().isScrollInProgress
 }
 
 @Composable
@@ -1566,17 +1710,14 @@ private fun UserProfileDetail(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             ProfileChip(text = sexEmoji, invertColor = true)
+            // Phase 502: no copy icon -- its default 24dp
+            // height made this capsule taller than the
+            // text-only ones beside it. Tap still copies.
             ProfileChip(
                 text = stringResource(
                     id = R.string.text_profile_user_id,
                     user.get { tieba_uid }
                 ),
-                appendIcon = {
-                    Icon(
-                        imageVector = AppIcons.ContentCopyIcon,
-                        contentDescription = null
-                    )
-                },
                 onClick = onCopyIdClick
             )
             if (user.get { ip_address }.isNotEmpty()) {
@@ -1614,7 +1755,6 @@ private fun HorizontalDivider(modifier: Modifier = Modifier) {
 private fun ProfileChip(
     text: String,
     modifier: Modifier = Modifier,
-    appendIcon: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     invertColor: Boolean = false,
 ) {
@@ -1647,6 +1787,5 @@ private fun ProfileChip(
             style = MiuixTheme.textStyles.footnote1,
             color = contentColor,
         )
-        appendIcon?.invoke()
     }
 }

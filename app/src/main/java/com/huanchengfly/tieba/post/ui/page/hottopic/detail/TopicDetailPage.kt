@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,13 +23,13 @@ import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTextStyle
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberScaffoldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,14 +39,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.TopicInfoBean
@@ -72,22 +68,13 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
-import com.huanchengfly.tieba.post.ui.widgets.compose.GlassTopBarIconButton
-import com.huanchengfly.tieba.post.ui.widgets.compose.ImageGradientBanner
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberImageGradientColors
-import com.huanchengfly.tieba.post.ui.common.AppIcons
-import com.huanchengfly.tieba.post.ui.common.glassContentColor
-import com.huanchengfly.tieba.post.utils.ThemeUtil
-import com.stoyanvuchev.systemuibarstweaker.SystemBarStyle
-import com.stoyanvuchev.systemuibarstweaker.rememberSystemUIBarsTweaker
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
+import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.Toolbar
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
@@ -159,20 +146,21 @@ fun TopicDetailPage(
     val lazyListState = rememberLazyListState()
     viewModel.bindScrollToTopEvent(lazyListState = lazyListState)
     val density = LocalDensity.current
-    // Phase 489: flat header like the forum page -- the
-    // colour banner extends under the top bar and the
-    // info block overlaps its faded bottom edge, so the
-    // centred title (485) fades in once the topic name
-    // scrolls up to the bar: banner 150dp + clearance,
-    // info overlap 28dp, name centre ~18dp into the info
-    // block, bar bottom at the clearance -- the name
-    // reaches the bar at ~140dp of scroll; start the
-    // fade a little before that.
-    val titleThresholdPx = with(density) { 120.dp.toPx() }
+    var headerHeight by rememberSaveable {
+        mutableFloatStateOf(
+            with(density) {
+                (Sizes.Large + 16.dp * 2).toPx()
+            }
+        )
+    }
+    // Phase 185: the header is now the list's first item
+    // (full-height page), so the title capsule follows the
+    // list's own scroll position instead of the removed
+    // nested-scroll collapse bookkeeping.
     val isShowTopBarArea by remember {
         derivedStateOf {
             lazyListState.firstVisibleItemIndex == 0 &&
-                lazyListState.firstVisibleItemScrollOffset < titleThresholdPx
+                lazyListState.firstVisibleItemScrollOffset < headerHeight / 2
         }
     }
 
@@ -275,20 +263,25 @@ fun TopicDetailPage(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(contentPadding),
-                            // Phase 489: no top padding --
-                            // the header banner extends
-                            // under the top bar, like the
-                            // forum page (422).
                             contentPadding = PaddingValues(
+                                top = topClearance,
                                 bottom = 16.dp
                             ),
                         ) {
                             item(key = "topic_header") {
-                                topicInfo?.let {
-                                    TopicHeader(
-                                        it,
-                                        bannerTopExtension = topClearance,
-                                    )
+                                Box(
+                                    modifier = Modifier.onSizeChanged {
+                                        headerHeight = it.height.toFloat()
+                                    }
+                                ) {
+                                    topicInfo?.let {
+                                        TopicHeader(
+                                            it,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(16.dp)
+                                        )
+                                    }
                                 }
                             }
                                     itemsIndexed(
@@ -354,91 +347,28 @@ fun TopicDetailPage(
                 // scrolls away; material/band follow the
                 // same scroll state. The stock
                 // progressive band replaces
-                // ProgressiveBlurEdge.
-                // Phase 489: before the material floats
-                // in, the back button sits bare over the
-                // colour banner, so tint it (and the
-                // status-bar icons) black or white by the
-                // banner start colour's luminance, like
-                // the forum page (430/486); once scrolled
-                // they return to the theme colour/style.
+                // ProgressiveBlurEdge. Phase 498: 12dp
+                // house band like the forum-rules page
+                // (stock 32dp mosaics dense small text,
+                // 481); Phase 489's flat banner header
+                // reverted at the user's word, the 485
+                // centred title stays.
                 val topicTitleAlpha by animateFloatAsState(
                     targetValue = if (isShowTopBarArea) 0f else 1f,
                     label = "topicTitleAlpha"
                 )
-                val topicGradient =
-                    rememberImageGradientColors(topicInfo?.topicImage)
-                val bannerTopLuminance =
-                    topicGradient?.first?.let {
-                        lerp(
-                            it,
-                            MiuixTheme.colorScheme.background,
-                            if (ExtendedTheme.colors.isNightMode) {
-                                0.25f
-                            } else {
-                                // Phase 488 light blend.
-                                0.4f
-                            },
-                        ).luminance()
-                    } ?: MiuixTheme.colorScheme
-                        .surfaceContainer.luminance()
-                val bannerIsLight = bannerTopLuminance > 0.22f
-                val topBarIconTint by animateColorAsState(
-                    targetValue = if (isShowTopBarArea) {
-                        if (bannerIsLight) Color.Black
-                        else Color.White
-                    } else {
-                        glassContentColor()
-                    },
-                    animationSpec = tween(300),
-                    label = "topicTopBarIconTint",
-                )
-                val systemUIBarsTweaker =
-                    rememberSystemUIBarsTweaker()
-                SideEffect {
-                    systemUIBarsTweaker.tweakStatusBarStyle(
-                        SystemBarStyle(
-                            color = Color.Transparent,
-                            darkIcons = if (isShowTopBarArea) {
-                                bannerIsLight
-                            } else {
-                                ThemeUtil.isStatusBarFontDark()
-                            },
-                        )
-                    )
-                }
-                DisposableEffect(systemUIBarsTweaker) {
-                    onDispose {
-                        systemUIBarsTweaker.tweakStatusBarStyle(
-                            SystemBarStyle(
-                                color = Color.Transparent,
-                                darkIcons =
-                                    ThemeUtil.isStatusBarFontDark(),
-                            )
-                        )
-                    }
-                }
                 GlassCollapsingTopBar(
                     backdrop = dualBackdrops.miuix,
                     title = stringResource(
                         id = R.string.title_topic,
                         topicName,
                     ),
-                    onBack = null,
+                    onBack = { navigator.navigateUp() },
+                    progressiveBlurRadius = 12.dp,
                     expandable = false,
                     isContentScrolled = !isShowTopBarArea,
                     titleAlpha = { topicTitleAlpha },
                     modifier = Modifier.align(Alignment.TopCenter),
-                    leading = {
-                        GlassTopBarIconButton(
-                            onClick = { navigator.navigateUp() },
-                            icon = AppIcons.ArrowBackIcon,
-                            tint = topBarIconTint,
-                            contentDescription = stringResource(
-                                id = R.string.button_back
-                            ),
-                        )
-                    },
                 )
             }
         }
@@ -540,115 +470,52 @@ private fun TopicLoadMoreIndicator(
     }
 }
 
-/**
- * Phase 489: flat header in the forum page's style
- * (423/426) at the user's word -- topic-image colour
- * banner (shared ImageGradientBanner, 421/486-488
- * recipe) extending under the top bar, info block
- * overlapping its faded bottom edge by 28dp: big round
- * avatar + topic name + description, then the stats
- * row (heat / topic-rank) as big numbers like the
- * forum's follow/thread counts.
- */
 @Composable
 private fun TopicHeader(
     topicInfo: TopicInfoBean,
-    bannerTopExtension: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier) {
-        val bannerHeight = 150.dp + bannerTopExtension
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(bannerHeight)
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            ImageGradientBanner(
-                imageUrl = topicInfo.topicImage,
-                bannerHeight = bannerHeight,
+            Avatar(
+                data = topicInfo.topicImage,
+                size = Sizes.Large,
+                contentDescription = topicInfo.topicDesc,
+                shape = RoundedCornerShape(4.dp)
             )
-        }
-        val infoOverlap = 28.dp
-        Column(
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .offset(y = -infoOverlap)
-                .layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints)
-                    val overlapPx = infoOverlap.roundToPx()
-                    layout(
-                        placeable.width,
-                        (placeable.height - overlapPx).coerceAtLeast(0),
-                    ) {
-                        placeable.placeRelative(0, 0)
-                    }
-                },
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Avatar(
-                    data = topicInfo.topicImage,
-                    size = 72.dp,
-                    contentDescription = topicInfo.topicDesc,
+                Text(
+                    text = stringResource(id = R.string.title_topic, topicInfo.topicName),
+                    style = MiuixTheme.textStyles.headline2,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = stringResource(
-                            id = R.string.title_topic,
-                            topicInfo.topicName
-                        ),
-                        style = MiuixTheme.textStyles.title2
-                            .copy(fontWeight = FontWeight.Bold),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (topicInfo.topicDesc.isNotBlank()) {
-                        Text(
-                            text = topicInfo.topicDesc,
-                            style = MiuixTheme.textStyles.body2,
-                            color = ExtendedTheme.colors.textSecondary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                Text(
+                    text = stringResource(id = R.string.topic_index, topicInfo.idxNum),
+                    style = MiuixTheme.textStyles.footnote2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(
+                        id = R.string.hot_num, topicInfo.discussNum.getShortNumString()
+                    ),
+                    style = MiuixTheme.textStyles.footnote2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(40.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = topicInfo.discussNum.getShortNumString(),
-                        style = MiuixTheme.textStyles.title3
-                            .copy(fontWeight = FontWeight.Bold),
-                    )
-                    Text(
-                        text = stringResource(id = R.string.text_stat_hot),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = ExtendedTheme.colors.textSecondary,
-                    )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "No.${topicInfo.idxNum}",
-                        style = MiuixTheme.textStyles.title3
-                            .copy(fontWeight = FontWeight.Bold),
-                    )
-                    Text(
-                        text = stringResource(id = R.string.hot_topic_rank),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = ExtendedTheme.colors.textSecondary,
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(4.dp))
+
         }
     }
 }

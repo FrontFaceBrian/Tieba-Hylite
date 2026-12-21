@@ -109,7 +109,7 @@ fun rememberImageGradientColors(imageUrl: String?): Pair<Color, Color>? {
 /**
  * Phase 489: the flat-header colour banner (421/461,
  * restored 486, junction softened 487, light side
- * rebalanced 488), shared by the forum page (avatar
+ * rebalanced 488, light pastel wash 497), shared by the forum page (avatar
  * colour when there is no head image) and the topic page
  * (topic-image colour). Fills its parent; [bannerHeight]
  * is the parent's height, needed for the fade fractions.
@@ -133,7 +133,10 @@ fun rememberImageGradientColors(imageUrl: String?): Pair<Color, Color>? {
  * harder toward the background (488: at the old 0.1/0.2
  * the banner stayed a saturated block against the pale
  * page and the junction read as a hard seam, while dark
- * already sat close to the page). bottomFadingEdge
+ * already sat close to the page; 497: 488's 0.4/0.5
+ * still read as a deep solid block on device, so light
+ * goes to a 0.7/0.75 pastel wash -- only ~30% of the
+ * extracted colour remains, like Oolong's 18% wash). bottomFadingEdge
  * precedes background so the gradient sits inside the
  * erased offscreen layer (476).
  */
@@ -152,7 +155,7 @@ fun ImageGradientBanner(
             lerp(
                 it,
                 gradientBackground,
-                if (gradientNight) 0.25f else 0.4f,
+                if (gradientNight) 0.25f else 0.7f,
             )
         } ?: gradientNeutral,
         animationSpec = tween(350),
@@ -163,7 +166,7 @@ fun ImageGradientBanner(
             lerp(
                 it,
                 gradientBackground,
-                if (gradientNight) 0.35f else 0.5f,
+                if (gradientNight) 0.35f else 0.75f,
             )
         } ?: gradientNeutral,
         animationSpec = tween(350),
@@ -189,12 +192,12 @@ fun ImageGradientBanner(
                     avatarFraction to lerp(
                         gradientEnd,
                         gradientBackground,
-                        if (gradientNight) 0.25f else 0.5f,
+                        if (gradientNight) 0.25f else 0.6f,
                     ),
                     1f to lerp(
                         gradientEnd,
                         gradientBackground,
-                        if (gradientNight) 0.7f else 0.92f,
+                        if (gradientNight) 0.7f else 0.96f,
                     ),
                 )
             )

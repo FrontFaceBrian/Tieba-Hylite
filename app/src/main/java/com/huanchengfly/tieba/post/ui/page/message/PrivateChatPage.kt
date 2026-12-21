@@ -167,6 +167,26 @@ fun PrivateChatPage(
     var pendingImageUri by remember { mutableStateOf<Uri?>(null) }
     val inputState = rememberTextFieldState()
     val listState = rememberLazyListState()
+    // Phase 499: same follow rule as the chatroom --
+    // new messages only push the list to the bottom
+    // when already at the latest (or sending our own);
+    // reading history is not yanked. The decision is
+    // captured BEFORE appending (afterwards the last
+    // visible index no longer matches the old end) and
+    // consumed by the size effect below. Starts true so
+    // entry lands at the bottom through the initial
+    // cache/history merges.
+    var followPending by remember { mutableStateOf(true) }
+    var followingToBottom by remember { mutableStateOf(false) }
+    val followToken = remember { intArrayOf(0) }
+    fun captureFollowBeforeAppend(force: Boolean = false) {
+        val lastVisible = listState.layoutInfo
+            .visibleItemsInfo.lastOrNull()?.index
+        followPending = force || followPending ||
+            followingToBottom || messages.isEmpty() ||
+            lastVisible == null ||
+            lastVisible >= messages.lastIndex - 1
+    }
 
     fun appendMessages(incoming: List<ImMessage>) {
         // Phase 284: persist counterpart arrivals so the
@@ -188,6 +208,7 @@ fun PrivateChatPage(
             }
             .sortedBy { it.msgId }
         if (fresh.isNotEmpty()) {
+            captureFollowBeforeAppend()
             messages.addAll(fresh)
             messages.sortBy { it.msgId }
         }
@@ -212,6 +233,8 @@ fun PrivateChatPage(
     LaunchedEffect(sessionKey, account?.uid) {
         messages.clear()
         seenIds.clear()
+        // Phase 499: fresh session lands at the bottom.
+        followPending = true
         groupId = 0L
         currId = 0L
         lastId = 0L
@@ -226,20 +249,22 @@ fun PrivateChatPage(
         // the page is readable before the socket syncs.
         runCatching {
             val peerUser = ImUser(userId, userName, portrait)
-            for (cached in store.peerMessages(userId)) {
-                if (seenIds.add(cached.msgId)) {
-                    messages.add(
-                        ImMessage(
-                            msgId = cached.msgId,
-                            msgType = cached.msgType,
-                            content = cached.content,
-                            createTime = cached.createTime,
-                            user = peerUser,
-                        )
+            val cachedMessages = store.peerMessages(userId)
+                .filter { seenIds.add(it.msgId) }
+                .map { cached ->
+                    ImMessage(
+                        msgId = cached.msgId,
+                        msgType = cached.msgType,
+                        content = cached.content,
+                        createTime = cached.createTime,
+                        user = peerUser,
                     )
                 }
+            if (cachedMessages.isNotEmpty()) {
+                captureFollowBeforeAppend()
+                messages.addAll(cachedMessages)
+                messages.sortBy { it.msgId }
             }
-            messages.sortBy { it.msgId }
         }
         // Session loop: take the shared ImSession connection
         // (phase 132 -- it logs in once for the whole app),
@@ -264,23 +289,25 @@ fun PrivateChatPage(
                     ?.lastMsgId ?: 0L
                 val selfNow = im.self
                 if (selfNow != null) {
-                    for (own in store.ownMessages(userId)) {
-                        if (seenIds.add(own.msgId)) {
-                            messages.add(
-                                ImMessage(
-                                    msgId = own.msgId,
-                                    // Phase 151: rows keep
-                                    // their type -- own image
-                                    // messages merge back too.
-                                    msgType = own.msgType,
-                                    content = own.content,
-                                    createTime = own.createTime,
-                                    user = selfNow,
-                                )
+                    val ownMessages = store.ownMessages(userId)
+                        .filter { seenIds.add(it.msgId) }
+                        .map { own ->
+                            ImMessage(
+                                msgId = own.msgId,
+                                // Phase 151: rows keep
+                                // their type -- own image
+                                // messages merge back too.
+                                msgType = own.msgType,
+                                content = own.content,
+                                createTime = own.createTime,
+                                user = selfNow,
                             )
                         }
+                    if (ownMessages.isNotEmpty()) {
+                        captureFollowBeforeAppend()
+                        messages.addAll(ownMessages)
+                        messages.sortBy { it.msgId }
                     }
-                    messages.sortBy { it.msgId }
                 }
                 // ---- 128.13 pull model, settled by the
                 // 128.9-128.12 device experiments: the private
@@ -385,9 +412,22 @@ fun PrivateChatPage(
     LaunchedEffect(userId) {
         store.savePeerInfo(userId, userName, portrait)
     }
+    // Phase 499: only scroll when the pre-append capture
+    // said we were at the latest (or entry / own send);
+    // the old unconditional scroll yanked history
+    // readers to the bottom on every arrival.
     LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.lastIndex)
+        if (messages.isNotEmpty() && followPending) {
+            followPending = false
+            val token = ++followToken[0]
+            followingToBottom = true
+            try {
+                listState.animateScrollToItem(messages.lastIndex)
+            } finally {
+                if (followToken[0] == token) {
+                    followingToBottom = false
+                }
+            }
         }
     }
 
@@ -425,6 +465,9 @@ fun PrivateChatPage(
                 )
                 debugText = "发送回包 msgId=${result.msgId} 组=${result.groupId}"
                 if (seenIds.add(result.msgId)) {
+                    // Phase 499: own message always
+                    // lands in view.
+                    captureFollowBeforeAppend(force = true)
                     messages.add(mine)
                 }
                 inputState.edit { replace(0, length, "") }
@@ -501,6 +544,9 @@ fun PrivateChatPage(
                     user = self,
                 )
                 if (seenIds.add(result.msgId)) {
+                    // Phase 499: own message always
+                    // lands in view.
+                    captureFollowBeforeAppend(force = true)
                     messages.add(mine)
                 }
             } catch (e: CancellationException) {

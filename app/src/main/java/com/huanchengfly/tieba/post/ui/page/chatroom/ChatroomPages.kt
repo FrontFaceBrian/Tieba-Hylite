@@ -351,6 +351,14 @@ fun ChatroomPage(
     }
     var error by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
+    // Phase 499: follow-to-bottom state. followPending is
+    // captured in refresh() BEFORE the new list replaces
+    // the old one (afterwards the anchored item's index
+    // has already shifted), and consumed by the effect
+    // keyed on the newest msgId below.
+    var followPending by remember { mutableStateOf(false) }
+    var followingToBottom by remember { mutableStateOf(false) }
+    val followToken = remember { intArrayOf(0) }
     val scope = rememberCoroutineScope()
     val account = LocalAccount.current
     val inputState = rememberTextFieldState()
@@ -374,7 +382,7 @@ fun ChatroomPage(
     ) { uri -> if (uri != null) pendingImageUri = uri }
     val blcp = remember { BlcpClient() }
     val refreshMutex = remember { Mutex() }
-    suspend fun refresh() {
+    suspend fun refresh(forceFollow: Boolean = false) {
         // Serialize poll / push / post-send refreshes so a
         // slow older fetch cannot overwrite a newer list.
         refreshMutex.withLock {
@@ -383,6 +391,34 @@ fun ChatroomPage(
                     if (!firstLoadDone) {
                         seenMsgIds += it.map { m -> m.msgId }
                         firstLoadDone = true
+                    }
+                    // Phase 499: decide follow BEFORE
+                    // replacing the list. The fetch is
+                    // capped at the latest 60 (count=-60),
+                    // so once the room is full the list
+                    // size never changes and the old
+                    // size-keyed effect (292) never ran
+                    // again -- new messages landed below
+                    // the fold. reverseLayout puts the
+                    // newest at index 0, so "at the
+                    // latest" is the bottom-most visible
+                    // item being index 0 (tolerate 1: the
+                    // newest just slipped below the fold).
+                    // Own sends force the follow.
+                    val prevNewestId =
+                        messages?.lastOrNull()?.msgId
+                    val newNewestId = it.lastOrNull()?.msgId
+                    if (forceFollow) {
+                        followPending = true
+                    } else if (newNewestId != null &&
+                        newNewestId != prevNewestId
+                    ) {
+                        val firstVisible = listState.layoutInfo
+                            .visibleItemsInfo.firstOrNull()?.index
+                        followPending = followPending ||
+                            followingToBottom ||
+                            firstVisible == null ||
+                            firstVisible <= 1
                     }
                     messages = it
                     error = null
@@ -464,7 +500,9 @@ fun ChatroomPage(
                 )
             }.onSuccess {
                 inputState.edit { replace(0, length, "") }
-                refresh()
+                // Phase 499: own message always lands in
+                // view, even if reading history.
+                refresh(forceFollow = true)
                 onDone()
             }.onFailure {
                 blcpError = it.message ?: it.toString()
@@ -488,16 +526,23 @@ fun ChatroomPage(
     DisposableEffect(roomId) {
         onDispose { blcp.close() }
     }
-    LaunchedEffect(messages?.size) {
-        val size = messages?.size ?: 0
-        if (size > 0) {
-            // Phase 292: only follow new messages when
-            // already near the bottom; don't yank the list
-            // while reading history.
-            val firstVisible = listState.layoutInfo
-                .visibleItemsInfo.firstOrNull()?.index
-            if (firstVisible == null || firstVisible <= 2) {
+    // Phase 499: keyed on the newest msgId, not the list
+    // size (capped at 60, see refresh). The follow
+    // decision was captured before the list was replaced;
+    // reading history leaves followPending false and the
+    // list is not yanked. Animating to index 0 pushes
+    // the old messages up and reveals the new one.
+    LaunchedEffect(messages?.lastOrNull()?.msgId) {
+        if (followPending && !messages.isNullOrEmpty()) {
+            followPending = false
+            val token = ++followToken[0]
+            followingToBottom = true
+            try {
                 listState.animateScrollToItem(0)
+            } finally {
+                if (followToken[0] == token) {
+                    followingToBottom = false
+                }
             }
         }
     }

@@ -243,7 +243,15 @@ fun ForumRuleDetailPage(
                 // never showed it. No explicit bandOverhang
                 // / backgroundAlpha: wrapper defaults are
                 // GlassTopAppBarDefaults.BandOverhang / 1f.
+                // Phase 498: the residual 2x-bridge mosaic
+                // still showed here (user screenshot: text
+                // and avatar melted into blocks, not blur),
+                // so this page and topic detail drop to a
+                // 12dp house band (Oolong's TopBarBlur,
+                // 4x tier); every other page keeps the
+                // stock 32dp band.
                 title = stringResource(id = R.string.title_forum_rule),
+                progressiveBlurRadius = 12.dp,
                 scrollBehavior = topBarScrollBehavior,
                 onBack = { navigator.navigateUp() },
                 modifier = Modifier.align(Alignment.TopCenter),

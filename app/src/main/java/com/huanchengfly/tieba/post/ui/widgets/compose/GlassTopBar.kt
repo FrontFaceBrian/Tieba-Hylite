@@ -1,5 +1,9 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -8,9 +12,21 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Constraints
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -19,13 +35,18 @@ import com.huanchengfly.tieba.post.ui.common.AppIcons
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import androidx.compose.ui.graphics.luminance
+import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
+import top.yukonga.miuix.kmp.blur.ProgressiveBlur
+import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -83,6 +104,20 @@ fun GlassCollapsingTopBar(
     // sampling the raw backdrop). The forum-rules page
     // no longer needs it -- see bandOverhang below.
     progressiveBlur: Boolean = true,
+    // Phase 498: progressive band blur radius. The stock
+    // band hardcodes 32dp (ProgressiveBlurRadius, no
+    // parameter in rc06), which lands in the 8x downsample
+    // tier on the user's phone -- dense small bare text
+    // under the band (forum rules / topic detail) melts
+    // into mosaic blocks instead of blurring (481). Pages
+    // that pass a smaller radius (12dp, Oolong's
+    // TopBarBlur) get a house band replicating the stock
+    // recipe verbatim (geometry, alpha drive, scrim) with
+    // only the radius changed; the stock band and its
+    // scrim are switched off underneath it. Default keeps
+    // the stock band untouched everywhere else.
+    progressiveBlurRadius: Dp =
+        GlassTopAppBarDefaults.ProgressiveBlurRadius,
     // Phase 442/481: how far the band reaches past the
     // bar. Keep the stock overhang: 442 tried 40dp on
     // the forum-rules page and it made jagged aliasing
@@ -142,48 +177,286 @@ fun GlassCollapsingTopBar(
     } else {
         modifier
     }
-    if (effectiveScrolled != null) {
-        GlassTopAppBar(
-            title = title,
-            isContentScrolled = effectiveScrolled,
-            modifier = barModifier,
-            backdrop = effectiveBackdrop,
-            subtitle = subtitle,
-            scrollBehavior = scrollBehavior,
-            expandable = expandable,
-            titleAlpha = titleAlpha,
-            bandBrush = bandBrush,
-            progressiveBlur = progressiveBlur && effectiveBackdrop != null,
-            bandOverhang = bandOverhang,
-            backgroundAlpha = backgroundAlpha,
-            fill = fill,
-            buttonShadow = if (performanceMode) null
-            else top.yukonga.miuix.kmp.material.GlassShadows.Regular,
-            navigationIcon = navigationIcon,
-            actions = trailing,
-            bottomContent = bottomContent,
+    // Phase 498: house band only when a non-stock radius
+    // is requested; every other caller keeps the stock
+    // band bit for bit.
+    val customBand = progressiveBlur &&
+        progressiveBlurRadius !=
+        GlassTopAppBarDefaults.ProgressiveBlurRadius
+    var bottomContentHeight by remember { mutableIntStateOf(0) }
+    var progressiveStartFraction by remember {
+        mutableFloatStateOf(0f)
+    }
+    val measuredBottomContent: @Composable () -> Unit =
+        if (customBand) {
+            {
+                Box(
+                    modifier = Modifier.onSizeChanged {
+                        bottomContentHeight = it.height
+                    }
+                ) {
+                    bottomContent()
+                }
+            }
+        } else {
+            bottomContent
+        }
+    val bar: @Composable (Modifier) -> Unit = { innerModifier ->
+        if (effectiveScrolled != null) {
+            GlassTopAppBar(
+                title = title,
+                isContentScrolled = effectiveScrolled,
+                modifier = innerModifier,
+                backdrop = effectiveBackdrop,
+                subtitle = subtitle,
+                scrollBehavior = scrollBehavior,
+                expandable = expandable,
+                titleAlpha = titleAlpha,
+                bandBrush = bandBrush,
+                // Phase 498: with the house band the stock
+                // progressive band stays off and its scrim
+                // is zeroed (478 mechanism), so only the
+                // house band paints. Buttons then sample
+                // the raw backdrop with the stock
+                // actionBarMask underlay instead of the
+                // rendered band scene.
+                progressiveBlur = !customBand &&
+                    progressiveBlur && effectiveBackdrop != null,
+                bandOverhang = bandOverhang,
+                backgroundAlpha = if (customBand) {
+                    { 0f }
+                } else {
+                    backgroundAlpha
+                },
+                fill = fill,
+                buttonShadow = if (performanceMode) null
+                else top.yukonga.miuix.kmp.material.GlassShadows.Regular,
+                navigationIcon = navigationIcon,
+                actions = trailing,
+                bottomContent = measuredBottomContent,
+            )
+        } else {
+            GlassTopAppBar(
+                title = title,
+                modifier = innerModifier,
+                backdrop = effectiveBackdrop,
+                subtitle = subtitle,
+                scrollBehavior = scrollBehavior,
+                expandable = expandable,
+                titleAlpha = titleAlpha,
+                bandBrush = bandBrush,
+                progressiveBlur = !customBand &&
+                    progressiveBlur && effectiveBackdrop != null,
+                bandOverhang = bandOverhang,
+                backgroundAlpha = if (customBand) {
+                    { 0f }
+                } else {
+                    backgroundAlpha
+                },
+                fill = fill,
+                buttonShadow = if (performanceMode) null
+                else top.yukonga.miuix.kmp.material.GlassShadows.Regular,
+                navigationIcon = navigationIcon,
+                actions = trailing,
+                bottomContent = measuredBottomContent,
+            )
+        }
+    }
+    if (!customBand) {
+        bar(barModifier)
+        return
+    }
+    // Phase 498: band alpha drive replicated from rc06
+    // GlassTopAppBar -- collapse fraction when expandable
+    // with a scroll behavior, else the 100ms linear
+    // headerBandFade mask over the scrolled state.
+    val useCollapseProgress = expandable && scrollBehavior != null
+    val contentScrolled by remember(
+        effectiveScrolled,
+        scrollBehavior,
+    ) {
+        derivedStateOf {
+            if (effectiveScrolled != null) {
+                effectiveScrolled ||
+                    (scrollBehavior?.state?.overscrollOffset
+                        ?: 0f) < -1f
+            } else {
+                scrollBehavior?.state?.let {
+                    it.contentOffset < -1f ||
+                        it.overscrollOffset < -1f
+                } ?: true
+            }
+        }
+    }
+    val maskProgress = animateFloatAsState(
+        targetValue = if (contentScrolled) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = 100,
+            easing = LinearEasing,
+        ),
+        label = "glassTopBarMask",
+    )
+    val bandProgress: () -> Float =
+        remember(useCollapseProgress, scrollBehavior) {
+            if (useCollapseProgress) {
+                {
+                    scrollBehavior.state.collapsedFraction
+                        .coerceIn(0f, 1f)
+                }
+            } else {
+                { maskProgress.value }
+            }
+        }
+    // Phase 498: band geometry replicated from rc06
+    // GlassTopAppBarLayout -- foreground measured first,
+    // band height covers the (collapsing) bar plus the
+    // overhang, placed at the origin overflowing below
+    // the layout bounds. The caller modifier (align etc.)
+    // rides this layout; consumeTopInset is not combined
+    // with a custom radius anywhere yet.
+    val topInsets = WindowInsets.systemBars
+    Layout(
+        modifier = barModifier,
+        content = {
+            ReducedRadiusProgressiveBand(
+                backdrop = effectiveBackdrop,
+                blurRadius = progressiveBlurRadius,
+                startFraction = progressiveStartFraction,
+                bandProgress = bandProgress,
+                backgroundAlpha = backgroundAlpha,
+            )
+            bar(Modifier)
+        },
+    ) { measurables, constraints ->
+        val foreground = measurables[1].measure(
+            constraints.copy(minWidth = 0, minHeight = 0)
         )
-    } else {
-        GlassTopAppBar(
-            title = title,
-            modifier = barModifier,
-            backdrop = effectiveBackdrop,
-            subtitle = subtitle,
-            scrollBehavior = scrollBehavior,
-            expandable = expandable,
-            titleAlpha = titleAlpha,
-            bandBrush = bandBrush,
-            progressiveBlur = progressiveBlur && effectiveBackdrop != null,
-            bandOverhang = bandOverhang,
-            backgroundAlpha = backgroundAlpha,
-            fill = fill,
-            buttonShadow = if (performanceMode) null
-            else top.yukonga.miuix.kmp.material.GlassShadows.Regular,
-            navigationIcon = navigationIcon,
-            actions = trailing,
-            bottomContent = bottomContent,
+        val width = constraints.constrainWidth(foreground.width)
+        val height =
+            constraints.constrainHeight(foreground.height)
+        val coveredHeight =
+            if (useCollapseProgress && scrollBehavior != null) {
+                val state = scrollBehavior.state
+                val limit = state.heightOffsetLimit
+                if (limit <= 0f && limit >= -height.toFloat()) {
+                    val offset = state.heightOffset
+                    val boundedOffset =
+                        if (offset.isNaN()) 0f
+                        else offset.coerceIn(limit, 0f)
+                    (height.toFloat() + limit - boundedOffset)
+                        .coerceAtLeast(
+                            TopAppBarDefaults.CollapsedHeight
+                                .toPx() + bottomContentHeight,
+                        )
+                } else {
+                    maxOf(
+                        height.toFloat(),
+                        topInsets.getTop(this) +
+                            TopAppBarDefaults.CollapsedHeight
+                                .toPx() + bottomContentHeight,
+                    )
+                }
+            } else {
+                maxOf(
+                    height.toFloat(),
+                    topInsets.getTop(this) +
+                        TopAppBarDefaults.CollapsedHeight
+                            .toPx() + bottomContentHeight,
+                )
+            }
+        val bandHeight = (coveredHeight +
+            bandOverhang.toPx().coerceAtLeast(0f)).roundToInt()
+        val nextStartFraction =
+            if (bandHeight > 0 && bottomContentHeight > 0) {
+                (bottomContentHeight.toFloat() /
+                    bandHeight.toFloat()).coerceIn(0f, 0.95f)
+            } else {
+                0f
+            }
+        if (progressiveStartFraction != nextStartFraction) {
+            progressiveStartFraction = nextStartFraction
+        }
+        val background = measurables[0].measure(
+            Constraints.fixed(width, bandHeight)
+        )
+        layout(width, height) {
+            background.placeRelative(0, 0)
+            foreground.placeRelative(0, 0)
+        }
+    }
+}
+
+/**
+ * Phase 498: house copy of rc06's private
+ * ProgressiveTopAppBarBand with the blur radius as a
+ * parameter (stock hardcodes 32dp). Gradient (Top,
+ * curve 0.6), surface scrim stops and alpha drive are
+ * verbatim; only the radius differs, so 12dp stays in
+ * the 4x downsample tier instead of the 8x mosaic tier
+ * (481). Without a usable backdrop (performance mode /
+ * no runtime shader) only the scrim paints, matching
+ * ProgressiveBlurEdge's solid fallback. The band is a
+ * sibling of the recorded content, never inside it
+ * (366 self-sampling rule).
+ */
+@Composable
+private fun ReducedRadiusProgressiveBand(
+    backdrop: MiuixLayerBackdrop?,
+    blurRadius: Dp,
+    startFraction: Float,
+    bandProgress: () -> Float,
+    backgroundAlpha: () -> Float,
+) {
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val progressiveGradient = remember(startFraction) {
+        ProgressiveBlur.Top.copy(
+            startFraction = startFraction,
+            curve = 0.6f,
         )
     }
+    val scrimBrush = remember(surfaceColor) {
+        Brush.verticalGradient(
+            0f to surfaceColor.copy(alpha = 0.56f),
+            0.25f to surfaceColor.copy(alpha = 0.48f),
+            0.5f to surfaceColor.copy(alpha = 0.34f),
+            0.75f to surfaceColor.copy(alpha = 0.16f),
+            0.9f to surfaceColor.copy(alpha = 0.05f),
+            1f to Color.Transparent,
+        )
+    }
+    val bandActive by remember(bandProgress, backgroundAlpha) {
+        derivedStateOf {
+            bandProgress() *
+                backgroundAlpha().coerceIn(0f, 1f) > 0.001f
+        }
+    }
+    val shaderSupported = remember { isRuntimeShaderSupported() }
+    Box(
+        modifier = Modifier
+            .graphicsLayer {
+                this.alpha = bandProgress() *
+                    backgroundAlpha().coerceIn(0f, 1f)
+            }
+            .then(
+                if (backdrop != null && shaderSupported) {
+                    Modifier.progressiveTextureBlur(
+                        backdrop = backdrop,
+                        shape = RectangleShape,
+                        gradient = progressiveGradient,
+                        blurRadius = blurRadius.value,
+                        enabled = bandActive,
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .drawWithContent {
+                drawContent()
+                if (bandActive) {
+                    drawRect(brush = scrimBrush)
+                }
+            },
+    )
 }
 
 /** Stock glass icon button for top-bar actions. */

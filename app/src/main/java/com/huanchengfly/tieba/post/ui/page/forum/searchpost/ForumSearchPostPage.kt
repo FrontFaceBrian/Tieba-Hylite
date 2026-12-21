@@ -46,6 +46,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -304,7 +305,25 @@ fun ForumSearchPostPage(
     // overlay via overlayResetKey below.
     var overlayExpanded by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { overlayExpanded = true }
+    // Phase 500: forum search only -- entering from the
+    // forum page, the IME briefly popped up and dismissed
+    // itself (global search, same overlay, does not).
+    // Expanding in the very first frame makes the stock
+    // overlay request focus + show the keyboard while the
+    // root 200ms fade-out of the forum page and this
+    // page's heavier first composition (MyScaffold popup
+    // host, backdrop recording, history load) are still
+    // churning, and the IME loses that race. Wait out the
+    // fade (plus a frame or two) before expanding so the
+    // focus/keyboard request lands on a settled window;
+    // the overlay's own 400ms expand animation is
+    // unchanged, it just starts 250ms later. Back during
+    // the wait still pops normally (the overlay, and its
+    // back handler, are not composed yet).
+    LaunchedEffect(Unit) {
+        delay(250)
+        overlayExpanded = true
+    }
     LaunchedEffect(closing) {
         if (closing) {
             // Phase 474: same as global search -- pop at 200ms
@@ -352,6 +371,30 @@ fun ForumSearchPostPage(
         } else if (imeWasVisible) {
             imeWasVisible = false
             if (!closing) submitKeyword(overlayQuery)
+        }
+    }
+
+    // Phase 500 safety net: if the IME still is not up
+    // once the expand animation has settled (250ms entry
+    // wait + 400ms expand, rounded up), show it once
+    // more -- the pill keeps focus through the churn, so
+    // a plain show() is enough. Keyed on overlayResetKey
+    // so the results-cancel recreate gets the same net.
+    // Skipped when closing or when results are already
+    // showing (the user submitted and dismissed the
+    // keyboard on purpose); a stable keyboard makes this
+    // a no-op.
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val imeVisibleNow = rememberUpdatedState(imeVisible)
+    val overlayExpandedNow = rememberUpdatedState(overlayExpanded)
+    val closingNow = rememberUpdatedState(closing)
+    val showResultsNow = rememberUpdatedState(showResults)
+    LaunchedEffect(overlayResetKey) {
+        delay(750)
+        if (overlayExpandedNow.value && !closingNow.value &&
+            !showResultsNow.value && !imeVisibleNow.value
+        ) {
+            keyboardController?.show()
         }
     }
 

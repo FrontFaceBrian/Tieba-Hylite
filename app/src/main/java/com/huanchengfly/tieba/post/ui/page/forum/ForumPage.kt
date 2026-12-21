@@ -2046,8 +2046,8 @@ private fun ForumPageContent(
                                     if (ExtendedTheme.colors.isNightMode) {
                                         0.25f
                                     } else {
-                                        // Phase 488 light blend.
-                                        0.4f
+                                        // Phase 488/497 light blend.
+                                        0.7f
                                     },
                                 ).luminance()
                             } ?: MiuixTheme.colorScheme

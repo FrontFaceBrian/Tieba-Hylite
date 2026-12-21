@@ -6,7 +6,6 @@ import com.huanchengfly.tieba.post.ui.common.AppIcons
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -62,8 +61,6 @@ import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.rememberLottieComposition
-import com.google.accompanist.drawablepainter.rememberDrawablePainter
-import com.eygraber.compose.placeholder.placeholder
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
@@ -79,7 +76,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ActionItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.InsertionSnapEffect
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
-import com.huanchengfly.tieba.post.ui.widgets.compose.Chip
 import com.huanchengfly.tieba.post.ui.widgets.compose.ConfirmDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
@@ -107,7 +103,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalHapticFeedback
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
@@ -122,7 +117,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
-import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
@@ -179,81 +173,6 @@ fun SearchBox(
             )
         },
     ) {}
-}
-
-@Composable
-private fun Header(
-    text: String,
-    modifier: Modifier = Modifier,
-    invert: Boolean = false
-) {
-    Chip(
-        text = text,
-        modifier = Modifier
-            .padding(start = 16.dp)
-            .then(modifier),
-        invertColor = invert
-    )
-}
-
-@Composable
-private fun ForumItemPlaceholder(
-    showAvatar: Boolean,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-    ) {
-        if (showAvatar) {
-            Image(
-                painter = rememberDrawablePainter(
-                    drawable = ImageUtil.getPlaceHolder(
-                        LocalContext.current,
-                        0
-                    )
-                ),
-                contentDescription = null,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .size(40.dp)
-                    .align(CenterVertically)
-                    .placeholder(visible = true, color = MiuixTheme.colorScheme.secondaryContainer),
-            )
-            Spacer(modifier = Modifier.width(14.dp))
-        }
-        Text(
-            color = ExtendedTheme.colors.text,
-            text = "",
-            modifier = Modifier
-                .weight(1f)
-                .align(CenterVertically)
-                .placeholder(visible = true, color = MiuixTheme.colorScheme.secondaryContainer),
-            style = MiuixTheme.textStyles.headline2,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Box(
-            modifier = Modifier
-                .width(54.dp)
-                .background(
-                    color = MiuixTheme.colorScheme.secondaryContainer,
-                    shape = RoundedCornerShape(3.dp)
-                )
-                .padding(vertical = 4.dp)
-                .align(CenterVertically)
-                .placeholder(visible = true, color = MiuixTheme.colorScheme.secondaryContainer)
-        ) {
-            Text(
-                text = "0",
-                color = MiuixTheme.colorScheme.onSecondaryContainer,
-                style = MiuixTheme.textStyles.footnote2,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Center)
-            )
-        }
-    }
 }
 
 @Composable
@@ -471,8 +390,17 @@ fun HomePage(
     )
     val isLoggedIn = remember(account) { account != null }
     val isEmpty by remember { derivedStateOf { forums.isEmpty() } }
+    // Phase 495: include isLoading -- without it the
+    // first load (empty, not yet hasLoaded) read as
+    // "not empty", StateScreen never showed its loading
+    // layer, and the grid popped in with no condense.
+    // The pre-refresh frame (logged in, not loading yet)
+    // still reads not-empty, so the empty screen does
+    // not flash before Refresh starts.
     val showEmptyState by remember {
-        derivedStateOf { isEmpty && (!isLoggedIn || hasLoaded) }
+        derivedStateOf {
+            isEmpty && (!isLoggedIn || hasLoaded || isLoading)
+        }
     }
     val hasTopForum by remember { derivedStateOf { topForums.isNotEmpty() } }
     val showHistoryForum by remember { derivedStateOf { context.appPreferences.homePageShowHistoryForum && historyForums.isNotEmpty() } }
@@ -535,7 +463,7 @@ fun HomePage(
         modifier = Modifier.fillMaxSize(),
     ) { contentPaddings ->
         // Phase 15: no top padding — the content scrolls under the
-        // floating top capsule; the grid/skeleton get the capsule's
+        // floating top capsule; the grid gets the capsule's
         // height as their top content padding instead.
         // Phase 17: no topBar slot anymore — clearance is the status
         // bar inset plus the floating controls row (~64dp) and a gap.
@@ -552,8 +480,9 @@ fun HomePage(
         Box {
             HyperPullRefreshBox(
                 // Phase 251: no pull-refresh spinner on the
-                // first load -- the skeleton/fade-in covers
-                // it; the spinner is for manual refresh.
+                // first load -- the loading layer stays
+                // blank (496, no skeleton, no spinner);
+                // the pull spinner is for manual refresh.
                 isRefreshing = isLoading && !isEmpty,
                 onRefresh = { if (isLoggedIn) viewModel.send(HomeUiIntent.Refresh) },
                 modifier = Modifier.padding(bottom = contentPaddings.calculateBottomPadding()),
@@ -585,13 +514,13 @@ fun HomePage(
                             onOpenExplore = onOpenExplore
                         )
                     },
-                    loadingScreen = {
-                        HomePageSkeletonScreen(
-                            listSingle = listSingle,
-                            gridCells = gridCells,
-                            topPadding = topClearance + 6.dp
-                        )
-                    },
+                    // Phase 495/496: first load has no
+                    // skeleton and no spinner (user) --
+                    // the loading layer stays blank and
+                    // the grid condenses in through the
+                    // shared SkeletonCrossfade (490) like
+                    // the other pages once loading ends.
+                    loadingScreen = {},
                     errorScreen = {
                         error?.let { ErrorScreen(error = it) }
                     }
@@ -815,63 +744,6 @@ fun HomePage(
             )
         }
     }
-    }
-}
-
-@Composable
-private fun HomePageSkeletonScreen(
-    listSingle: Boolean,
-    gridCells: GridCells,
-    topPadding: Dp = 6.dp
-) {
-    MyLazyVerticalGrid(
-        columns = gridCells,
-        contentPadding = PaddingValues(top = topPadding, bottom = 12.dp),
-        modifier = Modifier
-            .fillMaxSize(),
-    ) {
-        item(key = "TopForumHeaderPlaceholder", span = { GridItemSpan(maxLineSpan) }) {
-            Column(
-                modifier = Modifier.padding(vertical = 8.dp)
-            ) {
-                Header(
-                    text = stringResource(id = R.string.title_top_forum),
-                    modifier = Modifier.placeholder(
-                        visible = true,
-                        color = MiuixTheme.colorScheme.secondaryContainer
-                    ),
-                    invert = true
-                )
-            }
-        }
-        items(6, key = { "TopPlaceholder$it" }) {
-            ForumItemPlaceholder(listSingle)
-        }
-        item(
-            key = "Spacer",
-            span = { GridItemSpan(maxLineSpan) }) {
-            Spacer(
-                modifier = Modifier.height(
-                    16.dp
-                )
-            )
-        }
-        item(key = "ForumHeaderPlaceholder", span = { GridItemSpan(maxLineSpan) }) {
-            Column {
-                Header(
-                    text = stringResource(id = R.string.forum_list_title),
-                    modifier = Modifier.placeholder(
-                        visible = true,
-                        color = MiuixTheme.colorScheme.secondaryContainer
-                    ),
-                    invert = true
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-        }
-        items(12, key = { "Placeholder$it" }) {
-            ForumItemPlaceholder(listSingle)
-        }
     }
 }
 
