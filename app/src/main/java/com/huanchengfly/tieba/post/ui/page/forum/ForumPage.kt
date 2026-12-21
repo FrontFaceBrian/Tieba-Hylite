@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.forum
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.skeletonBreatheSpec
+import com.huanchengfly.tieba.post.ui.widgets.compose.bottomFadingEdge
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
 
@@ -457,15 +458,14 @@ private fun ForumHeader(
             if (headImageUrl.isNullOrBlank() && headImageResolved) forum.avatar else null
         )
         val bannerHeight = 150.dp + bannerTopExtension
-        // Keep the bottom fade zone the same absolute size
-        // when the banner grows upward (flat fade was
-        // 55% of 150dp).
-        val bannerFadeStart =
-            (1f - 82.5f / bannerHeight.value).coerceIn(0f, 1f)
         if (!headImageUrl.isNullOrBlank()) {
             // Forum head image (activityhead from frsBottom_pc;
             // endpoint; commercial images show too, with no
-            // click-through). Bottom fades into the glass card.
+            // click-through). Phase 476: bottom fade is a
+            // DstIn alpha erase (82.5dp, same zone as the old
+            // background-colour scrim) instead of painting
+            // the theme background over the image, so dark /
+            // pure-black / seed themes cannot mismatch.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -477,18 +477,9 @@ private fun ForumHeader(
                     },
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                bannerFadeStart to Color.Transparent,
-                                1f to MiuixTheme.colorScheme.background
-                            )
-                        )
+                        .bottomFadingEdge(82.5.dp)
                 )
                 if (bannerTopExtension > 0.dp) {
                     // Phase 422: top scrim so status-bar
@@ -538,66 +529,44 @@ private fun ForumHeader(
                 animationSpec = tween(350),
                 label = "avatarGradientEnd",
             )
-            // Phase 468: the gradient must not dissolve
-            // earlier than a head image does. Sharing the
-            // head image's 82.5dp fade zone read much
-            // earlier here -- the underlying diagonal wash
-            // already lightens toward the bottom (end colour
-            // blended further toward the background), so the
-            // same overlay alpha whited it out well above
-            // the avatar, while a saturated photo still
-            // showed through until the avatar row. Keep the
-            // wash solid until just above the avatar (flat:
-            // the info row overlaps the banner by 28dp, so
-            // the avatar top sits 28dp above the banner
-            // bottom) and run the whole fade inside the
-            // last 40dp, matching where a head image
-            // visibly starts fading.
+            // Phase 468/475: the gradient must not dissolve
+            // earlier than a head image does. The info row
+            // overlaps the banner by 28dp, so the avatar
+            // top sits exactly 28dp above the banner
+            // bottom: keep the wash fully solid until the
+            // avatar top and run the whole fade inside
+            // that last 28dp, eased so most of it happens
+            // in the lower half (behind the avatar).
             val gradientFadeStart =
-                (1f - 40f / bannerHeight.value).coerceIn(0f, 1f)
+                (1f - 28f / bannerHeight.value).coerceIn(0f, 1f)
+            val gradientFadeMid =
+                (1f - 14f / bannerHeight.value).coerceIn(0f, 1f)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(bannerHeight)
+                    // Phase 476: DstIn alpha erase instead of
+                    // the background-colour scrim; midAlpha
+                    // 0.65 keeps the 475 easing (35% faded at
+                    // the midpoint). Must precede background
+                    // so the wash is inside the erased layer.
+                    .bottomFadingEdge(28.dp, midAlpha = 0.65f)
                     .background(
                         Brush.verticalGradient(
                             0f to startColor,
                             gradientFadeStart to startColor,
+                            gradientFadeMid to lerp(startColor, endColor, 0.35f),
                             1f to endColor,
                         )
                     )
             ) {
-                // Bottom fade into the info row, starting
-                // at the avatar like the head image's.
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                gradientFadeStart to Color.Transparent,
-                                1f to background
-                            )
-                        )
-                )
-                if (bannerTopExtension > 0.dp) {
-                    // Phase 461: same top scrim as the head
-                    // image (422), so the extended gradient
-                    // reads as one banner under the top bar
-                    // and the bare icons stay readable over a
-                    // bright avatar colour.
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    0f to Color.Black.copy(alpha = 0.32f),
-                                    0.38f to Color.Transparent,
-                                    1f to Color.Transparent,
-                                )
-                            )
-                    )
-                }
+                // Phase 475: no top scrim on the gradient
+                // (unlike the head image) -- black 0.32
+                // fading out over the top 38% made the
+                // solid wash read as already dissolving
+                // far above the avatar. Top-bar icons
+                // adapt to the banner luminance (430), so
+                // the scrim is not needed here.
             }
         }
         // Phase 423: flat style info layout (official-like):
@@ -2909,26 +2878,15 @@ fun LoadingPlaceholder(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        // Phase 476: DstIn alpha erase, same
+                        // 28dp / 475 easing as the loaded
+                        // gradient banner.
+                        .bottomFadingEdge(28.dp, midAlpha = 0.65f)
                         .placeholder(
                             visible = true,
                             color = MiuixTheme.colorScheme.surfaceContainer,
                             highlight = PlaceholderHighlight.fade(highlightColor = ExtendedTheme.colors.card, animationSpec = skeletonBreatheSpec()),
                             shape = RoundedCornerShape(0.dp),
-                        )
-                )
-                // Bottom fade into the info row, whole
-                // fade inside the last 40dp (468).
-                val fadeStart =
-                    (1f - 40f / bannerHeight.value).coerceIn(0f, 1f)
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                fadeStart to Color.Transparent,
-                                1f to MiuixTheme.colorScheme.background,
-                            )
                         )
                 )
                 // Top scrim (422) so the bare top-bar

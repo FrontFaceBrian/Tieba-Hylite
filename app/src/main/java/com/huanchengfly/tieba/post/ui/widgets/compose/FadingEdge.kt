@@ -91,3 +91,42 @@ fun Modifier.horizontalFadingEdge(
             }
         }
 }
+
+/**
+ * Phase 476: bottom-edge alpha fade (DstIn erase) for the
+ * forum header banner, replacing the background-colour
+ * scrim. The scrim had to guess the colour behind the
+ * banner, which breaks under dark / pure-black / seed
+ * themes; erasing alpha lets whatever is actually behind
+ * show through. Content stays fully opaque until [height]
+ * above the bottom edge, then dissolves to transparent
+ * at the edge; [midAlpha] is the remaining alpha halfway
+ * through the fade (0.5 = linear, higher eases most of
+ * the fade into the lower half, phase 475).
+ *
+ * Apply BEFORE any background/placeholder modifier in the
+ * chain so that drawing sits inside the offscreen layer
+ * the DstIn pass erases.
+ */
+fun Modifier.bottomFadingEdge(
+    height: Dp,
+    midAlpha: Float = 0.5f,
+): Modifier = this
+    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+    .drawWithContent {
+        drawContent()
+        val fadePx = height.toPx().coerceAtMost(size.height)
+        if (fadePx <= 0f) return@drawWithContent
+        val fadeStart = 1f - fadePx / size.height
+        val fadeMid = 1f - fadePx / 2f / size.height
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to Color.Black,
+                fadeStart to Color.Black,
+                fadeMid to Color.Black.copy(alpha = midAlpha),
+                1f to Color.Transparent,
+            ),
+            size = size,
+            blendMode = BlendMode.DstIn,
+        )
+    }

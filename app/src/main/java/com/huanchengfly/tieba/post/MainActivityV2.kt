@@ -20,10 +20,13 @@ import android.os.Looper
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -673,6 +676,13 @@ private object TiebaNavHostDefaults {
     // those go through enter/exit with a non-search target.
     // Phase 470: forum search is the same overlay, so it
     // gets the same exemption.
+    // Phase 474: pure None on the pop side flashed -- the
+    // overlay collapse easing fades it to ~7% by 200ms, so
+    // the old 420ms wait left a near-blank page and then
+    // the previous page appeared in one frame. Search now
+    // pops at 200ms into a 200ms crossfade (previous page
+    // fades in under the collapse tail), and entering
+    // fades the previous page out under the expansion.
     private fun isSearchRoute(route: String?): Boolean =
         route?.substringBefore('/').let {
             it == SearchPageDestination.baseRoute ||
@@ -697,7 +707,7 @@ private object TiebaNavHostDefaults {
             },
             exitTransition = {
                 if (isSearchRoute(targetState.destination.route)) {
-                    ExitTransition.None
+                    fadeOut(animationSpec = tween(200))
                 } else {
                     slideOutOfContainer(
                         AnimatedContentTransitionScope.SlideDirection.End,
@@ -708,7 +718,7 @@ private object TiebaNavHostDefaults {
             },
             popEnterTransition = {
                 if (isSearchRoute(initialState.destination.route)) {
-                    EnterTransition.None
+                    fadeIn(animationSpec = tween(200))
                 } else {
                     slideIntoContainer(
                         AnimatedContentTransitionScope.SlideDirection.Start,
@@ -719,7 +729,7 @@ private object TiebaNavHostDefaults {
             },
             popExitTransition = {
                 if (isSearchRoute(initialState.destination.route)) {
-                    ExitTransition.None
+                    fadeOut(animationSpec = tween(200))
                 } else {
                     slideOutOfContainer(
                         AnimatedContentTransitionScope.SlideDirection.End,

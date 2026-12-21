@@ -307,8 +307,11 @@ fun ForumSearchPostPage(
     LaunchedEffect(Unit) { overlayExpanded = true }
     LaunchedEffect(closing) {
         if (closing) {
-            // Let the stock collapse animation finish before popping.
-            delay(420)
+            // Phase 474: same as global search -- pop at 200ms
+            // (overlay already ~7% opaque) so the root 200ms
+            // crossfade overlaps the collapse tail; waiting
+            // 420ms left a near-blank page, then flashed.
+            delay(200)
             navigator.navigateUp()
         }
     }

@@ -161,8 +161,13 @@ fun SearchPage(
     LaunchedEffect(Unit) { overlayExpanded = true }
     LaunchedEffect(closing) {
         if (closing) {
-            // Let the stock collapse animation finish before popping.
-            delay(420)
+            // Phase 474: the stock 400ms collapse easing has
+            // already faded the overlay to ~7% by 200ms; waiting
+            // the full 420ms left a near-blank page, then the
+            // no-animation pop flashed the previous page in.
+            // Pop at 200ms so the root 200ms crossfade overlaps
+            // the collapse tail instead.
+            delay(200)
             navigator.navigateUp()
         }
     }
