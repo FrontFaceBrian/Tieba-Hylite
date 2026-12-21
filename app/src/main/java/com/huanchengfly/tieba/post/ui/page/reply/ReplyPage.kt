@@ -1241,7 +1241,7 @@ internal fun ReplyPageContent(
                         .fillMaxWidth()
                         .clickable {
                             selectedTopic = topic
-                            topicDialogState.dismiss()
+                            topicDialogState.show = false
                         }
                         .padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
