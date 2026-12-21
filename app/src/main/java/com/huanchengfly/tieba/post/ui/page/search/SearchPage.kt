@@ -33,9 +33,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
 import top.yukonga.miuix.kmp.basic.Text
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.material.GlassShadows
@@ -50,7 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -103,7 +100,6 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -170,27 +166,28 @@ fun SearchPage(
             navigator.navigateUp()
         }
     }
-    val queryState = rememberTextFieldState()
+    // Phase 465: the published Miuix 0.9.5-rc06
+    // GlassSearchOverlay has no hoisted queryState parameter
+    // (that landed on main after rc06); the query is internal
+    // and only handed to the content lambda. Mirror it here
+    // for submit/suggestions. The pill text therefore cannot
+    // be filled programmatically (history/suggestion taps
+    // submit directly) and clearing it recreates the overlay
+    // via overlayResetKey below.
+    var overlayQuery by remember { mutableStateOf("") }
+    var overlayResetKey by remember { mutableIntStateOf(0) }
     var lastSubmitted by remember { mutableStateOf("") }
     fun submitKeyword(raw: String) {
         val target = raw.trim()
         if (target.isEmpty() || target == lastSubmitted) return
         lastSubmitted = target
+        overlayQuery = target
         viewModel.send(SearchUiIntent.SubmitKeyword(target))
     }
 
-    LaunchedEffect(Unit) {
-        snapshotFlow { queryState.text.toString() }
-            .debounce(500)
-            .collect {
-                viewModel.send(SearchUiIntent.KeywordInputChanged(it))
-            }
-    }
-
-    LaunchedEffect(keyword) {
-        if (keyword.isNotEmpty() && keyword != queryState.text.toString()) {
-            queryState.setTextAndPlaceCursorAtEnd(keyword)
-        }
+    LaunchedEffect(overlayQuery) {
+        delay(500)
+        viewModel.send(SearchUiIntent.KeywordInputChanged(overlayQuery))
     }
 
     // The stock overlay has no submit callback (its Done IME
@@ -204,7 +201,7 @@ fun SearchPage(
             imeWasVisible = true
         } else if (imeWasVisible) {
             imeWasVisible = false
-            if (!closing) submitKeyword(queryState.text.toString())
+            if (!closing) submitKeyword(overlayQuery)
         }
     }
 
@@ -216,9 +213,6 @@ fun SearchPage(
         emitGlobalEvent(SearchThreadUiEvent.SwitchSortType(searchThreadSortType))
     }
     viewModel.onEvent<SearchUiEvent.KeywordChanged> {
-        if (it.keyword != queryState.text.toString()) {
-            queryState.setTextAndPlaceCursorAtEnd(it.keyword)
-        }
         if (it.keyword.isNotBlank()) emitGlobalEventSuspend(it)
     }
 
@@ -271,14 +265,18 @@ fun SearchPage(
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val performanceMode = rememberGlassPerformanceMode()
+    key(overlayResetKey) {
     GlassSearchOverlay(
         expanded = overlayExpanded,
         onDismissRequest = {
             if (!isKeywordEmpty) {
                 // Back/cancel from results returns to history,
                 // like the old back button; a second one leaves.
+                // rc06 cannot clear the pill text from outside,
+                // so recreate the overlay with a fresh query.
                 lastSubmitted = ""
-                queryState.clearText()
+                overlayQuery = ""
+                overlayResetKey++
                 viewModel.send(SearchUiIntent.SubmitKeyword(""))
             } else if (!closing) {
                 closing = true
@@ -287,18 +285,18 @@ fun SearchPage(
         },
         label = stringResource(id = R.string.hint_search),
         blurEnabled = !performanceMode,
-        queryState = queryState,
         modifier = Modifier.onPreviewKeyEvent {
             if ((it.key == Key.Enter || it.key == Key.NumPadEnter) &&
                 it.type == KeyEventType.KeyUp
             ) {
-                submitKeyword(queryState.text.toString())
+                submitKeyword(overlayQuery)
                 true
             } else {
                 false
             }
         },
-    ) {
+    ) { query ->
+        LaunchedEffect(query) { overlayQuery = query }
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
@@ -321,7 +319,6 @@ fun SearchPage(
                         SearchSuggestionList(
                             suggestions = suggestions,
                             onItemClick = {
-                                queryState.setTextAndPlaceCursorAtEnd(it)
                                 submitKeyword(it)
                             }
                         )
@@ -335,7 +332,6 @@ fun SearchPage(
                                 SearchHistoryList(
                                     searchHistories = searchHistories,
                                     onSearchHistoryClick = {
-                                        queryState.setTextAndPlaceCursorAtEnd(it.content)
                                         submitKeyword(it.content)
                                     },
                                     expanded = expanded,
@@ -360,6 +356,7 @@ fun SearchPage(
                 )
             }
         }
+    }
     }
 }
 
