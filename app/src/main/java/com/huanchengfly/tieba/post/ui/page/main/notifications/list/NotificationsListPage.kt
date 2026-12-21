@@ -15,6 +15,12 @@ import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -208,7 +214,16 @@ fun NotificationsListPage(
                                         style = MiuixTheme.textStyles.footnote1,
                                     )
                                 }
-                                EmoticonText(text = info.content ?: "")
+                                // Phase 510: notification content is a
+                                // plain string (no PbContent segments),
+                                // so @mentions never got the theme
+                                // colour the thread page gives type-4
+                                // segments. Highlight them here.
+                                val mentionColor = MiuixTheme.colorScheme.primary
+                                val contentText = remember(info.content, mentionColor) {
+                                    highlightMentions(info.content ?: "", mentionColor)
+                                }
+                                EmoticonText(text = contentText)
                                 val quoteText = if (type == NotificationsType.ReplyMe) {
                                     if ("1" == info.isFloor) {
                                         info.quoteContent
@@ -225,8 +240,19 @@ fun NotificationsListPage(
                                     info.title
                                 }
                                 if (quoteText != null) {
+                                    // Phase 510: quote box was
+                                    // secondaryContainer/onSecondaryContainer,
+                                    // neutral grey since phase 371 retired
+                                    // its theme mapping -- the user's own
+                                    // quoted comment read all grey. Use
+                                    // primaryContainer/onPrimaryContainer
+                                    // (theme tint, same fix as chips in
+                                    // 377).
+                                    val quoteAnnotated = remember(quoteText, mentionColor) {
+                                        highlightMentions(quoteText, mentionColor)
+                                    }
                                     EmoticonText(
-                                        text = quoteText,
+                                        text = quoteAnnotated,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(6.dp))
@@ -250,11 +276,11 @@ fun NotificationsListPage(
                                                 }
                                             })
                                             .background(
-                                                MiuixTheme.colorScheme.secondaryContainer,
+                                                MiuixTheme.colorScheme.primaryContainer,
                                                 RoundedCornerShape(6.dp)
                                             )
                                             .padding(8.dp),
-                                        color = MiuixTheme.colorScheme.onSecondaryContainer,
+                                        color = MiuixTheme.colorScheme.onPrimaryContainer,
                                         style = MiuixTheme.textStyles.footnote1,
                                     )
                                 }
@@ -267,5 +293,28 @@ fun NotificationsListPage(
                 }
             }
         }
+    }
+}
+
+/**
+ * Phase 510: colour @mentions in plain notification text with the
+ * theme primary, matching the thread page's type-4 segment colour.
+ * A mention runs from '@' to the next whitespace or punctuation.
+ */
+private val MentionRegex =
+    Regex("""@[^\s@：:，,。．.！!？?、；;（）()\[\]【】<>《》"'“”‘’]+""")
+
+private fun highlightMentions(text: String, color: Color): AnnotatedString {
+    if (!text.contains('@')) return AnnotatedString(text)
+    return buildAnnotatedString {
+        var last = 0
+        for (match in MentionRegex.findAll(text)) {
+            append(text.substring(last, match.range.first))
+            withStyle(SpanStyle(color = color)) {
+                append(match.value)
+            }
+            last = match.range.last + 1
+        }
+        append(text.substring(last))
     }
 }

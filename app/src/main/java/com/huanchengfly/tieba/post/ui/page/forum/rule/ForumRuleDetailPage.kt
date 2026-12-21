@@ -15,8 +15,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.text.font.FontWeight
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTextStyle
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
+import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
@@ -177,24 +177,20 @@ fun ForumRuleDetailPage(
                         )
                     }
                     // Phase 492: the rule body sits in a card
-                    // container, but an invisible one (user:
-                    // no visible fill or border, look
-                    // unchanged, just borrow the card
-                    // container) -- transparent colors, zero
-                    // inside margin, non-clickable overload
-                    // so no press feedback. Title/author stay
+                    // container. Phase 508: user tries a
+                    // visible card (was invisible in 492) --
+                    // hyperCardColors fill like the feed
+                    // cards, 16dp inside margin so text
+                    // clears the card edge, non-clickable
+                    // overload so no press feedback. The
+                    // fill under the text is also what the
+                    // stock progressive band samples (see
+                    // top bar below). Title/author stay
                     // outside as the page header.
                     MiuixCard(
                         modifier = Modifier.fillMaxWidth(),
-                        insideMargin = PaddingValues(0.dp),
-                        colors = CardDefaults.defaultColors(
-                            color = Color.Transparent,
-                            // BasicCard provides contentColor as
-                            // LocalContentColor; pass the ambient
-                            // one through so text colour is
-                            // unchanged too.
-                            contentColor = LocalContentColor.current
-                        ),
+                        insideMargin = PaddingValues(16.dp),
+                        colors = hyperCardColors(),
                     ) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -243,15 +239,19 @@ fun ForumRuleDetailPage(
                 // never showed it. No explicit bandOverhang
                 // / backgroundAlpha: wrapper defaults are
                 // GlassTopAppBarDefaults.BandOverhang / 1f.
-                // Phase 498: the residual 2x-bridge mosaic
-                // still showed here (user screenshot: text
-                // and avatar melted into blocks, not blur),
-                // so this page and topic detail drop to a
-                // 12dp house band (Oolong's TopBarBlur,
-                // 4x tier); every other page keeps the
-                // stock 32dp band.
+                // Phase 498/507: this page dropped to a
+                // house band (12dp, then 6dp for the 2x
+                // tier) because dense bare text melted
+                // into mosaic blocks under the stock
+                // band. Phase 508: user tries the body
+                // in a visible card (above) with the
+                // band back to stock default -- card
+                // fill under the text is what other
+                // pages' bands sample without showing
+                // the mosaic. No progressiveBlurRadius:
+                // wrapper default is the stock 32dp.
+                // Topic detail keeps its 6dp house band.
                 title = stringResource(id = R.string.title_forum_rule),
-                progressiveBlurRadius = 12.dp,
                 scrollBehavior = topBarScrollBehavior,
                 onBack = { navigator.navigateUp() },
                 modifier = Modifier.align(Alignment.TopCenter),

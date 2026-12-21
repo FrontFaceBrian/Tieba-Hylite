@@ -112,8 +112,8 @@ fun GlassCollapsingTopBar(
     // tier on the user's phone -- dense small bare text
     // under the band (forum rules / topic detail) melts
     // into mosaic blocks instead of blurring (481). Pages
-    // that pass a smaller radius (12dp, Oolong's
-    // TopBarBlur) get a house band replicating the stock
+    // that pass a smaller radius get a house band
+    // replicating the stock
     // recipe verbatim (geometry, alpha drive, scrim) with
     // only the radius changed; the stock band and its
     // scrim are switched off underneath it. Default keeps
@@ -393,9 +393,14 @@ fun GlassCollapsingTopBar(
  * ProgressiveTopAppBarBand with the blur radius as a
  * parameter (stock hardcodes 32dp). Gradient (Top,
  * curve 0.6), surface scrim stops and alpha drive are
- * verbatim; only the radius differs, so 12dp stays in
- * the 4x downsample tier instead of the 8x mosaic tier
- * (481). Without a usable backdrop (performance mode /
+ * verbatim; only the radius differs. Phase 507: rc06
+ * tiers progressive blur by sigma = 0.45 * radiusPx
+ * (BackdropEffects.progressiveBlur: sigma < 12 -> 2x,
+ * < 32 -> 4x, < 115 -> 8x), so the 498 choice of 12dp
+ * (sigma ~15 at this density) was still 4x and still
+ * mosaicked; callers pass 6dp (sigma ~8, 2x tier).
+ * Oolong's 12dp is a different blur pipeline and does
+ * not transfer. Without a usable backdrop (performance mode /
  * no runtime shader) only the scrim paints, matching
  * ProgressiveBlurEdge's solid fallback. The band is a
  * sibling of the recorded content, never inside it

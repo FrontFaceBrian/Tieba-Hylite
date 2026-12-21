@@ -641,10 +641,11 @@ internal fun SubPostsContent(
             // sheetHeaderState) renders the centered
             // reply-count title, close left, style toggle
             // right, with the stock blur band sampling the
-            // sheet body (455: transparent containerColor
-            // at the host, so the band carries no scrim
-            // tint over the drag-handle row -- same
-            // material as the panel below) and button
+            // sheet body (509: surfaceContainer
+            // containerColor at the host, so the band's
+            // scrim/blend match the panel material --
+            // 455's transparent container turned them
+            // black via copy(alpha = ...)) and button
             // material floating in
             // on scroll. Full-page mode keeps the 416/418
             // stock GlassTopAppBar with info capsules.

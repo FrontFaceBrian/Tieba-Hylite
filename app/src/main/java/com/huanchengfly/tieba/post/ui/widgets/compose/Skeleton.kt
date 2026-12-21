@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,6 +128,22 @@ fun SkeletonCrossfade(
     // shader -- those have a compile-failure record on
     // the user's GPU driver.
     val performanceMode = rememberGlassPerformanceMode()
+    // Phase 511: the skeleton layer sits over the content
+    // and eats touches (its scroll-disabled LazyColumn and
+    // card press feedback still consume), so keeping it
+    // composed until the spring fully settles left the
+    // revealed page unresponsive for ~0.5s after the fade.
+    // Its alpha hits 0 once progress reaches
+    // 1 / CONDENSE_FADE_FASTER (~90ms in); drop the layer
+    // then and let blur/scale settle touchable.
+    // derivedStateOf so per-frame progress only recomposes
+    // on the threshold flip (CollapseChrome revealVisible
+    // pattern).
+    val skeletonFaded by remember {
+        derivedStateOf {
+            revealProgress.value * CONDENSE_FADE_FASTER >= 1f
+        }
+    }
 
     Box(modifier = modifier) {
         Box(
@@ -155,7 +172,12 @@ fun SkeletonCrossfade(
         ) {
             content()
         }
-        if (visible || skeletonTransition.isRunning) {
+        // Phase 511: visible keeps the layer for the
+        // re-show path (alpha is 0 when it re-enters above
+        // the threshold, so no pop); once revealed and
+        // faded it leaves composition instead of waiting
+        // out the spring tail over the content.
+        if (visible || !skeletonFaded) {
             Box(
                 modifier = Modifier
                     .then(if (fill) Modifier.fillMaxSize() else Modifier)

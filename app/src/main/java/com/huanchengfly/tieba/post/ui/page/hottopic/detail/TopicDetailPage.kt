@@ -347,10 +347,10 @@ fun TopicDetailPage(
                 // scrolls away; material/band follow the
                 // same scroll state. The stock
                 // progressive band replaces
-                // ProgressiveBlurEdge. Phase 498: 12dp
+                // ProgressiveBlurEdge. Phase 498/507: 6dp
                 // house band like the forum-rules page
                 // (stock 32dp mosaics dense small text,
-                // 481); Phase 489's flat banner header
+                // 481; 12dp still 4x tier, 507); Phase 489's flat banner header
                 // reverted at the user's word, the 485
                 // centred title stays.
                 val topicTitleAlpha by animateFloatAsState(
@@ -364,7 +364,7 @@ fun TopicDetailPage(
                         topicName,
                     ),
                     onBack = { navigator.navigateUp() },
-                    progressiveBlurRadius = 12.dp,
+                    progressiveBlurRadius = 6.dp,
                     expandable = false,
                     isContentScrolled = !isShowTopBarArea,
                     titleAlpha = { topicTitleAlpha },

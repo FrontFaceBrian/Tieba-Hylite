@@ -2307,23 +2307,27 @@ private fun ThreadPageContent(
                     // content's list state). The content
                     // receives the header PaddingValues so
                     // its list clears the overlay header.
-                    // Phase 455: containerColor feeds the
-                    // band's scrim gradient + blur blend
-                    // (stock default: theme background at
-                    // 0.5 alpha over the drag-handle row),
-                    // which read as a colour strip against
-                    // the glass panel below -- the panel's
-                    // effective tint is surfaceContainer
-                    // glass over the dimmed page, not the
-                    // page background the top bars match.
-                    // The band already samples the sheet
-                    // scene (panel surface + body), so a
-                    // transparent container leaves the
-                    // header the same material as the body
-                    // with only the progressive blur on
-                    // top. Without runtime shaders the
-                    // panel falls back to an opaque fill,
-                    // so keep the stock container there.
+                    // Phase 455/509: containerColor feeds
+                    // the band's scrim gradient + blur
+                    // blend via copy(alpha = ...) -- only
+                    // the alpha is replaced, the RGB is
+                    // kept. 455 passed Color.Transparent
+                    // hoping for no scrim tint, but
+                    // Transparent is black at alpha 0, so
+                    // the copies became a black gradient
+                    // (0.5 alpha over the drag-handle row,
+                    // 0.2 blend) -- the dark band over the
+                    // header. The stock default (theme
+                    // background) read as a colour strip
+                    // against the panel, whose effective
+                    // tint is surfaceContainer glass over
+                    // the dimmed page, so pass
+                    // surfaceContainer itself: scrim and
+                    // blend then match the panel material
+                    // and only the progressive blur shows.
+                    // Without runtime shaders the panel
+                    // falls back to an opaque fill, so
+                    // keep the stock container there.
                     GlassBottomSheet(
                         show = subPostsSheetShow,
                         renderInRootScaffold = false,
@@ -2335,7 +2339,8 @@ private fun ThreadPageContent(
                         containerColor = if (
                             isRuntimeShaderSupported()
                         ) {
-                            Color.Transparent
+                            MiuixTheme.colorScheme
+                                .surfaceContainer
                         } else {
                             GlassBottomSheetDefaults
                                 .containerColor()
