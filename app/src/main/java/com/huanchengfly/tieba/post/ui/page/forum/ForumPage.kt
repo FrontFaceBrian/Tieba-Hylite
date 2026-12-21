@@ -150,9 +150,7 @@ import com.huanchengfly.tieba.post.getInt
 import com.huanchengfly.tieba.post.models.ForumHistoryExtra
 import com.huanchengfly.tieba.post.models.database.History
 import com.huanchengfly.tieba.post.toastShort
-import com.huanchengfly.tieba.post.ui.common.theme.compose.AmbientThemeRestore
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalAmbientThemeColors
 import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalForumSeedColorArgb
 import com.huanchengfly.tieba.post.ui.common.theme.compose.SeedColorThemeOverride
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
@@ -687,8 +685,10 @@ fun ForumPage(
     // wraps only this destination's subtree: leaving the
     // forum restores the app theme, and dialogs/menus
     // hosted at the activity root keep the app theme.
-    // Phase 524: the top bar opts back out of the seed
-    // inside the override (AmbientThemeRestore).
+    // Phase 526: the top bar follows the seed again
+    // (524's app-theme opt-out and 525's colourless
+    // band are reverted); only its progressive-band
+    // scrim is lightened, at half the stock alpha.
     // The switch is read read-only (359 lesson) and
     // collected, so flipping it in personalization and
     // coming back recolours in place.
@@ -1446,13 +1446,15 @@ private fun ForumPageContent(
                     }
                     val tabMorphController =
                         LocalTeakMorphMenu.current
-                    // Phase 482 handed the seed to the
+                    // Phase 482/526: hand the seed to the
                     // dropdown panel (root morph host,
-                    // outside this page's seed override).
-                    // Phase 524: the top bar and tab plate
-                    // no longer follow the seed, so the
-                    // dropdown keeps the app theme too --
-                    // no seed is handed over any more.
+                    // outside this page's seed override),
+                    // so it follows the head-image seed
+                    // like the tab plate it morphs from.
+                    // 0 (switch off / unresolved) hands
+                    // over nothing.
+                    val tabDropdownSeedArgb =
+                        LocalForumSeedColorArgb.current
                     // Phase 414: one morph state per
                     // dropdown tab, anchored on the pill
                     // itself so the popup morphs out of
@@ -1485,9 +1487,19 @@ private fun ForumPageContent(
                         tabMorphController?.showContent(
                             state = tabMorphState(index),
                             showAnchorCopy = true,
-                            // Phase 524: app theme, like
-                            // the plate it morphs from.
-                            themeSeed = null,
+                            // Phase 482/526: seeded,
+                            // like the plate it morphs
+                            // from. Mask the sign-extended
+                            // ARGB long back to 0xAARRGGBB
+                            // for the Color constructor.
+                            themeSeed =
+                                tabDropdownSeedArgb
+                                    .takeIf { it != 0L }
+                                    ?.let {
+                                        Color(
+                                            it and 0xFFFFFFFFL
+                                        )
+                                    },
                         ) { dismiss ->
                             ProvideContentColor(
                                 color = ExtendedTheme.colors.text
@@ -2058,20 +2070,15 @@ private fun ForumPageContent(
                         bannerTopLuminance != null && !isTopBarScrolled
                     val bannerIsLight =
                         (bannerTopLuminance ?: 0f) > 0.22f
-                    // Phase 524: once the material is in,
-                    // the icons take the app theme's text
-                    // colour (the bar no longer follows
-                    // the seed), not this subtree's.
-                    val ambientTextColor =
-                        LocalAmbientThemeColors.current
-                            ?.extended?.text
-                            ?: glassContentColor()
+                    // Phase 526: once the material is in,
+                    // the icons take this (seeded)
+                    // subtree's text colour again.
                     val topBarIconTint by animateColorAsState(
                         targetValue = if (adaptTopBarIcons) {
                             if (bannerIsLight) Color.Black
                             else Color.White
                         } else {
-                            ambientTextColor
+                            glassContentColor()
                         },
                         animationSpec = tween(300),
                         label = "forumTopBarIconTint",
@@ -2101,26 +2108,18 @@ private fun ForumPageContent(
                             )
                         }
                     }
-                    // Phase 524: the top bar (buttons,
+                    // Phase 526: the top bar (buttons,
                     // name capsule and the tab plate in
-                    // bottomContent) keeps the app
-                    // theme; only the content below
-                    // follows the head-image seed (462).
-                    // Phase 525: the progressive band
-                    // itself is colourless (bandScrim =
-                    // false) -- blur sampling of the
-                    // seeded content only, no tinted
-                    // veil over it.
-                    // The Box carries the align (the
-                    // restore lambda has no BoxScope);
-                    // the plate already places itself
-                    // outside the bar's bounds, so the
-                    // extra wrap changes no geometry.
+                    // bottomContent) follows the
+                    // head-image seed again (462); the
+                    // progressive band keeps a tinted
+                    // veil in the seeded background
+                    // colour, at half the stock scrim
+                    // alpha so it reads lighter.
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                     ) {
-                    AmbientThemeRestore {
                     GlassCollapsingTopBar(
                         backdrop = forumTopMiuixBackdrop,
                         title = "",
@@ -2128,8 +2127,9 @@ private fun ForumPageContent(
                         onBack = null,
                         expandable = false,
                         isContentScrolled = isTopBarScrolled,
-                        // Phase 525: colourless band.
-                        bandScrim = false,
+                        // Phase 526: seeded veil at
+                        // half the stock scrim alpha.
+                        bandScrimAlphaScale = 0.5f,
                         // Phase 494: counter the outer
                         // refresh box's in-flow push so the
                         // bar stays pinned while the content
@@ -2479,7 +2479,6 @@ private fun ForumPageContent(
                             }
                         },
                     )
-                    }
                     }
                 }
                 }
@@ -3068,9 +3067,8 @@ fun LoadingPlaceholder(
         // Phase 400: mirror the loaded page's stock bar; no
         // backdrop yet, so the buttons use the solid fill and
         // the material is pinned shown.
-        // Phase 524: app theme, like the loaded bar.
+        // Phase 526: seeded, like the loaded bar.
         Box(modifier = Modifier.align(Alignment.TopCenter)) {
-        AmbientThemeRestore {
         GlassCollapsingTopBar(
             backdrop = null,
             title = "",
@@ -3114,7 +3112,6 @@ fun LoadingPlaceholder(
             }
             },
         )
-        }
         }
     }
 }
