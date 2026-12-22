@@ -84,6 +84,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -2014,6 +2015,16 @@ private fun ThreadPageContent(
                 // the stock capsule container. Performance mode
                 // passes backdrop = null with the house solid
                 // fill, matching the wrapper's back button.
+                // Phase 568: the capsule emerges with scroll
+                // (hidden at the very top, fading/rising in
+                // over the first stretch of scrolling, gone
+                // again back at the top), like the forum
+                // page's bar name (564). The graphicsLayer
+                // is constant -- only its alpha/translation
+                // values move in the draw phase -- so the
+                // glass sampler never enters/leaves a layer
+                // (561 lesson); taps are disabled while it
+                // is (nearly) invisible.
                 // Sibling of the recorded list container, so no
                 // self-sampling; performance mode falls back to
                 // the wrapper's solid fill. Material floats in
@@ -2050,9 +2061,52 @@ private fun ThreadPageContent(
                             val isDark =
                                 ExtendedTheme.colors.text
                                     .luminance() > 0.5f
+                            val capsuleFadeStartPx =
+                                with(LocalDensity.current) {
+                                    32.dp.toPx()
+                                }
+                            val capsuleFadeEndPx =
+                                with(LocalDensity.current) {
+                                    128.dp.toPx()
+                                }
+                            val capsuleRisePx =
+                                with(LocalDensity.current) {
+                                    6.dp.toPx()
+                                }
+                            val capsuleTappable by remember {
+                                derivedStateOf {
+                                    lazyListState
+                                        .firstVisibleItemIndex > 0 ||
+                                        lazyListState
+                                            .firstVisibleItemScrollOffset >
+                                        capsuleFadeStartPx
+                                }
+                            }
                             GlassFloatingToolbar(
                                 modifier = Modifier
-                                    .padding(start = 8.dp),
+                                    .padding(start = 8.dp)
+                                    .graphicsLayer {
+                                        val scrolledPx =
+                                            if (lazyListState
+                                                    .firstVisibleItemIndex > 0
+                                            ) {
+                                                capsuleFadeEndPx
+                                            } else {
+                                                lazyListState
+                                                    .firstVisibleItemScrollOffset
+                                                    .toFloat()
+                                            }
+                                        val fraction =
+                                            ((scrolledPx -
+                                                capsuleFadeStartPx) /
+                                                (capsuleFadeEndPx -
+                                                    capsuleFadeStartPx))
+                                                .coerceIn(0f, 1f)
+                                        alpha = fraction
+                                        translationY =
+                                            (1f - fraction) *
+                                                capsuleRisePx
+                                    },
                                 backdrop = if (performanceMode) {
                                     null
                                 } else {
@@ -2078,6 +2132,7 @@ private fun ThreadPageContent(
                                     .height(40.dp)
                                     .widthIn(max = 200.dp)
                                     .debounceClickable(
+                                        enabled = capsuleTappable,
                                         onClick = {
                                             navigator.navigate(
                                                 ForumPageDestination(

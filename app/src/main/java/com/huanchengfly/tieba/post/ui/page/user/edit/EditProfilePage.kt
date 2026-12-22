@@ -127,21 +127,33 @@ fun EditProfilePage(
         }
     }
 
+    // Phase 567: retain the Glide target -- Glide holds it
+    // weakly, so the anonymous target could be collected
+    // before the load finished and the crop step silently
+    // never ran. The whole pick -> Glide -> UCrop chain is
+    // also guarded with stage toasts: 561's picker-side
+    // guess did not stop the edit-profile single-select
+    // crash, so a failure here now surfaces its exception
+    // instead of taking the app down unnamed.
+    var portraitTarget by remember { mutableStateOf<CustomTarget<File>?>(null) }
     val pickMediasLauncher = rememberLauncherForActivityResult(
         PickMediasContract
     ) { result ->
         if (result.uris.isNotEmpty()) {
             val sourceUri = result.uris[0]
-            Glide.with(context)
-                .asFile()
-                .load(sourceUri)
-                .into(object : CustomTarget<File>() {
+            try {
+                val target = object : CustomTarget<File>() {
                     override fun onLoadCleared(placeholder: Drawable?) {}
+
+                    override fun onLoadFailed(errorDrawable: Drawable?) {
+                        context.toastShort("567 glide: load failed")
+                    }
 
                     override fun onResourceReady(
                         resource: File,
                         transition: Transition<in File>?
                     ) {
+                      try {
                         val sourceFileUri = Uri.fromFile(resource)
                         val destUri = Uri.fromFile(File(context.cacheDir, "cropped_portrait"))
                         val intent = UCrop.of(sourceFileUri, destUri)
@@ -177,8 +189,23 @@ fun EditProfilePage(
                             })
                             .getIntent(context)
                         uCropLauncher.launch(intent)
+                      } catch (e: Exception) {
+                        context.toastShort(
+                            "567 ucrop: ${e.javaClass.simpleName}: ${e.message}"
+                        )
+                      }
                     }
-                })
+                }
+                portraitTarget = target
+                Glide.with(context)
+                    .asFile()
+                    .load(sourceUri)
+                    .into(target)
+            } catch (e: Exception) {
+                context.toastShort(
+                    "567 glide: ${e.javaClass.simpleName}: ${e.message}"
+                )
+            }
         }
     }
 

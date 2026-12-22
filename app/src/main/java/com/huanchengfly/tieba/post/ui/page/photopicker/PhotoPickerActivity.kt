@@ -1,7 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.photopicker
 
 import android.app.Activity
-import android.content.ClipData
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -103,35 +102,41 @@ class PhotoPickerActivity : BaseComposeActivity() {
             onBack = { finish() },
             onDone = { uris ->
                 // Phase 561: guard against a second tap landing
-                // while the exit transition runs, and return the
-                // uris the way the system picker does (data +
-                // ClipData + read grant) alongside the extra, so
-                // every caller path can read them.
+                // while the exit transition runs. Phase 567:
+                // single-select from edit profile still crashed
+                // on tap after 561, so the return path is
+                // hardened and instrumented instead of guessed
+                // at again: no ClipData.newUri resolver call in
+                // the click path (extra + data + grant is
+                // enough for every caller), setResult guarded
+                // with a stage toast on failure, and finish()
+                // posted to the next frame so the activity does
+                // not tear down its backdrop recording layer
+                // synchronously inside the cell's touch dispatch.
                 if (!resultSent) {
                     resultSent = true
-                    setResult(
-                        Activity.RESULT_OK,
-                        Intent().apply {
-                            putStringArrayListExtra(
-                                EXTRA_RESULT_URIS,
-                                ArrayList(uris.map { it.toString() }),
-                            )
-                            if (uris.isNotEmpty()) {
-                                data = uris.first()
-                                clipData = ClipData.newUri(
-                                    contentResolver,
-                                    "photo_picker",
-                                    uris.first(),
-                                ).apply {
-                                    uris.drop(1).forEach { uri ->
-                                        addItem(ClipData.Item(uri))
-                                    }
+                    try {
+                        setResult(
+                            Activity.RESULT_OK,
+                            Intent().apply {
+                                putStringArrayListExtra(
+                                    EXTRA_RESULT_URIS,
+                                    ArrayList(uris.map { it.toString() }),
+                                )
+                                if (uris.isNotEmpty()) {
+                                    data = uris.first()
                                 }
-                            }
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        },
-                    )
-                    finish()
+                                addFlags(
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                                )
+                            },
+                        )
+                    } catch (e: Exception) {
+                        toastShort(
+                            "567 picker: ${e.javaClass.simpleName}: ${e.message}",
+                        )
+                    }
+                    window.decorView.post { finish() }
                 }
             },
         )

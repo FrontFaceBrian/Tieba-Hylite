@@ -3,7 +3,6 @@ package com.huanchengfly.tieba.post.ui.page.main.explore.hot
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import android.graphics.Typeface
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +20,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,7 +28,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -69,12 +66,13 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.itemsIndexed
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.ramcosta.composedestinations.annotation.Destination
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.utils.PressFeedbackType
-import androidx.compose.foundation.border
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.material.GlassShadows
 
 @Destination
 @Composable
@@ -90,6 +88,17 @@ fun HotPage(
     // scroll the list (MyLazyColumn's default state was
     // unreachable from here).
     val lazyListState = rememberLazyListState()
+    // Phase 569: 关闭模糊 gate for the segmented tab row,
+    // same as phase 450.
+    val performanceMode = rememberGlassPerformanceMode()
+    // Phase 569: the category strip lives inside the list,
+    // which is itself recorded into the explore/main
+    // backdrops -- sampling either would be self-sampling
+    // (rc06 skips it). A dedicated unrecorded backdrop
+    // keeps the stock component without that: the track
+    // wears its resting colour over the page background,
+    // as the old pills did.
+    val hotTabBackdrop = rememberDualGlassBackdrops().miuix
     onGlobalEvent<GlobalEvent.Refresh>(
         filter = { it.key == "hot" }
     ) {
@@ -268,42 +277,59 @@ fun HotPage(
             if (threadList.isNotEmpty()) {
                 if (tabList.isNotEmpty()) {
                     item(key = "ThreadTabs") {
-                        Container {
-                            VerticalGrid(
-                                column = 5,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(ExtendedTheme.colors.background)
-                                    .padding(vertical = 8.dp)
-                                    .padding(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            ) {
-                                item {
-                                    ThreadListTab(
-                                        text = stringResource(id = R.string.tab_all_hot_thread),
-                                        selected = currentTabCode == "all",
-                                        onSelected = {
-                                            viewModel.send(
-                                                HotUiIntent.RefreshThreadList(
-                                                    "all"
-                                                )
+                        // Phase 569: stock Miuix
+                        // GlassSegmentedTabRow (450/550 recipe)
+                        // in place of the 5-column pill grid.
+                        // Tap or drag the indicator to switch;
+                        // the content itself does not swipe.
+                        val tabCodes = listOf("all") +
+                            tabList.map { it.get { tabCode } }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    horizontal = 12.dp,
+                                    vertical = 4.dp,
+                                ),
+                        ) {
+                            GlassSegmentedTabRow(
+                                tabs = listOf(
+                                    stringResource(
+                                        id = R.string.tab_all_hot_thread,
+                                    ),
+                                ) + tabList.map { it.get { tabName } },
+                                selectedIndex = tabCodes
+                                    .indexOf(currentTabCode)
+                                    .coerceAtLeast(0),
+                                onSelect = { index ->
+                                    val tabCode = tabCodes[index]
+                                    if (tabCode != currentTabCode) {
+                                        viewModel.send(
+                                            HotUiIntent.RefreshThreadList(
+                                                tabCode
                                             )
-                                        }
-                                    )
-                                }
-                                items(tabList) {
-                                    ThreadListTab(
-                                        text = it.get { tabName },
-                                        selected = currentTabCode == it.get { tabCode },
-                                        onSelected = {
-                                            viewModel.send(
-                                                HotUiIntent.RefreshThreadList(
-                                                    it.get { tabCode })
-                                            )
-                                        }
-                                    )
-                                }
-                            }
+                                        )
+                                    }
+                                },
+                                backdrop = hotTabBackdrop,
+                                modifier = Modifier.fillMaxWidth(),
+                                surfaceAlpha = if (performanceMode) {
+                                    0f
+                                } else {
+                                    1f
+                                },
+                                // Phase 459: themed indicator.
+                                indicatorColor = MiuixTheme.colorScheme
+                                    .primary.copy(alpha = 0.22f),
+                                // Phase 460: no material colour
+                                // layers, only the style blur.
+                                material = null,
+                                shadow = if (performanceMode) {
+                                    null
+                                } else {
+                                    GlassShadows.Float
+                                },
+                            )
                         }
                     }
                 }
@@ -459,31 +485,6 @@ private fun ThreadListItemPlaceholder() {
 
     }
 }
-
-@Composable
-private fun ThreadListTab(
-    text: String,
-    selected: Boolean,
-    onSelected: () -> Unit
-) {
-    val textColor by animateColorAsState(targetValue = if (selected) ExtendedTheme.colors.onAccent else MiuixTheme.colorScheme.onSecondaryContainer)
-    val backgroundColor by animateColorAsState(targetValue = if (selected) ExtendedTheme.colors.primary else MiuixTheme.colorScheme.secondaryContainer)
-    Text(
-        text = text,
-        textAlign = TextAlign.Center,
-        color = textColor,
-        maxLines = 1,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(100))
-            .background(backgroundColor)
-            .debounceClickable(onClick = onSelected)
-            .padding(vertical = 4.dp),
-        style = MiuixTheme.textStyles.body2,
-        fontWeight = FontWeight.Bold
-    )
-}
-
 
 @Composable
 private fun ChipHeader(
