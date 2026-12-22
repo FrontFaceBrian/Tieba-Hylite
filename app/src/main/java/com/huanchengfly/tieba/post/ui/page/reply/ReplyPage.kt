@@ -896,18 +896,64 @@ internal fun ReplyPageContent(
     }
 
     val warningDialogState = rememberDialogState()
+    // Phase 593: warning first, panel second (replaces
+    // the phase 592 rise-together-then-leave-together
+    // scheme). In composer mode the host's focus signal
+    // goes through the gate registered below: with the
+    // warning on, the dialog shows while the panel is
+    // still down -- no focus, no keyboard -- and the
+    // stored proceed action (focus + keyboard, panel
+    // rises) runs only after the user chooses to
+    // continue and the dialog has finished leaving.
+    // Back, outside tap and cancel drop the proceed
+    // action; the panel never rose, so there is nothing
+    // to dismiss, only the pending target to reset.
+    var pendingProceed by remember {
+        mutableStateOf<(() -> Unit)?>(null)
+    }
+    var warningApproved by remember { mutableStateOf(false) }
+    var warningCancelled by remember { mutableStateOf(false) }
+    fun cancelWarning() {
+        pendingProceed = null
+        warningApproved = false
+        if (isSheet) {
+            // Reset the pending target only once the
+            // dialog has finished leaving (settled in
+            // the effect below): resetting now would
+            // swap this content out from under the
+            // exit animation and cut it off.
+            warningCancelled = true
+        } else {
+            onBack()
+        }
+    }
     Dialog(
         dialogState = warningDialogState,
+        onDismissRequest = {
+            // Back / outside tap in composer mode:
+            // settle as cancel in the request frame.
+            // The non-sheet hosts keep their previous
+            // behaviour (dialog closes, editor stays).
+            if (isSheet) {
+                cancelWarning()
+            }
+        },
         title = { Text(text = stringResource(id = R.string.title_dialog_reply_warning), style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold)) },
         buttons = {
             DialogPositiveButton(
                 text = stringResource(id = R.string.button_official_client_reply),
-                onClick = { launchOfficialApp() }
+                onClick = {
+                    warningApproved = true
+                    launchOfficialApp()
+                }
             )
-            DialogNegativeButton(text = stringResource(id = R.string.btn_continue_reply))
+            DialogNegativeButton(
+                text = stringResource(id = R.string.btn_continue_reply),
+                onClick = { warningApproved = true }
+            )
             DialogNegativeButton(
                 text = stringResource(id = R.string.btn_cancel_reply),
-                onClick = { onBack() }
+                onClick = { cancelWarning() }
             )
         },
     ) {
@@ -919,9 +965,10 @@ internal fun ReplyPageContent(
     }
 
     LaunchedEffect(Unit) {
-        // Phase 143: in composer mode the warning follows
-        // `editing` instead (see below); the destination
-        // and dialog hosts keep the on-entry behaviour.
+        // Phase 143/593: in composer mode the warning
+        // gates the focus signal instead (see below);
+        // the destination and dialog hosts keep the
+        // on-entry behaviour.
         if (!isSheet && context.appPreferences.postOrReplyWarning) {
             warningDialogState.show()
         }
@@ -931,11 +978,9 @@ internal fun ReplyPageContent(
     // field, so it registers the host's hooks (focus the
     // field, clear its focus, flush the draft), reports
     // focus changes as the one source of `editing`, and
-    // keeps the warning dialog from fighting the
-    // keyboard: the dialog follows editing, the host
-    // treats it as an auxiliary surface (an IME drop
-    // while it is up must not close the composer), and
-    // the keyboard is re-raised when it closes.
+    // (phase 593) gates the focus signal behind the
+    // risk warning so the panel rises only after the
+    // user chooses to continue.
     val replySuccessState = rememberUpdatedState(replySuccess)
     if (isSheet && composerState != null) {
         fun flushDraftNow() {
@@ -946,17 +991,25 @@ internal fun ReplyPageContent(
                 }
             }
         }
-        LaunchedEffect(composerState.editing) {
-            if (composerState.editing &&
-                context.appPreferences.postOrReplyWarning
-            ) {
-                warningDialogState.show()
-            }
-        }
+        // Phase 593: settle the gate when the warning
+        // has finished leaving -- only an approved
+        // session runs the stored proceed action.
         LaunchedEffect(warningDialogState.show) {
             composerState.blockingDialog = warningDialogState.show
-            if (!warningDialogState.show && composerState.editing) {
-                showKeyboard()
+            if (!warningDialogState.show) {
+                if (warningApproved) {
+                    warningApproved = false
+                    val proceed = pendingProceed
+                    pendingProceed = null
+                    if (proceed != null) {
+                        proceed()
+                    } else if (composerState.editing) {
+                        showKeyboard()
+                    }
+                } else if (warningCancelled) {
+                    warningCancelled = false
+                    composerState.target = null
+                }
             }
         }
         DisposableEffect(Unit) {
@@ -967,6 +1020,23 @@ internal fun ReplyPageContent(
             composerState.focusFieldHook = {
                 focusRequester.requestFocus()
                 keyboardController?.show()
+            }
+            // Phase 593: the warning gate. Already
+            // editing (re-tap while the panel is up) or
+            // warning off: proceed at once. Otherwise
+            // hold the proceed action and show the
+            // warning with the panel still down.
+            composerState.warningGateHook = { proceed ->
+                if (composerState.editing ||
+                    !context.appPreferences.postOrReplyWarning
+                ) {
+                    proceed()
+                } else {
+                    pendingProceed = proceed
+                    warningApproved = false
+                    warningCancelled = false
+                    warningDialogState.show()
+                }
             }
             composerState.clearFocusHook = {
                 focusManager.clearFocus()
@@ -979,6 +1049,7 @@ internal fun ReplyPageContent(
                 flushDraftNow()
                 hideKeyboard()
                 composerState.focusFieldHook = null
+                composerState.warningGateHook = null
                 composerState.clearFocusHook = null
                 composerState.flushDraftHook = null
             }

@@ -32,7 +32,6 @@ import com.huanchengfly.tieba.post.App.Companion.translucentBackground
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.activities.BaseActivity
 import com.huanchengfly.tieba.post.dataStore
-import com.huanchengfly.tieba.post.getBoolean
 import com.huanchengfly.tieba.post.getInt
 import com.huanchengfly.tieba.post.getString
 import com.huanchengfly.tieba.post.interfaces.BackgroundTintable
@@ -91,7 +90,15 @@ object ThemeUtil {
     )
 
     private val themeWriteMutex = Mutex()
-    private val themeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Phase 591: single-threaded so queued theme writes land
+    // in call order (Dispatchers.IO alone does not guarantee
+    // FIFO, and mutex acquisition order is unspecified) --
+    // e.g. turning Monet on and then saving a custom accent
+    // must end with Monet off, never with the earlier
+    // dynamic=true write landing after the custom save.
+    private val themeScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO.limitedParallelism(1)
+    )
 
     val themeSelectionState: MutableState<ThemeSelection> by lazy(
         mode = LazyThreadSafetyMode.SYNCHRONIZED
@@ -375,6 +382,14 @@ object ThemeUtil {
      * dark mode now shows its dark palette immediately instead
      * of forcing light. Picking a preset theme afterwards
      * replaces only that preset's slot, as before.
+     *
+     * Phase 591: saving a custom accent also turns Monet
+     * (dynamic theme) off in the same atomic edit below, so
+     * the picked colour is what shows instead of staying
+     * hidden under the dynamic overlay; the Monet switch
+     * writes through the same ordered queue
+     * (setUseDynamicTheme), so a just-toggled Monet-on write
+     * cannot land after this save and resurrect it.
      */
     fun switchToCustomTheme(customColorHex: String) {
         val selection = themeSelectionState.value
@@ -392,12 +407,37 @@ object ThemeUtil {
     }
 
     fun switchDynamicTheme() {
-        val currentUseDynamicTheme = dataStore.getBoolean(KEY_USE_DYNAMIC_THEME, false)
-        dataStore.putBoolean(KEY_USE_DYNAMIC_THEME, !currentUseDynamicTheme)
+        // Phase 591: through the ordered theme queue, reading
+        // the current value inside the edit itself.
+        themeScope.launch {
+            themeWriteMutex.withLock {
+                dataStore.edit {
+                    val key = booleanPreferencesKey(
+                        KEY_USE_DYNAMIC_THEME
+                    )
+                    it[key] = !(it[key] ?: false)
+                }
+            }
+        }
     }
 
     fun setUseDynamicTheme(useDynamicTheme: Boolean) {
-        dataStore.putBoolean(KEY_USE_DYNAMIC_THEME, useDynamicTheme)
+        // Phase 591: was a fire-and-forget putBoolean on its
+        // own MainScope/IO launch, unordered against
+        // persistSelection -- toggling Monet on and then
+        // saving a custom accent (which turns Monet off,
+        // switchToCustomTheme) could leave Monet on when the
+        // earlier write landed last. Same queue as every
+        // other theme write now, so call order decides.
+        themeScope.launch {
+            themeWriteMutex.withLock {
+                dataStore.edit {
+                    it[booleanPreferencesKey(
+                        KEY_USE_DYNAMIC_THEME
+                    )] = useDynamicTheme
+                }
+            }
+        }
     }
 
     /**

@@ -336,6 +336,7 @@ fun BaseDialog(
     modifier: Modifier = Modifier,
     dialogState: DialogState = rememberDialogState(),
     onDismiss: (() -> Unit)? = null,
+    onDismissRequest: (() -> Unit)? = null,
     direction: DirectionState = DirectionState.BOTTOM,
     cancelable: Boolean = true,
     cancelableOnTouchOutside: Boolean = true,
@@ -380,7 +381,15 @@ fun BaseDialog(
                 backdrop ?: LocalDialogBackdrop.current
             ),
             onDismissRequest = {
-                if (cancelable && cancelableOnTouchOutside) visible = false
+                if (cancelable && cancelableOnTouchOutside) {
+                    visible = false
+                    // Phase 592: notify at request time, not
+                    // only after the exit animation, so a
+                    // surface paired with the dialog (the
+                    // reply composer under its warning) can
+                    // leave together with it on back/outside.
+                    onDismissRequest?.invoke()
+                }
             },
             onDismissFinished = {
                 hostActive = false
@@ -403,6 +412,7 @@ fun Dialog(
     modifier: Modifier = Modifier,
     dialogState: DialogState = rememberDialogState(),
     onDismiss: (() -> Unit)? = null,
+    onDismissRequest: (() -> Unit)? = null,
     cancelable: Boolean = true,
     cancelableOnTouchOutside: Boolean = true,
     title: @Composable (DialogScope.() -> Unit)? = null,
@@ -416,6 +426,7 @@ fun Dialog(
         modifier = modifier,
         dialogState = dialogState,
         onDismiss = onDismiss,
+        onDismissRequest = onDismissRequest,
         cancelable = cancelable,
         cancelableOnTouchOutside = cancelableOnTouchOutside,
         backdrop = backdrop,

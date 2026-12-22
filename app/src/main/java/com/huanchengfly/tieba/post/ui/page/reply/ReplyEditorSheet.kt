@@ -144,6 +144,15 @@ class ReplyComposerState {
     // the AndroidView field); null while it is not
     // composed.
     var focusFieldHook: (() -> Unit)? = null
+
+    // Phase 593: gate in front of the focus request.
+    // The content registers it; the host hands it the
+    // proceed action (focus + keyboard) and the gate
+    // decides when -- or whether -- it runs. With the
+    // risk warning on, the warning shows first and the
+    // panel only rises after the user chooses to
+    // continue; cancelling never raises it at all.
+    var warningGateHook: ((proceed: () -> Unit) -> Unit)? = null
     var clearFocusHook: (() -> Unit)? = null
     var flushDraftHook: (() -> Unit)? = null
 
@@ -182,7 +191,12 @@ fun ReplyComposerHost(
         }
         state.consumedFocus = tick
         delay(60)
-        state.focusFieldHook?.invoke()
+        // Phase 593: through the warning gate first --
+        // no focus, no keyboard, no panel until the
+        // gate lets the proceed action run.
+        val proceed = { state.focusFieldHook?.invoke() }
+        val gate = state.warningGateHook
+        if (gate != null) gate(proceed) else proceed()
     }
 
     // Phase 150: composed only while editing, so the

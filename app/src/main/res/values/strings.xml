@@ -105,7 +105,7 @@
     <string name="theme_appearance_system">跟随系统</string>
     <string name="title_theme_settings">主题设置</string>
     <string name="title_enable_monet">启用 Monet 颜色</string>
-    <string name="title_accent_color">强调色</string>
+    <string name="title_custom_accent_color">自定义强调色</string>
     <string name="title_preset_theme">预设主题</string>
     <string name="accent_default">默认</string>
     <string name="title_palette_style">色彩风格</string>
@@ -272,7 +272,6 @@
     <string name="toast_save_pic_success">设置保存成功</string>
     <string name="title_select_color">强调色</string>
     <string name="tip_translucent_theme"><![CDATA[<strong>注意：透明主题当前为实验性特性，可能会存在部分界面显示异常问题。</strong><br>开启后打开界面背景短暂变黑是由于正在加载背景图片，属于正常现象。]]></string>
-    <string name="title_custom_color">自定义</string>
     <string name="toast_sign_failed">签到失败 %s</string>
     <string name="toast_like_failed">关注失败 %s</string>
     <string name="hint_reply">回复 %1$s</string>

@@ -4,7 +4,6 @@ import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import android.app.Activity
 import android.graphics.Bitmap
-import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -41,6 +40,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,9 +54,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.bumptech.glide.Glide
-import com.bumptech.glide.request.target.CustomTarget
-import com.bumptech.glide.request.transition.Transition
 import com.eygraber.compose.placeholder.placeholder
 import com.github.panpf.sketch.compose.AsyncImage
 import com.huanchengfly.tieba.post.R
@@ -78,6 +75,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollB
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.utils.AccountUtil
+import com.huanchengfly.tieba.post.utils.CrashTrace
 import com.huanchengfly.tieba.post.utils.PermissionUtils
 import com.huanchengfly.tieba.post.utils.PickMediasContract
 import com.huanchengfly.tieba.post.utils.PickMediasRequest
@@ -86,7 +84,10 @@ import com.huanchengfly.tieba.post.utils.shouldUsePhotoPicker
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.yalantis.ucrop.UCrop
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -118,6 +119,7 @@ fun EditProfilePage(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
+            CrashTrace.clear(context)
             viewModel.send(
                 EditProfileIntent.UploadPortrait(
                     File(context.cacheDir, "cropped_portrait")
@@ -128,84 +130,84 @@ fun EditProfilePage(
         }
     }
 
-    // Phase 567: retain the Glide target -- Glide holds it
-    // weakly, so the anonymous target could be collected
-    // before the load finished and the crop step silently
-    // never ran. The whole pick -> Glide -> UCrop chain is
-    // also guarded with stage toasts: 561's picker-side
-    // guess did not stop the edit-profile single-select
-    // crash, so a failure here now surfaces its exception
-    // instead of taking the app down unnamed.
-    var portraitTarget by remember { mutableStateOf<CustomTarget<File>?>(null) }
+    // Phase 590: the avatar pick still crashed after
+    // 567's guards, with no stage toast -- so the failure
+    // is outside those Exception catches (Error, native,
+    // or inside UCropActivity after launch). Two changes:
+    // (1) drop the Glide asFile hop entirely -- copy the
+    // picked Uri to a cache file on IO and hand UCrop the
+    // file Uri, one less library in the chain; (2) record
+    // breadcrumbs + uncaught stacks via CrashTrace and
+    // toast the summary on next entry, so a reproduction
+    // names the stage instead of another blind guess.
+    // Guards now catch Throwable, not just Exception.
+    val pickScope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        CrashTrace.consumeSummary(context)?.let {
+            context.toastShort(it)
+        }
+    }
     val pickMediasLauncher = rememberLauncherForActivityResult(
         PickMediasContract
     ) { result ->
         if (result.uris.isNotEmpty()) {
             val sourceUri = result.uris[0]
-            try {
-                val target = object : CustomTarget<File>() {
-                    override fun onLoadCleared(placeholder: Drawable?) {}
-
-                    override fun onLoadFailed(errorDrawable: Drawable?) {
-                        context.toastShort("567 glide: load failed")
+            CrashTrace.mark(context, "pick-result")
+            pickScope.launch {
+                try {
+                    val sourceFile = withContext(Dispatchers.IO) {
+                        val file = File(context.cacheDir, "portrait_source")
+                        val input = context.contentResolver
+                            .openInputStream(sourceUri)
+                            ?: error("openInputStream returned null")
+                        input.use { stream ->
+                            file.outputStream().use { stream.copyTo(it) }
+                        }
+                        file
                     }
-
-                    override fun onResourceReady(
-                        resource: File,
-                        transition: Transition<in File>?
-                    ) {
-                      try {
-                        val sourceFileUri = Uri.fromFile(resource)
-                        val destUri = Uri.fromFile(File(context.cacheDir, "cropped_portrait"))
-                        val intent = UCrop.of(sourceFileUri, destUri)
-                            .withAspectRatio(1f, 1f)
-                            .withOptions(UCrop.Options().apply {
-                                setShowCropFrame(true)
-                                setShowCropGrid(true)
-                                setToolbarColor(
-                                    ThemeUtils.getColorByAttr(
-                                        context,
-                                        R.attr.colorPrimary
-                                    )
+                    CrashTrace.mark(context, "copy-done")
+                    val destUri = Uri.fromFile(
+                        File(context.cacheDir, "cropped_portrait")
+                    )
+                    val intent = UCrop.of(Uri.fromFile(sourceFile), destUri)
+                        .withAspectRatio(1f, 1f)
+                        .withOptions(UCrop.Options().apply {
+                            setShowCropFrame(true)
+                            setShowCropGrid(true)
+                            setToolbarColor(
+                                ThemeUtils.getColorByAttr(
+                                    context,
+                                    R.attr.colorPrimary
                                 )
-                                setToolbarWidgetColor(
-                                    ThemeUtils.getColorByAttr(
-                                        context,
-                                        R.attr.colorTextOnPrimary
-                                    )
+                            )
+                            setToolbarWidgetColor(
+                                ThemeUtils.getColorByAttr(
+                                    context,
+                                    R.attr.colorTextOnPrimary
                                 )
-                                setActiveControlsWidgetColor(
-                                    ThemeUtils.getColorByAttr(
-                                        context,
-                                        R.attr.colorAccent
-                                    )
+                            )
+                            setActiveControlsWidgetColor(
+                                ThemeUtils.getColorByAttr(
+                                    context,
+                                    R.attr.colorAccent
                                 )
-                                setLogoColor(
-                                    ThemeUtils.getColorByAttr(
-                                        context,
-                                        R.attr.colorPrimary
-                                    )
+                            )
+                            setLogoColor(
+                                ThemeUtils.getColorByAttr(
+                                    context,
+                                    R.attr.colorPrimary
                                 )
-                                setCompressionFormat(Bitmap.CompressFormat.JPEG)
-                            })
-                            .getIntent(context)
-                        uCropLauncher.launch(intent)
-                      } catch (e: Exception) {
-                        context.toastShort(
-                            "567 ucrop: ${e.javaClass.simpleName}: ${e.message}"
-                        )
-                      }
-                    }
+                            )
+                            setCompressionFormat(Bitmap.CompressFormat.JPEG)
+                        })
+                        .getIntent(context)
+                    CrashTrace.mark(context, "ucrop-launch")
+                    uCropLauncher.launch(intent)
+                } catch (e: Throwable) {
+                    context.toastShort(
+                        "590 crop: ${e.javaClass.simpleName}: ${e.message}"
+                    )
                 }
-                portraitTarget = target
-                Glide.with(context)
-                    .asFile()
-                    .load(sourceUri)
-                    .into(target)
-            } catch (e: Exception) {
-                context.toastShort(
-                    "567 glide: ${e.javaClass.simpleName}: ${e.message}"
-                )
             }
         }
     }

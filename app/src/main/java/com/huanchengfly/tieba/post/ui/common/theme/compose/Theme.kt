@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -119,17 +120,20 @@ val LocalAmbientBackground =
  * itself from primary under a generated palette stays
  * stock under the native scheme -- the segmented tab
  * indicator is the first such piece. SeedColorThemeOverride
- * clears it: a seeded subtree is a generated palette
- * again and keeps its tint.
+ * clears it under a generated ambient palette (a seeded
+ * subtree keeps its tint); under the native default the
+ * seed only swaps the accent (589), so it stays true and
+ * the indicator stays stock there too.
  */
 val LocalNativeDefaultAccent =
     staticCompositionLocalOf { false }
 
 /**
  * Phase 580: GlassSegmentedTabRow indicator fill. Under a
- * generated palette (preset / custom / Monet / forum seed)
- * the 459 theme tint; under the native default accent the
- * stock indicator colour, untinted.
+ * generated palette (preset / custom / Monet, forum seed
+ * included) the 459 theme tint; under the native default
+ * accent the stock indicator colour, untinted -- forum
+ * seed included since 589 (accent only).
  */
 @Composable
 fun segmentedIndicatorColor(): Color =
@@ -405,9 +409,59 @@ fun TiebaLiteTheme(
  * sets the surface tone mapping, so serving the
  * generated palette as-is is exactly "depends on the
  * style and spec", the same rule the global cards
- * already follow after the 581 tint revert. No card
- * token is overridden here; only the AMOLED black
- * surfaces and the pure-black overlay still apply.
+ * already follow after the 581 tint revert.
+ *
+ * Phase 585: the card DEPTH, though, matches the
+ * no-seed page (user: seeded cards were hard to make
+ * out). The generated container tones sit on the
+ * opposite side of the background from the native
+ * default's layering (575: light grey page / white
+ * card, dark black page / #242424 card), so under
+ * the default accent the seeded card-to-background
+ * step shrank or flipped and cards washed out.
+ * withSeededCardDepth keeps the seeded hue/chroma
+ * (style/spec still decide the tint, 583) and only
+ * re-steps surfaceContainer/High/Highest so each
+ * tier's luminance offset from the background equals
+ * the ambient (no-seed) offset. Under a Monet
+ * ambient the offsets already match and it is a
+ * no-op; the AMOLED black surfaces and the
+ * pure-black overlay still apply.
+ *
+ * Phase 586: the seeded BACKGROUND depth likewise
+ * matches the no-seed page (user: it also looked
+ * deeper than without head-image seeding). The
+ * generated background/surface tones are not the
+ * ambient page tones -- under the native default
+ * the page is #F7F7F7 light / pure black dark
+ * (575), while the generated palette sits at its
+ * own Monet tones with the seed's chroma on top,
+ * reading deeper. withSeededBackgroundDepth keeps
+ * the seeded hue/chroma (style/spec still decide
+ * the tint, 583) and only moves background and
+ * surface to the ambient luminance, so the page
+ * depth is the no-seed depth with the seed tint.
+ * It runs before withSeededCardDepth, so the card
+ * step is then measured from the corrected
+ * background and cards land at the ambient card
+ * luminance too. AMOLED / pure-black backgrounds
+ * are already black on both sides: no-op.
+ *
+ * Phase 589: under the native default accent (574)
+ * the seed changes ONLY the accent (user: default
+ * mode + head-image seeding = accent only). The
+ * whole generated palette no longer replaces the
+ * native scheme; withSeededAccentOnly swaps the
+ * primary family (primary / variant / container,
+ * their on* and disabled forms, slider key-point
+ * foreground) into the ambient native colours, so
+ * background, cards, text and every neutral token
+ * keep the stock Miuix layering (575) untouched --
+ * 585/586 depth correction is then unnecessary on
+ * this path. The accent itself is still generated
+ * with the user's style/spec (583). Preset /
+ * custom / Monet ambients keep the full generated
+ * palette above.
  *
  * A null [seed] serves the ambient theme unchanged. The
  * provider structure is identical either way (the
@@ -444,8 +498,14 @@ fun SeedColorThemeOverride(
         )
     }
     val generated = controller.currentColors()
+    // Phase 589: native default accent + seed = accent
+    // only (see the doc above).
+    val nativeDefaultAccent = LocalNativeDefaultAccent.current
+    val accentOnly = seed != null && nativeDefaultAccent
     val colors = if (seed == null) {
         ambientColors
+    } else if (accentOnly) {
+        ambientColors.withSeededAccentOnly(generated)
     } else {
         // Phase 583: generated palette as-is; card tint
         // follows the style/spec (see the doc above).
@@ -465,7 +525,15 @@ fun SeedColorThemeOverride(
                 surface = Color.Black,
             )
         }
+        // Phase 586: background depth matches the
+        // no-seed page first, then 585 card depth
+        // steps from the corrected background (see
+        // the doc above); both applied last so the
+        // AMOLED / pure-black backgrounds above are
+        // the ones measured from.
         seeded
+            .withSeededBackgroundDepth(ambientColors)
+            .withSeededCardDepth(ambientColors)
     }
     val seededExtended = remember(colors, config) {
         extendedColorsFromMiuix(
@@ -495,11 +563,14 @@ fun SeedColorThemeOverride(
         LocalAmbientBackground provides
             if (seed == null) null
             else ambientColors.background,
-        // Phase 580: a seeded subtree is a generated
-        // palette, not the native default (see
-        // LocalNativeDefaultAccent).
+        // Phase 580: a seeded subtree under a generated
+        // ambient is a generated palette, not the native
+        // default (see LocalNativeDefaultAccent). Phase
+        // 589: accent-only seeding keeps the native
+        // scheme, so the flag (and the stock segmented
+        // indicator, 580) survives the seed.
         LocalNativeDefaultAccent provides
-            if (seed == null) LocalNativeDefaultAccent.current
+            if (seed == null || accentOnly) nativeDefaultAccent
             else false,
     ) {
         MiuixTheme(colors = colors, content = content)
@@ -539,6 +610,123 @@ internal val TiebaSeed = Color(0xFF4477E0)
  */
 internal fun MiuixColors.withNativePageBackground(): MiuixColors =
     copy(background = surface)
+
+/**
+ * Phase 589: swap only the accent (primary family)
+ * of this -- the ambient native scheme -- for the
+ * seeded palette's, keeping every neutral token
+ * (background, surface, cards, text, secondary /
+ * tertiary, error, outline, divider) stock. The
+ * disabled primary forms and the slider key-point
+ * foreground are primary-derived, so they follow
+ * the accent instead of staying native blue.
+ * ExtendedColors.accent/chip/onChip derive from
+ * primary/primaryContainer, so they follow too.
+ * Idempotent for nested overrides.
+ */
+private fun MiuixColors.withSeededAccentOnly(
+    seeded: MiuixColors,
+): MiuixColors = copy(
+    primary = seeded.primary,
+    onPrimary = seeded.onPrimary,
+    primaryVariant = seeded.primaryVariant,
+    onPrimaryVariant = seeded.onPrimaryVariant,
+    disabledPrimary = seeded.disabledPrimary,
+    disabledOnPrimary = seeded.disabledOnPrimary,
+    disabledPrimaryButton = seeded.disabledPrimaryButton,
+    disabledOnPrimaryButton = seeded.disabledOnPrimaryButton,
+    disabledPrimarySlider = seeded.disabledPrimarySlider,
+    primaryContainer = seeded.primaryContainer,
+    onPrimaryContainer = seeded.onPrimaryContainer,
+    sliderKeyPointForeground = seeded.sliderKeyPointForeground,
+)
+
+/**
+ * Phase 586: move the seeded page tokens to the
+ * ambient (no-seed) luminance, keeping the seeded
+ * tint. background is what this app paints pages
+ * with (575); surface is the stock Miuix page
+ * token (Scaffold container, top-bar band), so
+ * both move, each to its ambient counterpart, or
+ * the two page paints would disagree in depth.
+ * ExtendedColors.background/topBar/bottomBar/
+ * windowBackground derive from background.
+ * Idempotent for nested overrides.
+ */
+private fun MiuixColors.withSeededBackgroundDepth(
+    ambient: MiuixColors,
+): MiuixColors = copy(
+    background = background.withLuminance(
+        ambient.background.luminance()
+    ),
+    surface = surface.withLuminance(
+        ambient.surface.luminance()
+    ),
+)
+
+/**
+ * Phase 585: re-step the seeded card tiers so each
+ * one's luminance offset from the (seeded) background
+ * equals the ambient palette's offset -- the card
+ * depth of the no-seed page, with the seeded tint
+ * kept. ExtendedColors.card/floorCard/topBarSurface/
+ * bottomBarSurface derive from surfaceContainer and
+ * indicator from surfaceContainerHigh, so the three
+ * tiers are the whole card layering. Idempotent for
+ * nested overrides (the ambient step already matches).
+ */
+private fun MiuixColors.withSeededCardDepth(
+    ambient: MiuixColors,
+): MiuixColors {
+    val seededBackground = background.luminance()
+    val ambientBackground = ambient.background.luminance()
+    fun depth(seeded: Color, ambientCard: Color): Color =
+        seeded.withLuminance(
+            seededBackground +
+                (ambientCard.luminance() - ambientBackground)
+        )
+    return copy(
+        surfaceContainer = depth(
+            surfaceContainer,
+            ambient.surfaceContainer,
+        ),
+        surfaceContainerHigh = depth(
+            surfaceContainerHigh,
+            ambient.surfaceContainerHigh,
+        ),
+        surfaceContainerHighest = depth(
+            surfaceContainerHighest,
+            ambient.surfaceContainerHighest,
+        ),
+    )
+}
+
+/**
+ * Move this colour toward white/black until its
+ * relative luminance hits [target], keeping the hue
+ * (toward white only desaturates). Luminance is
+ * monotonic along that line, so binary search lands
+ * on the target; 24 halvings is far below one sRGB
+ * step.
+ */
+private fun Color.withLuminance(target: Float): Color {
+    val goal = target.coerceIn(0f, 1f)
+    val current = luminance()
+    if (kotlin.math.abs(current - goal) < 0.001f) return this
+    val endpoint = if (goal > current) Color.White else Color.Black
+    var low = 0f
+    var high = 1f
+    repeat(24) {
+        val mid = (low + high) / 2f
+        val midLuminance = lerp(this, endpoint, mid).luminance()
+        if ((goal > current) == (midLuminance < goal)) {
+            low = mid
+        } else {
+            high = mid
+        }
+    }
+    return lerp(this, endpoint, (low + high) / 2f)
+}
 
 internal fun themeSeedColor(themeName: String): Color = when (themeName) {
     ThemeUtil.THEME_PINK -> Color(0xFFFF9A9E)

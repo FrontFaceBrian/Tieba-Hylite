@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleBorder
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import androidx.compose.ui.text.style.TextAlign
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,7 +49,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import top.yukonga.miuix.kmp.basic.ColorPicker
+import top.yukonga.miuix.kmp.basic.HsvHueSlider
+import top.yukonga.miuix.kmp.basic.HsvSaturationSlider
+import top.yukonga.miuix.kmp.basic.HsvValueSlider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -62,6 +66,7 @@ import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -376,38 +381,27 @@ fun AppThemePage(
                     },
                 )
             }
-            // Accent = colour source: the custom color
-            // picker. Phase 577 moved the preset themes
-            // out of this dropdown into their own
-            // preset-theme dropdown below, and phase 578
-            // moved "default" (the Miuix native blue
-            // with Monet off, 574) in there too, so this
-            // dropdown only holds the custom entry and
-            // shows no value while the default or a
-            // preset is active (selectedIndex -1). The
-            // Monet switch above overlays dynamic
+            // Phase 587: the accent row is a plain
+            // "custom accent colour" arrow row; tapping
+            // it opens the custom colour dialog
+            // directly. Phase 577 moved the preset
+            // themes into their own dropdown below and
+            // phase 578 moved "default" (the Miuix
+            // native blue with Monet off, 574) in there
+            // too, which left this row a one-item
+            // dropdown; it is no longer a dropdown.
+            // The Monet switch above overlays dynamic
             // colour, and turning it off returns
-            // straight to the default accent (576).
-            val accentOptions = listOf(
-                stringResource(id = R.string.title_custom_color),
-            )
-            GlassDropdownPreference(
-                title = stringResource(id = R.string.title_accent_color),
-                items = accentOptions,
-                selectedIndex = if (
-                    !useMiuixDefaultAccent &&
-                    currentTheme == ThemeUtil.THEME_CUSTOM
-                ) {
-                    0
-                } else {
-                    -1
-                },
-                onSelectedIndexChange = {
+            // straight to the default accent (576);
+            // saving in the dialog switches to the
+            // custom theme as before.
+            ArrowPreference(
+                title = stringResource(
+                    id = R.string.title_custom_accent_color
+                ),
+                onClick = {
                     customPrimaryColorDialogState.show()
                 },
-                backdrop = rememberBlurGatedBackdrop(backdrop),
-                showValue = true,
-                renderInRootScaffold = false,
             )
             // Phase 577: preset themes in their own
             // dropdown (user asked to pull them out of
@@ -728,17 +722,15 @@ fun AppThemePage(
                         }
                     } else {
                         Box {
-                            // Phase 407: stock Miuix ColorPicker
-                            // (HSV sliders + preview) replaces the
-                            // third-party harmony wheel. Alpha is
-                            // stripped: the accent seed must stay
-                            // opaque, so the alpha slider has no
-                            // effect on the stored color.
-                            ColorPicker(
+                            // Phase 588: stock ColorPicker has no
+                            // showAlpha switch and the accent seed
+                            // must stay opaque, so compose the
+                            // preview + HSV sliders from the stock
+                            // Hsv*Slider parts and drop alpha.
+                            AccentColorPicker(
                                 color = customPrimaryColor,
                                 onColorChanged = {
-                                    customPrimaryColor =
-                                        it.copy(alpha = 1f)
+                                    customPrimaryColor = it
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -759,6 +751,72 @@ fun AppThemePage(
                 }
             }
         }
+    }
+}
+
+/**
+ * Phase 588: Miuix ColorPicker layout (preview capsule + HSV
+ * sliders, 12dp spacing) without the alpha slider, built from
+ * the stock Hsv*Slider components.
+ */
+@Composable
+private fun AccentColorPicker(
+    color: Color,
+    onColorChanged: (Color) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val initialHsv = remember {
+        FloatArray(3).also {
+            android.graphics.Color.colorToHSV(color.toArgb(), it)
+        }
+    }
+    var hue by remember { mutableFloatStateOf(initialHsv[0]) }
+    var saturation by remember { mutableFloatStateOf(initialHsv[1]) }
+    var value by remember { mutableFloatStateOf(initialHsv[2]) }
+    fun emit() {
+        onColorChanged(
+            Color(
+                android.graphics.Color.HSVToColor(
+                    floatArrayOf(hue, saturation, value)
+                )
+            )
+        )
+    }
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(26.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        HsvHueSlider(
+            currentHue = hue,
+            onHueChanged = {
+                hue = it * 360f
+                emit()
+            },
+        )
+        HsvSaturationSlider(
+            currentHue = hue,
+            currentSaturation = saturation,
+            onSaturationChanged = {
+                saturation = it
+                emit()
+            },
+        )
+        HsvValueSlider(
+            currentHue = hue,
+            currentSaturation = saturation,
+            currentValue = value,
+            onValueChanged = {
+                value = it
+                emit()
+            },
+        )
     }
 }
 
