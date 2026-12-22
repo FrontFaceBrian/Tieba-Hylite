@@ -6,6 +6,7 @@ import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import com.huanchengfly.tieba.post.ui.widgets.compose.PostListSkeleton
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -2512,7 +2513,12 @@ private fun ThreadPageContent(
                             // re-tap is a no-op. Phase
                             // 604: the indicator must
                             // not slide (user: 导航条不
-                            // 应滑动) -- taps only. 459
+                            // 应滑动) -- taps only. 609:
+                            // a scroll starting on the
+                            // bar must not select on
+                            // release either -- only a
+                            // tap within touch slop
+                            // counts. 459
                             // themed
                             // indicator via
                             // segmentedIndicatorColor()
@@ -2524,6 +2530,18 @@ private fun ThreadPageContent(
                             // for the opaque track.
                             val navPerformanceMode =
                                 rememberGlassPerformanceMode()
+                            // Phase 609: release-time
+                            // suppression window (uptime
+                            // millis). Set in the Initial
+                            // pass below when the finger
+                            // travelled past touch slop,
+                            // read by both onSelect
+                            // lambdas in the same up
+                            // dispatch; expires on its
+                            // own so keyboard/semantics
+                            // selection is unaffected.
+                            val navSelectSuppressUntil =
+                                remember { mutableStateOf(0L) }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2555,6 +2573,33 @@ private fun ThreadPageContent(
                                     // alone for the
                                     // plate's scroll
                                     // forwarding (600).
+                                    // Phase 609: the
+                                    // stock track still
+                                    // selects on release
+                                    // after a vertical
+                                    // scroll that started
+                                    // on the bar (rc06
+                                    // GlassTabRow selects
+                                    // on changedToUp with
+                                    // no displacement
+                                    // check), which read
+                                    // as a mis-tap while
+                                    // scrolling the
+                                    // thread. Vertical
+                                    // moves must stay
+                                    // unconsumed or the
+                                    // plate stops
+                                    // forwarding (600)
+                                    // and loses its
+                                    // fling, so instead
+                                    // any excursion past
+                                    // slop arms the
+                                    // suppression window
+                                    // above and the
+                                    // release select is
+                                    // dropped in onSelect.
+                                    // Only a tap within
+                                    // slop selects.
                                     .pointerInput(Unit) {
                                         awaitEachGesture {
                                             val down =
@@ -2564,6 +2609,8 @@ private fun ThreadPageContent(
                                                 )
                                             var decided = false
                                             var blockSlide = false
+                                            var movedPastSlop = false
+                                            navSelectSuppressUntil.value = 0L
                                             while (true) {
                                                 val event =
                                                     awaitPointerEvent(
@@ -2574,6 +2621,23 @@ private fun ThreadPageContent(
                                                         it.id == down.id
                                                     } ?: break
                                                 if (!change.pressed) {
+                                                    val upDx = abs(
+                                                        change.position.x -
+                                                            down.position.x
+                                                    )
+                                                    val upDy = abs(
+                                                        change.position.y -
+                                                            down.position.y
+                                                    )
+                                                    if (movedPastSlop ||
+                                                        upDx >
+                                                        viewConfiguration.touchSlop ||
+                                                        upDy >
+                                                        viewConfiguration.touchSlop
+                                                    ) {
+                                                        navSelectSuppressUntil.value =
+                                                            change.uptimeMillis + 100L
+                                                    }
                                                     if (blockSlide) {
                                                         change.consume()
                                                     }
@@ -2590,6 +2654,11 @@ private fun ThreadPageContent(
                                                     )
                                                     val slop =
                                                         viewConfiguration.touchSlop
+                                                    if (dx > slop ||
+                                                        dy > slop
+                                                    ) {
+                                                        movedPastSlop = true
+                                                    }
                                                     if (dx > slop &&
                                                         dx > dy
                                                     ) {
@@ -2629,7 +2698,10 @@ private fun ThreadPageContent(
                                     selectedIndex = if (navSeeLz) 1 else 0,
                                     onSelect = { index ->
                                         val seeLz = index == 1
-                                        if (seeLz != navSeeLz) {
+                                        if (seeLz != navSeeLz &&
+                                            SystemClock.uptimeMillis() >
+                                            navSelectSuppressUntil.value
+                                        ) {
                                             viewModel.send(
                                                 ThreadUiIntent.LoadFirstPage(
                                                     threadId = threadId,
@@ -2667,7 +2739,10 @@ private fun ThreadPageContent(
                                     selectedIndex =
                                         navSortType.coerceIn(0, 1),
                                     onSelect = { index ->
-                                        if (index != navSortType) {
+                                        if (index != navSortType &&
+                                            SystemClock.uptimeMillis() >
+                                            navSelectSuppressUntil.value
+                                        ) {
                                             viewModel.send(
                                                 ThreadUiIntent.LoadFirstPage(
                                                     threadId = threadId,
