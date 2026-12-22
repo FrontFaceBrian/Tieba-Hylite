@@ -254,6 +254,7 @@ dependencies {
     implementation(libs.androidx.browser)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.coordinatorlayout)
+    implementation(libs.androidx.transition)
     implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.core)
     implementation(libs.androidx.core.splashscreen)

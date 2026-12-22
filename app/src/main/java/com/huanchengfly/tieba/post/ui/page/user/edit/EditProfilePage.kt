@@ -75,7 +75,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollB
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.utils.AccountUtil
-import com.huanchengfly.tieba.post.utils.CrashTrace
 import com.huanchengfly.tieba.post.utils.PermissionUtils
 import com.huanchengfly.tieba.post.utils.PickMediasContract
 import com.huanchengfly.tieba.post.utils.PickMediasRequest
@@ -119,7 +118,6 @@ fun EditProfilePage(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            CrashTrace.clear(context)
             viewModel.send(
                 EditProfileIntent.UploadPortrait(
                     File(context.cacheDir, "cropped_portrait")
@@ -130,29 +128,18 @@ fun EditProfilePage(
         }
     }
 
-    // Phase 590: the avatar pick still crashed after
-    // 567's guards, with no stage toast -- so the failure
-    // is outside those Exception catches (Error, native,
-    // or inside UCropActivity after launch). Two changes:
-    // (1) drop the Glide asFile hop entirely -- copy the
-    // picked Uri to a cache file on IO and hand UCrop the
-    // file Uri, one less library in the chain; (2) record
-    // breadcrumbs + uncaught stacks via CrashTrace and
-    // toast the summary on next entry, so a reproduction
-    // names the stage instead of another blind guess.
-    // Guards now catch Throwable, not just Exception.
+    // Phase 590: copy the picked Uri to a cache file on
+    // IO and hand UCrop the file Uri (no Glide asFile hop
+    // in the chain); the guard catches Throwable. The
+    // crash itself was UCropActivity failing to load:
+    // androidx.transition left with google-material in
+    // 353 and UCrop references it directly (595).
     val pickScope = rememberCoroutineScope()
-    LaunchedEffect(Unit) {
-        CrashTrace.consumeSummary(context)?.let {
-            context.toastShort(it)
-        }
-    }
     val pickMediasLauncher = rememberLauncherForActivityResult(
         PickMediasContract
     ) { result ->
         if (result.uris.isNotEmpty()) {
             val sourceUri = result.uris[0]
-            CrashTrace.mark(context, "pick-result")
             pickScope.launch {
                 try {
                     val sourceFile = withContext(Dispatchers.IO) {
@@ -165,7 +152,6 @@ fun EditProfilePage(
                         }
                         file
                     }
-                    CrashTrace.mark(context, "copy-done")
                     val destUri = Uri.fromFile(
                         File(context.cacheDir, "cropped_portrait")
                     )
@@ -201,11 +187,10 @@ fun EditProfilePage(
                             setCompressionFormat(Bitmap.CompressFormat.JPEG)
                         })
                         .getIntent(context)
-                    CrashTrace.mark(context, "ucrop-launch")
                     uCropLauncher.launch(intent)
                 } catch (e: Throwable) {
                     context.toastShort(
-                        "590 crop: ${e.javaClass.simpleName}: ${e.message}"
+                        "crop: ${e.javaClass.simpleName}: ${e.message}"
                     )
                 }
             }

@@ -61,7 +61,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
-import com.huanchengfly.tieba.post.utils.CrashTrace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
@@ -116,9 +115,6 @@ class PhotoPickerActivity : BaseComposeActivity() {
                 // synchronously inside the cell's touch dispatch.
                 if (!resultSent) {
                     resultSent = true
-                    // Phase 590: breadcrumb for the avatar
-                    // crash trace (see CrashTrace).
-                    CrashTrace.mark(this, "picker-done")
                     try {
                         setResult(
                             Activity.RESULT_OK,
@@ -137,7 +133,7 @@ class PhotoPickerActivity : BaseComposeActivity() {
                         )
                     } catch (e: Throwable) {
                         toastShort(
-                            "590 picker: ${e.javaClass.simpleName}: ${e.message}",
+                            "picker: ${e.javaClass.simpleName}: ${e.message}",
                         )
                     }
                     window.decorView.post { finish() }
