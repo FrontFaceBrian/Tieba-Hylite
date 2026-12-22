@@ -166,6 +166,16 @@ fun HistoryListPage(
                                 horizontal = 12.dp,
                                 vertical = 4.dp,
                             ),
+                            // Phase 629: SmallTitle's default
+                            // insideMargin is 28dp horizontal,
+                            // stacking on the 12dp modifier put
+                            // the title at 40dp while card text
+                            // sits at 12+16=28dp. 16dp here
+                            // aligns the two.
+                            insideMargin = PaddingValues(
+                                horizontal = 16.dp,
+                                vertical = 4.dp,
+                            ),
                         )
                     }
                     items(

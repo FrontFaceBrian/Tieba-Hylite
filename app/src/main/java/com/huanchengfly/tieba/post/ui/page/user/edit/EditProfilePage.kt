@@ -316,10 +316,14 @@ fun EditProfilePage(
                         EditProfileCard(
                             portrait = uiState.portrait,
                             name = uiState.name,
-                            nickName = if (uiState.isLoading) "" else nickName,
-                            sex = if (uiState.isLoading) 0 else sex,
-                            intro = if (uiState.isLoading) "" else (intro ?: ""),
-                            loading = uiState.isLoading,
+                            nickName = if (!uiState.isLoaded) "" else nickName,
+                            sex = if (!uiState.isLoaded) 0 else sex,
+                            intro = if (!uiState.isLoaded) "" else (intro ?: ""),
+                            // Phase 629: a failed load keeps
+                            // the placeholder/disabled look
+                            // instead of becoming editable
+                            // blank fields.
+                            loading = !uiState.isLoaded,
                             backdrop = dualBackdrops.miuix,
                             onNickNameChange = { nickName = it },
                             onIntroChange = { intro = it },
@@ -338,7 +342,7 @@ fun EditProfilePage(
             isContentScrolled = scrollState.value > 0,
             onBack = { navigator.navigateUp() },
             trailing = {
-                if (!uiState.isLoading) {
+                if (uiState.isLoaded) {
                     // Phase 562: stock GlassIconButton in the
                     // bar's trailing slot (inherits the header
                     // backdrop/material like the back button),
@@ -438,6 +442,7 @@ fun EditProfileCard(
             BaseTextField(
                 value = nickName,
                 onValueChange = { onNickNameChange?.invoke(it) },
+                enabled = !loading,
                 modifier = Modifier
                     .weight(1f)
                     .placeholder(
@@ -523,6 +528,7 @@ fun EditProfileCard(
                     CounterTextField(
                         value = intro,
                         onValueChange = { onIntroChange?.invoke(it) },
+                        enabled = !loading,
                         maxLength = 500,
                         countWhitespace = false,
                         onLengthBeyondRestrict = {

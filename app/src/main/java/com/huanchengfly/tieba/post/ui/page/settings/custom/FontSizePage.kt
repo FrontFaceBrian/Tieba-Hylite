@@ -32,6 +32,7 @@ import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
@@ -130,6 +131,8 @@ fun FontSizePage(
             ) {
                 Spacer(modifier = Modifier.height(glassTopClearance() + CollapseChromeDefaults.LargeTitleBlockHeight + 8.dp))
                 MiuixCard(
+                    // Phase 628: same card press as every other card.
+                    pressFeedbackType = rememberCardPressFeedbackType(),
                     modifier = Modifier.fillMaxWidth(),
                     colors = hyperCardColors(),
                 ) {
@@ -155,6 +158,8 @@ fun FontSizePage(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 MiuixCard(
+                    // Phase 628: same card press as every other card.
+                    pressFeedbackType = rememberCardPressFeedbackType(),
                     modifier = Modifier.fillMaxWidth(),
                     colors = hyperCardColors(),
                 ) {

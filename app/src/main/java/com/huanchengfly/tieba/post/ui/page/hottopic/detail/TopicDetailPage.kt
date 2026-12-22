@@ -487,6 +487,8 @@ private fun TopicHeader(
     // progressive band samples, so dense header text
     // no longer mosaics under it.
     MiuixCard(
+        // Phase 628: same card press as every other card.
+        pressFeedbackType = rememberCardPressFeedbackType(),
         modifier = modifier,
         insideMargin = PaddingValues(16.dp),
         colors = hyperCardColors(),

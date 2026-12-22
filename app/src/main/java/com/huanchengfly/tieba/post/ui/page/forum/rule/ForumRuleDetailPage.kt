@@ -17,6 +17,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTextStyle
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
@@ -165,7 +166,11 @@ fun ForumRuleDetailPage(
                     // so the whole rule -- header + body --
                     // sits on the card fill the band
                     // samples.
+                    // Phase 628: card-press audit -- every
+                    // MiuixCard carries the same Tilt (or
+                    // None when the user disabled it).
                     MiuixCard(
+                        pressFeedbackType = rememberCardPressFeedbackType(),
                         modifier = Modifier.fillMaxWidth(),
                         insideMargin = PaddingValues(16.dp),
                         colors = hyperCardColors(),
