@@ -12,11 +12,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.appcompat.app.AppCompatActivity
 import com.huanchengfly.tieba.post.App
-import com.huanchengfly.tieba.post.R
-import com.zhihu.matisse.Matisse
-import com.zhihu.matisse.MimeType
-import com.zhihu.matisse.engine.impl.GlideEngine
-import com.zhihu.matisse.ui.MatisseActivity
+import com.huanchengfly.tieba.post.ui.page.photopicker.PhotoPickerActivity
 
 fun AppCompatActivity.registerPickMediasLauncher(callback: (PickMediasResult) -> Unit): ActivityResultLauncher<PickMediasRequest> {
     return registerForActivityResult(
@@ -116,19 +112,24 @@ object PickMediasContract : ActivityResultContract<PickMediasRequest, PickMedias
                 }
             }
         }
-        val mimeType: Set<MimeType> = when (val mediaType = input.mediaType) {
-            is PickMediasRequest.ImageOnly -> MimeType.ofImage()
-            is PickMediasRequest.VideoOnly -> MimeType.ofVideo()
-            is PickMediasRequest.SingleMimeType -> setOf(MimeType.valueOf(mediaType.mimeType))
-            is PickMediasRequest.ImageAndVideo -> MimeType.ofAll()
+        // Phase 558: the fallback is the in-app Miuix picker
+        // (PhotoPickerActivity), replacing Matisse.
+        val (mediaKind, mimeType) = when (val mediaType = input.mediaType) {
+            is PickMediasRequest.ImageOnly ->
+                PhotoPickerActivity.KIND_IMAGE to null
+            is PickMediasRequest.VideoOnly ->
+                PhotoPickerActivity.KIND_VIDEO to null
+            is PickMediasRequest.SingleMimeType ->
+                PhotoPickerActivity.KIND_SINGLE_MIME to mediaType.mimeType
+            is PickMediasRequest.ImageAndVideo ->
+                PhotoPickerActivity.KIND_ALL to null
         }
-        Matisse.from(context as Activity)
-            .choose(mimeType)
-            .theme(if (ThemeUtil.isNightMode()) R.style.Matisse_Dracula else R.style.Matisse_Zhihu)
-            .countable(input.maxItems > 1)
-            .maxSelectable(input.maxItems)
-            .imageEngine(GlideEngine())
-        return Intent(context, MatisseActivity::class.java)
+        return PhotoPickerActivity.createIntent(
+            context,
+            maxItems = input.maxItems,
+            mediaKind = mediaKind,
+            mimeType = mimeType,
+        )
     }
 
     override fun parseResult(resultCode: Int, intent: Intent?): PickMediasResult {
@@ -140,6 +141,11 @@ object PickMediasContract : ActivityResultContract<PickMediasRequest, PickMedias
         if (shouldUsePhotoPicker()) {
             return PickMediasResult(id, intent.getClipDataUris())
         }
-        return PickMediasResult(id, Matisse.obtainResult(intent))
+        return PickMediasResult(
+            id,
+            intent.getStringArrayListExtra(PhotoPickerActivity.EXTRA_RESULT_URIS)
+                .orEmpty()
+                .map { Uri.parse(it) },
+        )
     }
 }

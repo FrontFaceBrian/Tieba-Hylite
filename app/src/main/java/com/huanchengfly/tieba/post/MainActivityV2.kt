@@ -588,7 +588,7 @@ class MainActivityV2 : BaseComposeActivity() {
                 if (shouldUsePhotoPicker()) {
                     pickMediasLauncher.launch(request)
                 } else {
-                    // Without the system photo picker we fall back to Matisse, which queries
+                    // Without the system photo picker we fall back to the in-app picker, which queries
                     // MediaStore directly. On Android 9 and below that throws SecurityException
                     // (and crashes the app) when storage permission has not been granted yet.
                     requestPermission {

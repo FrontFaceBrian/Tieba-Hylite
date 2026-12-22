@@ -412,7 +412,7 @@
     <string name="profile_sex">性别</string>
     <string name="profile_sex_female">女</string>
     <string name="profile_sex_male">男</string>
-    <string name="profile_sex_unset" />
+    <string name="profile_sex_unset">未设置</string>
     <string name="title_portrait">头像</string>
     <string name="upload_portrait">上传头像</string>
     <string name="user_portrait">用户头像</string>
@@ -619,6 +619,12 @@
     <string name="button_sure_default">确定</string>
     <string name="button_back">返回</string>
     <string name="title_do_not_use_photo_picker">不使用原生照片选择器</string>
+    <string name="title_photo_picker">选择图片</string>
+    <string name="title_video_picker">选择视频</string>
+    <string name="title_media_picker">选择媒体</string>
+    <string name="title_album_all">全部</string>
+    <string name="tip_photo_picker_empty">暂无可选择的媒体</string>
+    <string name="toast_photo_picker_max">最多选择 %1$d 个</string>
     <string name="summary_photo_picker_not_supported">当前 Android 版本不支持照片选择器</string>
     <string name="summary_do_not_use_photo_picker">将使用 App 内置的照片选择器</string>
     <string name="summary_use_photo_picker">将使用原生的照片选择器</string>

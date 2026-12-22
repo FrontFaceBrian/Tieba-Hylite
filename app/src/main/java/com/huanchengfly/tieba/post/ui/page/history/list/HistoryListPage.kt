@@ -19,6 +19,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
@@ -55,6 +56,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.HistoryUtil
+import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -96,6 +98,19 @@ fun HistoryListPage(
         prop1 = HistoryListUiState::todayHistoryData,
         initial = emptyList()
     )
+    // Phase 557: yesterday-and-earlier rows again. Phase
+    // 103 dropped this section from the UI only ("only
+    // today"), so records silently vanished from view
+    // at midnight while staying in the database -- the
+    // user read that as daily auto-deletion. The rows
+    // were never deleted; collecting and rendering
+    // beforeHistoryData brings them back.
+    val beforeHistoryData by viewModel.uiState.collectPartialAsState(
+        prop1 = HistoryListUiState::beforeHistoryData,
+        initial = emptyList()
+    )
+    val isHistoryEmpty = todayHistoryData.isEmpty() &&
+        beforeHistoryData.isEmpty()
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     viewModel.onEvent<HistoryListUiEvent.Delete.Failure> {
@@ -110,7 +125,7 @@ fun HistoryListPage(
         AppToast.showSnackbar(context.getString(R.string.delete_history_success))
     }
     SkeletonCrossfade(
-        visible = todayHistoryData.isEmpty() && isRefreshing,
+        visible = isHistoryEmpty && isRefreshing,
         modifier = Modifier.fillMaxSize(),
         skeleton = { RowListSkeleton(topPadding = topPadding) },
     ) {
@@ -119,7 +134,7 @@ fun HistoryListPage(
             onLoadMore = { viewModel.send(HistoryListUiIntent.LoadMore(currentPage + 1)) },
             loadEnd = !hasMore,
             lazyListState = listState,
-            isEmpty = todayHistoryData.isEmpty()
+            isEmpty = isHistoryEmpty
         ) {
             val historyBottomPadding = rememberLazyBottomPadding(listState)
             MyLazyColumn(
@@ -137,30 +152,60 @@ fun HistoryListPage(
                             onDelete = {
                                 viewModel.send(HistoryListUiIntent.Delete(it.id))
                             },
-                            onClick = {
-                                when (it.type) {
-                                    HistoryUtil.TYPE_FORUM -> {
-                                        navigator.navigate(ForumPageDestination(it.data))
-                                    }
-
-                                    HistoryUtil.TYPE_THREAD -> {
-                                        val extra =
-                                            if (it.extras != null) it.extras.fromJson<ThreadHistoryInfoBean>() else null
-                                        navigator.navigate(
-                                            ThreadPageDestination(
-                                                it.data.toLong(),
-                                                postId = extra?.pid?.toLongOrNull() ?: 0L,
-                                                seeLz = extra?.isSeeLz ?: false,
-                                                from = ThreadPageFrom.FROM_HISTORY
-                                            )
-                                        )
-                                    }
-                                }
-                            }
+                            onClick = { openHistory(navigator, it) }
+                        )
+                    }
+                }
+                if (beforeHistoryData.isNotEmpty()) {
+                    item(key = "history_before_header") {
+                        SmallTitle(
+                            text = stringResource(
+                                id = R.string.title_history_before
+                            ),
+                            modifier = Modifier.padding(
+                                horizontal = 12.dp,
+                                vertical = 4.dp,
+                            ),
+                        )
+                    }
+                    items(
+                        items = beforeHistoryData,
+                        key = { it.id }
+                    ) { info ->
+                        HistoryItem(
+                            info,
+                            onDelete = {
+                                viewModel.send(HistoryListUiIntent.Delete(it.id))
+                            },
+                            onClick = { openHistory(navigator, it) }
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+private fun openHistory(
+    navigator: DestinationsNavigator,
+    info: History,
+) {
+    when (info.type) {
+        HistoryUtil.TYPE_FORUM -> {
+            navigator.navigate(ForumPageDestination(info.data))
+        }
+
+        HistoryUtil.TYPE_THREAD -> {
+            val extra =
+                if (info.extras != null) info.extras.fromJson<ThreadHistoryInfoBean>() else null
+            navigator.navigate(
+                ThreadPageDestination(
+                    info.data.toLong(),
+                    postId = extra?.pid?.toLongOrNull() ?: 0L,
+                    seeLz = extra?.isSeeLz ?: false,
+                    from = ThreadPageFrom.FROM_HISTORY
+                )
+            )
         }
     }
 }

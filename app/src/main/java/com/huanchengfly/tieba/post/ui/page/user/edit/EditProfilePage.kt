@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -67,7 +69,6 @@ import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
 import com.huanchengfly.tieba.post.ui.widgets.compose.BaseTextField
-import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.CounterTextField
@@ -77,11 +78,9 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
-import com.huanchengfly.tieba.post.ui.widgets.compose.picker.ListSinglePicker
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.PermissionUtils
 import com.huanchengfly.tieba.post.utils.PickMediasContract
@@ -91,10 +90,11 @@ import com.huanchengfly.tieba.post.utils.shouldUsePhotoPicker
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.yalantis.ucrop.UCrop
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.filterIsInstance
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
 
@@ -269,33 +269,55 @@ fun EditProfilePage(
         ) { paddingValues ->
             // Phase 366: record the scroll column, not the
             // scaffold body (popup host outside, audit 8).
-            Column(
+            // Phase 559: the two groups are shorter than the
+            // viewport, so the scroll column had no travel
+            // and the page could not slide at all. Give the
+            // content a minimum height of viewport + the
+            // large-title collapse range, so it always
+            // scrolls (and the title always collapses).
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .glassRecord(dualBackdrops)
                     .padding(paddingValues)
-                    .nestedScroll(
-                        topBarScrollBehavior.nestedScrollConnection,
-                    )
-                    .verticalScroll(scrollState)
-                    .imePadding()
-                    .padding(horizontal = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Spacer(modifier = Modifier.height(glassTopClearance() + CollapseChromeDefaults.LargeTitleBlockHeight + 8.dp))
-                EditProfileCard(
-                    portrait = uiState.portrait,
-                    name = uiState.name,
-                    nickName = if (uiState.isLoading) "" else nickName,
-                    sex = if (uiState.isLoading) 0 else sex,
-                    intro = if (uiState.isLoading) "" else (intro ?: ""),
-                    loading = uiState.isLoading,
-                    onNickNameChange = { nickName = it },
-                    onIntroChange = { intro = it },
-                    onUploadPortrait = { viewModel.send(EditProfileIntent.UploadPortraitStart) },
-                    onSexChange = { sex = it }
-                )
-                Spacer(modifier = Modifier.height(24.dp))
+                val viewportHeight = maxHeight
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(
+                            topBarScrollBehavior.nestedScrollConnection,
+                        )
+                        .verticalScroll(scrollState)
+                        .imePadding()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(
+                                min = viewportHeight +
+                                    CollapseChromeDefaults.LargeTitleBlockHeight
+                            )
+                            .padding(horizontal = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Spacer(modifier = Modifier.height(glassTopClearance() + CollapseChromeDefaults.LargeTitleBlockHeight + 8.dp))
+                        EditProfileCard(
+                            portrait = uiState.portrait,
+                            name = uiState.name,
+                            nickName = if (uiState.isLoading) "" else nickName,
+                            sex = if (uiState.isLoading) 0 else sex,
+                            intro = if (uiState.isLoading) "" else (intro ?: ""),
+                            loading = uiState.isLoading,
+                            backdrop = dualBackdrops.miuix,
+                            onNickNameChange = { nickName = it },
+                            onIntroChange = { intro = it },
+                            onUploadPortrait = { viewModel.send(EditProfileIntent.UploadPortraitStart) },
+                            onSexChange = { sex = it }
+                        )
+                        Spacer(modifier = Modifier.height(24.dp))
+                    }
+                }
             }
         }
         GlassCollapsingTopBar(
@@ -374,6 +396,7 @@ fun EditProfileCard(
     sex: Int,
     intro: String,
     loading: Boolean,
+    backdrop: Backdrop? = null,
     onNickNameChange: ((String) -> Unit)? = null,
     onIntroChange: ((String) -> Unit)? = null,
     onUploadPortrait: (() -> Unit)? = null,
@@ -431,43 +454,26 @@ fun EditProfileCard(
         }
     }
     SettingsGroup(title = stringResource(id = R.string.title_profile_personal_group)) {
-        val menuState = rememberMenuState()
-        ClickMenu(
-            menuContent = {
-                ListSinglePicker(
-                    itemTitles = persistentListOf(
-                        stringResource(id = R.string.profile_sex_male),
-                        stringResource(id = R.string.profile_sex_female)
-                    ),
-                    itemValues = persistentListOf(1, 2),
-                    selectedPosition = if (sex == 1) 0 else if (sex == 2) 1 else -1,
-                    onItemSelected = { _, _, value, _ ->
-                        onSexChange?.invoke(value)
-                        dismiss()
-                    }
-                )
+        // Phase 559: sex as the stock glass dropdown
+        // (theme-page style) instead of the click menu.
+        // Unset stays a real entry so the row keeps
+        // showing it; index == sex value (0/1/2).
+        GlassDropdownPreference(
+            title = stringResource(id = R.string.profile_sex),
+            items = listOf(
+                stringResource(id = R.string.profile_sex_unset),
+                stringResource(id = R.string.profile_sex_male),
+                stringResource(id = R.string.profile_sex_female),
+            ),
+            selectedIndex = sex.coerceIn(0, 2),
+            onSelectedIndexChange = { index ->
+                onSexChange?.invoke(index)
             },
-            menuState = menuState,
-        ) {
-            ProfileRow(label = stringResource(id = R.string.profile_sex)) {
-                Text(
-                    text = stringResource(
-                        id = when (sex) {
-                            1 -> R.string.profile_sex_male
-                            2 -> R.string.profile_sex_female
-                            else -> R.string.profile_sex_unset
-                        }
-                    ),
-                    style = MiuixTheme.textStyles.body1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.placeholder(
-                        visible = loading,
-                        color = MiuixTheme.colorScheme.surface
-                    )
-                )
-                ProfileChevron()
-            }
-        }
+            backdrop = backdrop,
+            enabled = !loading,
+            showValue = true,
+            renderInRootScaffold = false,
+        )
         var introExpanded by remember { mutableStateOf(false) }
         Column(
             modifier = Modifier.animateContentSize(
