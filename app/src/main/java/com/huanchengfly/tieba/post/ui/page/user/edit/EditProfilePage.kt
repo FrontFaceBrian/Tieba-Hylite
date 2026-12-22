@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -46,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -64,7 +62,6 @@ import com.github.panpf.sketch.compose.AsyncImage
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.toastShort
-import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
@@ -74,10 +71,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.CounterTextField
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
-import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
@@ -95,6 +90,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
 
@@ -326,58 +322,49 @@ fun EditProfilePage(
             scrollBehavior = topBarScrollBehavior,
             isContentScrolled = scrollState.value > 0,
             onBack = { navigator.navigateUp() },
-        )
-        if (!uiState.isLoading) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(end = 12.dp, top = 8.dp)
-                    .shadow(6.dp, G2Capsule)
-                    .clip(G2Capsule)
-                    .miuixRecipeGlass(
-                        backdrop = dualBackdrops.miuix,
-                        shape = G2Capsule,
-                    )
-                    .debounceClickable(onClick = {
-                        if (sex != uiState.sex ||
-                            birthdayTime != uiState.birthdayTime ||
-                            birthdayShowStatus != uiState.birthdayShowStatus ||
-                            intro != uiState.intro ||
-                            nickName != uiState.nickName
-                        ) {
-                            if (nickName.isNotEmpty()) {
-                                viewModel.send(
-                                    EditProfileIntent.Submit(
-                                        sex,
-                                        birthdayTime,
-                                        birthdayShowStatus,
-                                        intro ?: "",
-                                        nickName
+            trailing = {
+                if (!uiState.isLoading) {
+                    // Phase 562: stock GlassIconButton in the
+                    // bar's trailing slot (inherits the header
+                    // backdrop/material like the back button),
+                    // replacing the hand-rolled glass capsule
+                    // overlay. Submit logic unchanged.
+                    GlassIconButton(
+                        onClick = {
+                            if (sex != uiState.sex ||
+                                birthdayTime != uiState.birthdayTime ||
+                                birthdayShowStatus != uiState.birthdayShowStatus ||
+                                intro != uiState.intro ||
+                                nickName != uiState.nickName
+                            ) {
+                                if (nickName.isNotEmpty()) {
+                                    viewModel.send(
+                                        EditProfileIntent.Submit(
+                                            sex,
+                                            birthdayTime,
+                                            birthdayShowStatus,
+                                            intro ?: "",
+                                            nickName
+                                        )
                                     )
-                                )
+                                }
+                            } else {
+                                viewModel.send(EditProfileIntent.SubmitWithoutChange)
                             }
-                        } else {
-                            viewModel.send(EditProfileIntent.SubmitWithoutChange)
-                        }
-                    })
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            ) {
-                Icon(
-                    imageVector = AppIcons.SaveIcon,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = glassContentColor()
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(id = R.string.button_save_profile),
-                    style = MiuixTheme.textStyles.body2,
-                    color = glassContentColor()
-                )
-            }
-        }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.SaveIcon,
+                            contentDescription = stringResource(
+                                id = R.string.button_save_profile
+                            ),
+                            modifier = Modifier.size(28.dp),
+                            tint = glassContentColor()
+                        )
+                    }
+                }
+            },
+        )
     }
 }
 

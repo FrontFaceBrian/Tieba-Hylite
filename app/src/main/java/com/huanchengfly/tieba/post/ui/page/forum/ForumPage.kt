@@ -696,7 +696,7 @@ fun ForumPage(
     // the app theme's neutral background published by
     // the override (LocalAmbientBackground) so the
     // band is not dyed by the head image; buttons,
-    // name capsule and tab plate keep the seed.
+    // title and tab plate keep the seed.
     // The switch is read read-only (359 lesson) and
     // collected, so flipping it in personalization and
     // coming back recolours in place.
@@ -1889,7 +1889,7 @@ private fun ForumPageContent(
                             }
                             // Phase 41.5/472: no morph; the flat
                             // header rides the collapse up and
-                            // fades out, name capsule fades in.
+                            // fades out, top-bar title fades in (563).
                             val fadeP = {
                                 // Phase 447: fade over the
                                 // header's full travel (inset
@@ -2039,12 +2039,21 @@ private fun ForumPageContent(
                     // from outside the recording subtree; the
                     // dual recording layers are untouched and
                     // nothing here records, so no self-sampling.
-                    // Title-less compact bar: the forum-name
-                    // capsule (fades in as the header card
-                    // collapses, tap opens forum detail) rides
-                    // in the leading slot next to the back
-                    // button, as the stock title is text-only,
-                    // centred and not clickable. Material /
+                    // Phase 563/564: no name capsule, and
+                    // not the stock centred title either
+                    // (563) -- the user wants the name back
+                    // at its original spot beside the back
+                    // button, left-aligned, as bare text.
+                    // rc06 GlassTopAppBar has no title
+                    // alignment parameter (the compact title
+                    // is hardcoded centred), so the name
+                    // rides the leading slot next to the
+                    // back button and the stock title stays
+                    // empty; it fades in on the capsule's
+                    // old collapse curve as the header
+                    // collapses. Not clickable; forum
+                    // detail stays on the header info tap.
+                    // Material /
                     // progressive band float in once the header
                     // starts collapsing (isContentScrolled),
                     // instead of the old always-glass buttons
@@ -2178,7 +2187,7 @@ private fun ForumPageContent(
                         }
                     }
                     // Phase 527: the top bar (buttons,
-                    // name capsule and the tab plate in
+                    // title and the tab plate in
                     // bottomContent) follows the
                     // head-image seed (462/526); only
                     // the progressive band's scrim veil
@@ -2192,6 +2201,9 @@ private fun ForumPageContent(
                     ) {
                     GlassCollapsingTopBar(
                         backdrop = forumTopMiuixBackdrop,
+                        // Phase 564: stock title empty --
+                        // the name is bare text in the
+                        // leading slot (see above).
                         title = "",
                         scrollBehavior = forumTopBarScrollBehavior,
                         onBack = null,
@@ -2224,6 +2236,20 @@ private fun ForumPageContent(
                                     y = -outerPushPx.roundToInt(),
                                 )
                             },
+                        // Phase 564: back button + bare
+                        // forum name at the capsule's old
+                        // spot (custom slot kept for the
+                        // 430 banner-luminance tint; the
+                        // wrapper's onBack would fix the
+                        // tint to the theme colour). The
+                        // name takes the stock compact
+                        // title's type (title3 size,
+                        // Medium, rc06 TopAppBar) and the
+                        // capsule's 180dp width cap with
+                        // ellipsis, fading in draw-phase
+                        // on the old 35%-to-pin curve; it
+                        // stays composed at alpha 0 so the
+                        // row never jumps.
                         leading = {
                             Row(
                                 verticalAlignment =
@@ -2235,59 +2261,38 @@ private fun ForumPageContent(
                                     },
                                     icon = AppIcons.ArrowBackIcon,
                                     tint = topBarIconTint,
-                                    contentDescription = stringResource(
-                                        id = R.string.button_back
-                                    ),
+                                    contentDescription =
+                                        stringResource(
+                                            id = R.string
+                                                .button_back
+                                        ),
                                 )
-                                // Phase 41.5: the name capsule
-                                // simply fades in as the header
-                                // card fades out — no morph.
-                                val capsuleClickable by remember {
-                                    derivedStateOf {
-                                        collapseProgress() > 0.5f
-                                    }
-                                }
-                                Box(
+                                Spacer(
+                                    modifier =
+                                        Modifier.width(8.dp)
+                                )
+                                Text(
+                                    text = stringResource(
+                                        id = R.string
+                                            .title_forum,
+                                        forumName
+                                    ),
+                                    color = topBarIconTint,
+                                    fontSize = MiuixTheme
+                                        .textStyles.title3
+                                        .fontSize,
+                                    fontWeight =
+                                        FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow =
+                                        TextOverflow.Ellipsis,
                                     modifier = Modifier
-                                        .padding(start = 8.dp)
-                                        .height(40.dp)
-                                        .widthIn(max = 160.dp) // stock buttons are 44dp (was 40)
+                                        .widthIn(max = 180.dp)
                                         .graphicsLayer {
                                             alpha = ((collapseProgress() - 0.35f) / 0.65f)
                                                 .coerceIn(0f, 1f)
-                                        }
-                                        .clip(G2Capsule)
-                                        .miuixRecipeGlass(
-                                            backdrop =
-                                                forumTopMiuixBackdrop,
-                                            shape = G2Capsule,
-                                        )
-                                        .clickable(
-                                            enabled = capsuleClickable
-                                        ) {
-                                            forumInfo?.let { holder ->
-                                                forumNavigator.navigate(
-                                                    ForumDetailPageDestination(
-                                                        forumId = holder.get { this.id })
-                                                )
-                                            }
-                                        }
-                                        .padding(horizontal = 14.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = stringResource(
-                                            id = R.string.title_forum,
-                                            forumName
-                                        ),
-                                        style = MiuixTheme.textStyles.subtitle.copy(
-                                            fontWeight = FontWeight.Medium,
-                                        ),
-                                        color = glassContentColor(),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                        },
+                                )
                             }
                         },
                         // Phase 444: the tab plate lives in

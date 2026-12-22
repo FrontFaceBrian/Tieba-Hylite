@@ -9,11 +9,15 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.PostListSkeleton
 import android.util.Log
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,6 +85,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
@@ -92,6 +98,9 @@ import androidx.compose.ui.unit.DpSize
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassBottomSheetDefaults
+import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
+import androidx.compose.ui.graphics.luminance
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
@@ -874,6 +883,47 @@ private fun ThreadPageContent(
     }
 
     val lazyListState = rememberLazyListState()
+    // Phase 566: immersive reading redo (scheme 1) -- the
+    // top bar, sort capsule and bottom reply bar slide
+    // out of the way, a tap on the content brings them
+    // back, and scrolling hides them again. The old
+    // content-side behaviour (see-LZ, hidden sub-posts)
+    // is unchanged. Chrome stays composed (backdrop
+    // sampling untouched); only its offset animates, and
+    // the list's top/bottom clearances shrink with the
+    // same fraction so the reading area actually grows.
+    var immersiveChromeVisible by rememberSaveable {
+        mutableStateOf(true)
+    }
+    LaunchedEffect(isImmersiveMode) {
+        immersiveChromeVisible = !isImmersiveMode
+    }
+    LaunchedEffect(isImmersiveMode, immersiveChromeVisible) {
+        if (isImmersiveMode && immersiveChromeVisible) {
+            snapshotFlow { lazyListState.isScrollInProgress }
+                .collect { scrolling ->
+                    if (scrolling) {
+                        immersiveChromeVisible = false
+                    }
+                }
+        }
+    }
+    val chromeVisible = !isImmersiveMode || immersiveChromeVisible
+    val chromeFraction by animateFloatAsState(
+        targetValue = if (chromeVisible) 1f else 0f,
+        animationSpec = tween(300),
+        label = "immersiveChromeFraction",
+    )
+    val topChromeOffset by animateDpAsState(
+        targetValue = if (chromeVisible) 0.dp else (-160).dp,
+        animationSpec = tween(300),
+        label = "immersiveTopChromeOffset",
+    )
+    val bottomChromeOffset by animateDpAsState(
+        targetValue = if (chromeVisible) 0.dp else 180.dp,
+        animationSpec = tween(300),
+        label = "immersiveBottomChromeOffset",
+    )
     // Phase 403: stock GlassTopAppBar scroll driving.
     val threadTopBarScrollBehavior = rememberGlassTopBarScrollBehavior()
     // Material purge: the "more" menu sheet is a Miuix
@@ -1575,8 +1625,49 @@ private fun ThreadPageContent(
             // this much room at the top.
             val threadTopClearance = WindowInsets.statusBars
                 .asPaddingValues()
-                .calculateTopPadding() + 56.dp
-            Box(modifier = Modifier.fillMaxSize()) {
+                .calculateTopPadding() + 56.dp * chromeFraction
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    // Phase 566: tap-to-recall observer. It
+                    // watches in the Initial pass without
+                    // consuming, so scrolls, links and
+                    // buttons keep working; only a short,
+                    // still tap while the chrome is hidden
+                    // (and no sheet is up) brings it back.
+                    .pointerInput(
+                        isImmersiveMode,
+                        immersiveChromeVisible,
+                        threadMenuSheetSession,
+                        subPostsSheetTarget,
+                    ) {
+                        if (!isImmersiveMode ||
+                            immersiveChromeVisible ||
+                            threadMenuSheetSession ||
+                            subPostsSheetTarget != null
+                        ) {
+                            return@pointerInput
+                        }
+                        awaitEachGesture {
+                            val down = awaitFirstDown(
+                                requireUnconsumed = false,
+                                pass = PointerEventPass.Initial,
+                            )
+                            val up = waitForUpOrCancellation(
+                                pass = PointerEventPass.Initial,
+                            )
+                            if (up != null &&
+                                (up.position - down.position)
+                                    .getDistance() <=
+                                    viewConfiguration.touchSlop &&
+                                up.uptimeMillis -
+                                    down.uptimeMillis <= 300
+                            ) {
+                                immersiveChromeVisible = true
+                            }
+                        }
+                    }
+            ) {
             MyScaffold(
                 scaffoldState = scaffoldState,
             ) { paddingValues ->
@@ -1613,7 +1704,7 @@ private fun ThreadPageContent(
                     // accounts for it), so the header needs
                     // the same extra clearance or the capsule
                     // covers the refresh animation.
-                    topPadding = threadTopClearance + 48.dp,
+                    topPadding = threadTopClearance + 48.dp * chromeFraction,
                     enabled = enablePullRefresh
                 ) {
                         LoadMoreLayout(
@@ -1682,7 +1773,7 @@ private fun ThreadPageContent(
                                     // Phase 70: plus the floating
                                     // sort capsule parked under the
                                     // top row (40dp + its margins).
-                                    top = threadTopClearance + 48.dp
+                                    top = threadTopClearance + 48.dp * chromeFraction
                                 )
                             ) {
                                 item(key = "FirstPost") {
@@ -1897,7 +1988,11 @@ private fun ThreadPageContent(
                                     latestPosts(false)
                                 }
                                 item(key = "FloatingBarSpacer") {
-                                    Spacer(modifier = Modifier.height(120.dp))
+                                    Spacer(
+                                        modifier = Modifier.height(
+                                            24.dp + 96.dp * chromeFraction
+                                        )
+                                    )
                                 }
                             }
                         }
@@ -1909,6 +2004,16 @@ private fun ThreadPageContent(
                 // GlassIconButton back button are stock; the
                 // forum capsule stays in the leading slot (stock
                 // title is plain centred text, not tappable).
+                // Phase 565: the capsule itself is the stock
+                // GlassFloatingToolbar (cornerRadius 50 stock
+                // capsule, puredThinGlass material, bloom
+                // stroke, regular shadow) instead of the house
+                // clip + miuixRecipeGlass recipe; content,
+                // geometry and tap-to-forum unchanged. rc06 has
+                // no stock text-chip; the floating toolbar is
+                // the stock capsule container. Performance mode
+                // passes backdrop = null with the house solid
+                // fill, matching the wrapper's back button.
                 // Sibling of the recorded list container, so no
                 // self-sampling; performance mode falls back to
                 // the wrapper's solid fill. Material floats in
@@ -1921,7 +2026,9 @@ private fun ThreadPageContent(
                     expandable = false,
                     isContentScrolled =
                         lazyListState.canScrollBackward,
-                    modifier = Modifier.align(Alignment.TopCenter),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .offset(y = topChromeOffset),
                     leading = {
                     Row(
                         verticalAlignment =
@@ -1938,16 +2045,38 @@ private fun ThreadPageContent(
                     if (topForum != null) {
                         val topForumName = topForum.get { name }
                         if (topForumName.isNotBlank()) {
+                            val performanceMode =
+                                rememberGlassPerformanceMode()
+                            val isDark =
+                                ExtendedTheme.colors.text
+                                    .luminance() > 0.5f
+                            GlassFloatingToolbar(
+                                modifier = Modifier
+                                    .padding(start = 8.dp),
+                                backdrop = if (performanceMode) {
+                                    null
+                                } else {
+                                    threadMiuixBackdrop
+                                },
+                                outSidePadding =
+                                    PaddingValues(0.dp),
+                                fill = if (performanceMode) {
+                                    if (isDark) {
+                                        GlassDefaults
+                                            .PerformanceSolidDark
+                                    } else {
+                                        GlassDefaults
+                                            .PerformanceSolidLight
+                                    }
+                                } else {
+                                    MiuixTheme.colorScheme
+                                        .surfaceContainer
+                                },
+                            ) {
                             Row(
                                 modifier = Modifier
-                                    .padding(start = 8.dp)
                                     .height(40.dp)
                                     .widthIn(max = 200.dp)
-                                    .clip(G2Capsule)
-                                    .miuixRecipeGlass(
-                                        backdrop = threadMiuixBackdrop,
-                                        shape = G2Capsule,
-                                    )
                                     .debounceClickable(
                                         onClick = {
                                             navigator.navigate(
@@ -1982,6 +2111,7 @@ private fun ThreadPageContent(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            }
                         }
                     }
                     }
@@ -1997,6 +2127,7 @@ private fun ThreadPageContent(
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
+                        .offset(y = topChromeOffset)
                         .fillMaxWidth()
                         .statusBarsPadding()
                         .padding(start = 12.dp, end = 12.dp, top = 60.dp)
@@ -2155,10 +2286,14 @@ private fun ThreadPageContent(
                     backdrop = threadMiuixBackdrop,
                     isTop = false,
                     height = 124.dp,
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .offset(y = bottomChromeOffset),
                 )
                 Box(
-                    modifier = Modifier.align(Alignment.BottomCenter)
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .offset(y = bottomChromeOffset)
                 ) {
                 BottomBar(
                     user = user,

@@ -615,7 +615,6 @@
     <string name="text_database_failed_default">sqlite操作失败</string>
     <string name="video_preview_not_supported">暂不支持视频预览</string>
     <string name="button_ok">我知道了</string>
-    <string name="button_sure">确定(%1$d)</string>
     <string name="button_sure_default">确定</string>
     <string name="button_back">返回</string>
     <string name="title_do_not_use_photo_picker">不使用原生照片选择器</string>

@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.photopicker
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.os.Build
 import android.provider.MediaStore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -33,15 +34,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -60,10 +58,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
-import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +67,7 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -79,7 +76,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * system photo picker stays first choice, see
  * PickMediasContract). Same contract as Matisse had here:
  * single-select returns on tap, multi-select toggles with a
- * numbered badge and confirms from the top-right capsule,
+ * numbered badge and confirms from the top-right button,
  * albums filter from the chip row. Callers gate the storage
  * permission before launching, as they did for Matisse; a
  * missing grant just lands on the empty state.
@@ -95,6 +92,8 @@ class PhotoPickerActivity : BaseComposeActivity() {
     private val mimeType: String?
         get() = intent.getStringExtra(EXTRA_MIME_TYPE)
 
+    private var resultSent = false
+
     @Composable
     override fun Content() {
         PhotoPickerScreen(
@@ -103,17 +102,37 @@ class PhotoPickerActivity : BaseComposeActivity() {
             mimeType = mimeType,
             onBack = { finish() },
             onDone = { uris ->
-                setResult(
-                    Activity.RESULT_OK,
-                    Intent().apply {
-                        putStringArrayListExtra(
-                            EXTRA_RESULT_URIS,
-                            ArrayList(uris.map { it.toString() }),
-                        )
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    },
-                )
-                finish()
+                // Phase 561: guard against a second tap landing
+                // while the exit transition runs, and return the
+                // uris the way the system picker does (data +
+                // ClipData + read grant) alongside the extra, so
+                // every caller path can read them.
+                if (!resultSent) {
+                    resultSent = true
+                    setResult(
+                        Activity.RESULT_OK,
+                        Intent().apply {
+                            putStringArrayListExtra(
+                                EXTRA_RESULT_URIS,
+                                ArrayList(uris.map { it.toString() }),
+                            )
+                            if (uris.isNotEmpty()) {
+                                data = uris.first()
+                                clipData = ClipData.newUri(
+                                    contentResolver,
+                                    "photo_picker",
+                                    uris.first(),
+                                ).apply {
+                                    uris.drop(1).forEach { uri ->
+                                        addItem(ClipData.Item(uri))
+                                    }
+                                }
+                            }
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        },
+                    )
+                    finish()
+                }
             },
         )
     }
@@ -274,7 +293,7 @@ private fun PhotoPickerScreen(
     val multiSelect = maxItems > 1
     var media by remember { mutableStateOf<List<PickerMedia>?>(null) }
     var selectedBucket by remember { mutableStateOf<String?>(null) }
-    val selected = remember { mutableStateListOf<Uri>() }
+    var selected by remember { mutableStateOf<List<Uri>>(emptyList()) }
 
     LaunchedEffect(mediaKind, mimeType) {
         media = withContext(Dispatchers.IO) {
@@ -403,7 +422,8 @@ private fun PhotoPickerScreen(
                             onClick = {
                                 when {
                                     !multiSelect -> onDone(listOf(item.uri))
-                                    selectedIndex >= 0 -> selected.remove(item.uri)
+                                    selectedIndex >= 0 ->
+                                        selected = selected - item.uri
                                     selected.size >= maxItems -> context.toastShort(
                                         context.getString(
                                             R.string.toast_photo_picker_max,
@@ -411,7 +431,7 @@ private fun PhotoPickerScreen(
                                         ),
                                     )
 
-                                    else -> selected.add(item.uri)
+                                    else -> selected = selected + item.uri
                                 }
                             },
                         )
@@ -428,40 +448,34 @@ private fun PhotoPickerScreen(
             scrollBehavior = topBarScrollBehavior,
             isContentScrolled = isContentScrolled,
             onBack = onBack,
+            trailing = {
+                if (multiSelect) {
+                    // Phase 562: stock GlassIconButton in the
+                    // bar's trailing slot (inherits the header
+                    // backdrop/material like the back button),
+                    // replacing the hand-rolled glass capsule
+                    // overlay. Phase 561: empty-selection
+                    // dimming stays on the icon tint only --
+                    // no alpha layer around the sampler.
+                    GlassIconButton(
+                        onClick = {
+                            if (selected.isNotEmpty()) onDone(selected)
+                        },
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.CheckIcon,
+                            contentDescription = stringResource(
+                                id = R.string.button_sure_default,
+                            ),
+                            modifier = Modifier.size(28.dp),
+                            tint = glassContentColor().copy(
+                                alpha = if (selected.isEmpty()) 0.4f else 1f,
+                            ),
+                        )
+                    }
+                }
+            },
         )
-        if (multiSelect) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(end = 12.dp, top = 8.dp)
-                    .alpha(if (selected.isEmpty()) 0.4f else 1f)
-                    .shadow(6.dp, G2Capsule)
-                    .clip(G2Capsule)
-                    .miuixRecipeGlass(
-                        backdrop = dualBackdrops.miuix,
-                        shape = G2Capsule,
-                    )
-                    .debounceClickable(onClick = {
-                        if (selected.isNotEmpty()) onDone(selected.toList())
-                    })
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-            ) {
-                Icon(
-                    imageVector = AppIcons.CheckIcon,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = glassContentColor(),
-                )
-                Spacer(modifier = Modifier.size(6.dp))
-                Text(
-                    text = stringResource(id = R.string.button_sure, selected.size),
-                    style = MiuixTheme.textStyles.body2,
-                    color = glassContentColor(),
-                )
-            }
-        }
     }
 }
 
@@ -508,7 +522,14 @@ private fun PickerCell(
             .aspectRatio(1f)
             .clip(RoundedCornerShape(12.dp))
             .background(MiuixTheme.colorScheme.surfaceContainer)
-            .clickable(onClick = onClick),
+            // Phase 561: no ripple inside the backdrop
+            // recording layer (house style for recorded
+            // lists); selection overlay is the feedback.
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
     ) {
         AsyncImage(
             imageUri = item.uri.toString(),

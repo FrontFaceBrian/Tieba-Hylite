@@ -141,11 +141,15 @@ object PickMediasContract : ActivityResultContract<PickMediasRequest, PickMedias
         if (shouldUsePhotoPicker()) {
             return PickMediasResult(id, intent.getClipDataUris())
         }
+        val extraUris = intent
+            .getStringArrayListExtra(PhotoPickerActivity.EXTRA_RESULT_URIS)
+            .orEmpty()
+            .map { Uri.parse(it) }
         return PickMediasResult(
             id,
-            intent.getStringArrayListExtra(PhotoPickerActivity.EXTRA_RESULT_URIS)
-                .orEmpty()
-                .map { Uri.parse(it) },
+            // Phase 561: fall back to data/ClipData (the
+            // picker now returns both, like the system one).
+            extraUris.ifEmpty { intent.getClipDataUris() },
         )
     }
 }
