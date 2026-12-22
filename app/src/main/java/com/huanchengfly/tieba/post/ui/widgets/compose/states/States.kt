@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose.states
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +24,7 @@ import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.ui.common.isTranslucentTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.Button
 import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
@@ -143,8 +145,36 @@ fun StateScreen(
         modifier = modifier
             .then(clickableModifier),
         skeleton = {
+            // Phase 597: paint the page background
+            // behind the skeleton. The skeleton pieces
+            // are opaque but the gaps between them were
+            // transparent, and a loading page paints no
+            // background of its own (the forum page's
+            // seeded bottom layer is transparent until
+            // the seed arrives, 556), so on entry the
+            // gaps showed the previous destination
+            // dimmed by the nav transition -- a grey
+            // flash under the light skeleton (user
+            // screenshot: banner placeholder light, the
+            // rest of the page grey). colorScheme
+            // background is the token every page paints
+            // with (575), seeded inside a seed subtree
+            // (586/589), so the skeleton base matches
+            // the loaded page. Translucent themes keep
+            // the gaps transparent so the wallpaper
+            // shows through, as on the loaded page.
+            val skeletonBackground =
+                if (isTranslucentTheme()) {
+                    Modifier
+                } else {
+                    Modifier.background(
+                        MiuixTheme.colorScheme.background
+                    )
+                }
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(skeletonBackground),
                 contentAlignment = Alignment.Center,
             ) {
                 stateScreenScope.loadingScreen()

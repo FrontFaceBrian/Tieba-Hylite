@@ -13,9 +13,14 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,7 +31,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,6 +50,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -56,13 +61,13 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTextStyle
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.SnackbarResult
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
-import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
@@ -84,7 +89,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -100,6 +104,9 @@ import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassBottomSheetDefaults
 import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.material.GlassShadows
+import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorColor
 import androidx.compose.ui.graphics.luminance
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlurGatedBackdrop
@@ -110,18 +117,22 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
+import kotlin.math.roundToInt
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
@@ -1043,6 +1054,11 @@ private fun ThreadPageContent(
     val threadMiuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(threadBackground, wallpaperSource)
     }
+    // Phase 600: the nav segmented tracks ride the top
+    // bar's bottomContent (444 forum scheme), a sibling of
+    // the recorded list container, so they sample
+    // threadMiuixBackdrop for true glass again; the 599
+    // unrecorded backdrop is gone with the in-list home.
     ProvideTeakMorphBackdrop(threadMiuixBackdrop)
     // Phase 392: dialogs sample the page recording for true
     // glass (364 scheme, as settings); the panel is drawn by
@@ -1625,9 +1641,27 @@ private fun ThreadPageContent(
             // Phase 42: the solid top bar is gone; the floating
             // glass row overlays the content, so the list reserves
             // this much room at the top.
-            val threadTopClearance = WindowInsets.statusBars
+            val threadStatusBarTop = WindowInsets.statusBars
                 .asPaddingValues()
-                .calculateTopPadding() + 56.dp * chromeFraction
+                .calculateTopPadding()
+            val threadTopClearance = threadStatusBarTop +
+                56.dp * chromeFraction
+            // Phase 600: hoisted pull state so the pinned
+            // nav plate can mirror the stock header push
+            // (445/446 forum scheme); window height feeds
+            // the stretch term past saturation.
+            val threadPullState = rememberPullToRefreshState()
+            val threadWindowHeightPx =
+                LocalWindowInfo.current.containerSize.height
+                    .toFloat()
+            val threadDensity = LocalDensity.current
+            // Phase 600: vertical drags on the pinned nav
+            // plate scroll the list (473 forum scheme);
+            // the tracks' own horizontal drag and taps
+            // keep their axes.
+            val threadNavPlateScrollable = remember {
+                ThreadListForwardingScrollable { lazyListState }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1699,15 +1733,12 @@ private fun ThreadPageContent(
                         )
                         .miuixLayerBackdrop(threadMiuixBackdrop)
                         .padding(paddingValues),
-                    // Phase 214: the refresh header parks at
-                    // topPadding; the floating sort capsule
-                    // lives in the 48.dp below the top row
-                    // (the list's content padding already
-                    // accounts for it), so the header needs
-                    // the same extra clearance or the capsule
-                    // covers the refresh animation.
-                    topPadding = threadTopClearance + 48.dp * chromeFraction,
-                    enabled = enablePullRefresh
+                    // Phase 599: the nav tracks moved into
+                    // the list, so the refresh header only
+                    // clears the floating top row.
+                    topPadding = threadTopClearance,
+                    enabled = enablePullRefresh,
+                    pullToRefreshState = threadPullState
                 ) {
                         LoadMoreLayout(
                             isLoading = isLoadingMore,
@@ -1772,10 +1803,11 @@ private fun ThreadPageContent(
                                 state = lazyListState,
                                 modifier = Modifier.fillMaxWidth(),
                                 contentPadding = PaddingValues(
-                                    // Phase 70: plus the floating
-                                    // sort capsule parked under the
-                                    // top row (40dp + its margins).
-                                    top = threadTopClearance + 48.dp * chromeFraction
+                                    // Phase 599: only the floating
+                                    // top row to clear; the nav
+                                    // tracks are a list item at the
+                                    // first-post/comments boundary.
+                                    top = threadTopClearance
                                 )
                             ) {
                                 item(key = "FirstPost") {
@@ -1889,6 +1921,22 @@ private fun ThreadPageContent(
                                             }
                                         }
                                     }
+                                }
+                                item(key = "ThreadNavTabs") {
+                                    // Phase 600: spacer
+                                    // reserving the nav
+                                    // plate's boundary slot
+                                    // (4dp + 40dp track +
+                                    // 8dp); the plate itself
+                                    // rides the top bar's
+                                    // bottomContent and is
+                                    // placement-pushed onto
+                                    // this slot until it
+                                    // pins under the bar.
+                                    Spacer(
+                                        modifier = Modifier
+                                            .height(52.dp)
+                                    )
                                 }
                                 if (curSortType == ThreadSortType.SORT_TYPE_DESC) {
                                     latestPosts(true)
@@ -2016,16 +2064,9 @@ private fun ThreadPageContent(
                 // the stock capsule container. Performance mode
                 // passes backdrop = null with the house solid
                 // fill, matching the wrapper's back button.
-                // Phase 568: the capsule emerges with scroll
-                // (hidden at the very top, fading/rising in
-                // over the first stretch of scrolling, gone
-                // again back at the top), like the forum
-                // page's bar name (564). The graphicsLayer
-                // is constant -- only its alpha/translation
-                // values move in the draw phase -- so the
-                // glass sampler never enters/leaves a layer
-                // (561 lesson); taps are disabled while it
-                // is (nearly) invisible.
+                // Phase 596: the capsule is always visible
+                // (568 scroll-emerge removed at user
+                // request); tappable at any scroll position.
                 // Sibling of the recorded list container, so no
                 // self-sampling; performance mode falls back to
                 // the wrapper's solid fill. Material floats in
@@ -2062,52 +2103,9 @@ private fun ThreadPageContent(
                             val isDark =
                                 ExtendedTheme.colors.text
                                     .luminance() > 0.5f
-                            val capsuleFadeStartPx =
-                                with(LocalDensity.current) {
-                                    32.dp.toPx()
-                                }
-                            val capsuleFadeEndPx =
-                                with(LocalDensity.current) {
-                                    128.dp.toPx()
-                                }
-                            val capsuleRisePx =
-                                with(LocalDensity.current) {
-                                    6.dp.toPx()
-                                }
-                            val capsuleTappable by remember {
-                                derivedStateOf {
-                                    lazyListState
-                                        .firstVisibleItemIndex > 0 ||
-                                        lazyListState
-                                            .firstVisibleItemScrollOffset >
-                                        capsuleFadeStartPx
-                                }
-                            }
                             GlassFloatingToolbar(
                                 modifier = Modifier
-                                    .padding(start = 8.dp)
-                                    .graphicsLayer {
-                                        val scrolledPx =
-                                            if (lazyListState
-                                                    .firstVisibleItemIndex > 0
-                                            ) {
-                                                capsuleFadeEndPx
-                                            } else {
-                                                lazyListState
-                                                    .firstVisibleItemScrollOffset
-                                                    .toFloat()
-                                            }
-                                        val fraction =
-                                            ((scrolledPx -
-                                                capsuleFadeStartPx) /
-                                                (capsuleFadeEndPx -
-                                                    capsuleFadeStartPx))
-                                                .coerceIn(0f, 1f)
-                                        alpha = fraction
-                                        translationY =
-                                            (1f - fraction) *
-                                                capsuleRisePx
-                                    },
+                                    .padding(start = 8.dp),
                                 backdrop = if (performanceMode) {
                                     null
                                 } else {
@@ -2133,7 +2131,6 @@ private fun ThreadPageContent(
                                     .height(40.dp)
                                     .widthIn(max = 200.dp)
                                     .debounceClickable(
-                                        enabled = capsuleTappable,
                                         onClick = {
                                             navigator.navigate(
                                                 ForumPageDestination(
@@ -2172,171 +2169,278 @@ private fun ThreadPageContent(
                     }
                     }
                     },
-                )
-                // Phase 70: the sort bar floats as a glass
-                // capsule in the forum-capsule style, parked
-                // under the top row. It used to be a sticky
-                // header in the list; two parking attempts
-                // (68: boolean + spring, 69: continuous
-                // offset) still read as abrupt, so it leaves
-                // the list entirely and floats instead.
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .offset(y = topChromeOffset)
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(start = 12.dp, end = 12.dp, top = 60.dp)
-                        .height(40.dp)
-                        .clip(G2Capsule)
-                        .miuixRecipeGlass(
-                            backdrop = threadMiuixBackdrop,
-                            shape = G2Capsule,
-                        )
-                        .padding(horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.height(IntrinsicSize.Min)
-                    ) {
+                    // Phase 600: nav segmented plate
+                    // in the stock bar's bottomContent
+                    // (444 forum tab-plate scheme): the
+                    // slot reports zero height so the
+                    // bar and its progressive band do
+                    // not grow, and placement pushes
+                    // the plate down onto its boundary
+                    // spacer in the list until
+                    // scrolling pins it at the slot
+                    // (status bar + 56dp, the forum
+                    // pinned stop). Placement reads
+                    // the spacer geometry in the layout
+                    // phase -- the list is laid out
+                    // earlier in this same Box, so the
+                    // plate is glued to the boundary
+                    // with no snapshotFlow hop (439).
+                    // The pull push is mirrored (445)
+                    // so a pull at the top carries the
+                    // plate with the content. The
+                    // immersive slide-out (566) is
+                    // weighted by how pinned the plate
+                    // is: pinned it leaves with the
+                    // bar, still at the boundary it
+                    // stays in flow.
+                    bottomContent = {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (!isSeeLz) ExtendedTheme.colors.primary else Color.Transparent
-                                )
-                                .debounceClickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    enabled = isSeeLz,
-                                    onClick = {
-                                        if (isSeeLz) {
+                                .fillMaxWidth()
+                                .layout { measurable, constraints ->
+                                    val placeable =
+                                        measurable.measure(
+                                            constraints.copy(
+                                                minHeight = 0
+                                            )
+                                        )
+                                    layout(
+                                        placeable.width,
+                                        0
+                                    ) {
+                                        placeable.placeRelative(
+                                            0,
+                                            0
+                                        )
+                                    }
+                                },
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .offset {
+                                        val slotYPx =
+                                            with(threadDensity) {
+                                                (threadStatusBarTop +
+                                                    56.dp).toPx()
+                                            }
+                                        val clearancePx =
+                                            with(threadDensity) {
+                                                threadTopClearance
+                                                    .toPx()
+                                            }
+                                        val spacerInfo =
+                                            lazyListState
+                                                .layoutInfo
+                                                .visibleItemsInfo
+                                                .firstOrNull {
+                                                    it.key ==
+                                                        "ThreadNavTabs"
+                                                }
+                                        val pullPushPx =
+                                            with(threadDensity) {
+                                                56.dp.toPx()
+                                            } * threadPullState
+                                                .visualProgress +
+                                                maxOf(
+                                                    0f,
+                                                    threadPullState
+                                                        .dragOffset -
+                                                        threadWindowHeightPx /
+                                                        24f,
+                                                )
+                                        // Spacer offset
+                                        // origin is the
+                                        // content-padding
+                                        // edge (427), so
+                                        // its screen top is
+                                        // clearance +
+                                        // offset. Index 1:
+                                        // past it the plate
+                                        // is pinned; not
+                                        // yet visible it
+                                        // waits below the
+                                        // screen.
+                                        val naturalYPx = when {
+                                            spacerInfo != null ->
+                                                clearancePx +
+                                                    spacerInfo.offset +
+                                                    pullPushPx
+                                            lazyListState
+                                                .firstVisibleItemIndex > 1 ->
+                                                Float.NEGATIVE_INFINITY
+                                            else ->
+                                                Float.POSITIVE_INFINITY
+                                        }
+                                        val plateHeightPx =
+                                            with(threadDensity) {
+                                                52.dp.toPx()
+                                            }
+                                        val pinnedProgress =
+                                            when (naturalYPx) {
+                                                Float.NEGATIVE_INFINITY ->
+                                                    1f
+                                                Float.POSITIVE_INFINITY ->
+                                                    0f
+                                                else -> 1f -
+                                                    ((naturalYPx -
+                                                        slotYPx) /
+                                                        plateHeightPx)
+                                                        .coerceIn(
+                                                            0f,
+                                                            1f
+                                                        )
+                                            }
+                                        val chromeOffsetPx =
+                                            with(threadDensity) {
+                                                topChromeOffset
+                                                    .toPx()
+                                            }
+                                        val desiredYPx =
+                                            maxOf(
+                                                naturalYPx,
+                                                slotYPx
+                                            ) + chromeOffsetPx *
+                                                pinnedProgress
+                                        val pushPx = (
+                                            desiredYPx - slotYPx -
+                                                chromeOffsetPx
+                                            ).coerceIn(
+                                                0f,
+                                                threadWindowHeightPx
+                                            )
+                                        IntOffset(
+                                            x = 0,
+                                            y = pushPx
+                                                .roundToInt(),
+                                        )
+                                    }
+                                    .scrollable(
+                                        threadNavPlateScrollable,
+                                        Orientation.Vertical,
+                                        reverseDirection = true,
+                                    ),
+                            ) {
+                            // Phase 598/599/600: nav
+                            // segmented tracks at the
+                            // boundary between the first
+                            // post and the comments,
+                            // pinning under the top bar
+                            // once scrolled to (user
+                            // request, forum tab-plate
+                            // scheme). Two stock
+                            // GlassSegmentedTabRow tracks
+                            // side by side -- all/LZ left,
+                            // asc/desc right -- same
+                            // LoadFirstPage intents,
+                            // re-tap is a no-op, indicator
+                            // draggable. 459 themed
+                            // indicator via
+                            // segmentedIndicatorColor()
+                            // (580 stock fill under the
+                            // native default), 460
+                            // material = null; performance
+                            // mode (关闭模糊) drops
+                            // surfaceAlpha and the shadow
+                            // for the opaque track.
+                            val navPerformanceMode =
+                                rememberGlassPerformanceMode()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        start = 12.dp,
+                                        end = 12.dp,
+                                        top = 4.dp,
+                                        bottom = 8.dp,
+                                    ),
+                                verticalAlignment =
+                                    Alignment.CenterVertically,
+                                horizontalArrangement =
+                                    Arrangement.spacedBy(8.dp),
+                            ) {
+                                GlassSegmentedTabRow(
+                                    tabs = listOf(
+                                        stringResource(
+                                            R.string.title_thread_header,
+                                            "${thread?.get { replyNum - 1 } ?: 0}",
+                                        ),
+                                        stringResource(
+                                            R.string.title_see_lz
+                                        ),
+                                    ),
+                                    selectedIndex = if (isSeeLz) 1 else 0,
+                                    onSelect = { index ->
+                                        val seeLz = index == 1
+                                        if (seeLz != isSeeLz) {
                                             viewModel.send(
                                                 ThreadUiIntent.LoadFirstPage(
                                                     threadId = threadId,
                                                     forumId = forumId,
-                                                    seeLz = false,
-                                                    sortType = curSortType
+                                                    seeLz = seeLz,
+                                                    sortType = curSortType,
                                                 )
                                             )
                                         }
-                                    })
-                                .padding(horizontal = 12.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    R.string.title_thread_header,
-                                    "${thread?.get { replyNum - 1 } ?: 0}"),
-                                style = MiuixTheme.textStyles.body2,
-                                fontWeight = if (!isSeeLz) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (!isSeeLz) ExtendedTheme.colors.onPrimary else glassContentColor().copy(alpha = 0.6f),
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (isSeeLz) ExtendedTheme.colors.primary else Color.Transparent
+                                    },
+                                    backdrop = threadMiuixBackdrop,
+                                    modifier = Modifier.weight(1.5f),
+                                    surfaceAlpha = if (navPerformanceMode) {
+                                        0f
+                                    } else {
+                                        1f
+                                    },
+                                    indicatorColor =
+                                        segmentedIndicatorColor(),
+                                    material = null,
+                                    shadow = if (navPerformanceMode) {
+                                        null
+                                    } else {
+                                        GlassShadows.Float
+                                    },
                                 )
-                                .debounceClickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    enabled = !isSeeLz,
-                                    indication = null,
-                                    onClick =
-                                        {
-                                            if (!isSeeLz) {
-                                                viewModel.send(
-                                                    ThreadUiIntent.LoadFirstPage(
-                                                        threadId = threadId,
-                                                        forumId = forumId,
-                                                        seeLz = true,
-                                                        sortType = curSortType
-                                                    )
+                                GlassSegmentedTabRow(
+                                    tabs = listOf(
+                                        stringResource(R.string.title_asc),
+                                        stringResource(R.string.title_desc),
+                                    ),
+                                    // SORT_TYPE_HOT (2) is
+                                    // never set; coerce
+                                    // keeps index in range.
+                                    selectedIndex =
+                                        curSortType.coerceIn(0, 1),
+                                    onSelect = { index ->
+                                        if (index != curSortType) {
+                                            viewModel.send(
+                                                ThreadUiIntent.LoadFirstPage(
+                                                    threadId = threadId,
+                                                    forumId = forumId,
+                                                    seeLz = isSeeLz,
+                                                    sortType = index,
                                                 )
-                                            }
-                                        })
-                                .padding(horizontal = 12.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.title_see_lz),
-                                style = MiuixTheme.textStyles.body2,
-                                fontWeight = if (isSeeLz) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (isSeeLz) ExtendedTheme.colors.onPrimary else glassContentColor().copy(alpha = 0.6f),
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.weight(1f))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.height(IntrinsicSize.Min)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (curSortType == 0) ExtendedTheme.colors.primary else Color.Transparent
+                                            )
+                                        }
+                                    },
+                                    backdrop = threadMiuixBackdrop,
+                                    modifier = Modifier.weight(1f),
+                                    surfaceAlpha = if (navPerformanceMode) {
+                                        0f
+                                    } else {
+                                        1f
+                                    },
+                                    indicatorColor =
+                                        segmentedIndicatorColor(),
+                                    material = null,
+                                    shadow = if (navPerformanceMode) {
+                                        null
+                                    } else {
+                                        GlassShadows.Float
+                                    },
                                 )
-                                .debounceClickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    enabled = (curSortType == 1),
-                                    indication = null,
-                                    onClick =
-                                        {
-                                            if (curSortType == 1) {
-                                                viewModel.send(
-                                                    ThreadUiIntent.LoadFirstPage(
-                                                        threadId = threadId,
-                                                        forumId = forumId,
-                                                        seeLz = isSeeLz,
-                                                        sortType = 0
-                                                    )
-                                                )
-                                            }
-                                        })
-                                .padding(horizontal = 12.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.title_asc),
-                                style = MiuixTheme.textStyles.body2,
-                                fontWeight = if (curSortType == 0) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (curSortType == 0) ExtendedTheme.colors.onPrimary else glassContentColor().copy(alpha = 0.6f),
-                            )
+                            }
+                            }
                         }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (curSortType == 1) ExtendedTheme.colors.primary else Color.Transparent
-                                )
-                                .debounceClickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    enabled = (curSortType == 0),
-                                    indication = null,
-                                    onClick =
-                                        {
-                                            if (curSortType == 0) {
-                                                viewModel.send(
-                                                    ThreadUiIntent.LoadFirstPage(
-                                                        threadId = threadId,
-                                                        forumId = forumId,
-                                                        seeLz = isSeeLz,
-                                                        sortType = 1
-                                                    )
-                                                )
-                                            }
-                                        })
-                                .padding(horizontal = 12.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.title_desc),
-                                style = MiuixTheme.textStyles.body2,
-                                fontWeight = if (curSortType == 1) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (curSortType == 1) ExtendedTheme.colors.onPrimary else glassContentColor().copy(alpha = 0.6f),
-                            )
-                        }
-                    }
-                }
+                    },
+                )
                 // Phase 37: progressive blur edge under the reply capsule.
                 ProgressiveBlurEdge(
                     backdrop = threadMiuixBackdrop,
@@ -3592,3 +3696,24 @@ private data class SubPostsSheetTarget(
     val postId: Long,
     val subPostId: Long,
 )
+
+/**
+ * Phase 600: forwards the pinned nav plate's vertical
+ * drags to the thread list (473 forum scheme).
+ */
+private class ThreadListForwardingScrollable(
+    private val target: () -> LazyListState,
+) : ScrollableState {
+    override suspend fun scroll(
+        scrollPriority: MutatePriority,
+        block: suspend ScrollScope.() -> Unit,
+    ) {
+        target().scroll(scrollPriority, block)
+    }
+
+    override fun dispatchRawDelta(delta: Float): Float =
+        target().dispatchRawDelta(delta)
+
+    override val isScrollInProgress: Boolean
+        get() = target().isScrollInProgress
+}
