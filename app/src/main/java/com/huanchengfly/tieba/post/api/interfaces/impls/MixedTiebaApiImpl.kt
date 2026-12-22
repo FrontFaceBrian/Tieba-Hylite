@@ -706,7 +706,8 @@ object MixedTiebaApiImpl : ITiebaApi {
 
     override fun agreeMe(page: Int): Call<MessageListBean> {
         val delegate = RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V22_API.agreeMe(agreeMeBody(page))
-        return object : Call<MessageListBean> {
+        lateinit var mappedCall: Call<MessageListBean>
+        mappedCall = object : Call<MessageListBean> {
             override fun execute(): Response<MessageListBean> {
                 val response = delegate.execute()
                 return if (response.isSuccessful) {
@@ -723,7 +724,7 @@ object MixedTiebaApiImpl : ITiebaApi {
                         response: Response<AgreeMeResponse>
                     ) {
                         callback.onResponse(
-                            this@object,
+                            mappedCall,
                             if (response.isSuccessful) {
                                 Response.success(
                                     response.body()?.toMessageListBean(page),
@@ -736,7 +737,7 @@ object MixedTiebaApiImpl : ITiebaApi {
                     }
 
                     override fun onFailure(call: Call<AgreeMeResponse>, t: Throwable) {
-                        callback.onFailure(this@object, t)
+                        callback.onFailure(mappedCall, t)
                     }
                 })
             }
@@ -748,6 +749,7 @@ object MixedTiebaApiImpl : ITiebaApi {
             override fun request(): Request = delegate.request()
             override fun timeout() = delegate.timeout()
         }
+        return mappedCall
     }
 
     override fun agreeMeAsync(page: Int): Deferred<ApiResult<MessageListBean>> =
