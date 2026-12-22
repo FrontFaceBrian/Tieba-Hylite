@@ -72,6 +72,7 @@ import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberScaffoldState
@@ -1350,20 +1351,23 @@ private fun ThreadPageContent(
         val isTimeExpired = pollInfo.end_time in 1..currentTime
         val showResult =
             pollInfo.is_polled == 1 || isTimeExpired || pollInfo.status != 0 || LocalAccount.current == null
+        val cardPressFeedbackType = rememberCardPressFeedbackType()
 
-        Column(
+        // Phase 631: stock Miuix Card frame (squircle surface +
+        // card press feedback). The fill stays the deeper
+        // onSurface wash so the poll separates from the floor
+        // card by colour, not outline, and the options sit on
+        // it in surfaceContainer (below).
+        MiuixCard(
+            pressFeedbackType = cardPressFeedbackType,
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                // Layers by colour, not outline: a deeper
-                // onSurface wash separates the poll from the
-                // floor card, and the options sit on it in
-                // surfaceContainer (below).
-                .background(
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .padding(16.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            cornerRadius = 12.dp,
+            insideMargin = PaddingValues(16.dp),
+            colors = CardDefaults.defaultColors(
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+            ),
         ) {
             // 标题与类型标签
             Row(
@@ -1420,26 +1424,43 @@ private fun ThreadPageContent(
                 val itemBackground =
                     if (isHighlighted) MiuixTheme.colorScheme.primary.copy(alpha = 0.18f) else MiuixTheme.colorScheme.surfaceContainer
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(itemBackground)
-                        .clickable {
-                            if (!showResult) {
-                                selectedIds = if (pollInfo.is_multi != 1) {
-                                    setOf(option.id)
+                // Phase 631: each option is a stock Miuix Card
+                // so its press feedback matches every other
+                // card in the app; once results show it is
+                // inert (no click, no tilt).
+                MiuixCard(
+                    pressFeedbackType = if (showResult) {
+                        PressFeedbackType.None
+                    } else {
+                        cardPressFeedbackType
+                    },
+                    onClick = if (showResult) {
+                        null
+                    } else {
+                        {
+                            selectedIds = if (pollInfo.is_multi != 1) {
+                                setOf(option.id)
+                            } else {
+                                if (selectedIds.contains(option.id)) {
+                                    selectedIds - option.id
                                 } else {
-                                    if (selectedIds.contains(option.id)) {
-                                        selectedIds - option.id
-                                    } else {
-                                        selectedIds + option.id
-                                    }
+                                    selectedIds + option.id
                                 }
                             }
                         }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(36.dp),
+                    cornerRadius = 8.dp,
+                    insideMargin = PaddingValues(0.dp),
+                    colors = CardDefaults.defaultColors(color = itemBackground),
                 ) {
+                  Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(8.dp))
+                  ) {
                     if (showResult) {
                         Box(
                             modifier = Modifier
@@ -1472,6 +1493,7 @@ private fun ThreadPageContent(
                             )
                         }
                     }
+                  }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
             }
@@ -1490,27 +1512,19 @@ private fun ThreadPageContent(
                 )
 
                 if (!showResult) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(
-                                if (selectedIds.isNotEmpty()) MiuixTheme.colorScheme.primary
-                                else MiuixTheme.colorScheme.primary.copy(alpha = 0.4f)
-                            )
-                            .debounceClickable(
-                                enabled = selectedIds.isNotEmpty(),
-                                onClick = {
-                                    onPollSubmit(selectedIds)
-                                })
-                            .padding(horizontal = 18.dp, vertical = 6.dp),
-                        contentAlignment = Alignment.Center
+                    // Phase 631: stock Miuix Button via the
+                    // shared wrapper (365), primary colours
+                    // with the stock disabled state.
+                    Button(
+                        onClick = { onPollSubmit(selectedIds) },
+                        enabled = selectedIds.isNotEmpty(),
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        contentPadding = PaddingValues(
+                            horizontal = 18.dp,
+                            vertical = 6.dp,
+                        ),
                     ) {
-                        Text(
-                            text = "投票",
-                            color = MiuixTheme.colorScheme.onPrimary,
-                            style = MiuixTheme.textStyles.body2,
-                            fontWeight = FontWeight.Medium
-                        )
+                        Text(text = "投票")
                     }
                 } else {
                     Text(
