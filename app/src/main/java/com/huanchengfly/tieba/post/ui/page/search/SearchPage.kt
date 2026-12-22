@@ -67,6 +67,7 @@ import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.models.database.SearchHistory
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorColor
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.search.forum.SearchForumPage
@@ -458,7 +459,7 @@ private fun SearchSegmentedTabs(
             surfaceAlpha = if (performanceMode) 0f else 1f,
             // Phase 459: themed indicator (stock default is a
             // near-grey 13%/6% tint); selected label unchanged.
-            indicatorColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.22f),
+            indicatorColor = segmentedIndicatorColor(),
             // Phase 460: no material colour layers --
             // the stock puredThinGlass layers (plus the
             // top bar's actionBarMask underlay inside

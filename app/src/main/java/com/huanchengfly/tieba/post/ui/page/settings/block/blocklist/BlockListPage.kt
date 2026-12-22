@@ -82,6 +82,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
+import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorColor
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.material.GlassShadows
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -403,7 +404,7 @@ fun BlockListPage(
                         surfaceAlpha = if (performanceMode) 0f else 1f,
                         // Phase 459: themed indicator (stock default is a
                         // near-grey 13%/6% tint); selected label unchanged.
-                        indicatorColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.22f),
+                        indicatorColor = segmentedIndicatorColor(),
                         // Phase 460: no material colour layers --
                         // the stock puredThinGlass layers (plus the
                         // top bar's actionBarMask underlay inside

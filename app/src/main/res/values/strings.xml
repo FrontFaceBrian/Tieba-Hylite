@@ -106,6 +106,7 @@
     <string name="title_theme_settings">主题设置</string>
     <string name="title_enable_monet">启用 Monet 颜色</string>
     <string name="title_accent_color">强调色</string>
+    <string name="title_preset_theme">预设主题</string>
     <string name="accent_default">默认</string>
     <string name="title_palette_style">色彩风格</string>
     <string name="title_pure_black_background">纯黑背景</string>

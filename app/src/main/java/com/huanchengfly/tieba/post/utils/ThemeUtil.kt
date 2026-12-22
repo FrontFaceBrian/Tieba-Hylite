@@ -404,11 +404,12 @@ object ThemeUtil {
      * Phase 574: accent "default" pick. Stores the native
      * accent and turns Monet (dynamic theme) off in one
      * edit -- default means no Monet, Miuix native blue.
-     * The theme slots are left untouched: the Monet switch
-     * can overlay dynamic colour again, and turning it off
-     * returns to the native accent; picking a preset or a
-     * custom colour clears the flag (switchTheme /
-     * switchToCustomTheme).
+     * The theme slots are left untouched. Phase 576: the
+     * Monet switch's off path also lands here, so turning
+     * Monet off returns straight to the default theme
+     * instead of the preset/custom accent underneath;
+     * picking a preset or a custom colour clears the flag
+     * (switchTheme / switchToCustomTheme).
      */
     fun setUseMiuixDefaultAccent() {
         themeScope.launch {

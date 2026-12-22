@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorColor
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
@@ -304,7 +305,7 @@ fun HistoryPage(
                             surfaceAlpha = if (performanceMode) 0f else 1f,
                             // Phase 459: themed indicator (stock default is a
                             // near-grey 13%/6% tint); selected label unchanged.
-                            indicatorColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.22f),
+                            indicatorColor = segmentedIndicatorColor(),
                             // Phase 460: no material colour layers --
                             // the stock puredThinGlass layers (plus the
                             // top bar's actionBarMask underlay inside

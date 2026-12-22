@@ -39,6 +39,7 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorColor
 import com.huanchengfly.tieba.post.ui.common.theme.compose.OrangeA700
 import com.huanchengfly.tieba.post.ui.common.theme.compose.RedA700
 import com.huanchengfly.tieba.post.ui.common.theme.compose.White
@@ -319,8 +320,7 @@ fun HotPage(
                                     1f
                                 },
                                 // Phase 459: themed indicator.
-                                indicatorColor = MiuixTheme.colorScheme
-                                    .primary.copy(alpha = 0.22f),
+                                indicatorColor = segmentedIndicatorColor(),
                                 // Phase 460: no material colour
                                 // layers, only the style blur.
                                 material = null,

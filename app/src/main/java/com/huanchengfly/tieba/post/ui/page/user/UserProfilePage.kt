@@ -5,7 +5,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -108,6 +107,7 @@ import com.huanchengfly.tieba.post.models.PicItem
 import com.huanchengfly.tieba.post.models.database.Block
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorColor
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
@@ -142,7 +142,6 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.absoluteValue
 import kotlin.math.max
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 import androidx.compose.foundation.MutatePriority
@@ -682,7 +681,12 @@ private fun UserProfileContentNormal(
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
 
-    var heightOffset by rememberSaveable { mutableFloatStateOf(0f) }
+    // Phase 579: NOT rememberSaveable (forum 217) --
+    // heightOffset is derived from the current list's
+    // scroll position; restoring a stale collapsed
+    // value opened the profile with the info card
+    // already hidden while the list sat at the top.
+    var heightOffset by remember { mutableFloatStateOf(0f) }
     var headerHeight by rememberSaveable {
         mutableFloatStateOf(
             with(density) {
@@ -708,12 +712,6 @@ private fun UserProfileContentNormal(
     val threadsListState = rememberLazyListState()
     val postsListState = rememberLazyListState()
     val forumsListState = rememberLazyListState()
-
-    val isShowHeaderArea by remember {
-        derivedStateOf {
-            heightOffset.absoluteValue < headerHeight
-        }
-    }
 
     // Phase 49: no scaffold top bar — the content runs full-bleed under
     // a floating glass top row, and the profile header is a card.
@@ -803,75 +801,124 @@ private fun UserProfileContentNormal(
         initialPage = initialTab.coerceIn(0, pages.size - 1)
     ) { pages.size }
 
-    // Phase 554: no spring smoothing (95) -- the forum
-    // plate / history tabs (447/553) read the list
-    // geometry directly, and the spring only made the
-    // card and the tab band trail the content. The
-    // offset lambdas below read heightOffset in the
-    // layout phase, so card, band and content move in
-    // the same frame the geometry lands.
-
-    // Phase 95/554: collapse follows the visible
-    // list's own geometry -- the list, the header card
-    // and the tab band move together in one motion,
-    // and switching tabs re-derives the collapse from
-    // that list.
-    val listStatesById = mapOf(
-        "threads" to threadsListState,
-        "posts" to postsListState,
-        "concern_forums" to forumsListState,
-    )
-    val currentListState =
-        listStatesById[pages[pagerState.currentPage].id] ?: threadsListState
-    // Phase 222: one insertion tracker per tab
-    // list (see InsertionAwareScrolled).
-    val collapseTrackers = remember {
-        mutableMapOf<LazyListState, InsertionAwareScrolled>()
+    // Phase 579: the profile header runs the forum
+    // page's shared-overlay logic (447/454) instead of
+    // its own variant. The old drive capped the collapse
+    // at the card height and slid the card itself an
+    // extra clearance-proportional distance (282), so
+    // the info card moved faster than the content and a
+    // gap opened above the tab band; the band and card
+    // also read a snapshotFlow-fed state, a frame behind
+    // the list, and switching tabs re-derived the
+    // collapse from that list alone, so the header
+    // jumped. Now: item 0's layout offset is the scroll
+    // distance (origin at the content-padding edge,
+    // 427), placement reads it directly in the layout
+    // phase (below), the card travels 1:1 with the
+    // content over header + clearance and fades out,
+    // the tab band pins at the clearance, a held value
+    // stands in while no list reports, and off-screen
+    // tabs are aligned to the shared header on settle /
+    // swipe start (Oolong's alignWithHeader).
+    val profileClearancePx = with(density) {
+        profileTopClearance.toPx()
+    }
+    fun profileListScrolledPx(list: LazyListState): Int? =
+        list.layoutInfo.visibleItemsInfo
+            .firstOrNull { it.index == 0 }
+            ?.let { -it.offset }
+            ?: if (list.firstVisibleItemIndex > 0) {
+                Int.MAX_VALUE
+            } else {
+                null
+            }
+    var headerHeldMoved by remember { mutableFloatStateOf(0f) }
+    fun alignProfileList(list: LazyListState, moved: Int, away: Int) {
+        if (away <= 0) return
+        val scrolled = profileListScrolledPx(list) ?: return
+        val target = if (moved < away) {
+            moved
+        } else {
+            maxOf(scrolled, away)
+        }
+        if (target != scrolled) {
+            list.requestScrollToItem(0, target)
+        }
     }
     LaunchedEffect(currentListState) {
         val tracker = collapseTrackers.getOrPut(currentListState) {
             InsertionAwareScrolled()
         }
-        // Phase 554: item 0's layout offset is the
-        // scroll distance (origin at the content-
-        // padding edge, 427), same drive as the forum
-        // plate / history tabs (447/553): card and tab
-        // band move 1:1 with the content, pin when the
-        // card is gone, expand in the same motion on
-        // the way back, no snap mid-collapse (425).
-        // The lists' top padding (clearance + header +
-        // band) is taller than the collapse range, so
-        // item 0 stays laid out across the whole range;
-        // past it the list counts as far, and an empty
-        // list reports nothing (held collapse stands).
-        // The insertion tracker (222) still watches
-        // index/offset/count: items prepended above
-        // jump the index with the offset unchanged, and
-        // the list goes back to the top instead of
-        // collapsing.
         snapshotFlow {
             val info = currentListState.layoutInfo
             Triple(
                 info.totalItemsCount,
                 currentListState.firstVisibleItemIndex to
                     currentListState.firstVisibleItemScrollOffset,
-                info.visibleItemsInfo
-                    .firstOrNull { it.index == 0 }?.offset,
+                profileListScrolledPx(currentListState) ?: -1,
             )
-        }.collect { (itemCount, first, item0Offset) ->
+        }.collect { (itemCount, first, scrolledPx) ->
             if (itemCount == 0) return@collect
             val (index, offset) = first
+            // Phase 222 insertion guard kept: items
+            // prepended above jump the index with the
+            // offset unchanged; go back to the top
+            // instead of collapsing.
             tracker.onReading(index, offset.toFloat(), itemCount)
             if (tracker.lastWasInsertion) {
                 currentListState.scrollToItem(0)
                 return@collect
             }
-            val scrolledPx = when {
-                item0Offset != null -> -item0Offset.toFloat()
-                index > 0 -> Float.MAX_VALUE
-                else -> return@collect
+            val scrolled = if (scrolledPx >= 0) {
+                scrolledPx.toFloat()
+            } else {
+                headerHeldMoved
             }
-            heightOffset = -scrolledPx.coerceIn(0f, headerHeight)
+            val awayPx = headerHeight + profileClearancePx
+            heightOffset = -scrolled.coerceIn(0f, awayPx)
+        }
+    }
+    // Phase 579: keep the off-screen tabs in line with
+    // the shared header (forum 447 timing: sync when
+    // the vertical scroll settles or as soon as a
+    // horizontal swipe starts, not per frame).
+    LaunchedEffect(pagerState) {
+        var wasScrolling = false
+        var syncedPage = -1
+        var syncedMoved = Int.MIN_VALUE
+        snapshotFlow {
+            val away = (headerHeight + profileClearancePx)
+                .roundToInt()
+            val moved = (profileListScrolledPx(currentListState)
+                ?.coerceAtMost(away)
+                ?: headerHeldMoved.roundToInt())
+            Triple(
+                pagerState.currentPage,
+                currentListState.isScrollInProgress,
+                pagerState.isScrollInProgress ||
+                    pagerState.currentPageOffsetFraction != 0f,
+            ) to moved
+        }.collect { (state, moved) ->
+            val (page, scrolling, swiping) = state
+            val stopped = !scrolling && wasScrolling
+            wasScrolling = scrolling
+            if (scrolling && !swiping) {
+                headerHeldMoved = moved.toFloat()
+                return@collect
+            }
+            if (!stopped && !swiping) return@collect
+            headerHeldMoved = moved.toFloat()
+            if (page == syncedPage && moved == syncedMoved) {
+                return@collect
+            }
+            syncedPage = page
+            syncedMoved = moved
+            val away = (headerHeight + profileClearancePx)
+                .roundToInt()
+            pages.mapNotNull { listStatesById[it.id] }
+                .distinct()
+                .filter { it !== currentListState }
+                .forEach { alignProfileList(it, moved, away) }
         }
     }
     val profilePullState = rememberPullToRefreshState()
@@ -887,6 +934,16 @@ private fun UserProfileContentNormal(
                 ?: threadsListState
         }
     }
+    // Phase 579: vertical drags on the info card scroll
+    // the current list too (forum 473); separate
+    // instance so the gesture detectors never share
+    // scroll state. The card area was dead to drags.
+    val profileHeaderScrollable = remember {
+        ProfileListForwardingScrollable {
+            listStatesById[pages[pagerState.currentPage].id]
+                ?: threadsListState
+        }
+    }
     Box(modifier = modifier.fillMaxSize()) {
         var isFakeRefreshing by remember { mutableStateOf(false) }
 
@@ -897,29 +954,38 @@ private fun UserProfileContentNormal(
             }
         }
 
+        // Phase 579: the refresh box wraps the pager, the
+        // shared header overlay and the top bar (with the
+        // tab band in its bottomContent), forum 494: the
+        // header/band drag forwarding otherwise leaves
+        // pull-down leftover with no refresh connection
+        // ancestor, so pulling from the info card or the
+        // band never refreshed. The in-flow push moves
+        // pager + header together; the top bar
+        // counter-offsets by the same push to stay
+        // pinned, and the band mirrors it. The recording
+        // stays a sibling subtree the bar samples from
+        // outside (366 self-sampling rule).
         HyperPullRefreshBox(
             isRefreshing = isFakeRefreshing,
             onRefresh = {
                 coroutineScope.emitGlobalEvent(GlobalEvent.Refresh(key = "user_profile"))
                 isFakeRefreshing = true
             },
-            modifier = Modifier
-                .fillMaxSize()
-                .miuixLayerBackdrop(profileMiuixBackdrop),
+            modifier = Modifier.fillMaxSize(),
             topPadding = profileTopClearance,
             pullToRefreshState = profilePullState,
         ) {
-
-            // Phase 94: the pager fills the whole area so list
-            // content scrolls under the floating top row and the
-            // progressive blur edge at the top has moving content
-            // to blur. The header card and the tab row float as an
-            // overlay; the page lists pad their tops by clearance
-            // + header + tab row heights (see the pages above).
+            Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .miuixLayerBackdrop(profileMiuixBackdrop)
             ) {
+                // Phase 94: the pager fills the whole area so
+                // list content scrolls under the floating top
+                // row; the page lists pad their tops by
+                // clearance + header + tab row heights.
                 LazyLoadHorizontalPager(
                     state = pagerState,
                     key = { pages[it].id },
@@ -928,99 +994,140 @@ private fun UserProfileContentNormal(
                     pages[it].content(user, false)
                 }
 
-                // Phase 281: slide the whole header
-                // overlay up instead of clipping it in
-                // a shrinking container. The clip cut
-                // the card off sharply at the clearance
-                // line, below the progressive blur
-                // edge, so it never blurred. Sliding
-                // lets the card pass under the edge.
-                Column(
+                // Phase 579: shared overlay header,
+                // forum 447 placement: the offset reads
+                // the current list's item-0 geometry in
+                // the layout phase -- the pager is laid
+                // out earlier in this same Box, so this
+                // is the current frame's scroll, glued
+                // 1:1 with no snapshotFlow hop. The card
+                // travels header + clearance and fades
+                // out over the travel (the 282
+                // proportional extra slide is gone, so
+                // card, band and content move together).
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
                         .offset {
+                            val awayPx = headerHeight +
+                                profileClearancePx
+                            val movedPx =
+                                (profileListScrolledPx(
+                                    currentListState
+                                )?.toFloat()
+                                    ?: headerHeldMoved)
+                                    .coerceIn(0f, awayPx)
                             IntOffset(
-                                0,
-                                heightOffset.roundToInt()
+                                x = 0,
+                                y = (profileClearancePx -
+                                    movedPx).roundToInt(),
                             )
                         }
+                        .fillMaxWidth()
+                        .scrollable(
+                            profileHeaderScrollable,
+                            Orientation.Vertical,
+                            reverseDirection = true,
+                        )
+                        .graphicsLayer {
+                            val awayPx = headerHeight +
+                                profileClearancePx
+                            val movedPx =
+                                (profileListScrolledPx(
+                                    currentListState
+                                )?.toFloat()
+                                    ?: headerHeldMoved)
+                                    .coerceIn(0f, awayPx)
+                            alpha = if (awayPx > 0f) {
+                                (1f - movedPx / awayPx)
+                                    .coerceIn(0f, 1f)
+                            } else {
+                                1f
+                            }
+                        }
                 ) {
-                    Spacer(modifier = Modifier.height(profileTopClearance))
-
                     Box(
                         modifier = Modifier
-                            // Phase 282: the column offset
-                            // stops at -headerHeight (tab
-                            // row parked at the clearance),
-                            // which left the card's bottom
-                            // strip parked inside the top
-                            // bar. The card itself travels
-                            // the extra clearance distance
-                            // so it fully exits under the
-                            // blur edge.
-                            .offset {
-                                val clearancePx = with(density) {
-                                    profileTopClearance.toPx()
-                                }
-                                val extra = if (headerHeight > 0f) {
-                                    heightOffset *
-                                        clearancePx / headerHeight
-                                } else {
-                                    0f
-                                }
-                                IntOffset(0, extra.roundToInt())
-                            }
+                            .wrapContentHeight(
+                                align = Alignment.Bottom,
+                                unbounded = true
+                            )
                             .onSizeChanged {
                                 headerHeight = it.height.toFloat()
                             }
                     ) {
-                        UserProfileDetail(
-                            user = user,
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp, vertical = 5.dp),
-                            showBtn = showActionBtn,
-                            isSelf = isSelf,
-                            onBtnClick = {
-                                if (disableButton || !showActionBtn) {
-                                    return@UserProfileDetail
-                                }
-                                if (isSelf) {
-                                    navigator.navigate(EditProfilePageDestination())
-                                } else if (user.get { has_concerned } == 0) {
-                                    onFollow()
-                                } else {
-                                    onUnfollow()
-                                }
-                            },
-                            onCopyIdClick = {
-                                TiebaUtil.copyText(
-                                    context,
-                                    user.get { id }.toString()
-                                )
+                    UserProfileDetail(
+                        user = user,
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                        showBtn = showActionBtn,
+                        isSelf = isSelf,
+                        onBtnClick = {
+                            if (disableButton || !showActionBtn) {
+                                return@UserProfileDetail
                             }
-                        )
+                            if (isSelf) {
+                                navigator.navigate(EditProfilePageDestination())
+                            } else if (user.get { has_concerned } == 0) {
+                                onFollow()
+                            } else {
+                                onUnfollow()
+                            }
+                        },
+                        onCopyIdClick = {
+                            TiebaUtil.copyText(
+                                context,
+                                user.get { id }.toString()
+                            )
+                        }
+                    )
                     }
                 }
             }
+        // Phase 416/579: stock GlassTopAppBar (373
+        // wrapper), sibling of the recorded content
+        // (366), inside the refresh box (494). Material
+        // floats in as soon as the header starts
+        // collapsing (forum isTopBarScrolled), instead
+        // of only once the card had fully collapsed;
+        // the avatar+name capsule fades in draw-phase
+        // on the forum name's 35%-to-pin curve.
+        val collapseProgress = {
+            val travelPx = headerHeight + profileClearancePx
+            if (travelPx > 0f) {
+                (-heightOffset / travelPx).coerceIn(0f, 1f)
+            } else {
+                0f
             }
-
-        // Phase 416: stock GlassTopAppBar (373 wrapper);
-        // its progressiveBlur band replaces the separate
-        // ProgressiveBlurEdge. Material floats in once the
-        // header card has collapsed (isShowHeaderArea), the
-        // avatar+name capsule keeps its own fade, and the
-        // bar stays a sibling of the recorded content (366).
-        val titleAlpha by animateFloatAsState(
-            targetValue = if (!isShowHeaderArea) 1f else 0f,
-            label = "profileTitleAlpha"
-        )
+        }
+        val isTopBarScrolled by remember {
+            derivedStateOf { collapseProgress() > 0.01f }
+        }
         GlassCollapsingTopBar(
             backdrop = profileMiuixBackdrop,
             title = "",
             onBack = null,
             expandable = false,
-            isContentScrolled = !isShowHeaderArea,
-            modifier = Modifier.align(Alignment.TopCenter),
+            isContentScrolled = isTopBarScrolled,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                // Phase 579: counter the refresh box's
+                // in-flow push so the bar stays pinned
+                // while the content (and the band, via
+                // its mirror) rides the pull (forum 494).
+                .offset {
+                    val outerPushPx = with(density) {
+                        56.dp.toPx()
+                    } * profilePullState.visualProgress +
+                        maxOf(
+                            0f,
+                            profilePullState.dragOffset -
+                                profileWindowHeightPx / 24f,
+                        )
+                    IntOffset(
+                        x = 0,
+                        y = -outerPushPx.roundToInt(),
+                    )
+                },
             // Phase 501: category strip is the stock Miuix
             // GlassSegmentedTabRow (450/451/458 arrangement:
             // themed indicator 459, material = null 460),
@@ -1049,6 +1156,13 @@ private fun UserProfileContentNormal(
                     Box(
                         modifier = Modifier
                             .offset {
+                                // Phase 579: placement reads
+                                // the list geometry (forum
+                                // plate 439/447): band under
+                                // the shared header's bottom,
+                                // pinned at the clearance,
+                                // mirroring the pull push so
+                                // it stays glued to the card.
                                 val refreshPushPx = with(density) {
                                     56.dp.toPx()
                                 } * profilePullState.visualProgress +
@@ -1057,11 +1171,24 @@ private fun UserProfileContentNormal(
                                         profilePullState.dragOffset -
                                             profileWindowHeightPx / 24f,
                                     )
+                                val awayPx = headerHeight +
+                                    profileClearancePx
+                                val movedPx =
+                                    (profileListScrolledPx(
+                                        currentListState
+                                    )?.toFloat()
+                                        ?: headerHeldMoved)
+                                        .coerceIn(0f, awayPx)
+                                val targetYPx = maxOf(
+                                    profileClearancePx +
+                                        headerHeight - movedPx,
+                                    profileClearancePx,
+                                ) + refreshPushPx
                                 IntOffset(
                                     x = 0,
-                                    y = (headerHeight +
-                                        heightOffset +
-                                        refreshPushPx).roundToInt(),
+                                    y = (targetYPx -
+                                        profileClearancePx)
+                                        .roundToInt(),
                                 )
                             }
                             .scrollable(
@@ -1099,7 +1226,10 @@ private fun UserProfileContentNormal(
                         // The alpha layer must wrap the backdrop drawing
                         // itself — placed after drawBackdrop it would only
                         // fade the text, leaving an empty glass shell.
-                        .graphicsLayer { alpha = titleAlpha }
+                        .graphicsLayer {
+                            alpha = ((collapseProgress() - 0.35f) / 0.65f)
+                                .coerceIn(0f, 1f)
+                        }
                         .shadow(6.dp, G2Capsule, clip = false)
                         .clip(G2Capsule)
                         .miuixRecipeGlass(
@@ -1151,6 +1281,8 @@ private fun UserProfileContentNormal(
                 }
             },
         )
+            }
+        }
     }
 }
 
@@ -1375,8 +1507,7 @@ private fun UserProfileTabRow(
             surfaceAlpha = if (performanceMode) 0f else 1f,
             // Phase 459: themed indicator (stock default is
             // a near-grey tint); selected label unchanged.
-            indicatorColor = MiuixTheme.colorScheme.primary
-                .copy(alpha = 0.22f),
+            indicatorColor = segmentedIndicatorColor(),
             // Phase 460: no material colour layers, only
             // the style blur, so content scrolling under
             // the track stays visible.

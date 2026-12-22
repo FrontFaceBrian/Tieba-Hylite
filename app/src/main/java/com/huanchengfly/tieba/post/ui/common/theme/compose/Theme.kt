@@ -12,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -22,6 +21,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -112,6 +112,32 @@ val LocalForumSeedColorArgb =
  */
 val LocalAmbientBackground =
     staticCompositionLocalOf<Color?> { null }
+
+/**
+ * Phase 580: true while the app theme is the Miuix native
+ * default accent (574, Monet off). Chrome that tints
+ * itself from primary under a generated palette stays
+ * stock under the native scheme -- the segmented tab
+ * indicator is the first such piece. SeedColorThemeOverride
+ * clears it: a seeded subtree is a generated palette
+ * again and keeps its tint.
+ */
+val LocalNativeDefaultAccent =
+    staticCompositionLocalOf { false }
+
+/**
+ * Phase 580: GlassSegmentedTabRow indicator fill. Under a
+ * generated palette (preset / custom / Monet / forum seed)
+ * the 459 theme tint; under the native default accent the
+ * stock indicator colour, untinted.
+ */
+@Composable
+fun segmentedIndicatorColor(): Color =
+    if (LocalNativeDefaultAccent.current) {
+        GlassSegmentedTabRowDefaults.indicatorColor()
+    } else {
+        MiuixTheme.colorScheme.primary.copy(alpha = 0.22f)
+    }
 
 @Composable
 fun TiebaLiteTheme(
@@ -243,18 +269,20 @@ fun TiebaLiteTheme(
     // darkColorScheme), NOT a Monet generation -- the
     // user reversed the 376 seed path for this entry.
     // It only applies while Monet (dynamic theme) is off:
-    // the Monet switch overlays dynamic colour without
-    // clearing the pick, and turning it off returns here.
+    // the Monet switch overlays dynamic colour, and
+    // turning it off returns straight here (576).
     // Palette style / colour spec do not touch the native
     // scheme (they still govern the forum seed override).
     val useNativeDefaultAccent =
         useMiuixDefaultAccent && !useDynamicTheme
     if (useNativeDefaultAccent) {
+        // Phase 575: page background follows the native
+        // layering (see withNativePageBackground).
         miuixColors = if (dark) {
             darkColorScheme()
         } else {
             lightColorScheme()
-        }
+        }.withNativePageBackground()
     }
     // Phase 90.2: with the dynamic theme on, the palette is the
     // regenerated dynamic palette of the current mode --
@@ -297,36 +325,9 @@ fun TiebaLiteTheme(
         )
     }
 
-    // Phase 573: tint the card surfaces with the colour
-    // theme. Miuix maps surfaceContainer* from the
-    // NEUTRAL palette (rc06 MonetMapping), so home /
-    // explore / message cards stayed near-grey whatever
-    // accent the user picked -- only the forum page
-    // looked tinted, because its head-image seed shifts
-    // the whole subtree's hue (462). Blend the card
-    // tokens toward primaryContainer (the primary
-    // palette at card tone) so every MiuixCard and every
-    // ExtendedColors.card / floorCard / topBarSurface
-    // derived below carries the theme hue, the same
-    // effect the seeded forum page shows. The blend
-    // target is style-generated, so a Neutral /
-    // Monochrome palette pick still reads muted and a
-    // Vibrant / Expressive pick tints stronger -- the
-    // user's style choice keeps governing. AMOLED's
-    // explicit grey surfaces are exempt (black intent);
-    // pure-black (391) only owns background/surface, so
-    // its cards tint with the current theme like the
-    // rest. SeedColorThemeOverride is deliberately NOT
-    // blended: the forum page is the reference look,
-    // not a surface to push further.
-    // Phase 574: the native default scheme stays stock,
-    // card tint included.
-    if (!useNativeDefaultAccent &&
-        (useDynamicTheme ||
-            themeName != ThemeUtil.THEME_AMOLED_DARK)
-    ) {
-        miuixColors = miuixColors.withTintedCardSurfaces()
-    }
+    // Phase 581: the phase-573 card-surface tint is
+    // retired at user request; cards are back to the
+    // stock neutral surfaceContainer layering.
 
     // Phase 371: the phase-344 secondaryContainer ->
     // primaryContainer mapping is retired. Theme-tinted
@@ -374,6 +375,7 @@ fun TiebaLiteTheme(
         LocalExtendedColors provides extendedColors,
         LocalTextSelectionColors provides textSelectionColors,
         LocalThemeGenerationConfig provides generationConfig,
+        LocalNativeDefaultAccent provides useNativeDefaultAccent,
     ) {
         MiuixTheme(colors = miuixColors, content = content)
     }
@@ -390,6 +392,22 @@ fun TiebaLiteTheme(
  * grey-dark primary override deliberately does not: it
  * exists to keep the app blue over neutral surfaces, and
  * here the seed IS the point.
+ *
+ * Phase 583: whether cards follow the seed is decided
+ * by the palette style and colour spec, not blanket
+ * on/off (user correction to 582, which restored the
+ * ambient card tokens unconditionally). The generated
+ * neutral palette's chroma is style-defined -- Neutral
+ * and Monochrome keep surfaceContainer cards near
+ * neutral, TonalSpot dyes them lightly, Vibrant /
+ * Expressive / Fidelity / Content / Cmf dye them
+ * stronger -- and the spec (2021 / 2025 / Cmf's 2026)
+ * sets the surface tone mapping, so serving the
+ * generated palette as-is is exactly "depends on the
+ * style and spec", the same rule the global cards
+ * already follow after the 581 tint revert. No card
+ * token is overridden here; only the AMOLED black
+ * surfaces and the pure-black overlay still apply.
  *
  * A null [seed] serves the ambient theme unchanged. The
  * provider structure is identical either way (the
@@ -429,6 +447,8 @@ fun SeedColorThemeOverride(
     val colors = if (seed == null) {
         ambientColors
     } else {
+        // Phase 583: generated palette as-is; card tint
+        // follows the style/spec (see the doc above).
         var seeded = generated
         if (config.themeName == ThemeUtil.THEME_AMOLED_DARK) {
             seeded = seeded.copy(
@@ -475,6 +495,12 @@ fun SeedColorThemeOverride(
         LocalAmbientBackground provides
             if (seed == null) null
             else ambientColors.background,
+        // Phase 580: a seeded subtree is a generated
+        // palette, not the native default (see
+        // LocalNativeDefaultAccent).
+        LocalNativeDefaultAccent provides
+            if (seed == null) LocalNativeDefaultAccent.current
+            else false,
     ) {
         MiuixTheme(colors = colors, content = content)
     }
@@ -492,38 +518,27 @@ fun SeedColorThemeOverride(
 internal val TiebaSeed = Color(0xFF4477E0)
 
 /**
- * Phase 573: how far the card surfaces
- * (surfaceContainer*) move toward primaryContainer.
- * Enough to read as theme-tinted at a glance like the
- * seeded forum page, short of turning cards into
- * primaryContainer badges (chips keep that token).
+ * Phase 575: the native scheme's page layering. Stock
+ * Miuix paints pages with `surface` (Scaffold's default
+ * containerColor, the GlassTopAppBar band likewise) and
+ * cards with `surfaceContainer` one step lighter --
+ * light #F7F7F7 page / white card, dark black page /
+ * #242424 card (rc06 Colors). This app paints pages
+ * with `background` everywhere (root Surface,
+ * ExtendedColors, per-page fills), which is equivalent
+ * for Monet palettes (background/surface tones 98/97
+ * light, 6/7 dark) but NOT for the native scheme,
+ * where background == surfaceContainer (white / white,
+ * #242424 / #242424) and cards vanished into the page
+ * (user report after 574). Aligning the native
+ * scheme's background token to its surface restores
+ * the stock layering at every page paint at once;
+ * cards keep the stock surfaceContainer, untinted
+ * (574). Shared by [TiebaLiteTheme] and the theme
+ * page previews so the preview layering matches.
  */
-private const val CARD_TINT_FRACTION = 0.38f
-
-/**
- * Phase 573: the card-surface tint, shared by
- * [TiebaLiteTheme] and the theme page's light/dark
- * previews so the preview cards match the real ones.
- * Callers own the AMOLED exemption.
- */
-internal fun MiuixColors.withTintedCardSurfaces(): MiuixColors =
-    copy(
-        surfaceContainer = lerp(
-            surfaceContainer,
-            primaryContainer,
-            CARD_TINT_FRACTION,
-        ),
-        surfaceContainerHigh = lerp(
-            surfaceContainerHigh,
-            primaryContainer,
-            CARD_TINT_FRACTION,
-        ),
-        surfaceContainerHighest = lerp(
-            surfaceContainerHighest,
-            primaryContainer,
-            CARD_TINT_FRACTION,
-        ),
-    )
+internal fun MiuixColors.withNativePageBackground(): MiuixColors =
+    copy(background = surface)
 
 internal fun themeSeedColor(themeName: String): Color = when (themeName) {
     ThemeUtil.THEME_PINK -> Color(0xFFFF9A9E)

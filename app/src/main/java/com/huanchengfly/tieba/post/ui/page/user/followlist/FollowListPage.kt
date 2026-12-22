@@ -39,6 +39,7 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.getOrNull
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorColor
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberLazyBottomPadding
@@ -299,7 +300,7 @@ fun FollowListPage(
                             modifier = Modifier.fillMaxWidth(),
                             surfaceAlpha = if (performanceMode) 0f else 1f,
                             // Phase 459: themed indicator.
-                            indicatorColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.22f),
+                            indicatorColor = segmentedIndicatorColor(),
                             // Phase 460: no material colour layers,
                             // only the style blur.
                             material = null,

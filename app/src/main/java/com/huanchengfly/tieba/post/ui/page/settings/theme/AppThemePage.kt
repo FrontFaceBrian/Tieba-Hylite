@@ -116,7 +116,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.supportsSpec2025
 import com.huanchengfly.tieba.post.ui.common.theme.compose.themePaletteStyle
 import com.huanchengfly.tieba.post.ui.common.theme.compose.userPaletteStyle
 import com.huanchengfly.tieba.post.ui.common.theme.compose.themeSeedColor
-import com.huanchengfly.tieba.post.ui.common.theme.compose.withTintedCardSurfaces
+import com.huanchengfly.tieba.post.ui.common.theme.compose.withNativePageBackground
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
@@ -198,8 +198,8 @@ fun AppThemePage(
     // cards, one grouped card (follow system / Monet / accent /
     // palette style / color spec / pure black). Phase 549:
     // preset theme list below the card removed at user
-    // request (presets still pickable via the accent
-    // dropdown). Phase 387: interface/blur group
+    // request (presets pickable via their own dropdown
+    // since 577). Phase 387: interface/blur group
     // removed at user request (blur switch stays in custom
     // settings).
     // All preference keys and the 373 stock top bar (via
@@ -279,7 +279,9 @@ fun AppThemePage(
         val nativeDefaultPreview =
             useMiuixDefaultAccent && dynamicSeed == null
         var darkPreviewColors = if (nativeDefaultPreview) {
-            darkColorScheme()
+            // Phase 575: native page layering, as in
+            // TiebaLiteTheme.
+            darkColorScheme().withNativePageBackground()
         } else {
             darkPreviewController.currentColors()
         }
@@ -305,30 +307,12 @@ fun AppThemePage(
                 surface = Color.Black,
             )
         }
-        // Phase 573: preview cards carry the same
-        // theme tint as the real surfaces
-        // (TiebaLiteTheme), AMOLED exempt likewise.
-        if (!nativeDefaultPreview &&
-            (dynamicSeed != null ||
-                themeSelection.darkTheme !=
-                ThemeUtil.THEME_AMOLED_DARK)
-        ) {
-            darkPreviewColors =
-                darkPreviewColors.withTintedCardSurfaces()
-        }
+        // Phase 581: preview cards untinted, matching
+        // the retired phase-573 card tint.
         val lightPreviewColors = if (nativeDefaultPreview) {
-            lightColorScheme()
+            lightColorScheme().withNativePageBackground()
         } else {
-            lightPreviewController.currentColors().let { colors ->
-                if (dynamicSeed != null ||
-                    themeSelection.lightTheme !=
-                    ThemeUtil.THEME_AMOLED_DARK
-                ) {
-                    colors.withTintedCardSurfaces()
-                } else {
-                    colors
-                }
-            }
+            lightPreviewController.currentColors()
         }
         Row(
             modifier = Modifier
@@ -378,42 +362,82 @@ fun AppThemePage(
                         id = R.string.title_enable_monet
                     ),
                     checked = isDynamicTheme,
-                    onCheckedChange = {
-                        ThemeUtil.setUseDynamicTheme(it)
+                    onCheckedChange = { enabled ->
+                        if (enabled) {
+                            ThemeUtil.setUseDynamicTheme(true)
+                        } else {
+                            // Phase 576: turning Monet off
+                            // returns straight to the default
+                            // theme (Miuix native blue), not
+                            // to whatever preset/custom accent
+                            // sat underneath it.
+                            ThemeUtil.setUseMiuixDefaultAccent()
+                        }
                     },
                 )
             }
-            // Accent = colour source: default is the Miuix
-            // native blue with Monet off (574, reversing the
-            // old default = dynamic seed), then the preset
-            // themes, then the custom color picker. Picking
-            // a preset keeps the old list behaviour
-            // (switchTheme + dynamic off, appearance follows
-            // the pick) and clears the native flag; the
-            // Monet switch above overlays dynamic colour
-            // without clearing the accent pick.
+            // Accent = colour source: the custom color
+            // picker. Phase 577 moved the preset themes
+            // out of this dropdown into their own
+            // preset-theme dropdown below, and phase 578
+            // moved "default" (the Miuix native blue
+            // with Monet off, 574) in there too, so this
+            // dropdown only holds the custom entry and
+            // shows no value while the default or a
+            // preset is active (selectedIndex -1). The
+            // Monet switch above overlays dynamic
+            // colour, and turning it off returns
+            // straight to the default accent (576).
             val accentOptions = listOf(
-                stringResource(id = R.string.accent_default)
-            ) + themeNames.toList() + listOf(
-                stringResource(id = R.string.title_custom_color)
+                stringResource(id = R.string.title_custom_color),
             )
             GlassDropdownPreference(
                 title = stringResource(id = R.string.title_accent_color),
                 items = accentOptions,
+                selectedIndex = if (
+                    !useMiuixDefaultAccent &&
+                    currentTheme == ThemeUtil.THEME_CUSTOM
+                ) {
+                    0
+                } else {
+                    -1
+                },
+                onSelectedIndexChange = {
+                    customPrimaryColorDialogState.show()
+                },
+                backdrop = rememberBlurGatedBackdrop(backdrop),
+                showValue = true,
+                renderInRootScaffold = false,
+            )
+            // Phase 577: preset themes in their own
+            // dropdown (user asked to pull them out of
+            // the accent dropdown; a dropdown, not a
+            // list section). Phase 578: "default" sits
+            // at the head of this dropdown too. Picking
+            // a preset keeps the old behaviour
+            // (switchTheme + dynamic off, appearance
+            // follows the pick) and clears the native
+            // flag; picking default sets it. While a
+            // custom colour is active nothing here is
+            // selected (selectedIndex -1, no value).
+            GlassDropdownPreference(
+                title = stringResource(
+                    id = R.string.title_preset_theme
+                ),
+                items = listOf(
+                    stringResource(id = R.string.accent_default)
+                ) + themeNames.toList(),
                 selectedIndex = when {
                     useMiuixDefaultAccent -> 0
-                    currentTheme == ThemeUtil.THEME_CUSTOM ->
-                        accentOptions.lastIndex
-                    else -> (themeValues.indexOf(currentTheme) + 1)
-                        .coerceIn(1, accentOptions.lastIndex - 1)
+                    currentTheme == ThemeUtil.THEME_CUSTOM -> -1
+                    else -> themeValues.indexOf(currentTheme)
+                        .let { if (it < 0) -1 else it + 1 }
                 },
                 onSelectedIndexChange = { index ->
-                    when {
-                        index == 0 ->
-                            ThemeUtil.setUseMiuixDefaultAccent()
-                        index == accentOptions.lastIndex ->
-                            customPrimaryColorDialogState.show()
-                        else -> themeValues.getOrNull(index - 1)?.let {
+                    if (index == 0) {
+                        ThemeUtil.setUseMiuixDefaultAccent()
+                    } else {
+                        themeValues.getOrNull(index - 1)?.let {
                             ThemeUtil.switchTheme(it)
                             ThemeUtil.setUseDynamicTheme(false)
                         }
