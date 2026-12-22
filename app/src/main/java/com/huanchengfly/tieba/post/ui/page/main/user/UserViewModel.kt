@@ -16,15 +16,15 @@ import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.models.database.Account
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.flatMapConcat
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @Stable
@@ -43,11 +43,42 @@ class UserViewModel @Inject constructor() : BaseViewModel<UserUiIntent, UserPart
         }
 
     object UserPartialChangeProducer :PartialChangeProducer<UserUiIntent, UserPartialChange, UserUiState> {
-        @OptIn(ExperimentalCoroutinesApi::class)
         override fun toPartialChangeFlow(intentFlow: Flow<UserUiIntent>): Flow<UserPartialChange> =
-            merge(
-                intentFlow.filterIsInstance<UserUiIntent.Refresh>().flatMapConcat { it.toPartialChangeFlow() }
-            )
+            channelFlow {
+                // Phase 626/627: the first pull spun for
+                // two serial profile requests. The page
+                // auto-refreshes on first entry, and
+                // because account.loadSuccess is persisted,
+                // onStart immediately re-emits the cached
+                // account -- the page LOOKS loaded while
+                // the auto request is still in flight
+                // (627: the user confirmed the slow first
+                // pull happens after the page looks
+                // loaded). flatMapConcat queued the pull
+                // behind that hidden request; 626's
+                // flatMapLatest cancelled it and restarted
+                // from zero. Better: a pull while a
+                // refresh is already running just attaches
+                // to it (Start keeps isLoading up, the
+                // in-flight Success/Failure ends the pull)
+                // -- one request total, none wasted. A
+                // refresh stuck over 15s is treated as
+                // dead and restarted.
+                var refreshJob: Job? = null
+                var refreshStartedAt = 0L
+                intentFlow.filterIsInstance<UserUiIntent.Refresh>().collect { intent ->
+                    val now = System.currentTimeMillis()
+                    if (refreshJob?.isActive == true && now - refreshStartedAt < 15_000L) {
+                        send(UserPartialChange.Refresh.Start)
+                    } else {
+                        refreshJob?.cancel()
+                        refreshStartedAt = now
+                        refreshJob = launch {
+                            intent.toPartialChangeFlow().collect { send(it) }
+                        }
+                    }
+                }
+            }
 
         private fun UserUiIntent.Refresh.toPartialChangeFlow(): Flow<UserPartialChange> {
             val account = AccountUtil.currentAccount

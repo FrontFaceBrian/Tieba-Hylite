@@ -374,7 +374,20 @@ fun UserPage(
     ) { contentPaddings ->
         HyperPullRefreshBox(
             isRefreshing = isLoading && hasLoadedOnce,
-            onRefresh = { viewModel.send(UserUiIntent.Refresh) },
+            onRefresh = {
+                // Phase 626/627: the first-entry
+                // auto-refresh re-emits the cached account
+                // immediately, so the page looks loaded
+                // while its request is still in flight and
+                // hasLoadedOnce has not tripped. A pull
+                // then attaches to that request (627);
+                // count the manual pull as loaded-once so
+                // isRefreshing follows isLoading and the
+                // header stays until it lands instead of
+                // retracting on the 5s watchdog.
+                hasLoadedOnce = true
+                viewModel.send(UserUiIntent.Refresh)
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(contentPaddings),
