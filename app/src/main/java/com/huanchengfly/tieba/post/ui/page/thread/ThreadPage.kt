@@ -1363,7 +1363,9 @@ private fun ThreadPageContent(
             modifier = modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            cornerRadius = 12.dp,
+            // Phase 632: 16dp = stock Card default radius,
+            // matching every other card in the app.
+            cornerRadius = 16.dp,
             insideMargin = PaddingValues(16.dp),
             colors = CardDefaults.defaultColors(
                 color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f),
@@ -1419,10 +1421,21 @@ private fun ThreadPageContent(
                     pollInfo.polled_value.split(",").contains(option.id.toString())
                 val isHighlighted =
                     selectedIds.contains(option.id) || (pollInfo.is_polled == 1 && isUserVotedOption)
-                // No outline: the highlighted option carries a
-                // deeper primary wash instead of a primary ring.
+                // No outline: colour layers only. Phase 632:
+                // surfaceContainer sat too close to the outer
+                // card's 0.08 onSurface wash and the options
+                // melted into it, so unselected options take a
+                // deeper 0.16 onSurface wash (darker in light
+                // mode, lighter in dark — separated either
+                // way) and the highlighted option a stronger
+                // 0.30 primary wash so it still stands apart
+                // from the unselected rows.
                 val itemBackground =
-                    if (isHighlighted) MiuixTheme.colorScheme.primary.copy(alpha = 0.18f) else MiuixTheme.colorScheme.surfaceContainer
+                    if (isHighlighted) {
+                        MiuixTheme.colorScheme.primary.copy(alpha = 0.30f)
+                    } else {
+                        MiuixTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                    }
 
                 // Phase 631: each option is a stock Miuix Card
                 // so its press feedback matches every other
@@ -1452,14 +1465,16 @@ private fun ThreadPageContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(36.dp),
-                    cornerRadius = 8.dp,
+                    // Phase 632: 12dp, one step inside the
+                    // outer card's 16dp (concentric nesting).
+                    cornerRadius = 12.dp,
                     insideMargin = PaddingValues(0.dp),
                     colors = CardDefaults.defaultColors(color = itemBackground),
                 ) {
                   Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(12.dp))
                   ) {
                     if (showResult) {
                         Box(
