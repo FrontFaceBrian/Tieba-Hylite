@@ -801,6 +801,30 @@ private fun UserProfileContentNormal(
         initialPage = initialTab.coerceIn(0, pages.size - 1)
     ) { pages.size }
 
+    // Phase 579/584: page id -> its hoisted list state,
+    // the visible tab's list (forum currentListState
+    // arrangement), and one insertion tracker per list
+    // (222 guard state must not leak across tabs).
+    // 579 used all three without declaring them, which
+    // failed build #536; declared here, after pages /
+    // pagerState exist.
+    val listStatesById = remember {
+        mapOf(
+            "threads" to threadsListState,
+            "posts" to postsListState,
+            "concern_forums" to forumsListState,
+        )
+    }
+    val currentListState by remember {
+        derivedStateOf {
+            listStatesById[pages[pagerState.currentPage].id]
+                ?: threadsListState
+        }
+    }
+    val collapseTrackers = remember {
+        mutableMapOf<LazyListState, InsertionAwareScrolled>()
+    }
+
     // Phase 579: the profile header runs the forum
     // page's shared-overlay logic (447/454) instead of
     // its own variant. The old drive capped the collapse
