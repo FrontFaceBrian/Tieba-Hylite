@@ -29,14 +29,34 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 
 val List<Abstract>.abstractText: String
-    get() = joinToString(separator = "") {
-        when (it.type) {
-            0 -> it.text.replace(Regex(" {2,}"), " ")
-            4 -> it.text
+    get() = abstractTextAndMentions().first
 
-            else -> ""
+/**
+ * Phase 615: same flattening as [abstractText], but also reports
+ * the character ranges of type-4 (@user) segments so callers can
+ * colour the mention -- e.g. the reply target in the profile
+ * replies list, which flattened to a plain string and lost the
+ * theme colour the thread page gives type-4 segments.
+ */
+fun List<Abstract>.abstractTextAndMentions(): Pair<String, List<IntRange>> {
+    val text = StringBuilder()
+    val mentions = mutableListOf<IntRange>()
+    forEach {
+        when (it.type) {
+            0 -> text.append(it.text.replace(Regex(" {2,}"), " "))
+            4 -> {
+                val start = text.length
+                text.append(it.text)
+                if (it.text.isNotEmpty()) {
+                    mentions.add(start until text.length)
+                }
+            }
+
+            else -> {}
         }
     }
+    return text.toString() to mentions
+}
 
 @OptIn(ExperimentalTextApi::class)
 val ThreadInfo.abstractText: String

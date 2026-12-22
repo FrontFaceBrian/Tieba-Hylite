@@ -107,6 +107,7 @@ import com.huanchengfly.tieba.post.models.PicItem
 import com.huanchengfly.tieba.post.models.database.Block
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.rememberTabSwitchHaptic
 import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorColor
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
@@ -1514,11 +1515,13 @@ private fun UserProfileTabRow(
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
+        val tabSwitchHaptic = rememberTabSwitchHaptic()
         GlassSegmentedTabRow(
             tabs = pages.map { it.title(user) },
             selectedIndex = pagerState.currentPage,
             onSelect = { page ->
                 if (page != pagerState.currentPage) {
+                    tabSwitchHaptic()
                     coroutineScope.launch {
                         pagerState.animateScrollToPage(page)
                     }

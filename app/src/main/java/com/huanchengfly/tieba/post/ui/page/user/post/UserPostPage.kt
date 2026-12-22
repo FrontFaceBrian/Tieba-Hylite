@@ -27,6 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.util.fastForEach
@@ -384,8 +387,27 @@ fun UserPostItem(
                                 }
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                         ) {
+                            // Phase 615: colour the @mention
+                            // (reply target) with the theme
+                            // primary, like the thread page's
+                            // type-4 segments and phase 510's
+                            // notification mentions.
+                            val mentionColor = MiuixTheme.colorScheme.primary
                             Text(
-                                text = it.contentText,
+                                text = if (it.mentionRanges.isEmpty()) {
+                                    AnnotatedString(it.contentText)
+                                } else {
+                                    buildAnnotatedString {
+                                        append(it.contentText)
+                                        it.mentionRanges.fastForEach { range ->
+                                            addStyle(
+                                                SpanStyle(color = mentionColor),
+                                                range.first,
+                                                range.last + 1,
+                                            )
+                                        }
+                                    }
+                                },
                                 style = MiuixTheme.textStyles.body2,
                                 color = ExtendedTheme.colors.text,
                             )

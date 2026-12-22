@@ -39,6 +39,7 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.getOrNull
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.rememberTabSwitchHaptic
 import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorColor
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
@@ -283,6 +284,7 @@ fun FollowListPage(
                                 vertical = 4.dp,
                             ),
                     ) {
+                        val tabSwitchHaptic = rememberTabSwitchHaptic()
                         GlassSegmentedTabRow(
                             tabs = listOf(
                                 stringResource(
@@ -294,6 +296,9 @@ fun FollowListPage(
                             ),
                             selectedIndex = filter.ordinal,
                             onSelect = { index ->
+                                if (index != filter.ordinal) {
+                                    tabSwitchHaptic()
+                                }
                                 filter = FollowListFilter.entries[index]
                             },
                             backdrop = dualBackdrops.miuix,

@@ -44,6 +44,11 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
@@ -154,6 +159,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalAmbientBackground
 import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalForumSeedColorArgb
 import com.huanchengfly.tieba.post.ui.common.theme.compose.SeedColorThemeOverride
+import com.huanchengfly.tieba.post.ui.common.theme.compose.rememberTabSwitchHaptic
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumDetailPageDestination
@@ -1497,6 +1503,9 @@ private fun ForumPageContent(
                     // on the same defaults/material. The
                     // Phase 356 fading edge and
                     // auto-scroll-to-selected stay off.
+                    // Phase 610: freezeScroll below keeps
+                    // that promise while the pager swipes
+                    // (see ForumGlassTabRow).
                     val forumTabLabels = listOf(
                         stringResource(id = R.string.tab_forum_latest),
                         stringResource(id = R.string.tab_forum_hot),
@@ -1653,6 +1662,7 @@ private fun ForumPageContent(
                         }
                     }
                     val tabPerformanceMode = rememberGlassPerformanceMode()
+                    val tabSwitchHaptic = rememberTabSwitchHaptic()
                     Box {
                     ForumGlassTabRow(
                         tabs = forumTabLabels,
@@ -1670,6 +1680,7 @@ private fun ForumPageContent(
                         selectedIndex = currentPage,
                         onSelect = { index ->
                             if (index != currentPage) {
+                                tabSwitchHaptic()
                                 coroutineScope.launch {
                                     pagerState.animateScrollToPage(index)
                                 }
@@ -1704,6 +1715,14 @@ private fun ForumPageContent(
                         } else {
                             forumTopMiuixBackdrop
                         },
+                        // Phase 610: while the pager is
+                        // swiping/settling the tab row's own
+                        // scroll offset is frozen, so
+                        // landing on a tab that sits
+                        // off-screen in the row does not
+                        // drag the row along.
+                        freezeScroll =
+                            pagerState.isScrollInProgress,
                     )
                     }
                 }
@@ -2585,6 +2604,18 @@ private fun ForumPageContent(
  * labels. Defaults, material, colours and the shadow-padding
  * layout trick are the original's; surfaceAlpha is fixed at 1
  * (the only call site never drove it).
+ *
+ * Phase 610: [freezeScroll] pins the row's scroll offset while
+ * the forum pager swipes. Neither the original nor this fork
+ * auto-scrolls to the selected tab, yet the row still moved
+ * when a swipe landed on an off-screen tab -- the selectable
+ * pills are a focus group, so selection moving off-screen
+ * transfers focus there and the scroll container brings it
+ * into view. The pills therefore take no focus, and as a
+ * backstop the offset is held at its pre-swipe value until
+ * shortly after the pager settles; touching the row itself
+ * releases the hold at once, so manual row scrolling and
+ * taps are untouched.
  */
 @Composable
 private fun ForumGlassTabRow(
@@ -2594,6 +2625,7 @@ private fun ForumGlassTabRow(
     onSelect: (Int) -> Unit,
     morphStateFor: (Int) -> TeakMorphMenuState?,
     backdrop: MiuixLayerBackdrop?,
+    freezeScroll: Boolean,
 ) {
     if (tabs.isEmpty()) return
     val height = 44.dp
@@ -2618,6 +2650,32 @@ private fun ForumGlassTabRow(
             MiuixGlassDefaults.SourceDensity).dp
     val verticalShadowPadding = 20.dp
 
+    // Phase 610: frozen row offset while the pager swipes.
+    val tabScrollState = rememberScrollState()
+    val frozenScrollValue = remember { mutableStateOf<Int?>(null) }
+    val freezeReleasedByTouch = remember { mutableStateOf(false) }
+    LaunchedEffect(freezeScroll) {
+        if (freezeScroll) {
+            freezeReleasedByTouch.value = false
+            frozenScrollValue.value = tabScrollState.value
+        } else {
+            // Hold a beat past settle: a bring-into-view
+            // animation kicked off by the selection change
+            // can outlive the pager itself.
+            delay(450)
+            frozenScrollValue.value = null
+        }
+    }
+    LaunchedEffect(frozenScrollValue.value, freezeReleasedByTouch.value) {
+        val target = frozenScrollValue.value ?: return@LaunchedEffect
+        if (freezeReleasedByTouch.value) return@LaunchedEffect
+        snapshotFlow { tabScrollState.value }.collect { value ->
+            if (value != target) {
+                tabScrollState.scrollTo(target)
+            }
+        }
+    }
+
     // Expand the scroll clip around the reported bounds so the
     // shadow padding doesn't inset the tabs (original trick).
     Box(
@@ -2637,7 +2695,21 @@ private fun ForumGlassTabRow(
     ) {
         Row(
             modifier = Modifier
-                .horizontalScroll(rememberScrollState())
+                // Phase 610: a finger on the row itself
+                // (manual scroll or tap) releases the
+                // freeze; observation only, nothing is
+                // consumed, so scrolling/taps keep
+                // their gestures.
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial,
+                        )
+                        freezeReleasedByTouch.value = true
+                    }
+                }
+                .horizontalScroll(tabScrollState)
                 .padding(
                     horizontal = horizontalShadowPadding,
                     vertical = verticalShadowPadding,
@@ -2744,6 +2816,13 @@ private fun ForumGlassTabRow(
                     }
                     Box(
                         modifier = Modifier
+                            // Phase 610: no focus on the
+                            // pills -- selection moving to
+                            // an off-screen tab must not
+                            // transfer focus there and drag
+                            // the row into view. Semantics
+                            // (selected/role/onClick) stay.
+                            .focusProperties { canFocus = false }
                             .fillMaxHeight()
                             .widthIn(min = minTabWidth)
                             .then(

@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.rememberTabSwitchHaptic
 import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorColor
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
@@ -283,6 +284,7 @@ fun HistoryPage(
                                 vertical = 4.dp,
                             ),
                     ) {
+                        val tabSwitchHaptic = rememberTabSwitchHaptic()
                         GlassSegmentedTabRow(
                             tabs = listOf(
                                 stringResource(
@@ -295,6 +297,7 @@ fun HistoryPage(
                             selectedIndex = pagerState.currentPage,
                             onSelect = { page ->
                                 if (page != pagerState.currentPage) {
+                                    tabSwitchHaptic()
                                     coroutineScope.launch {
                                         pagerState.animateScrollToPage(page)
                                     }

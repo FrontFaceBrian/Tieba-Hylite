@@ -82,6 +82,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
+import com.huanchengfly.tieba.post.ui.common.theme.compose.rememberTabSwitchHaptic
 import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorColor
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.material.GlassShadows
@@ -386,6 +387,7 @@ fun BlockListPage(
                             bottom = 8.dp,
                         ),
                 ) {
+                    val tabSwitchHaptic = rememberTabSwitchHaptic()
                     GlassSegmentedTabRow(
                         tabs = listOf(
                             stringResource(id = R.string.title_black_list),
@@ -394,6 +396,7 @@ fun BlockListPage(
                         selectedIndex = pagerState.currentPage,
                         onSelect = { page ->
                             if (page != pagerState.currentPage) {
+                                tabSwitchHaptic()
                                 coroutineScope.launch {
                                     pagerState.animateScrollToPage(page)
                                 }

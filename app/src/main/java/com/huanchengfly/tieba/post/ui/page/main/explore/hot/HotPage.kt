@@ -39,6 +39,7 @@ import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.rememberTabSwitchHaptic
 import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorColor
 import com.huanchengfly.tieba.post.ui.common.theme.compose.OrangeA700
 import com.huanchengfly.tieba.post.ui.common.theme.compose.RedA700
@@ -293,6 +294,8 @@ fun HotPage(
                                     vertical = 4.dp,
                                 ),
                         ) {
+                            val tabSwitchHaptic =
+                                rememberTabSwitchHaptic()
                             GlassSegmentedTabRow(
                                 tabs = listOf(
                                     stringResource(
@@ -305,6 +308,7 @@ fun HotPage(
                                 onSelect = { index ->
                                     val tabCode = tabCodes[index]
                                     if (tabCode != currentTabCode) {
+                                        tabSwitchHaptic()
                                         viewModel.send(
                                             HotUiIntent.RefreshThreadList(
                                                 tabCode

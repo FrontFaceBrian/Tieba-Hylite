@@ -14,8 +14,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.Colors as MiuixColors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -142,6 +144,23 @@ fun segmentedIndicatorColor(): Color =
     } else {
         MiuixTheme.colorScheme.primary.copy(alpha = 0.22f)
     }
+
+/**
+ * Phase 611: tab-switch haptic for the segmented tracks,
+ * the forum tab row, the thread nav and the explore
+ * capsule -- the bottom bar's rule (NavigationComponents):
+ * LongPress feedback only when the selection actually
+ * changes, never on a re-tap. rc06 GlassSegmentedTabRow
+ * has no haptic of its own, so call sites fire this
+ * inside their change guard.
+ */
+@Composable
+fun rememberTabSwitchHaptic(): () -> Unit {
+    val haptic = LocalHapticFeedback.current
+    return remember(haptic) {
+        { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+    }
+}
 
 @Composable
 fun TiebaLiteTheme(

@@ -6,7 +6,7 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.models.AgreeBean
 import com.huanchengfly.tieba.post.api.models.protos.PostInfoList
-import com.huanchengfly.tieba.post.api.models.protos.abstractText
+import com.huanchengfly.tieba.post.api.models.protos.abstractTextAndMentions
 import com.huanchengfly.tieba.post.api.models.protos.updateAgreeStatus
 import com.huanchengfly.tieba.post.api.models.protos.userPost.UserPostResponse
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
@@ -304,8 +304,14 @@ private fun List<PostInfoList>.toData(): ImmutableList<PostListItemData> {
         PostListItemData(
             data = postInfo.wrapImmutable(),
             contents = postInfo.content.map {
+                // Phase 615: keep the @mention (reply target)
+                // ranges so the page can colour them with the
+                // theme primary instead of plain body text.
+                val (contentText, mentionRanges) =
+                    it.post_content.abstractTextAndMentions()
                 PostContentData(
-                    contentText = it.post_content.abstractText,
+                    contentText = contentText,
+                    mentionRanges = mentionRanges.toImmutableList(),
                     createTime = it.create_time,
                     postId = it.post_id,
                     isSubPost = (it.post_type == 1L),
@@ -326,6 +332,7 @@ data class PostListItemData(
 @Immutable
 data class PostContentData(
     val contentText: String,
+    val mentionRanges: ImmutableList<IntRange> = persistentListOf(),
     val createTime: Long,
     val postId: Long,
     val isSubPost: Boolean,

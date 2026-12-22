@@ -110,6 +110,7 @@ import top.yukonga.miuix.kmp.glass.GlassBottomSheetDefaults
 import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.material.GlassShadows
+import com.huanchengfly.tieba.post.ui.common.theme.compose.rememberTabSwitchHaptic
 import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorColor
 import androidx.compose.ui.graphics.luminance
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
@@ -2685,6 +2686,8 @@ private fun ThreadPageContent(
                                 horizontalArrangement =
                                     Arrangement.spacedBy(8.dp),
                             ) {
+                                val tabSwitchHaptic =
+                                    rememberTabSwitchHaptic()
                                 GlassSegmentedTabRow(
                                     tabs = listOf(
                                         stringResource(
@@ -2702,6 +2705,7 @@ private fun ThreadPageContent(
                                             SystemClock.uptimeMillis() >
                                             navSelectSuppressUntil.value
                                         ) {
+                                            tabSwitchHaptic()
                                             viewModel.send(
                                                 ThreadUiIntent.LoadFirstPage(
                                                     threadId = threadId,
@@ -2743,6 +2747,7 @@ private fun ThreadPageContent(
                                             SystemClock.uptimeMillis() >
                                             navSelectSuppressUntil.value
                                         ) {
+                                            tabSwitchHaptic()
                                             viewModel.send(
                                                 ThreadUiIntent.LoadFirstPage(
                                                     threadId = threadId,

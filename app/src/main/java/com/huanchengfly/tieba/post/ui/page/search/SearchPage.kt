@@ -33,7 +33,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
+import com.huanchengfly.tieba.post.ui.common.SearchGlassOverlay
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +68,7 @@ import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.models.database.SearchHistory
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.rememberTabSwitchHaptic
 import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorColor
 import com.huanchengfly.tieba.post.ui.common.theme.compose.TiebaLiteTheme
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
@@ -183,9 +185,20 @@ fun SearchPage(
     var overlayQuery by remember { mutableStateOf("") }
     var overlayResetKey by remember { mutableIntStateOf(0) }
     var lastSubmitted by remember { mutableStateOf("") }
+    val keyboardController = LocalSoftwareKeyboardController.current
     fun submitKeyword(raw: String) {
         val target = raw.trim()
         if (target.isEmpty() || target == lastSubmitted) return
+        // Phase 614: history/suggestion taps submit here
+        // directly and never went through the overlay's
+        // submit() (search button / IME Done), which is
+        // the only path that hid the keyboard -- the pill
+        // kept focus and the IME stayed up over the
+        // results. Hide here so every submit path drops
+        // it; the imeVisible effect below then re-enters
+        // with overlayQuery == target and the guard above
+        // dedupes it.
+        keyboardController?.hide()
         lastSubmitted = target
         overlayQuery = target
         viewModel.send(SearchUiIntent.SubmitKeyword(target))
@@ -272,7 +285,12 @@ fun SearchPage(
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val performanceMode = rememberGlassPerformanceMode()
     key(overlayResetKey) {
-    GlassSearchOverlay(
+    // Phase 612: SearchGlassOverlay is the rc06 overlay
+    // forked in ui/common with the search icon moved to
+    // the pill's right end as a tappable search button
+    // (stock icon is left/decorative, no submit callback);
+    // enter and keyboard-hide submit paths unchanged.
+    SearchGlassOverlay(
         expanded = overlayExpanded,
         onDismissRequest = {
             if (!isKeywordEmpty) {
@@ -289,6 +307,7 @@ fun SearchPage(
                 overlayExpanded = false
             }
         },
+        onSearch = { submitKeyword(it) },
         label = stringResource(id = R.string.hint_search),
         blurEnabled = !performanceMode,
         modifier = Modifier.onPreviewKeyEvent {
@@ -302,7 +321,15 @@ fun SearchPage(
             }
         },
     ) { query ->
-        LaunchedEffect(query) { overlayQuery = query }
+        LaunchedEffect(query) {
+            overlayQuery = query
+            // Phase 612: editing away from the submitted
+            // keyword re-arms submit, so retyping the same
+            // keyword and tapping the search button (or
+            // enter) searches again instead of hitting
+            // the lastSubmitted dedupe guard.
+            if (query.trim() != lastSubmitted) lastSubmitted = ""
+        }
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
@@ -444,11 +471,13 @@ private fun SearchSegmentedTabs(
         // (phases 450/451). The pager stays swipeable; the
         // stock indicator springs over once a swipe passes
         // halfway instead of tracking the finger per frame.
+        val tabSwitchHaptic = rememberTabSwitchHaptic()
         GlassSegmentedTabRow(
             tabs = pages.map { stringResource(id = it.titleRes) },
             selectedIndex = pagerState.currentPage,
             onSelect = { page ->
                 if (page != pagerState.currentPage) {
+                    tabSwitchHaptic()
                     coroutineScope.launch {
                         pagerState.animateScrollToPage(page)
                     }

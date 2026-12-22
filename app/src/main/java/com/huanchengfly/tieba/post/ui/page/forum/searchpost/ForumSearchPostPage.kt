@@ -98,7 +98,7 @@ import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
-import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
+import com.huanchengfly.tieba.post.ui.common.SearchGlassOverlay
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
@@ -390,9 +390,20 @@ private fun ForumSearchPostContent(
     // clear-keyword intent, so history visibility is local.
     var historyVisible by remember { mutableStateOf(false) }
     val showResults = !isKeywordEmpty && !historyVisible
+    val keyboardController = LocalSoftwareKeyboardController.current
     fun submitKeyword(raw: String) {
         val target = raw.trim()
         if (target.isEmpty() || target == lastSubmitted) return
+        // Phase 614: history taps submit here directly
+        // and never went through the overlay's submit()
+        // (search button / IME Done), which is the only
+        // path that hid the keyboard -- the pill kept
+        // focus and the IME stayed up over the results.
+        // Hide here so every submit path drops it; the
+        // imeVisible effect below then re-enters with
+        // overlayQuery == target and the guard above
+        // dedupes it.
+        keyboardController?.hide()
         lastSubmitted = target
         overlayQuery = target
         historyVisible = false
@@ -434,16 +445,21 @@ private fun ForumSearchPostContent(
     // Skipped when closing or when results are already
     // showing (the user submitted and dismissed the
     // keyboard on purpose); a stable keyboard makes this
-    // a no-op.
-    val keyboardController = LocalSoftwareKeyboardController.current
+    // a no-op. Phase 614: also skipped once anything
+    // has been submitted -- a history tap inside the
+    // 750ms window now hides the keyboard itself, and
+    // the keyword state may not have landed yet, so
+    // showResults alone would let the net re-raise it.
     val imeVisibleNow = rememberUpdatedState(imeVisible)
     val overlayExpandedNow = rememberUpdatedState(overlayExpanded)
     val closingNow = rememberUpdatedState(closing)
     val showResultsNow = rememberUpdatedState(showResults)
+    val lastSubmittedNow = rememberUpdatedState(lastSubmitted)
     LaunchedEffect(overlayResetKey) {
         delay(750)
         if (overlayExpandedNow.value && !closingNow.value &&
-            !showResultsNow.value && !imeVisibleNow.value
+            !showResultsNow.value && !imeVisibleNow.value &&
+            lastSubmittedNow.value.isEmpty()
         ) {
             keyboardController?.show()
         }
@@ -539,7 +555,12 @@ private fun ForumSearchPostContent(
         }
     }
     key(overlayResetKey) {
-    GlassSearchOverlay(
+    // Phase 612: SearchGlassOverlay is the rc06 overlay
+    // forked in ui/common with the search icon moved to
+    // the pill's right end as a tappable search button
+    // (stock icon is left/decorative, no submit callback);
+    // enter and keyboard-hide submit paths unchanged.
+    SearchGlassOverlay(
         expanded = overlayExpanded,
         onDismissRequest = {
             if (showResults) {
@@ -556,11 +577,17 @@ private fun ForumSearchPostContent(
                 overlayExpanded = false
             }
         },
+        onSearch = { submitKeyword(it) },
         label = stringResource(
             id = R.string.hint_search_in_ba,
             forumName
         ),
         blurEnabled = !performanceMode,
+        // Phase 614: a history tap inside the 250ms
+        // entry delay submits before the overlay
+        // expands; don't let the expand effect raise
+        // the keyboard over those results.
+        autoShowKeyboard = lastSubmitted.isEmpty(),
         modifier = Modifier.onPreviewKeyEvent {
             if ((it.key == Key.Enter || it.key == Key.NumPadEnter) &&
                 it.type == KeyEventType.KeyUp
@@ -572,7 +599,15 @@ private fun ForumSearchPostContent(
             }
         },
     ) { query ->
-        LaunchedEffect(query) { overlayQuery = query }
+        LaunchedEffect(query) {
+            overlayQuery = query
+            // Phase 612: editing away from the submitted
+            // keyword re-arms submit, so retyping the same
+            // keyword and tapping the search button (or
+            // enter) searches again instead of hitting
+            // the lastSubmitted dedupe guard.
+            if (query.trim() != lastSubmitted) lastSubmitted = ""
+        }
     Box(modifier = Modifier.fillMaxSize()) {
     MyScaffold(
         backgroundColor = Color.Transparent
