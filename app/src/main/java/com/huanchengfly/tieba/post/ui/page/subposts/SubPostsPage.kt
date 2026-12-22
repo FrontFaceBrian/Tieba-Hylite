@@ -89,7 +89,7 @@ import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
-import com.huanchengfly.tieba.post.ui.page.destinations.CopyTextDialogPageDestination
+import com.huanchengfly.tieba.post.ui.page.dialogs.CopyTextDialog
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyArgs
@@ -327,6 +327,13 @@ internal fun SubPostsContent(
     // the root host outside the recording subtree (362/366),
     // so no self-sampling. Inner pages may override.
     ProvideDialogBackdrop(pageMiuixBackdrop) {
+    // Phase 608: copy-comment GlassDialog, held in page
+    // state instead of navigating to the old full-screen
+    // dialog destination.
+    var copyText by remember { mutableStateOf<String?>(null) }
+    copyText?.let { text ->
+        CopyTextDialog(text = text, onDismiss = { copyText = null })
+    }
     val confirmDeleteDialogState = rememberDialogState()
     var deleteSubPost by remember { mutableStateOf<ImmutableHolder<SubPostList>?>(null) }
     ConfirmDialog(
@@ -554,9 +561,7 @@ internal fun SubPostsContent(
                                                 )
                                             }
                                         },
-                                        onMenuCopyClick = { text ->
-                                            navigator.navigate(CopyTextDialogPageDestination(text))
-                                        },
+                                        onMenuCopyClick = { text -> copyText = text },
                                         onMenuDeleteClick = {
                                             deleteSubPost = null
                                             confirmDeleteDialogState.show()
@@ -616,11 +621,7 @@ internal fun SubPostsContent(
                                             )
                                         }
                                     },
-                                    onMenuCopyClick = {
-                                        navigator.navigate(
-                                            CopyTextDialogPageDestination(it)
-                                        )
-                                    },
+                                    onMenuCopyClick = { copyText = it },
                                     onMenuDeleteClick = {
                                         deleteSubPost = it.wrapImmutable()
                                         confirmDeleteDialogState.show()

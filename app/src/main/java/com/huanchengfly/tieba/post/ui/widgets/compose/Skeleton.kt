@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
@@ -156,6 +157,12 @@ fun SkeletonCrossfade(
                         .coerceIn(0f, 1f)
                     val scale = CONDENSE_SCALE +
                         (1f - CONDENSE_SCALE) * progress
+                    // Phase 601: explicit centre origin --
+                    // the condense must grow from the
+                    // middle of the page, never from a
+                    // corner (forum entry sometimes read
+                    // as expanding from the top-left).
+                    transformOrigin = TransformOrigin.Center
                     scaleX = scale
                     scaleY = scale
                     val radius = if (performanceMode) {
@@ -240,6 +247,9 @@ fun CondenseEnter(
                 .coerceIn(0f, 1f)
             val scale = CONDENSE_SCALE +
                 (1f - CONDENSE_SCALE) * value
+            // Phase 601: centre origin, as in
+            // SkeletonCrossfade above.
+            transformOrigin = TransformOrigin.Center
             scaleX = scale
             scaleY = scale
             val radius = if (performanceMode) {

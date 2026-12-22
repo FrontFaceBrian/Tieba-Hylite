@@ -72,12 +72,15 @@ import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -132,6 +135,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
@@ -176,7 +180,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.common.theme.compose.threadBottomBar
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
-import com.huanchengfly.tieba.post.ui.page.destinations.CopyTextDialogPageDestination
+import com.huanchengfly.tieba.post.ui.page.dialogs.CopyTextDialog
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyArgs
 import com.huanchengfly.tieba.post.ui.page.reply.ReplyComposerHost
@@ -749,6 +753,28 @@ private fun ThreadPageContent(
         prop1 = ThreadUiState::sortType,
         initial = sortType
     )
+    // Phase 602: an in-flight comment-mode switch's
+    // target, recorded by the ViewModel at Start. The
+    // nav tracks (and the menu) select it immediately,
+    // so a slow load neither snaps the indicator back
+    // nor blocks the next switch; failure clears it
+    // and the selection reverts to the loaded mode.
+    val pendingSeeLz by viewModel.uiState.collectPartialAsState(
+        prop1 = ThreadUiState::pendingSeeLz,
+        initial = null
+    )
+    val pendingSortType by viewModel.uiState.collectPartialAsState(
+        prop1 = ThreadUiState::pendingSortType,
+        initial = null
+    )
+    val commentModeGeneration by viewModel.uiState
+        .collectPartialAsState(
+            prop1 = ThreadUiState::commentModeGeneration,
+            initial = 0
+        )
+    val navSeeLz = pendingSeeLz ?: isSeeLz
+    val navSortType = pendingSortType ?: curSortType
+    val isSwitchingComments = pendingSeeLz != null
     val isImmersiveMode by viewModel.uiState.collectPartialAsState(
         prop1 = ThreadUiState::isImmersiveMode,
         initial = false
@@ -771,7 +797,8 @@ private fun ThreadPageContent(
     // cards condense in (490), each capturing the window
     // on first composition. Without a preview the whole
     // page already condenses from the skeleton, and
-    // refresh / sort changes / load-more stay still.
+    // refresh / load-more stay still. (Phase 602:
+    // comment-mode switches condense too, below.)
     var firstPostPreviewSeen by remember {
         mutableStateOf(false)
     }
@@ -797,6 +824,72 @@ private fun ThreadPageContent(
         if (!data.isEmpty() && firstPostPreviewSeen) {
             delay(700)
             commentsCondenseWindowClosed = true
+        }
+    }
+    // Phase 602: switching the comment display mode
+    // (all / see-LZ, asc / desc) reloads the comments
+    // under the already-visible first post, so they
+    // condense in like the 514 first load. The
+    // ViewModel bumps commentModeGeneration in the
+    // same state update that swaps the data, so the
+    // window already reads open in that composition;
+    // the cards are keyed on the generation below so
+    // even posts present in both modes remount and
+    // capture it. Saveable closed-generation keeps a
+    // return to this page from replaying it.
+    var switchCondenseClosedGeneration by rememberSaveable {
+        mutableIntStateOf(0)
+    }
+    val switchCondenseWindow =
+        commentModeGeneration > switchCondenseClosedGeneration
+    LaunchedEffect(commentModeGeneration) {
+        if (switchCondenseWindow) {
+            delay(700)
+            switchCondenseClosedGeneration =
+                commentModeGeneration
+        }
+    }
+    val commentsCondenseEnabled =
+        commentsCondenseWindow || switchCondenseWindow
+    // Phase 603: no Miuix loading pill for the load-more
+    // a comment-mode switch sets off (a short reloaded
+    // list sits inside the preload range, so pagination
+    // chains in right after the switch). Latch on any
+    // load-more running during the switch / condense
+    // window and keep the pill hidden until that load
+    // finishes; later pagination shows it as usual.
+    // Pull-to-refresh keeps its own animation (602 only
+    // masks the header while a switch loads).
+    var hideSwitchLoadMoreIndicator by remember {
+        mutableStateOf(false)
+    }
+    // The preload trigger is sampled (500ms in
+    // LoadMoreLayout), so the chained load-more can
+    // start a little after the condense window closes;
+    // keep a short grace after each switch.
+    var switchLoadMoreGrace by remember {
+        mutableStateOf(false)
+    }
+    LaunchedEffect(commentModeGeneration) {
+        if (commentModeGeneration > 0) {
+            switchLoadMoreGrace = true
+            delay(1500)
+            switchLoadMoreGrace = false
+        }
+    }
+    LaunchedEffect(
+        isSwitchingComments,
+        switchCondenseWindow,
+        switchLoadMoreGrace,
+        isLoadingMore,
+    ) {
+        if ((isSwitchingComments || switchCondenseWindow ||
+                switchLoadMoreGrace) && isLoadingMore
+        ) {
+            hideSwitchLoadMoreIndicator = true
+        }
+        if (!isLoadingMore) {
+            hideSwitchLoadMoreIndicator = false
         }
     }
     val enablePullRefresh by remember {
@@ -1065,6 +1158,13 @@ private fun ThreadPageContent(
     // the root host outside the recording subtree (362/366),
     // so no self-sampling. Inner pages may override.
     ProvideDialogBackdrop(threadMiuixBackdrop) {
+    // Phase 608: copy-comment GlassDialog, held in page
+    // state instead of navigating to the old full-screen
+    // dialog destination.
+    var copyText by remember { mutableStateOf<String?>(null) }
+    copyText?.let { text ->
+        CopyTextDialog(text = text, onDismiss = { copyText = null })
+    }
     val updateCollectMarkDialogState = rememberDialogState()
     var collectPromptHandled by remember { mutableStateOf(false) }
     var readFloorBeforeBack by remember {
@@ -1504,11 +1604,7 @@ private fun ThreadPageContent(
                     )
                 }
             },
-            onMenuCopyClick = {
-                navigator.navigate(
-                    CopyTextDialogPageDestination(it)
-                )
-            },
+            onMenuCopyClick = { copyText = it },
             onMenuFavoriteClick = {
                 val isPostCollected =
                     it.id == thread?.get { collectMarkPid.toLongOrNull() }
@@ -1569,12 +1665,20 @@ private fun ThreadPageContent(
                 key = { (item) -> "LatestPost_${item.get { id }}" }
             ) { (item, blocked, renders, subPosts) ->
                 Container {
-                    PostCard(
-                        item,
-                        renders,
-                        subPosts,
-                        blocked
-                    )
+                    // Phase 602: condense with the rest of
+                    // the comments on a mode switch.
+                    key(commentModeGeneration) {
+                        CondenseEnter(
+                            enabled = commentsCondenseEnabled
+                        ) {
+                            PostCard(
+                                item,
+                                renders,
+                                subPosts,
+                                blocked
+                            )
+                        }
+                    }
                 }
             }
             if (desc) {
@@ -1606,7 +1710,11 @@ private fun ThreadPageContent(
             modifier = Modifier.fillMaxSize(),
             isEmpty = isEmpty,
             isError = isError,
-            isLoading = isRefreshing,
+            // Phase 602: a comment-mode switch keeps the
+            // current comments (and nav plate) on screen
+            // while it loads -- no skeleton, and below no
+            // pull-refresh header pushing the list.
+            isLoading = isRefreshing && !isSwitchingComments,
             loadingScreen = {
                 PostListSkeleton(
                     topPadding = WindowInsets.statusBars
@@ -1651,14 +1759,39 @@ private fun ThreadPageContent(
             // (445/446 forum scheme); window height feeds
             // the stretch term past saturation.
             val threadPullState = rememberPullToRefreshState()
+            // Phase 605: the list bounce offset, so the
+            // nav plate can ride the top rebound with
+            // the content (user request). The factory
+            // overscroll effect translates the list
+            // without exposing its offset, and most
+            // threads have pull-to-refresh disabled
+            // (enablePullRefresh), so hitting the top
+            // is pure overscroll and the 600 pull push
+            // stays zero while the content bounces
+            // under a static plate. The list therefore
+            // uses the explicit overScrollVertical
+            // (same Miuix spring physics, docs pairing
+            // with overscrollEffect = null) and reports
+            // its damped offset, spring frames
+            // included. The callback identity is
+            // stable: the node zeroes the old receiver
+            // and replays the offset on replacement.
+            val threadOverscrollOffsetPx = remember {
+                mutableFloatStateOf(0f)
+            }
+            val onThreadOverscrollChanged = remember {
+                { offset: Float ->
+                    threadOverscrollOffsetPx.floatValue = offset
+                }
+            }
             val threadWindowHeightPx =
                 LocalWindowInfo.current.containerSize.height
                     .toFloat()
             val threadDensity = LocalDensity.current
             // Phase 600: vertical drags on the pinned nav
             // plate scroll the list (473 forum scheme);
-            // the tracks' own horizontal drag and taps
-            // keep their axes.
+            // taps select, and phase 604 blocks the
+            // tracks' horizontal indicator drag.
             val threadNavPlateScrollable = remember {
                 ThreadListForwardingScrollable { lazyListState }
             }
@@ -1708,7 +1841,11 @@ private fun ThreadPageContent(
                 scaffoldState = scaffoldState,
             ) { paddingValues ->
                 HyperPullRefreshBox(
-                    isRefreshing = isRefreshing,
+                    // Phase 602: switching modes must not
+                    // drive the refresh header (it shoves
+                    // the list and the pinned nav plate).
+                    isRefreshing = isRefreshing &&
+                        !isSwitchingComments,
                     onRefresh = {
             viewModel.send(
                 ThreadUiIntent.LoadFirstPage(
@@ -1788,12 +1925,19 @@ private fun ThreadPageContent(
                             },
                             loadEnd = loadMoreEnd,
                             indicator = { isLoading, loadMoreEnd, willLoad ->
-                                ThreadLoadMoreIndicator(
-                                    isLoading,
-                                    loadMoreEnd,
-                                    willLoad,
-                                    hasMore
-                                )
+                                // Phase 603: the switch-triggered
+                                // load-more runs silently; the
+                                // pill (Miuix spinner + text)
+                                // only shows for ordinary
+                                // pagination.
+                                if (!hideSwitchLoadMoreIndicator) {
+                                    ThreadLoadMoreIndicator(
+                                        isLoading,
+                                        loadMoreEnd,
+                                        willLoad,
+                                        hasMore
+                                    )
+                                }
                             },
                             lazyListState = lazyListState,
                             isEmpty = data.isEmpty(),
@@ -1801,7 +1945,23 @@ private fun ThreadPageContent(
                         ) {
                             MyLazyColumn(
                                 state = lazyListState,
-                                modifier = Modifier.fillMaxWidth(),
+                                // Phase 605: explicit
+                                // overscroll reporting its
+                                // offset for the nav plate;
+                                // the factory effect is
+                                // off so the bounce is not
+                                // applied twice. It yields
+                                // to pull-to-refresh when
+                                // that is enabled, so the
+                                // 600 pull push and this
+                                // offset never stack.
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .overScrollVertical(
+                                        onOffsetChanged =
+                                            onThreadOverscrollChanged,
+                                    ),
+                                overscrollEffectEnabled = false,
                                 contentPadding = PaddingValues(
                                     // Phase 599: only the floating
                                     // top row to clear; the nav
@@ -1841,11 +2001,7 @@ private fun ThreadPageContent(
                                                             )
                                                         )
                                                     },
-                                                    onMenuCopyClick = {
-                                                        navigator.navigate(
-                                                            CopyTextDialogPageDestination(it)
-                                                        )
-                                                    },
+                                                    onMenuCopyClick = { copyText = it },
                                                     onMenuFavoriteClick = {
                                                         viewModel.send(
                                                             ThreadUiIntent.AddFavorite(
@@ -1912,12 +2068,6 @@ private fun ThreadPageContent(
                                                         }
                                                     )
                                                 }
-                                                VerticalDivider(
-                                                    modifier = Modifier
-                                                        .padding(horizontal = 16.dp)
-                                                        .padding(bottom = 8.dp),
-                                                    thickness = 2.dp
-                                                )
                                             }
                                         }
                                     }
@@ -2020,9 +2170,20 @@ private fun ThreadPageContent(
                                             // Phase 514: first
                                             // comments under a
                                             // previewed first post
-                                            // condense in.
+                                            // condense in. Phase
+                                            // 602: keyed on the
+                                            // mode generation so
+                                            // a switch remounts
+                                            // the cards and they
+                                            // condense again,
+                                            // even posts present
+                                            // in both modes; the
+                                            // lazy item key (and
+                                            // scroll anchor) is
+                                            // untouched.
+                                            key(commentModeGeneration) {
                                             CondenseEnter(
-                                                enabled = commentsCondenseWindow
+                                                enabled = commentsCondenseEnabled
                                             ) {
                                                 PostCard(
                                                     item,
@@ -2030,6 +2191,7 @@ private fun ThreadPageContent(
                                                     subPosts,
                                                     blocked
                                                 )
+                                            }
                                             }
                                         }
                                     }
@@ -2260,11 +2422,26 @@ private fun ThreadPageContent(
                                         // yet visible it
                                         // waits below the
                                         // screen.
+                                        // Phase 605: the
+                                        // bounce translates
+                                        // the whole list,
+                                        // spacer included,
+                                        // so it joins the
+                                        // pull push in the
+                                        // plate's natural
+                                        // position; pinned
+                                        // (spacer past) the
+                                        // plate stays put,
+                                        // at the boundary it
+                                        // rebounds with the
+                                        // content.
                                         val naturalYPx = when {
                                             spacerInfo != null ->
                                                 clearancePx +
                                                     spacerInfo.offset +
-                                                    pullPushPx
+                                                    pullPushPx +
+                                                    threadOverscrollOffsetPx
+                                                        .floatValue
                                             lazyListState
                                                 .firstVisibleItemIndex > 1 ->
                                                 Float.NEGATIVE_INFINITY
@@ -2332,8 +2509,11 @@ private fun ThreadPageContent(
                             // side by side -- all/LZ left,
                             // asc/desc right -- same
                             // LoadFirstPage intents,
-                            // re-tap is a no-op, indicator
-                            // draggable. 459 themed
+                            // re-tap is a no-op. Phase
+                            // 604: the indicator must
+                            // not slide (user: 导航条不
+                            // 应滑动) -- taps only. 459
+                            // themed
                             // indicator via
                             // segmentedIndicatorColor()
                             // (580 stock fill under the
@@ -2347,6 +2527,84 @@ private fun ThreadPageContent(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    // Phase 604: no
+                                    // indicator sliding.
+                                    // rc06
+                                    // GlassSegmentedTabRow
+                                    // has no switch for
+                                    // its built-in drag
+                                    // (checked at the
+                                    // v0.9.5-rc06 tag),
+                                    // so a horizontal
+                                    // drag past touch
+                                    // slop is consumed
+                                    // here in the
+                                    // Initial pass: the
+                                    // track sees the
+                                    // change consumed,
+                                    // abandons the
+                                    // gesture without
+                                    // selecting, and
+                                    // the indicator
+                                    // settles back.
+                                    // Taps never cross
+                                    // slop and select
+                                    // as before;
+                                    // vertical-dominant
+                                    // drags are left
+                                    // alone for the
+                                    // plate's scroll
+                                    // forwarding (600).
+                                    .pointerInput(Unit) {
+                                        awaitEachGesture {
+                                            val down =
+                                                awaitFirstDown(
+                                                    requireUnconsumed = false,
+                                                    pass = PointerEventPass.Initial,
+                                                )
+                                            var decided = false
+                                            var blockSlide = false
+                                            while (true) {
+                                                val event =
+                                                    awaitPointerEvent(
+                                                        PointerEventPass.Initial
+                                                    )
+                                                val change = event.changes
+                                                    .firstOrNull {
+                                                        it.id == down.id
+                                                    } ?: break
+                                                if (!change.pressed) {
+                                                    if (blockSlide) {
+                                                        change.consume()
+                                                    }
+                                                    break
+                                                }
+                                                if (!decided) {
+                                                    val dx = abs(
+                                                        change.position.x -
+                                                            down.position.x
+                                                    )
+                                                    val dy = abs(
+                                                        change.position.y -
+                                                            down.position.y
+                                                    )
+                                                    val slop =
+                                                        viewConfiguration.touchSlop
+                                                    if (dx > slop &&
+                                                        dx > dy
+                                                    ) {
+                                                        decided = true
+                                                        blockSlide = true
+                                                    } else if (dy > slop) {
+                                                        decided = true
+                                                    }
+                                                }
+                                                if (blockSlide) {
+                                                    change.consume()
+                                                }
+                                            }
+                                        }
+                                    }
                                     .padding(
                                         start = 12.dp,
                                         end = 12.dp,
@@ -2368,16 +2626,16 @@ private fun ThreadPageContent(
                                             R.string.title_see_lz
                                         ),
                                     ),
-                                    selectedIndex = if (isSeeLz) 1 else 0,
+                                    selectedIndex = if (navSeeLz) 1 else 0,
                                     onSelect = { index ->
                                         val seeLz = index == 1
-                                        if (seeLz != isSeeLz) {
+                                        if (seeLz != navSeeLz) {
                                             viewModel.send(
                                                 ThreadUiIntent.LoadFirstPage(
                                                     threadId = threadId,
                                                     forumId = forumId,
                                                     seeLz = seeLz,
-                                                    sortType = curSortType,
+                                                    sortType = navSortType,
                                                 )
                                             )
                                         }
@@ -2407,14 +2665,14 @@ private fun ThreadPageContent(
                                     // never set; coerce
                                     // keeps index in range.
                                     selectedIndex =
-                                        curSortType.coerceIn(0, 1),
+                                        navSortType.coerceIn(0, 1),
                                     onSelect = { index ->
-                                        if (index != curSortType) {
+                                        if (index != navSortType) {
                                             viewModel.send(
                                                 ThreadUiIntent.LoadFirstPage(
                                                     threadId = threadId,
                                                     forumId = forumId,
-                                                    seeLz = isSeeLz,
+                                                    seeLz = navSeeLz,
                                                     sortType = index,
                                                 )
                                             )
@@ -2518,10 +2776,13 @@ private fun ThreadPageContent(
                         insideMargin = DpSize(0.dp, 0.dp),
                     ) { _ ->
                 ThreadMenu(
-                    isSeeLz = isSeeLz,
+                    // Phase 602: menu state follows the
+                    // pending switch target, like the nav
+                    // tracks.
+                    isSeeLz = navSeeLz,
                     isCollected = isCollected,
                     isImmersiveMode = isImmersiveMode,
-                    isDesc = curSortType == ThreadSortType.SORT_TYPE_DESC,
+                    isDesc = navSortType == ThreadSortType.SORT_TYPE_DESC,
                     canDelete = { author?.get { id } == user.get { id } },
                     onSeeLzClick = {
                         if (!threadMenuSheetShow) return@ThreadMenu
@@ -2529,8 +2790,8 @@ private fun ThreadPageContent(
                             ThreadUiIntent.LoadFirstPage(
                                 threadId,
                                 forumId,
-                                !isSeeLz,
-                                curSortType
+                                !navSeeLz,
+                                navSortType
                             )
                         )
                         closeBottomSheet()
@@ -2565,13 +2826,13 @@ private fun ThreadPageContent(
                     },
                     onImmersiveModeClick = {
                         if (!threadMenuSheetShow) return@ThreadMenu
-                        if (!isImmersiveMode && !isSeeLz) {
+                        if (!isImmersiveMode && !navSeeLz) {
                             viewModel.send(
                                 ThreadUiIntent.LoadFirstPage(
                                     threadId,
                                     forumId,
                                     true,
-                                    curSortType
+                                    navSortType
                                 )
                             )
                         }
@@ -2584,8 +2845,8 @@ private fun ThreadPageContent(
                             ThreadUiIntent.LoadFirstPage(
                                 threadId,
                                 forumId,
-                                isSeeLz,
-                                if (curSortType != ThreadSortType.SORT_TYPE_DESC) ThreadSortType.SORT_TYPE_DESC else ThreadSortType.SORT_TYPE_DEFAULT
+                                navSeeLz,
+                                if (navSortType != ThreadSortType.SORT_TYPE_DESC) ThreadSortType.SORT_TYPE_DESC else ThreadSortType.SORT_TYPE_DEFAULT
                             )
                         )
                         closeBottomSheet()

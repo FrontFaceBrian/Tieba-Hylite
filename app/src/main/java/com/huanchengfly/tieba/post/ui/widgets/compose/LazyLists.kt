@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -31,10 +33,21 @@ fun MyLazyColumn(
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     flingBehavior: FlingBehavior = ScrollableDefaults.flingBehavior(),
     userScrollEnabled: Boolean = true,
+    // Phase 605: a caller that drives the bounce itself
+    // (explicit overScrollVertical, so it can read the
+    // damped offset) turns the factory effect off here,
+    // the docs' overscrollEffect = null pairing. Default
+    // keeps the theme factory effect, created exactly as
+    // LazyColumn's own default does.
+    overscrollEffectEnabled: Boolean = true,
     content: LazyListScope.() -> Unit,
 ) {
     onGlobalEvent<GlobalEvent.ScrollToTop> {
         state.animateScrollToItem(0)
+    }
+    val overscrollFactory = LocalOverscrollFactory.current
+    val factoryOverscrollEffect = remember(overscrollFactory) {
+        overscrollFactory?.createOverscrollEffect()
     }
 
     LazyColumn(
@@ -46,6 +59,11 @@ fun MyLazyColumn(
         horizontalAlignment = horizontalAlignment,
         flingBehavior = flingBehavior,
         userScrollEnabled = userScrollEnabled,
+        overscrollEffect = if (overscrollEffectEnabled) {
+            factoryOverscrollEffect
+        } else {
+            null
+        },
         content = content
     )
 }

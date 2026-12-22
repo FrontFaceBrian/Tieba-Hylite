@@ -498,6 +498,46 @@ private fun ForumSearchPostContent(
     // subtree (audit item 8); the sort & filter capsule is a
     // sibling outside the recording (phase 89 self-sampling
     // rule).
+    Box(modifier = Modifier.fillMaxSize()) {
+    // Phase 606: no black flash on entry. The 528 delay
+    // keeps the overlay collapsed for 250ms and a collapsed
+    // overlay composes nothing at all, while the forum page
+    // fades out over 200ms (474) -- so for a beat the only
+    // thing on screen was the root background, pure black
+    // in dark mode (user screenshot). The keyboard timing
+    // cannot move (518/520), so paint what the overlay
+    // will show -- its own surface fill plus the history
+    // list at the same clearance -- underneath from the
+    // first frame: the forum page crossfades onto the
+    // history, then the pill fades in over identical
+    // content. Dropped once results show or closing
+    // starts; both happen under the opaque overlay, so
+    // the removal is invisible, and the collapse still
+    // reveals the forum page as before.
+    if (!closing && !showResults) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MiuixTheme.colorScheme.surface)
+        ) {
+            Box(modifier = Modifier.padding(top = searchTopClearance)) {
+                SearchHistoryList(
+                    searchHistories = searchHistories,
+                    onSearchHistoryClick = {
+                        submitKeyword(it.content)
+                    },
+                    expanded = expanded,
+                    onToggleExpand = { expanded = !expanded },
+                    onDelete = {
+                        viewModel.send(ForumSearchPostUiIntent.DeleteHistory(it.id))
+                    },
+                    onClear = {
+                        viewModel.send(ForumSearchPostUiIntent.ClearHistory)
+                    }
+                )
+            }
+        }
+    }
     key(overlayResetKey) {
     GlassSearchOverlay(
         expanded = overlayExpanded,
@@ -708,6 +748,7 @@ private fun ForumSearchPostContent(
                 .align(Alignment.TopCenter)
                 .padding(top = searchTopClearance + 4.dp),
         )
+    }
     }
     }
     }

@@ -632,9 +632,23 @@ class MainActivityV2 : BaseComposeActivity() {
                     LocalNavController provides navController,
                     LocalDestination provides currentDestination,
                 ) {
+                    // Phase 601: pin the nav host to the
+                    // full window. Wrap-content bounds let
+                    // the AnimatedContent inside animate
+                    // its size between destinations, and
+                    // with the TopStart content alignment
+                    // that growth is anchored at the
+                    // top-left corner -- opening the forum
+                    // page sometimes expanded from there
+                    // instead of sliding in. Every
+                    // destination is a full-screen page,
+                    // so fixed full-size bounds change
+                    // nothing else (dialog destinations
+                    // live in their own window).
                     DestinationsNavHost(
                         navController = navController,
                         navGraph = NavGraphs.root,
+                        modifier = Modifier.fillMaxSize(),
                         engine = engine,
                     )
 

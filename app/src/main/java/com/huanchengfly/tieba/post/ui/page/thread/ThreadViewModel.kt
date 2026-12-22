@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapConcat
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -134,8 +135,12 @@ class ThreadViewModel @Inject constructor() :
                     .flatMapConcat { it.producePartialChange() },
                 intentFlow.filterIsInstance<ThreadUiIntent.LoadMore>()
                     .flatMapConcat { it.producePartialChange() },
+                // Phase 602: latest wins -- switching the
+                // comment display mode again must not queue
+                // behind a slow previous switch (the nav
+                // tracks would lag the tap until it landed).
                 intentFlow.filterIsInstance<ThreadUiIntent.LoadFirstPage>()
-                    .flatMapConcat { it.producePartialChange() },
+                    .flatMapLatest { it.producePartialChange() },
                 intentFlow.filterIsInstance<ThreadUiIntent.LoadPrevious>()
                     .flatMapConcat { it.producePartialChange() },
                 intentFlow.filterIsInstance<ThreadUiIntent.LoadLatestPosts>()
@@ -247,7 +252,7 @@ class ThreadViewModel @Inject constructor() :
                         sortType,
                     )
                 }
-                .onStart { emit(ThreadPartialChange.LoadFirstPage.Start) }
+                .onStart { emit(ThreadPartialChange.LoadFirstPage.Start(seeLz, sortType)) }
                 .catch { emit(ThreadPartialChange.LoadFirstPage.Failure(it)) }
 
         fun ThreadUiIntent.LoadMore.producePartialChange(): Flow<ThreadPartialChange.LoadMore> =
@@ -832,7 +837,22 @@ sealed interface ThreadPartialChange : PartialChange<ThreadUiState> {
 
     sealed class LoadFirstPage : ThreadPartialChange {
         override fun reduce(oldState: ThreadUiState): ThreadUiState = when (this) {
-            is Start -> oldState.copy(isRefreshing = true)
+            // Phase 602: a mode switch records its target
+            // up front so the nav tracks select it at once
+            // instead of waiting out the load; a same-mode
+            // reload (pull refresh) leaves no pending
+            // target and keeps the refresh header.
+            is Start -> oldState.copy(
+                isRefreshing = true,
+                pendingSeeLz = seeLz.takeIf {
+                    it != oldState.seeLz ||
+                        sortType != oldState.sortType
+                },
+                pendingSortType = sortType.takeIf {
+                    seeLz != oldState.seeLz ||
+                        it != oldState.sortType
+                },
+            )
             is Success -> oldState.copy(
                 isRefreshing = false,
                 isError = false,
@@ -853,16 +873,39 @@ sealed interface ThreadPartialChange : PartialChange<ThreadUiState> {
                 postId = postId,
                 seeLz = seeLz,
                 sortType = sortType,
+                pendingSeeLz = null,
+                pendingSortType = null,
+                // Phase 602: bump only on a real mode
+                // change; the page keys the comment cards
+                // on it so the reloaded comments condense
+                // in (490) instead of swapping in place.
+                commentModeGeneration =
+                    oldState.commentModeGeneration +
+                        if (seeLz != oldState.seeLz ||
+                            sortType != oldState.sortType
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
             )
 
+            // Phase 602: dropping the pending target
+            // reverts the nav tracks to the mode still
+            // on screen.
             is Failure -> oldState.copy(
                 isRefreshing = false,
                 isError = true,
                 error = error.wrapImmutable(),
+                pendingSeeLz = null,
+                pendingSortType = null,
             )
         }
 
-        data object Start : LoadFirstPage()
+        data class Start(
+            val seeLz: Boolean,
+            val sortType: Int,
+        ) : LoadFirstPage()
 
         data class Success(
             val title: String,
@@ -1418,6 +1461,12 @@ data class ThreadUiState(
 
     val seeLz: Boolean = false,
     val sortType: Int = ThreadSortType.SORT_TYPE_DEFAULT,
+    // Phase 602: target of an in-flight comment-mode
+    // switch (see LoadFirstPage.Start); null when the
+    // loaded mode is the selected one.
+    val pendingSeeLz: Boolean? = null,
+    val pendingSortType: Int? = null,
+    val commentModeGeneration: Int = 0,
     val postId: Long = 0,
 
     val title: String = "",

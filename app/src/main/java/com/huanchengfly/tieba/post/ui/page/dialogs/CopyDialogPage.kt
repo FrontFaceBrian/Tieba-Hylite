@@ -1,161 +1,113 @@
 package com.huanchengfly.tieba.post.ui.page.dialogs
 
-import com.huanchengfly.tieba.post.ui.common.AppIcons
-
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import com.huanchengfly.tieba.post.R
-import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
-import com.huanchengfly.tieba.post.ui.widgets.compose.Button
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
+import com.huanchengfly.tieba.post.ui.widgets.compose.LocalDialogBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlurGatedBackdrop
 import com.huanchengfly.tieba.post.utils.TiebaUtil
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
-import com.ramcosta.composedestinations.spec.DestinationStyle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-object CopyTextDialogStyle : DestinationStyle.Dialog {
-    override val properties: DialogProperties
-        get() = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
-}
-
-@Destination(
-    style = CopyTextDialogStyle::class
-)
+/**
+ * Phase 608: copying a comment used to navigate to a
+ * full-screen dialog destination (own window, solid
+ * windowBackground, toolbar + two full-width buttons).
+ * It is now an in-page Miuix GlassDialog (545 update
+ * dialog pattern): the panel samples the caller's page
+ * recording through LocalDialogBackdrop (364/392) for
+ * true glass and is drawn by the activity root Scaffold
+ * host (362) -- a dialog destination could do neither,
+ * it lives in its own window with no host and no page
+ * backdrop. Callers hold the text in state and render
+ * this while it is non-null; [onDismiss] fires after
+ * the exit animation so the caller can drop the state.
+ * Long-press free selection and copy-all behave as
+ * before.
+ */
 @Composable
-fun CopyTextDialogPage(
+fun CopyTextDialog(
     text: String,
-    navigator: DestinationsNavigator,
+    onDismiss: () -> Unit,
 ) {
+    // Internal visibility so the exit animation plays
+    // before the caller drops the text state (545).
+    var visible by remember { mutableStateOf(true) }
     val context = LocalContext.current
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(color = ExtendedTheme.colors.windowBackground)
+    GlassDialog(
+        show = visible,
+        // Phase 572: 关闭模糊 -- opaque panel, no sampling.
+        backdrop = rememberBlurGatedBackdrop(
+            LocalDialogBackdrop.current
+        ),
+        title = stringResource(id = R.string.title_copy),
+        summary = stringResource(id = R.string.tip_copy_text),
+        onDismissRequest = { visible = false },
+        onDismissFinished = onDismiss,
     ) {
-        CopyTextPageContent(
-            text = text,
-            onCopy = {
-                TiebaUtil.copyText(context, it)
-            },
-            onCancel = {
-                navigator.navigateUp()
+        Column(modifier = Modifier.fillMaxWidth()) {
+            SelectionContainer {
+                Text(
+                    text = text,
+                    style = MiuixTheme.textStyles.body2,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        // Cap the body so a long comment
+                        // scrolls inside the panel instead
+                        // of pushing the actions off it
+                        // (545 changelog cap).
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                )
             }
-        )
-    }
-}
-
-@Composable
-private fun CopyTextPageContent(
-    text: String,
-    onCopy: (String) -> Unit,
-    onCancel: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(color = ExtendedTheme.colors.windowBackground)
-            .systemBarsPadding()
-            .padding(bottom = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        TitleCentredToolbar(
-            title = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+            Spacer(modifier = Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                GlassDialogButton(
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Normal,
+                    onClick = { visible = false },
                 ) {
                     Text(
-                        text = stringResource(id = R.string.title_copy),
-                        style = MiuixTheme.textStyles.title4,
-                        fontWeight = FontWeight.Bold
+                        text = stringResource(id = R.string.btn_close),
+                        style = MiuixTheme.textStyles.button,
                     )
+                }
+                GlassDialogButton(
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
+                    onClick = {
+                        TiebaUtil.copyText(context, text)
+                        visible = false
+                    },
+                ) {
                     Text(
-                        text = stringResource(id = R.string.tip_copy_text),
-                        style = MiuixTheme.textStyles.footnote2
+                        text = stringResource(id = R.string.btn_copy_all),
+                        style = MiuixTheme.textStyles.button,
                     )
                 }
-            },
-            navigationIcon = {
-                // Material IconButton was 48dp; Miuix default is 40dp.
-                IconButton(onClick = onCancel, minWidth = 48.dp, minHeight = 48.dp) {
-                    Icon(
-                        imageVector = AppIcons.CloseIcon,
-                        contentDescription = stringResource(id = R.string.btn_close)
-                    )
-                }
-            }
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .weight(1f),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                SelectionContainer {
-                    Text(
-                        text = text,
-                        modifier = Modifier.fillMaxWidth(),
-                        style = MiuixTheme.textStyles.body2
-                    )
-                }
-            }
-            Button(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = {
-                    onCopy(text)
-                    onCancel()
-                }
-            ) {
-                Text(text = stringResource(id = R.string.btn_copy_all), style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.15.sp))
-            }
-            Button(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = {
-                    onCancel()
-                },
-                colors = ButtonDefaults.buttonColors(
-                    color = ExtendedTheme.colors.text.copy(alpha = 0.1f),
-                    contentColor = ExtendedTheme.colors.text
-                )
-            ) {
-                Text(text = stringResource(id = R.string.btn_close), style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.15.sp))
             }
         }
     }
