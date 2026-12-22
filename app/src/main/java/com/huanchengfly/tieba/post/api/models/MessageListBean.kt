@@ -6,23 +6,24 @@ import com.huanchengfly.tieba.post.api.adapters.MessageListAdapter
 import com.huanchengfly.tieba.post.api.adapters.PortraitAdapter
 import com.huanchengfly.tieba.post.models.BaseBean
 
-class MessageListBean : BaseBean() {
+class MessageListBean(
     @SerializedName("error_code")
-    val errorCode: String? = null
-    val time: Long = 0
+    val errorCode: String? = null,
+    val time: Long = 0,
 
     @JsonAdapter(MessageListAdapter::class)
     @SerializedName("reply_list")
-    val replyList: List<MessageInfoBean>? = null
+    val replyList: List<MessageInfoBean>? = null,
 
     @JsonAdapter(MessageListAdapter::class)
     @SerializedName("at_list")
-    val atList: List<MessageInfoBean>? = null
+    val atList: List<MessageInfoBean>? = null,
 
     @SerializedName("agree_list")
-    val agreeList: List<AgreeInfoBean>? = null
-    val page: PageInfoBean? = null
-    val message: MessageBean? = null
+    val agreeList: List<AgreeInfoBean>? = null,
+    val page: PageInfoBean? = null,
+    val message: MessageBean? = null,
+) : BaseBean() {
 
     fun getErrorCode(): Int = Integer.valueOf(errorCode!!)
 
@@ -155,14 +156,14 @@ class MessageListBean : BaseBean() {
 
     }
 
-    class PageInfoBean {
+    class PageInfoBean(
         @SerializedName("current_page")
-        val currentPage: String? = null
+        val currentPage: String? = null,
 
         @SerializedName("has_more")
-        val hasMore: String? = null
+        val hasMore: String? = null,
 
         @SerializedName("has_prev")
-        val hasPrev: String? = null
-    }
+        val hasPrev: String? = null,
+    )
 }

@@ -1,6 +1,10 @@
 package com.huanchengfly.tieba.post.api.retrofit.interfaces
 
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostResponse
+import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeResponse
+import com.huanchengfly.tieba.post.api.retrofit.ApiResult
+import kotlinx.coroutines.Deferred
+import retrofit2.Call
 import com.huanchengfly.tieba.post.api.models.protos.addPollPost.AddPollPostReponse
 import com.huanchengfly.tieba.post.api.models.protos.addThread.AddThreadResponse
 import com.huanchengfly.tieba.post.api.models.protos.forumGuide.ForumGuideResponse
@@ -131,6 +135,23 @@ interface OfficialProtobufTiebaApi {
     fun userPostFlow(
         @Body body: MyMultipartBody,
     ): Flow<UserPostResponse>
+
+    // Phase 621: agree-me as in Oolong -- protobuf on the V22
+    // message-task stack, cursor (last item id) pagination.
+    @POST("/c/u/feed/agreeme?cmd=309593&format=protobuf")
+    fun agreeMe(
+        @Body body: MyMultipartBody,
+    ): Call<AgreeMeResponse>
+
+    @POST("/c/u/feed/agreeme?cmd=309593&format=protobuf")
+    fun agreeMeAsync(
+        @Body body: MyMultipartBody,
+    ): Deferred<ApiResult<AgreeMeResponse>>
+
+    @POST("/c/u/feed/agreeme?cmd=309593&format=protobuf")
+    fun agreeMeFlow(
+        @Body body: MyMultipartBody,
+    ): Flow<AgreeMeResponse>
 
     @POST("/c/u/user/getuserinfo?cmd=303024&format=protobuf")
     fun getUserInfoFlow(

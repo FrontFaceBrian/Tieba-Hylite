@@ -80,18 +80,115 @@ object RetrofitTiebaApi {
     private val gsonConverterFactory = GsonConverterFactory.create()
     private val sortAndSignInterceptor = SortAndSignInterceptor("tiebaclient!!!")
 
-    val NEW_TIEBA_API: NewTiebaApi by lazy {
+    // Phase 620/621: Oolong's MESSAGE_FORM stack for reply-me,
+    // at-me and the message reminder -- tiebac host, V22 client
+    // identity, message-task common params (sdk/framework/swan
+    // versions, device_score, personalized_rec_switch) and
+    // stoken/z_id in the form. agreeMe is protobuf (phase 621);
+    // the store calls use FORM_TIEBA_API below.
+    val MESSAGE_TIEBA_API: NewTiebaApi by lazy {
         createJsonApi<NewTiebaApi>(
-            "http://c.tieba.baidu.com/",
-            defaultCommonHeaderInterceptor,
+            "https://tiebac.baidu.com/",
             CommonHeaderInterceptor(
-                Header.USER_AGENT to { "bdtb for Android 8.2.2" },
-                Header.CUID to { UIDUtil.finalCUID }
+                Header.USER_AGENT to { getUserAgent("tieba/${ClientVersion.TIEBA_V22.version}") },
+                Header.CHARSET to { "UTF-8" },
+                Header.CUID to { CuidUtils.getNewCuid() },
+                Header.CUID_GALAXY2 to { CuidUtils.getNewCuid() },
+                Header.CUID_GID to { "" },
+                Header.CUID_GALAXY3 to { UIDUtil.getAid() },
+                Header.CLIENT_USER_TOKEN to { AccountUtil.getUid() },
+                Header.COOKIE to {
+                    getCookie(
+                        "ka" to { "open" },
+                        "CUID" to { CuidUtils.getNewCuid() },
+                        "TBBRAND" to { Build.MODEL },
+                        "BAIDUID" to { ClientUtils.baiduId },
+                    )
+                }
             ),
             defaultCommonParamInterceptor + CommonParamInterceptor(
-                Param.CUID to { UIDUtil.finalCUID },
-                Param.FROM to { "baidu_appstore" },
-                Param.CLIENT_VERSION to { "8.2.2" }
+                Param.SDK_VER to { "3.36.0" },
+                Param.FRAMEWORK_VER to { "4220001" },
+                "naws_game_ver" to { "2035000" },
+                Param.EXTRA to { "" },
+                Param.DEVICE_SCORE to { "${DeviceUtils.getDeviceScore()}" },
+                "personalized_rec_switch" to { "1" },
+                Param.CUID to { CuidUtils.getNewCuid() },
+                Param.CUID_GALAXY2 to { CuidUtils.getNewCuid() },
+                Param.CUID_GID to { "" },
+                Param.CUID_GALAXY3 to { UIDUtil.getAid() },
+                Param.FROM to { "1020031h" },
+                Param.ACTIVE_TIMESTAMP to { ClientUtils.activeTimestamp.toString() },
+                Param.FIRST_INSTALL_TIME to { App.Config.appFirstInstallTime.toString() },
+                Param.LAST_UPDATE_TIME to { App.Config.appLastUpdateTime.toString() },
+                Param.EVENT_DAY to {
+                    SimpleDateFormat("yyyyMdd", Locale.getDefault()).format(
+                        Date(
+                            System.currentTimeMillis()
+                        )
+                    )
+                },
+                Param.CMODE to { "1" },
+                Param.IS_TEENAGER to { "0" },
+                Param.START_TYPE to { "1" },
+                Param.START_SCHEME to { "" },
+                Param.BAIDU_ID to { ClientUtils.baiduId },
+                Param.SAMPLE_ID to { ClientUtils.sampleId },
+                Param.STOKEN to { AccountUtil.getSToken() },
+                Param.Z_ID to { AccountUtil.getAccountInfo { zid }.orEmpty() },
+                Param.CLIENT_VERSION to { ClientVersion.TIEBA_V22.version }
+            ),
+            stParamInterceptor,
+        )
+    }
+
+    // Phase 621: Oolong's FORM stack (classic stack, V22) for the
+    // store calls -- tiebac host, classic headers (no Charset /
+    // client_type header), common params without the message-task
+    // extras (sdk/framework/swan versions, device_score,
+    // personalized_rec_switch).
+    val FORM_TIEBA_API: NewTiebaApi by lazy {
+        createJsonApi<NewTiebaApi>(
+            "https://tiebac.baidu.com/",
+            CommonHeaderInterceptor(
+                Header.USER_AGENT to { getUserAgent("tieba/${ClientVersion.TIEBA_V22.version}") },
+                Header.COOKIE to {
+                    getCookie(
+                        "ka" to { "open" },
+                        "BAIDUID" to { ClientUtils.baiduId },
+                    )
+                },
+                Header.CLIENT_USER_TOKEN to { AccountUtil.getUid() },
+                Header.CUID to { CuidUtils.getNewCuid() },
+                Header.CUID_GALAXY2 to { CuidUtils.getNewCuid() },
+                Header.CUID_GID to { "" },
+                Header.CUID_GALAXY3 to { UIDUtil.getAid() },
+            ),
+            defaultCommonParamInterceptor + CommonParamInterceptor(
+                Param.CUID to { CuidUtils.getNewCuid() },
+                Param.CUID_GALAXY2 to { CuidUtils.getNewCuid() },
+                Param.CUID_GID to { "" },
+                Param.CUID_GALAXY3 to { UIDUtil.getAid() },
+                Param.FROM to { "1020031h" },
+                Param.ACTIVE_TIMESTAMP to { ClientUtils.activeTimestamp.toString() },
+                Param.FIRST_INSTALL_TIME to { App.Config.appFirstInstallTime.toString() },
+                Param.LAST_UPDATE_TIME to { App.Config.appLastUpdateTime.toString() },
+                Param.EVENT_DAY to {
+                    SimpleDateFormat("yyyyMdd", Locale.getDefault()).format(
+                        Date(
+                            System.currentTimeMillis()
+                        )
+                    )
+                },
+                Param.CMODE to { "1" },
+                Param.IS_TEENAGER to { "0" },
+                Param.START_TYPE to { "1" },
+                Param.START_SCHEME to { "" },
+                Param.BAIDU_ID to { ClientUtils.baiduId },
+                Param.SAMPLE_ID to { ClientUtils.sampleId },
+                Param.STOKEN to { AccountUtil.getSToken() },
+                Param.Z_ID to { AccountUtil.getAccountInfo { zid }.orEmpty() },
+                Param.CLIENT_VERSION to { ClientVersion.TIEBA_V22.version }
             ),
             stParamInterceptor,
         )

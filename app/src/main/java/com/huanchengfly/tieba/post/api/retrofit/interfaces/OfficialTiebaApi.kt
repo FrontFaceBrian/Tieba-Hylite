@@ -337,24 +337,6 @@ interface OfficialTiebaApi {
         @Field("stoken") stoken: String? = AccountUtil.getSToken(),
     ): Flow<CommonResponse>
 
-    @POST("/c/f/post/threadstore")
-    @FormUrlEncoded
-    @Headers(
-        "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}",
-        "${Header.COOKIE}: ka=open",
-        "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
-        "${Header.NO_COMMON_PARAMS}: ${Param.OAID}",
-    )
-    fun threadStoreFlow(
-        @Field("rn") pageSize: Int,
-        @Field("offset") offset: Int,
-        @retrofit2.http.Header("client_user_token") client_user_token: String? = AccountUtil.getUid(),
-        @Field("_client_version") client_version: String = ClientVersion.TIEBA_V11.version,
-        @retrofit2.http.Header(Header.USER_AGENT) user_agent: String = "bdtb for Android $client_version",
-        @Field("stoken") stoken: String? = AccountUtil.getSToken(),
-        @Field("user_id") user_id: String? = AccountUtil.getUid(),
-    ): Flow<ThreadStoreBean>
-
     @Headers(
         "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
         "${Header.NO_COMMON_PARAMS}: ${Param.OAID},${Param.MAC},${Param.PHONE_IMEI},${Param.ANDROID_ID},${Param.SWAN_GAME_VER},${Param.SDK_VER}",
@@ -427,51 +409,6 @@ interface OfficialTiebaApi {
         @Field("stoken") sToken: String? = AccountUtil.getSToken(),
         @retrofit2.http.Header("client_user_token") client_user_token: String? = AccountUtil.getUid(),
     ): Flow<AddPostBean>
-
-    @POST("/c/c/post/rmstore")
-    @FormUrlEncoded
-    @Headers(
-        "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}",
-        "${Header.COOKIE}: ka=open",
-        "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
-        "${Header.NO_COMMON_PARAMS}: ${Param.OAID}",
-    )
-    fun removeStoreFlow(
-        @Field("tid") threadId: String,
-        @Field("fid") forumId: String = "null",
-        @Field("tbs") tbs: String = AccountUtil.getLoginInfo()!!.tbs,
-        @Field("stoken") stoken: String = AccountUtil.getSToken()!!,
-        @Field("user_id") user_id: String? = AccountUtil.getUid(),
-        @retrofit2.http.Header("client_user_token") client_user_token: String? = user_id,
-    ): Flow<CommonResponse>
-
-    @POST("/c/c/post/addstore")
-    @FormUrlEncoded
-    @Headers(
-        "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}",
-        "${Header.COOKIE}: ka=open",
-        "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
-        "${Header.NO_COMMON_PARAMS}: ${Param.OAID}",
-    )
-    fun addStoreAsync(
-        @Field("data") data: String,
-        @Field("stoken") stoken: String? = AccountUtil.getSToken(),
-        @retrofit2.http.Header("client_user_token") clientUserToken: String? = AccountUtil.getUid(),
-    ): Deferred<ApiResult<CommonResponse>>
-
-    @POST("/c/c/post/addstore")
-    @FormUrlEncoded
-    @Headers(
-        "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}",
-        "${Header.COOKIE}: ka=open",
-        "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
-        "${Header.NO_COMMON_PARAMS}: ${Param.OAID}",
-    )
-    fun addStoreFlow(
-        @Field("data") data: String,
-        @Field("stoken") stoken: String = AccountUtil.getSToken()!!,
-        @retrofit2.http.Header("client_user_token") client_user_token: String? = AccountUtil.getUid(),
-    ): Flow<CommonResponse>
 
     @Headers(
         "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}",

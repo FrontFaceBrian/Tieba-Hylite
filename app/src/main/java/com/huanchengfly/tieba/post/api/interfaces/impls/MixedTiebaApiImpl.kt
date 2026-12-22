@@ -60,6 +60,9 @@ import com.huanchengfly.tieba.post.api.models.web.FrsBottomBean
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostRequest
+import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeRequest
+import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeRequestData
+import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeResponse
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostRequestData
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostResponse
 import com.huanchengfly.tieba.post.api.models.protos.addPollPost.AddPollPostReponse
@@ -146,14 +149,19 @@ import com.huanchengfly.tieba.post.toJson
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.CuidUtils
 import com.huanchengfly.tieba.post.utils.ImageUtil
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.Request
 import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -489,42 +497,54 @@ object MixedTiebaApiImpl : ITiebaApi {
     override fun searchUserFlow(keyword: String): Flow<SearchUserBean> =
         RetrofitTiebaApi.HYBRID_TIEBA_API.searchUserFlow(keyword)
 
-    override fun msg(): Call<MsgBean> = RetrofitTiebaApi.NEW_TIEBA_API.msg()
+    // Phase 621: msg on the V22 message stack (Oolong reminder);
+    // store calls on the V22 classic form stack (Oolong FORM).
+    override fun msg(): Call<MsgBean> = RetrofitTiebaApi.MESSAGE_TIEBA_API.msg()
 
-    override fun msgFlow(): Flow<MsgBean> = RetrofitTiebaApi.NEW_TIEBA_API.msgFlow()
+    override fun msgFlow(): Flow<MsgBean> = RetrofitTiebaApi.MESSAGE_TIEBA_API.msgFlow()
 
     override fun threadStore(page: Int, pageSize: Int): Call<ThreadStoreBean> =
-        RetrofitTiebaApi.NEW_TIEBA_API.threadStore(
+        RetrofitTiebaApi.FORM_TIEBA_API.threadStore(
             pageSize,
             pageSize * page,
             AccountUtil.getUid()
         )
 
     override fun threadStoreFlow(page: Int, pageSize: Int): Flow<ThreadStoreBean> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.threadStoreFlow(
+        RetrofitTiebaApi.FORM_TIEBA_API.threadStoreFlow(
             pageSize,
-            pageSize * page
+            pageSize * page,
+            AccountUtil.getUid()
         )
 
     override fun removeStore(threadId: String, tbs: String): Call<CommonResponse> =
-        RetrofitTiebaApi.NEW_TIEBA_API.removeStore(threadId, tbs)
+        RetrofitTiebaApi.FORM_TIEBA_API.removeStore(
+            threadId = threadId,
+            user_id = AccountUtil.getUid(),
+            tbs = tbs
+        )
 
     override fun removeStoreFlow(
         threadId: Long,
         forumId: Long,
         tbs: String?
     ): Flow<CommonResponse> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.removeStoreFlow(
-            threadId.toString(),
-            forumId.toString(),
-            tbs ?: AccountUtil.getLoginInfo()!!.tbs
+        RetrofitTiebaApi.FORM_TIEBA_API.removeStoreFlow(
+            threadId = threadId.toString(),
+            forumId = forumId.toString(),
+            user_id = AccountUtil.getUid(),
+            tbs = tbs ?: AccountUtil.getLoginInfo()!!.tbs
         )
 
     override fun removeStoreFlow(threadId: String): Flow<CommonResponse> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.removeStoreFlow(threadId)
+        RetrofitTiebaApi.FORM_TIEBA_API.removeStoreFlow(
+            threadId = threadId,
+            user_id = AccountUtil.getUid(),
+            tbs = AccountUtil.getLoginInfo()!!.tbs
+        )
 
     override fun addStore(threadId: String, postId: String, tbs: String): Call<CommonResponse> =
-        RetrofitTiebaApi.NEW_TIEBA_API.addStore(
+        RetrofitTiebaApi.FORM_TIEBA_API.addStore(
             listOf(
                 CollectDataBean(
                     threadId,
@@ -537,7 +557,7 @@ object MixedTiebaApiImpl : ITiebaApi {
         )
 
     override fun addStoreAsync(threadId: Long, postId: Long): Deferred<ApiResult<CommonResponse>> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.addStoreAsync(
+        RetrofitTiebaApi.FORM_TIEBA_API.addStoreAsync(
             listOf(
                 NewCollectDataBean(
                     threadId.toString(),
@@ -548,7 +568,7 @@ object MixedTiebaApiImpl : ITiebaApi {
         )
 
     override fun addStoreFlow(threadId: Long, postId: Long): Flow<CommonResponse> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.addStoreFlow(
+        RetrofitTiebaApi.FORM_TIEBA_API.addStoreFlow(
             listOf(
                 NewCollectDataBean(
                     threadId.toString(),
@@ -559,31 +579,189 @@ object MixedTiebaApiImpl : ITiebaApi {
         )
 
 
+    // Phase 620: reply-me on the V22 message stack with Oolong's
+    // business fields; the 8.2.2 stack returned stale name_show.
     override fun replyMe(page: Int): Call<MessageListBean> =
-        RetrofitTiebaApi.NEW_TIEBA_API.replyMe(page)
+        RetrofitTiebaApi.MESSAGE_TIEBA_API.replyMe(
+            page = page,
+            uid = AccountUtil.getUid().orEmpty(),
+            scrDip = App.ScreenInfo.DENSITY.toString(),
+            scrH = getScreenHeight().toString(),
+            scrW = getScreenWidth().toString()
+        )
 
     override fun replyMeAsync(page: Int): Deferred<ApiResult<MessageListBean>> =
-        RetrofitTiebaApi.NEW_TIEBA_API.replyMeAsync(page)
+        RetrofitTiebaApi.MESSAGE_TIEBA_API.replyMeAsync(
+            page = page,
+            uid = AccountUtil.getUid().orEmpty(),
+            scrDip = App.ScreenInfo.DENSITY.toString(),
+            scrH = getScreenHeight().toString(),
+            scrW = getScreenWidth().toString()
+        )
 
     override fun replyMeFlow(page: Int): Flow<MessageListBean> =
-        RetrofitTiebaApi.NEW_TIEBA_API.replyMeFlow(page)
+        RetrofitTiebaApi.MESSAGE_TIEBA_API.replyMeFlow(
+            page = page,
+            uid = AccountUtil.getUid().orEmpty(),
+            scrDip = App.ScreenInfo.DENSITY.toString(),
+            scrH = getScreenHeight().toString(),
+            scrW = getScreenWidth().toString()
+        )
 
-    override fun atMe(page: Int): Call<MessageListBean> = RetrofitTiebaApi.NEW_TIEBA_API.atMe(page)
+    // Phase 621: at-me on the message stack with the same feed
+    // fields as reply-me (620).
+    override fun atMe(page: Int): Call<MessageListBean> =
+        RetrofitTiebaApi.MESSAGE_TIEBA_API.atMe(
+            page = page,
+            uid = AccountUtil.getUid().orEmpty(),
+            scrDip = App.ScreenInfo.DENSITY.toString(),
+            scrH = getScreenHeight().toString(),
+            scrW = getScreenWidth().toString()
+        )
 
     override fun atMeAsync(page: Int): Deferred<ApiResult<MessageListBean>> =
-        RetrofitTiebaApi.NEW_TIEBA_API.atMeAsync(page)
+        RetrofitTiebaApi.MESSAGE_TIEBA_API.atMeAsync(
+            page = page,
+            uid = AccountUtil.getUid().orEmpty(),
+            scrDip = App.ScreenInfo.DENSITY.toString(),
+            scrH = getScreenHeight().toString(),
+            scrW = getScreenWidth().toString()
+        )
 
     override fun atMeFlow(page: Int): Flow<MessageListBean> =
-        RetrofitTiebaApi.NEW_TIEBA_API.atMeFlow(page)
+        RetrofitTiebaApi.MESSAGE_TIEBA_API.atMeFlow(
+            page = page,
+            uid = AccountUtil.getUid().orEmpty(),
+            scrDip = App.ScreenInfo.DENSITY.toString(),
+            scrH = getScreenHeight().toString(),
+            scrW = getScreenWidth().toString()
+        )
 
-    override fun agreeMe(page: Int): Call<MessageListBean> =
-        RetrofitTiebaApi.NEW_TIEBA_API.agreeMe(page)
+    // Phase 621: agree-me as in Oolong -- protobuf (cmd=309593)
+    // on the V22 message-task stack, cursor pagination by last
+    // item id, mapped back to MessageListBean so the list page
+    // and the like badge keep their shape. Page numbers stay the
+    // caller-facing contract: page 1 resets the cursor, each
+    // response records the next page's cursor.
+    private val agreeMeCursors = mutableMapOf<Int, Long>()
+
+    private fun agreeMeBody(page: Int) = buildProtobufRequestBody(
+        AgreeMeRequest(
+            AgreeMeRequestData(
+                common = buildCommonRequest(clientVersion = ClientVersion.TIEBA_V22),
+                id = if (page <= 1) 0L else agreeMeCursors[page] ?: 0L,
+                rn = 20,
+                scr_w = getScreenWidth(),
+                scr_h = getScreenHeight(),
+                scr_dip = App.ScreenInfo.DENSITY.toInt(),
+            )
+        ),
+        clientVersion = ClientVersion.TIEBA_V22,
+        needSToken = true
+    )
+
+    private fun AgreeMeResponse.toMessageListBean(page: Int): MessageListBean {
+        val data = data_
+        val items = data?.agree_list.orEmpty()
+        if (page <= 1) agreeMeCursors.clear()
+        items.lastOrNull()?.let { agreeMeCursors[page + 1] = it.id }
+        return MessageListBean(
+            agreeList = items.map { item ->
+                MessageListBean.AgreeInfoBean(
+                    threadId = item.thread_info?.id?.toString(),
+                    postId = item.post_info?.id?.toString(),
+                    type = item.type.toString(),
+                    time = item.time.toString(),
+                    agreeer = item.agreeer?.let { user ->
+                        MessageListBean.ReplyerInfoBean(
+                            id = user.id.toString(),
+                            name = user.name,
+                            nameShow = user.nameShow,
+                            portrait = user.portrait,
+                        )
+                    },
+                    threadInfo = item.thread_info?.let { thread ->
+                        MessageListBean.AgreeThreadInfoBean(
+                            title = thread.title,
+                            forumName = thread.forumName,
+                            threadType = thread.threadTypes.toString(),
+                        )
+                    },
+                    postInfo = item.post_info?.let { post ->
+                        MessageListBean.AgreePostInfoBean(
+                            content = post.content.map {
+                                MessageListBean.AgreeContentBean(text = it.text)
+                            },
+                            quoteId = post.quote_id,
+                        )
+                    },
+                )
+            },
+            page = MessageListBean.PageInfoBean(
+                currentPage = page.toString(),
+                hasMore = if (data?.has_more == 1) "1" else "0",
+            ),
+        )
+    }
+
+    override fun agreeMe(page: Int): Call<MessageListBean> {
+        val delegate = RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V22_API.agreeMe(agreeMeBody(page))
+        return object : Call<MessageListBean> {
+            override fun execute(): Response<MessageListBean> {
+                val response = delegate.execute()
+                return if (response.isSuccessful) {
+                    Response.success(response.body()?.toMessageListBean(page), response.raw())
+                } else {
+                    Response.error(response.code(), response.errorBody()!!)
+                }
+            }
+
+            override fun enqueue(callback: Callback<MessageListBean>) {
+                delegate.enqueue(object : Callback<AgreeMeResponse> {
+                    override fun onResponse(
+                        call: Call<AgreeMeResponse>,
+                        response: Response<AgreeMeResponse>
+                    ) {
+                        callback.onResponse(
+                            this@object,
+                            if (response.isSuccessful) {
+                                Response.success(
+                                    response.body()?.toMessageListBean(page),
+                                    response.raw()
+                                )
+                            } else {
+                                Response.error(response.code(), response.errorBody()!!)
+                            }
+                        )
+                    }
+
+                    override fun onFailure(call: Call<AgreeMeResponse>, t: Throwable) {
+                        callback.onFailure(this@object, t)
+                    }
+                })
+            }
+
+            override fun isExecuted(): Boolean = delegate.isExecuted
+            override fun cancel() = delegate.cancel()
+            override fun isCanceled(): Boolean = delegate.isCanceled
+            override fun clone(): Call<MessageListBean> = agreeMe(page)
+            override fun request(): Request = delegate.request()
+            override fun timeout() = delegate.timeout()
+        }
+    }
 
     override fun agreeMeAsync(page: Int): Deferred<ApiResult<MessageListBean>> =
-        RetrofitTiebaApi.NEW_TIEBA_API.agreeMeAsync(page)
+        CoroutineScope(Dispatchers.IO).async {
+            try {
+                ApiResult.Success(agreeMeFlow(page).first())
+            } catch (e: Exception) {
+                ApiResult.Failure(e)
+            }
+        }
 
     override fun agreeMeFlow(page: Int): Flow<MessageListBean> =
-        RetrofitTiebaApi.NEW_TIEBA_API.agreeMeFlow(page)
+        RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V22_API.agreeMeFlow(agreeMeBody(page))
+            .map { it.toMessageListBean(page) }
 
     override fun threadContent(
         threadId: String, page: Int, seeLz: Boolean, reverse: Boolean

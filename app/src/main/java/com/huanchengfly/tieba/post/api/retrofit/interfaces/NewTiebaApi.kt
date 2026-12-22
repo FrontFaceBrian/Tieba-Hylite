@@ -16,19 +16,19 @@ import retrofit2.http.POST
 
 
 interface NewTiebaApi {
+    // Phase 621: msg/atMe on the V22 message stack like replyMe
+    // (620); store calls on the V22 classic form stack
+    // (RetrofitTiebaApi.FORM_TIEBA_API); agreeMe moved to the
+    // protobuf stack (OfficialProtobufTiebaApi), as in Oolong.
+    // Oolong's reminder sends no business fields of its own; the
+    // common-param interceptor fills the form body.
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/s/msg")
-    @FormUrlEncoded
-    fun msg(
-        @Field("bookmark") bookmark: Int = 1
-    ): Call<MsgBean>
+    fun msg(): Call<MsgBean>
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/s/msg")
-    @FormUrlEncoded
-    fun msgFlow(
-        @Field("bookmark") bookmark: Int = 1
-    ): Flow<MsgBean>
+    fun msgFlow(): Flow<MsgBean>
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/f/post/threadstore")
@@ -40,12 +40,33 @@ interface NewTiebaApi {
     ): Call<ThreadStoreBean>
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/f/post/threadstore")
+    @FormUrlEncoded
+    fun threadStoreFlow(
+        @Field("rn") pageSize: Int,
+        @Field("offset") offset: Int,
+        @Field("user_id") user_id: String?
+    ): Flow<ThreadStoreBean>
+
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/c/post/rmstore")
     @FormUrlEncoded
     fun removeStore(
         @Field("tid") threadId: String,
+        @Field("fid") forumId: String = "null",
+        @Field("user_id") user_id: String?,
         @Field("tbs") tbs: String
     ): Call<CommonResponse>
+
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/c/post/rmstore")
+    @FormUrlEncoded
+    fun removeStoreFlow(
+        @Field("tid") threadId: String,
+        @Field("fid") forumId: String = "null",
+        @Field("user_id") user_id: String?,
+        @Field("tbs") tbs: String
+    ): Flow<CommonResponse>
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/c/post/addstore")
@@ -56,65 +77,113 @@ interface NewTiebaApi {
     ): Call<CommonResponse>
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/c/post/addstore")
+    @FormUrlEncoded
+    fun addStoreAsync(
+        @Field("data") data: String
+    ): Deferred<ApiResult<CommonResponse>>
+
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/c/post/addstore")
+    @FormUrlEncoded
+    fun addStoreFlow(
+        @Field("data") data: String
+    ): Flow<CommonResponse>
+
+    // Phase 620: reply-me carries the same business fields Oolong
+    // sends (uid/time/tid/is_first/call_from/screen), on the V22
+    // message stack (RetrofitTiebaApi.MESSAGE_TIEBA_API) instead of
+    // the 8.2.2 NEW_TIEBA_API stack, whose replyer name_show comes
+    // back stale versus the profile nickname.
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/u/feed/replyme")
     @FormUrlEncoded
     fun replyMe(
-        @Field("pn") page: Int = 0
+        @Field("pn") page: Int,
+        @Field("uid") uid: String,
+        @Field("time") time: String = "0",
+        @Field("tid") tid: String = "0",
+        @Field("is_first") isFirst: String = "0",
+        @Field("call_from") callFrom: String = "",
+        @Field("scr_dip") scrDip: String,
+        @Field("scr_h") scrH: String,
+        @Field("scr_w") scrW: String
     ): Call<MessageListBean>
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/u/feed/replyme")
     @FormUrlEncoded
     fun replyMeAsync(
-        @Field("pn") page: Int = 0
+        @Field("pn") page: Int,
+        @Field("uid") uid: String,
+        @Field("time") time: String = "0",
+        @Field("tid") tid: String = "0",
+        @Field("is_first") isFirst: String = "0",
+        @Field("call_from") callFrom: String = "",
+        @Field("scr_dip") scrDip: String,
+        @Field("scr_h") scrH: String,
+        @Field("scr_w") scrW: String
     ): Deferred<ApiResult<MessageListBean>>
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/u/feed/replyme")
     @FormUrlEncoded
     fun replyMeFlow(
-        @Field("pn") page: Int = 0
+        @Field("pn") page: Int,
+        @Field("uid") uid: String,
+        @Field("time") time: String = "0",
+        @Field("tid") tid: String = "0",
+        @Field("is_first") isFirst: String = "0",
+        @Field("call_from") callFrom: String = "",
+        @Field("scr_dip") scrDip: String,
+        @Field("scr_h") scrH: String,
+        @Field("scr_w") scrW: String
     ): Flow<MessageListBean>
 
+    // Phase 621: at-me carries the same feed fields as reply-me
+    // (Oolong shares one feedBody for both) on the message stack.
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/u/feed/atme")
     @FormUrlEncoded
     fun atMe(
-        @Field("pn") page: Int = 0
+        @Field("pn") page: Int,
+        @Field("uid") uid: String,
+        @Field("time") time: String = "0",
+        @Field("tid") tid: String = "0",
+        @Field("is_first") isFirst: String = "0",
+        @Field("call_from") callFrom: String = "",
+        @Field("scr_dip") scrDip: String,
+        @Field("scr_h") scrH: String,
+        @Field("scr_w") scrW: String
     ): Call<MessageListBean>
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/u/feed/atme")
     @FormUrlEncoded
     fun atMeAsync(
-        @Field("pn") page: Int = 0
+        @Field("pn") page: Int,
+        @Field("uid") uid: String,
+        @Field("time") time: String = "0",
+        @Field("tid") tid: String = "0",
+        @Field("is_first") isFirst: String = "0",
+        @Field("call_from") callFrom: String = "",
+        @Field("scr_dip") scrDip: String,
+        @Field("scr_h") scrH: String,
+        @Field("scr_w") scrW: String
     ): Deferred<ApiResult<MessageListBean>>
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/u/feed/atme")
     @FormUrlEncoded
     fun atMeFlow(
-        @Field("pn") page: Int = 0
-    ): Flow<MessageListBean>
-
-    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
-    @POST("/c/u/feed/agreeme")
-    @FormUrlEncoded
-    fun agreeMe(
-        @Field("pn") page: Int = 0
-    ): Call<MessageListBean>
-
-    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
-    @POST("/c/u/feed/agreeme")
-    @FormUrlEncoded
-    fun agreeMeAsync(
-        @Field("pn") page: Int = 0
-    ): Deferred<ApiResult<MessageListBean>>
-
-    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
-    @POST("/c/u/feed/agreeme")
-    @FormUrlEncoded
-    fun agreeMeFlow(
-        @Field("pn") page: Int = 0
+        @Field("pn") page: Int,
+        @Field("uid") uid: String,
+        @Field("time") time: String = "0",
+        @Field("tid") tid: String = "0",
+        @Field("is_first") isFirst: String = "0",
+        @Field("call_from") callFrom: String = "",
+        @Field("scr_dip") scrDip: String,
+        @Field("scr_h") scrH: String,
+        @Field("scr_w") scrW: String
     ): Flow<MessageListBean>
 }
