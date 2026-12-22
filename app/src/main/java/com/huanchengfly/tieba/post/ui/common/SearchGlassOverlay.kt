@@ -58,7 +58,6 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.SearchClearButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -89,7 +88,8 @@ import kotlin.math.sqrt
 // from the stock GlassSearchOverlayDefaults.
 // Phase 613: the clear (x) button moves to the pill's
 // left end, ahead of the text; the search button stays
-// at the right end.
+// at the right end. Phase 619 removes the clear button
+// entirely; text starts at the left inset again.
 // Phase 614: autoShowKeyboard lets a page that already
 // submitted before the overlay expanded (forum search
 // history tap inside its 250ms entry delay) keep the
@@ -263,28 +263,10 @@ fun SearchGlassOverlay(
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    // Phase 613: the clear (x)
-                                    // button sits at the left
-                                    // end, so the start inset
-                                    // tightens to match the
-                                    // search button's end inset
-                                    // while it is showing.
-                                    .padding(
-                                        start = if (queryState.text.isNotEmpty()) 8.dp else 16.dp,
-                                        end = 8.dp,
-                                    ),
+                                    .padding(start = 16.dp, end = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                if (queryState.text.isNotEmpty()) {
-                                    SearchClearButton(
-                                        onClick = {
-                                            queryState.clearText()
-                                            focusRequester.requestFocus()
-                                        },
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                }
                                 Box(Modifier.weight(1f)) {
                                     if (queryState.text.isEmpty()) {
                                         Text(label, color = hintColor, style = MiuixTheme.textStyles.body1)
