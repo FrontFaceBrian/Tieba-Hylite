@@ -45,10 +45,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
@@ -195,6 +191,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.PagerTabIndicator
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
@@ -1501,11 +1498,12 @@ private fun ForumPageContent(
                     // only takes text labels, so the row
                     // is forked below (ForumGlassTabRow)
                     // on the same defaults/material. The
-                    // Phase 356 fading edge and
-                    // auto-scroll-to-selected stay off.
-                    // Phase 610: freezeScroll below keeps
-                    // that promise while the pager swipes
-                    // (see ForumGlassTabRow).
+                    // Phase 356 fading edge stays off.
+                    // Phase 616: the fork auto-scrolls
+                    // the row as a whole so the selected
+                    // pill is visible after a pager swipe
+                    // lands on an off-screen tab (610's
+                    // freeze did the opposite and is gone).
                     val forumTabLabels = listOf(
                         stringResource(id = R.string.tab_forum_latest),
                         stringResource(id = R.string.tab_forum_hot),
@@ -1715,14 +1713,6 @@ private fun ForumPageContent(
                         } else {
                             forumTopMiuixBackdrop
                         },
-                        // Phase 610: while the pager is
-                        // swiping/settling the tab row's own
-                        // scroll offset is frozen, so
-                        // landing on a tab that sits
-                        // off-screen in the row does not
-                        // drag the row along.
-                        freezeScroll =
-                            pagerState.isScrollInProgress,
                     )
                     }
                 }
@@ -2605,17 +2595,18 @@ private fun ForumPageContent(
  * layout trick are the original's; surfaceAlpha is fixed at 1
  * (the only call site never drove it).
  *
- * Phase 610: [freezeScroll] pins the row's scroll offset while
- * the forum pager swipes. Neither the original nor this fork
- * auto-scrolls to the selected tab, yet the row still moved
- * when a swipe landed on an off-screen tab -- the selectable
- * pills are a focus group, so selection moving off-screen
- * transfers focus there and the scroll container brings it
- * into view. The pills therefore take no focus, and as a
- * backstop the offset is held at its pre-swipe value until
- * shortly after the pager settles; touching the row itself
- * releases the hold at once, so manual row scrolling and
- * taps are untouched.
+ * Phase 616: the row follows the selection as a whole -- when
+ * a pager swipe (or a tap) lands on a tab whose pill sits
+ * off-screen in the row, the row animates its own scroll just
+ * far enough to bring the selected pill fully into view (with
+ * a small margin), so the user can see which tab they landed
+ * on; a pill already fully visible does not move the row, and
+ * manual row scrolling is untouched (the follow only runs on
+ * selection/geometry changes, and a finger drag cancels the
+ * animation). This replaces 610's freeze, which pinned the
+ * offset during swipes and left the selected pill off-screen.
+ * The pills still take no focus, so the focus group's
+ * bring-into-view cannot fight the explicit scroll.
  */
 @Composable
 private fun ForumGlassTabRow(
@@ -2625,7 +2616,6 @@ private fun ForumGlassTabRow(
     onSelect: (Int) -> Unit,
     morphStateFor: (Int) -> TeakMorphMenuState?,
     backdrop: MiuixLayerBackdrop?,
-    freezeScroll: Boolean,
 ) {
     if (tabs.isEmpty()) return
     val height = 44.dp
@@ -2650,36 +2640,76 @@ private fun ForumGlassTabRow(
             MiuixGlassDefaults.SourceDensity).dp
     val verticalShadowPadding = 20.dp
 
-    // Phase 610: frozen row offset while the pager swipes.
+    // Phase 616: follow the selected pill. Pill widths are
+    // measured per position (onSizeChanged below); the
+    // selected pill's content offset is the shadow padding
+    // plus the widths/gaps before it. Reading the map here
+    // subscribes this composition, so the effect re-runs when
+    // measurement lands or the tab list grows.
     val tabScrollState = rememberScrollState()
-    val frozenScrollValue = remember { mutableStateOf<Int?>(null) }
-    val freezeReleasedByTouch = remember { mutableStateOf(false) }
-    LaunchedEffect(freezeScroll) {
-        if (freezeScroll) {
-            freezeReleasedByTouch.value = false
-            frozenScrollValue.value = tabScrollState.value
-        } else {
-            // Hold a beat past settle: a bring-into-view
-            // animation kicked off by the selection change
-            // can outlive the pager itself.
-            delay(450)
-            frozenScrollValue.value = null
+    val tabWidthsPx = remember { mutableStateMapOf<Int, Int>() }
+    var tabViewportWidthPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val tabGapPx = with(density) { tabGap.roundToPx() }
+    val shadowPaddingPx =
+        with(density) { horizontalShadowPadding.roundToPx() }
+    val followMarginPx = with(density) { 16.dp.roundToPx() }
+    val selectedWidthPx = tabWidthsPx[index]
+    var selectedLeftPx: Int? = shadowPaddingPx
+    for (position in 0 until index) {
+        val width = tabWidthsPx[position]
+        if (width == null) {
+            selectedLeftPx = null
+            break
         }
+        selectedLeftPx = (selectedLeftPx ?: 0) + width + tabGapPx
     }
-    LaunchedEffect(frozenScrollValue.value, freezeReleasedByTouch.value) {
-        val target = frozenScrollValue.value ?: return@LaunchedEffect
-        if (freezeReleasedByTouch.value) return@LaunchedEffect
-        snapshotFlow { tabScrollState.value }.collect { value ->
-            if (value != target) {
-                tabScrollState.scrollTo(target)
-            }
+    LaunchedEffect(
+        index,
+        tabViewportWidthPx,
+        selectedLeftPx,
+        selectedWidthPx,
+    ) {
+        val left = selectedLeftPx ?: return@LaunchedEffect
+        val width = selectedWidthPx ?: return@LaunchedEffect
+        if (tabViewportWidthPx <= 0) return@LaunchedEffect
+        if (tabScrollState.maxValue == Int.MAX_VALUE) {
+            return@LaunchedEffect
+        }
+        val right = left + width
+        // The shadow-padding layout trick shifts the row by
+        // -shadowPaddingPx inside the reported viewport, so
+        // the visible content window starts that far into
+        // the scroll range.
+        val visibleLeft = tabScrollState.value + shadowPaddingPx
+        val visibleRight = visibleLeft + tabViewportWidthPx
+        val target = when {
+            left - followMarginPx < visibleLeft ->
+                left - followMarginPx - shadowPaddingPx
+            right + followMarginPx > visibleRight ->
+                right + followMarginPx - tabViewportWidthPx -
+                    shadowPaddingPx
+            else -> tabScrollState.value
+        }.coerceIn(0, tabScrollState.maxValue)
+        if (target != tabScrollState.value) {
+            tabScrollState.animateScrollTo(
+                target,
+                animationSpec = tween(
+                    durationMillis = 250,
+                    easing = FastOutSlowInEasing,
+                ),
+            )
         }
     }
 
     // Expand the scroll clip around the reported bounds so the
     // shadow padding doesn't inset the tabs (original trick).
     Box(
-        modifier = Modifier.layout { measurable, constraints ->
+        modifier = Modifier
+            // Phase 616: reported width = the visible
+            // viewport the follow math above works in.
+            .onSizeChanged { tabViewportWidthPx = it.width }
+            .layout { measurable, constraints ->
             val horizontalPx = horizontalShadowPadding.roundToPx()
             val verticalPx = verticalShadowPadding.roundToPx()
             val placeable = measurable.measure(
@@ -2695,20 +2725,6 @@ private fun ForumGlassTabRow(
     ) {
         Row(
             modifier = Modifier
-                // Phase 610: a finger on the row itself
-                // (manual scroll or tap) releases the
-                // freeze; observation only, nothing is
-                // consumed, so scrolling/taps keep
-                // their gestures.
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        awaitFirstDown(
-                            requireUnconsumed = false,
-                            pass = PointerEventPass.Initial,
-                        )
-                        freezeReleasedByTouch.value = true
-                    }
-                }
                 .horizontalScroll(tabScrollState)
                 .padding(
                     horizontal = horizontalShadowPadding,
@@ -2816,13 +2832,18 @@ private fun ForumGlassTabRow(
                     }
                     Box(
                         modifier = Modifier
-                            // Phase 610: no focus on the
-                            // pills -- selection moving to
-                            // an off-screen tab must not
-                            // transfer focus there and drag
-                            // the row into view. Semantics
-                            // (selected/role/onClick) stay.
+                            // Phase 610/616: no focus on
+                            // the pills -- the focus group's
+                            // bring-into-view must not fight
+                            // the explicit follow scroll
+                            // above. Semantics (selected/
+                            // role/onClick) stay.
                             .focusProperties { canFocus = false }
+                            // Phase 616: measured width
+                            // feeds the follow math.
+                            .onSizeChanged {
+                                tabWidthsPx[position] = it.width
+                            }
                             .fillMaxHeight()
                             .widthIn(min = minTabWidth)
                             .then(

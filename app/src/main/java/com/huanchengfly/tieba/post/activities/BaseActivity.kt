@@ -29,9 +29,6 @@ import com.gyf.immersionbar.ImmersionBar
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.App.Companion.INSTANCE
 import com.huanchengfly.tieba.post.R
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.lifecycle.lifecycleScope
-import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.common.theme.interfaces.ExtraRefreshable
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
 import com.huanchengfly.tieba.post.ui.widgets.VoicePlayerView
@@ -46,9 +43,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlin.math.abs
 import kotlin.coroutines.CoroutineContext
 
 abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefreshable, CoroutineScope {
@@ -125,52 +119,8 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
         if (isNeedSetTheme) ThemeUtil.setTheme(this)
         oldTheme = ThemeUtil.getRawTheme()
         oldNightMode = ThemeUtil.isNightMode()
-        observeFrameRatePreference()
         if (isNeedImmersionBar) {
             refreshStatusBarColor()
-        }
-    }
-
-    // Phase 92: user-selectable frame rate. The "frame_rate"
-    // preference drives the window's preferred display mode;
-    // collected for the activity's lifetime so changes made in
-    // Settings apply immediately. "system" leaves the mode at the
-    // platform default; "max" picks the fastest mode the panel
-    // offers at the current resolution.
-    private fun observeFrameRatePreference() {
-        lifecycleScope.launch {
-            dataStore.data
-                .map { it[FRAME_RATE_KEY] ?: FRAME_RATE_SYSTEM }
-                .distinctUntilChanged()
-                .collect { applyFrameRate(it) }
-        }
-    }
-
-    private fun applyFrameRate(mode: String) {
-        val attrs = window.attributes
-        if (mode == FRAME_RATE_SYSTEM) {
-            if (attrs.preferredDisplayModeId != 0) {
-                attrs.preferredDisplayModeId = 0
-                window.attributes = attrs
-            }
-            return
-        }
-        val display = display ?: return
-        val current = display.mode
-        val sameSize = display.supportedModes.filter {
-            it.physicalWidth == current.physicalWidth &&
-                it.physicalHeight == current.physicalHeight
-        }
-        val chosen = if (mode == FRAME_RATE_MAX) {
-            sameSize.maxByOrNull { it.refreshRate }
-        } else {
-            val target = mode.toFloatOrNull() ?: return
-            sameSize.filter { it.refreshRate <= target + 0.5f }.maxByOrNull { it.refreshRate }
-                ?: sameSize.minByOrNull { abs(it.refreshRate - target) }
-        } ?: return
-        if (attrs.preferredDisplayModeId != chosen.modeId) {
-            attrs.preferredDisplayModeId = chosen.modeId
-            window.attributes = attrs
         }
     }
 
@@ -395,6 +345,3 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
     }
 }
 
-private val FRAME_RATE_KEY = stringPreferencesKey("frame_rate")
-private const val FRAME_RATE_SYSTEM = "system"
-private const val FRAME_RATE_MAX = "max"

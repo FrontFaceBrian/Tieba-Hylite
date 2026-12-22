@@ -180,19 +180,6 @@ fun CustomSettingsPage(
                 }
             }
             }
-            GlassDropDownPref(
-                key = "frame_rate",
-                backdrop = backdrop,
-                title = stringResource(id = R.string.title_frame_rate),
-                defaultValue = "system",
-                entries = mapOf(
-                    "system" to stringResource(id = R.string.frame_rate_system),
-                    "60" to "60 Hz",
-                    "90" to "90 Hz",
-                    "120" to "120 Hz",
-                    "max" to stringResource(id = R.string.frame_rate_max),
-                ),
-            )
             // Phase 101: user factor of the glass recipe's
             // three-factor blur radius.
             GlassDropDownPref(
