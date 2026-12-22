@@ -1271,7 +1271,13 @@ private fun UserProfileContentNormal(
                         contentDescription = null
                     )
                     Text(
-                        text = user.get { nameShow }.ifEmpty { user.get { name } },
+                        // Phase 624: dual-name formatter,
+                        // same as the header name below.
+                        text = StringUtil.getUsernameAnnotatedString(
+                            LocalContext.current,
+                            user.get { name },
+                            user.get { nameShow }
+                        ),
                         style = MiuixTheme.textStyles.subtitle,
                         fontWeight = FontWeight.Medium,
                         color = glassContentColor(),

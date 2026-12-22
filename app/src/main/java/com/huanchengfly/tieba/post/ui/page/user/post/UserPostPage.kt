@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -424,22 +425,54 @@ fun UserPostItem(
                     }
                 }
 
+                // Phase 623: the reply-target quote ("回复：…",
+                // carried in title) was a neutral floorCard box,
+                // while the same quote in 回复我的 (phase 510) is
+                // primaryContainer/onPrimaryContainer. Match it:
+                // theme-tinted box, @mentions inside in primary.
+                val quoteMentionColor = MiuixTheme.colorScheme.primary
                 Text(
-                    text = item.get { title },
+                    text = highlightReplyMentions(
+                        item.get { title },
+                        quoteMentionColor,
+                    ),
                     modifier = Modifier
                         .padding(horizontal = 16.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(6.dp))
-                        .background(ExtendedTheme.colors.floorCard)
+                        .background(MiuixTheme.colorScheme.primaryContainer)
                         .clickable {
                             onClickOriginThread(item.get { thread_id })
                         }
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onPrimaryContainer,
                 )
             },
             modifier = modifier,
             contentPadding = PaddingValues(0.dp),
         )
     }
+}
+/**
+* Phase 623: colour @mentions in the plain reply-target quote
+* with the theme primary, same rule as phase 510's notification
+* highlightMentions (a mention runs from '@' to the next
+* whitespace or punctuation).
+*/
+private val ReplyMentionRegex =
+Regex("""@[^\s@：:，,。．.！!？?、；;（）()\[\]<>《》"'“”‘’]+""")
+
+private fun highlightReplyMentions(text: String, color: Color): AnnotatedString {
+if (!text.contains('@')) return AnnotatedString(text)
+return buildAnnotatedString {
+append(text)
+ReplyMentionRegex.findAll(text).forEach { match ->
+addStyle(
+SpanStyle(color = color),
+match.range.first,
+match.range.last + 1,
+)
+}
+}
 }

@@ -47,7 +47,6 @@ import com.stoyanvuchev.systemuibarstweaker.SystemUIBarsTweaker
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.BaseComposeActivityWithParcelable
 import com.huanchengfly.tieba.post.models.PhotoViewData
-import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.download
@@ -243,7 +242,6 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                             Spacer(modifier = Modifier.width(4.dp))
                         }
                         IconButton(onClick = {
-                            toastShort(R.string.toast_preparing_share_pic)
                             ImageUtil.download(
                                 this@PhotoViewActivity,
                                 items[index].originUrl,

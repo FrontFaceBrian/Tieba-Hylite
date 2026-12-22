@@ -1,6 +1,9 @@
 package com.huanchengfly.tieba.post.utils
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -403,7 +406,12 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
             defaultValue: Boolean = false,
             key: String? = null
         ) = object : ReadWriteProperty<AppPreferencesUtils, Boolean> {
-            private var prefValue = defaultValue
+            // Phase 624: snapshot-backed so composition
+            // reading a boolean pref (e.g. show both
+            // username and nickname in StringUtil)
+            // recomposes when the switch flips; a plain
+            // var left already-composed pages stale.
+            private var prefValue by mutableStateOf(defaultValue)
             private var initialized = false
 
             override fun getValue(thisRef: AppPreferencesUtils, property: KProperty<*>): Boolean {

@@ -182,8 +182,16 @@ fun NotificationsListPage(
                                         },
                                         name = {
                                             Text(
-                                                text = info.replyer.nameShow ?: info.replyer.name
-                                                ?: "",
+                                                // Phase 624: route
+                                                // through the dual-name
+                                                // formatter so the
+                                                // show-both switch
+                                                // applies here too.
+                                                text = StringUtil.getUsernameAnnotatedString(
+                                                    LocalContext.current,
+                                                    info.replyer.name ?: "",
+                                                    info.replyer.nameShow
+                                                ),
                                                 style = LocalTextStyle.current,
                                             )
                                         },
