@@ -230,6 +230,7 @@ fun AboutPage(
                 version = version,
                 body = body,
                 downloadUrl = downloadUrl,
+                apkSize = updateInfo?.apkSize ?: -1L,
                 checking = updateChecking,
                 backdrop = dualBackdrops.miuix,
                 onDismiss = {

@@ -10,6 +10,11 @@
  * of the 325-328 GlassBottomSheet.
  * Phase 547: the changelog area animates its height
  * when the body arrives, instead of the panel jumping.
+ * Phase 630: validate the downloaded APK (asset size
+ * when known, archive parses, package matches) before
+ * handing it to the installer; a corrupt/incomplete
+ * download is deleted and the downloaded state cleared
+ * instead of the installer reporting parse failure.
  */
 package com.huanchengfly.tieba.post.ui.widgets.compose
 
@@ -71,6 +76,7 @@ sealed interface UpdateResult {
         val version: String,
         val url: String,
         val apkUrl: String?,
+        val apkSize: Long,
         val body: String,
     ) : UpdateResult
     data class Latest(
@@ -102,12 +108,14 @@ suspend fun fetchLatestRelease(): UpdateResult =
                         // the release page.
                         val assets = json.optJSONArray("assets")
                         var apkUrl: String? = null
+                        var apkSize = -1L
                         if (assets != null) {
                             for (i in 0 until assets.length()) {
                                 val asset = assets.optJSONObject(i) ?: continue
                                 if (asset.optString("name").endsWith(".apk")) {
                                     apkUrl = asset.optString("browser_download_url")
                                         .takeIf { it.isNotEmpty() }
+                                    apkSize = asset.optLong("size", -1L)
                                     break
                                 }
                             }
@@ -118,6 +126,7 @@ suspend fun fetchLatestRelease(): UpdateResult =
                                 tag,
                                 url,
                                 apkUrl,
+                                apkSize,
                                 json.optString("body"),
                             )
                         } else {
@@ -166,6 +175,7 @@ fun AutoUpdateCheckOnLaunch() {
             version = info.version,
             body = info.body,
             downloadUrl = info.apkUrl ?: info.url,
+            apkSize = info.apkSize,
             checking = false,
             backdrop = null,
             onDismiss = { updateInfo = null },
@@ -189,6 +199,7 @@ fun UpdateDialog(
     version: String,
     body: String,
     downloadUrl: String?,
+    apkSize: Long = -1L,
     checking: Boolean,
     backdrop: Backdrop?,
     onDismiss: () -> Unit,
@@ -307,10 +318,13 @@ fun UpdateDialog(
                                 .substringBefore('+'),
                         )
                     ) {
-                        if (!installUpdateApk(context)) {
+                        if (!installUpdateApk(context, apkSize)) {
                             downloadedVersion = ""
                             context.appPreferences
                                 .updateDownloadedVersion = ""
+                            context.toastShort(
+                                R.string.toast_update_apk_corrupt
+                            )
                         }
                     } else {
                         downloadedVersion = ""
@@ -417,17 +431,17 @@ fun UpdateDialog(
                         if (canInstallDownloaded &&
                             downloadId < 0
                         ) {
-                            if (!installUpdateApk(context)) {
-                                // File vanished (cleaned
-                                // up externally): reset so
-                                // the button offers a fresh
-                                // download instead of doing
-                                // nothing.
+                            if (!installUpdateApk(context, apkSize)) {
+                                // Corrupt/incomplete file
+                                // (deleted by the check) or
+                                // vanished externally: reset
+                                // so the button offers a
+                                // fresh download.
                                 downloadedVersion = ""
                                 context.appPreferences
                                     .updateDownloadedVersion = ""
                                 context.toastShort(
-                                    R.string.toast_check_update_failed
+                                    R.string.toast_update_apk_corrupt
                                 )
                             }
                         } else if (downloadUrl != null &&
@@ -520,12 +534,45 @@ private fun startUpdateDownload(
 }.getOrDefault(-1L)
 
 /**
- * Returns false only when there is no APK to install;
- * sending the user to the unknown-sources settings
- * still counts as handled (the downloaded flag stays
- * set so they can tap install again on return).
+ * Phase 630: a download can finish "successfully" yet
+ * be truncated/corrupt (the installer then reports
+ * parse failure). Only a file whose size matches the
+ * release asset (when known), that PackageManager can
+ * parse as an archive, and whose package matches this
+ * app is installable.
  */
-private fun installUpdateApk(context: Context): Boolean {
+private fun isValidUpdateApk(
+    context: Context,
+    expectedSize: Long,
+): Boolean {
+    val file = updateApkFile(context)
+    if (!file.exists() || file.length() == 0L) return false
+    if (expectedSize > 0 && file.length() != expectedSize) {
+        return false
+    }
+    return runCatching {
+        context.packageManager
+            .getPackageArchiveInfo(file.absolutePath, 0)
+            ?.packageName == context.packageName
+    }.getOrDefault(false)
+}
+
+/**
+ * Returns false when there is no valid APK to install
+ * (missing, or corrupt/incomplete -- deleted here so
+ * the next tap downloads afresh); sending the user to
+ * the unknown-sources settings still counts as handled
+ * (the downloaded flag stays set so they can tap
+ * install again on return).
+ */
+private fun installUpdateApk(
+    context: Context,
+    expectedSize: Long = -1L,
+): Boolean {
+    if (!isValidUpdateApk(context, expectedSize)) {
+        updateApkFile(context).delete()
+        return false
+    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
         !context.packageManager.canRequestPackageInstalls()
     ) {
@@ -540,7 +587,6 @@ private fun installUpdateApk(context: Context): Boolean {
         return true
     }
     val file = updateApkFile(context)
-    if (!file.exists() || file.length() == 0L) return false
     val uri = FileProvider.getUriForFile(
         context,
         context.packageName + ".share.FileProvider",
