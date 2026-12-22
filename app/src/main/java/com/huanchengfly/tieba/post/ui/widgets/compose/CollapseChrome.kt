@@ -657,7 +657,8 @@ fun CollapsingTopBar(
         // small title. The large title below is foreground
         // and is NOT part of what this samples (it lives
         // outside the recorded layer entirely).
-        if (backdrop != null) {
+        // Phase 572: 关闭模糊 -- no progressive bar blur.
+        if (backdrop != null && !glassPerformanceMode) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

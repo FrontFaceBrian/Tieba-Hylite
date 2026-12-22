@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlurGatedBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.offset
@@ -244,6 +245,9 @@ fun ProgressiveBlurEdge(
     modifier: Modifier = Modifier,
     height: Dp = 96.dp,
 ) {
+    // Phase 572: 关闭模糊 -- scrim gradient only, no
+    // progressive texture blur sampling.
+    val gatedBackdrop = rememberBlurGatedBackdrop(backdrop)
     val edgeHeight = height * GlassDefaults.EdgeRangeScale
     val surfaceColor = MiuixTheme.colorScheme.surface
     val scrimBrush = remember(surfaceColor, isTop) {
@@ -272,9 +276,9 @@ fun ProgressiveBlurEdge(
             .fillMaxWidth()
             .height(edgeHeight)
             .then(
-                if (backdrop != null) {
+                if (gatedBackdrop != null) {
                     Modifier.progressiveTextureBlur(
-                        backdrop = backdrop,
+                        backdrop = gatedBackdrop,
                         shape = RectangleShape,
                         gradient = (if (isTop) ProgressiveBlur.Top
                         else ProgressiveBlur.Bottom).copy(curve = 0.6f),

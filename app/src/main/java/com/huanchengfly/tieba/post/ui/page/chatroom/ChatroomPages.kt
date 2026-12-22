@@ -49,6 +49,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmoticonText
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlurGatedBackdrop
 import com.huanchengfly.tieba.post.utils.EmoticonManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -896,7 +897,8 @@ fun ChatroomPage(
                     show = sheetShow,
                     renderInRootScaffold = false,
                     onDismissRequest = { sheetShow = false },
-                    backdrop = dualBackdrops.miuix,
+                    // Phase 572: 关闭模糊 -- opaque sheet.
+                    backdrop = rememberBlurGatedBackdrop(dualBackdrops.miuix),
                     insideMargin = DpSize(16.dp, 12.dp),
                 ) { _ ->
                     LaunchedEffect(sheetEmoticons) {

@@ -854,9 +854,12 @@ private fun ForumPageContent(
         )
     }
 
+    // Phase 570: initial true, matching the state
+    // default, so the first frame is the skeleton --
+    // not the empty screen, and not blank.
     val isLoading by viewModel.uiState.collectPartialAsState(
         prop1 = ForumUiState::isLoading,
-        initial = false
+        initial = true
     )
     val isError by viewModel.uiState.collectPartialAsState(
         prop1 = ForumUiState::isError,
@@ -1312,6 +1315,11 @@ private fun ForumPageContent(
             isEmpty = forumInfo == null,
             isError = isError,
             isLoading = isLoading,
+            // Phase 570: no skeleton grace period here.
+            // The 250ms default left the page blank
+            // (empty + loading draws nothing) before
+            // the skeleton appeared.
+            skeletonGraceMillis = 0,
             onReload = {
                 viewModel.send(
                     ForumUiIntent.Load(

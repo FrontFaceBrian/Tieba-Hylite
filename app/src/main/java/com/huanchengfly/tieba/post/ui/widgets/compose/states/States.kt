@@ -88,6 +88,14 @@ fun StateScreen(
     modifier: Modifier = Modifier,
     onReload: (() -> Unit)? = null,
     clickToReload: Boolean = false,
+    // Phase 571: every page shows its skeleton from
+    // the first frame, so the grace period defaults
+    // to 0 (the phase-250 250ms grace left empty +
+    // loading pages blank before the skeleton, as
+    // phase 570 found on the forum page). The
+    // parameter stays for a page that ever needs a
+    // grace period again.
+    skeletonGraceMillis: Long = 0,
     emptyScreen: @Composable StateScreenScope.() -> Unit = DefaultEmptyScreen,
     errorScreen: @Composable StateScreenScope.() -> Unit = DefaultErrorScreen,
     loadingScreen: @Composable StateScreenScope.() -> Unit = DefaultLoadingScreen,
@@ -100,13 +108,23 @@ fun StateScreen(
     ) else Modifier
     // Skeleton-backed screens share one crossfade, so every
     // loading state has the same reveal rhythm.
-    var skeletonVisible by remember { mutableStateOf(false) }
+    // Phase 570: with no grace period the skeleton is
+    // visible from the first frame; waiting for the
+    // effect below would still paint one blank frame
+    // (the content branch draws nothing while empty
+    // and loading), which is exactly the blank page
+    // the forum showed before its skeleton.
+    var skeletonVisible by remember {
+        mutableStateOf(
+            skeletonGraceMillis == 0L && isEmpty && isLoading
+        )
+    }
     LaunchedEffect(isEmpty, isLoading) {
         if (isEmpty && isLoading) {
             // Phase 250: fast loads must not flash the
             // skeleton -- only reveal it if loading is
             // still going after a grace period.
-            kotlinx.coroutines.delay(250)
+            kotlinx.coroutines.delay(skeletonGraceMillis)
             if (isEmpty && isLoading) {
                 skeletonVisible = true
             }
@@ -115,7 +133,13 @@ fun StateScreen(
         }
     }
     SkeletonCrossfade(
-        visible = skeletonVisible,
+        // Phase 571: derive the no-grace case directly
+        // so a page whose loading flag flips true after
+        // the first frame (initial state not loading)
+        // still shows the skeleton in that same frame
+        // instead of waiting for the effect above.
+        visible = skeletonVisible ||
+            (skeletonGraceMillis == 0L && isEmpty && isLoading),
         modifier = modifier
             .then(clickableModifier),
         skeleton = {

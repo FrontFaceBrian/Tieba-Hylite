@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.huanchengfly.tieba.post.ui.common.prefs.LocalPrefsDataStore
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlurGatedBackdrop
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
@@ -77,7 +78,8 @@ fun GlassDropDownPref(
         items = entryList.map { it.value },
         selectedIndex = selectedIndex,
         title = title,
-        backdrop = backdrop,
+        // Phase 572: 关闭模糊 -- opaque popup, no sampling.
+        backdrop = rememberBlurGatedBackdrop(backdrop),
         modifier = modifier,
         enabled = enabled,
         showValue = true,
@@ -136,7 +138,8 @@ fun GlassDropDownPrefInt(
         items = entryList.map { it.value },
         selectedIndex = selectedIndex,
         title = title,
-        backdrop = backdrop,
+        // Phase 572: 关闭模糊 -- opaque popup, no sampling.
+        backdrop = rememberBlurGatedBackdrop(backdrop),
         modifier = modifier,
         enabled = enabled,
         showValue = true,

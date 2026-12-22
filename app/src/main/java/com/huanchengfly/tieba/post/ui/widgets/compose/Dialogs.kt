@@ -375,7 +375,10 @@ fun BaseDialog(
         val dialogScope = DialogScope(onDismiss = { visible = false })
         GlassDialog(
             show = visible,
-            backdrop = backdrop ?: LocalDialogBackdrop.current,
+            // Phase 572: 关闭模糊 -- opaque panel, no sampling.
+            backdrop = rememberBlurGatedBackdrop(
+                backdrop ?: LocalDialogBackdrop.current
+            ),
             onDismissRequest = {
                 if (cancelable && cancelableOnTouchOutside) visible = false
             },

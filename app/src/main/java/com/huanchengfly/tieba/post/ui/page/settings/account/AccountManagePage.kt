@@ -20,6 +20,7 @@ import com.huanchengfly.tieba.post.ui.page.settings.SettingsArrowRow
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsEditRow
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlurGatedBackdrop
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.AllAccounts
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
@@ -68,7 +69,7 @@ fun AccountManagePage(
                         it.id == account.id
                     }.coerceAtLeast(0),
                     title = stringResource(id = R.string.title_switch_account),
-                    backdrop = backdrop,
+                    backdrop = rememberBlurGatedBackdrop(backdrop),
                     summary = stringResource(
                         id = R.string.summary_now_account,
                         account.nameShow ?: account.name

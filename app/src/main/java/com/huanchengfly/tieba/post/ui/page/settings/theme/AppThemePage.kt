@@ -116,6 +116,9 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.supportsSpec2025
 import com.huanchengfly.tieba.post.ui.common.theme.compose.themePaletteStyle
 import com.huanchengfly.tieba.post.ui.common.theme.compose.userPaletteStyle
 import com.huanchengfly.tieba.post.ui.common.theme.compose.themeSeedColor
+import com.huanchengfly.tieba.post.ui.common.theme.compose.withTintedCardSurfaces
+import top.yukonga.miuix.kmp.theme.darkColorScheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.HyperGlassTitleBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
@@ -128,6 +131,7 @@ import com.huanchengfly.tieba.post.utils.extension.toHexString
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlurGatedBackdrop
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
 
@@ -145,6 +149,14 @@ fun AppThemePage(
         key = booleanPreferencesKey("useDynamicColorTheme"),
         defaultValue = false
     )
+    // Phase 574: accent "default" = Miuix native blue.
+    val useMiuixDefaultAccent by context.dataStore
+        .collectPreferenceAsState(
+            key = booleanPreferencesKey(
+                ThemeUtil.KEY_USE_MIUIX_DEFAULT_ACCENT
+            ),
+            defaultValue = false
+        )
     // Phase 372: Monet palette style + color spec picks.
     val paletteStyleKey by context.dataStore.collectPreferenceAsState(
         key = stringPreferencesKey(ThemeUtil.KEY_PALETTE_STYLE),
@@ -261,8 +273,17 @@ fun AppThemePage(
                     ?: themePaletteStyle(themeSelection.darkTheme),
             )
         }
-        var darkPreviewColors = darkPreviewController.currentColors()
-        if (dynamicSeed == null) {
+        // Phase 574: previews mirror the native default
+        // accent while Monet is off (dynamicSeed == null),
+        // same condition as TiebaLiteTheme.
+        val nativeDefaultPreview =
+            useMiuixDefaultAccent && dynamicSeed == null
+        var darkPreviewColors = if (nativeDefaultPreview) {
+            darkColorScheme()
+        } else {
+            darkPreviewController.currentColors()
+        }
+        if (dynamicSeed == null && !nativeDefaultPreview) {
             darkPreviewColors = when (themeSelection.darkTheme) {
                 ThemeUtil.THEME_GREY_DARK ->
                     darkPreviewColors.copy(primary = TiebaSeed)
@@ -284,6 +305,31 @@ fun AppThemePage(
                 surface = Color.Black,
             )
         }
+        // Phase 573: preview cards carry the same
+        // theme tint as the real surfaces
+        // (TiebaLiteTheme), AMOLED exempt likewise.
+        if (!nativeDefaultPreview &&
+            (dynamicSeed != null ||
+                themeSelection.darkTheme !=
+                ThemeUtil.THEME_AMOLED_DARK)
+        ) {
+            darkPreviewColors =
+                darkPreviewColors.withTintedCardSurfaces()
+        }
+        val lightPreviewColors = if (nativeDefaultPreview) {
+            lightColorScheme()
+        } else {
+            lightPreviewController.currentColors().let { colors ->
+                if (dynamicSeed != null ||
+                    themeSelection.lightTheme !=
+                    ThemeUtil.THEME_AMOLED_DARK
+                ) {
+                    colors.withTintedCardSurfaces()
+                } else {
+                    colors
+                }
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -292,7 +338,7 @@ fun AppThemePage(
         ) {
             ThemeModePreview(
                 title = stringResource(id = R.string.light_color),
-                colors = lightPreviewController.currentColors(),
+                colors = lightPreviewColors,
                 isSelected = !effectiveDark,
                 onClick = {
                     ThemeUtil.setAppearance(ThemeUtil.APPEARANCE_LIGHT)
@@ -337,11 +383,15 @@ fun AppThemePage(
                     },
                 )
             }
-            // Accent = seed source: default is the dynamic
-            // (wallpaper) seed, then the preset themes, then
-            // the custom color picker. Picking a preset keeps
-            // the old list behaviour (switchTheme +
-            // dynamic off, appearance follows the pick).
+            // Accent = colour source: default is the Miuix
+            // native blue with Monet off (574, reversing the
+            // old default = dynamic seed), then the preset
+            // themes, then the custom color picker. Picking
+            // a preset keeps the old list behaviour
+            // (switchTheme + dynamic off, appearance follows
+            // the pick) and clears the native flag; the
+            // Monet switch above overlays dynamic colour
+            // without clearing the accent pick.
             val accentOptions = listOf(
                 stringResource(id = R.string.accent_default)
             ) + themeNames.toList() + listOf(
@@ -351,7 +401,7 @@ fun AppThemePage(
                 title = stringResource(id = R.string.title_accent_color),
                 items = accentOptions,
                 selectedIndex = when {
-                    isDynamicTheme -> 0
+                    useMiuixDefaultAccent -> 0
                     currentTheme == ThemeUtil.THEME_CUSTOM ->
                         accentOptions.lastIndex
                     else -> (themeValues.indexOf(currentTheme) + 1)
@@ -360,7 +410,7 @@ fun AppThemePage(
                 onSelectedIndexChange = { index ->
                     when {
                         index == 0 ->
-                            ThemeUtil.setUseDynamicTheme(true)
+                            ThemeUtil.setUseMiuixDefaultAccent()
                         index == accentOptions.lastIndex ->
                             customPrimaryColorDialogState.show()
                         else -> themeValues.getOrNull(index - 1)?.let {
@@ -369,7 +419,7 @@ fun AppThemePage(
                         }
                     }
                 },
-                backdrop = backdrop,
+                backdrop = rememberBlurGatedBackdrop(backdrop),
                 showValue = true,
                 renderInRootScaffold = false,
             )
@@ -417,7 +467,7 @@ fun AppThemePage(
                         )
                     }
                 },
-                backdrop = backdrop,
+                backdrop = rememberBlurGatedBackdrop(backdrop),
                 showValue = true,
                 renderInRootScaffold = false,
             )
@@ -485,7 +535,7 @@ fun AppThemePage(
                         )
                     }
                 },
-                backdrop = backdrop,
+                backdrop = rememberBlurGatedBackdrop(backdrop),
                 enabled = !specRowLocked,
                 summary = when {
                     !isCmfStyle &&
@@ -537,7 +587,7 @@ fun AppThemePage(
         // composing it in the scroll column is safe.
         Dialog(
             dialogState = customPrimaryColorDialogState,
-            backdrop = backdrop,
+            backdrop = rememberBlurGatedBackdrop(backdrop),
             title = {
                 Text(
                     text = stringResource(id = R.string.title_custom_theme),

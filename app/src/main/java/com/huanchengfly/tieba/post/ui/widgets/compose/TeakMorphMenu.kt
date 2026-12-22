@@ -514,7 +514,8 @@ fun TeakMorphMenuHost(
                 onDismiss?.invoke()
             },
             anchor = state.anchor,
-            backdrop = backdrop,
+            // Phase 572: 关闭模糊 -- opaque popup, no sampling.
+            backdrop = rememberBlurGatedBackdrop(backdrop),
             anchorContent = {
                 val copy = state.triggerContent
                 Box(Modifier.fillMaxSize()) {

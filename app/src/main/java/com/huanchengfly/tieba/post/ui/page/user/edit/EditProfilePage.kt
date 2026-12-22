@@ -72,6 +72,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.CounterTextField
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassRecord
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlurGatedBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.glassTopClearance
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -483,7 +484,7 @@ fun EditProfileCard(
             onSelectedIndexChange = { index ->
                 onSexChange?.invoke(index)
             },
-            backdrop = backdrop,
+            backdrop = rememberBlurGatedBackdrop(backdrop),
             enabled = !loading,
             showValue = true,
             renderInRootScaffold = false,

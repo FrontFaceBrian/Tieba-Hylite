@@ -309,7 +309,11 @@ sealed interface ForumPartialChange : PartialChange<ForumUiState> {
 }
 
 data class ForumUiState(
-    val isLoading: Boolean = false,
+    // Phase 570: loading from the start -- the page
+    // always loads on entry, and a false initial value
+    // painted the empty screen / a blank frame before
+    // Load.Start landed. Failure clears it.
+    val isLoading: Boolean = true,
     val isError: Boolean = false,
     val forum: ImmutableHolder<ForumInfo>? = null,
     val tbs: String? = null,

@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -21,6 +22,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
+import top.yukonga.miuix.kmp.theme.darkColorScheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.huanchengfly.tieba.post.collectPreferenceAsState
@@ -124,6 +127,14 @@ fun TiebaLiteTheme(
         key = booleanPreferencesKey("useDynamicColorTheme"),
         defaultValue = false
     )
+    // Phase 574: accent "default" (read-only, 359 lesson).
+    val useMiuixDefaultAccent by dataStore
+        .collectPreferenceAsState(
+            key = booleanPreferencesKey(
+                ThemeUtil.KEY_USE_MIUIX_DEFAULT_ACCENT
+            ),
+            defaultValue = false
+        )
     val customColorHex by dataStore.collectPreferenceAsState(
         key = stringPreferencesKey(ThemeUtil.KEY_CUSTOM_PRIMARY_COLOR),
         defaultValue = ""
@@ -227,11 +238,29 @@ fun TiebaLiteTheme(
     } else {
         lightController.currentColors()
     }
+    // Phase 574: accent "default" is the Miuix native
+    // scheme (stock blue primary, rc06 lightColorScheme /
+    // darkColorScheme), NOT a Monet generation -- the
+    // user reversed the 376 seed path for this entry.
+    // It only applies while Monet (dynamic theme) is off:
+    // the Monet switch overlays dynamic colour without
+    // clearing the pick, and turning it off returns here.
+    // Palette style / colour spec do not touch the native
+    // scheme (they still govern the forum seed override).
+    val useNativeDefaultAccent =
+        useMiuixDefaultAccent && !useDynamicTheme
+    if (useNativeDefaultAccent) {
+        miuixColors = if (dark) {
+            darkColorScheme()
+        } else {
+            lightColorScheme()
+        }
+    }
     // Phase 90.2: with the dynamic theme on, the palette is the
     // regenerated dynamic palette of the current mode --
     // no seed-name overrides and no light-palette borrowing, so
     // dark mode shows the dynamic palette's own dark version.
-    if (!useDynamicTheme) when (themeName) {
+    if (!useDynamicTheme && !useNativeDefaultAccent) when (themeName) {
         ThemeUtil.THEME_GREY_DARK -> {
             // A neutral scheme generates a muted primary; the
             // original grey_dark keeps the Tieba blue primary over
@@ -266,6 +295,37 @@ fun TiebaLiteTheme(
             background = Color.Black,
             surface = Color.Black,
         )
+    }
+
+    // Phase 573: tint the card surfaces with the colour
+    // theme. Miuix maps surfaceContainer* from the
+    // NEUTRAL palette (rc06 MonetMapping), so home /
+    // explore / message cards stayed near-grey whatever
+    // accent the user picked -- only the forum page
+    // looked tinted, because its head-image seed shifts
+    // the whole subtree's hue (462). Blend the card
+    // tokens toward primaryContainer (the primary
+    // palette at card tone) so every MiuixCard and every
+    // ExtendedColors.card / floorCard / topBarSurface
+    // derived below carries the theme hue, the same
+    // effect the seeded forum page shows. The blend
+    // target is style-generated, so a Neutral /
+    // Monochrome palette pick still reads muted and a
+    // Vibrant / Expressive pick tints stronger -- the
+    // user's style choice keeps governing. AMOLED's
+    // explicit grey surfaces are exempt (black intent);
+    // pure-black (391) only owns background/surface, so
+    // its cards tint with the current theme like the
+    // rest. SeedColorThemeOverride is deliberately NOT
+    // blended: the forum page is the reference look,
+    // not a surface to push further.
+    // Phase 574: the native default scheme stays stock,
+    // card tint included.
+    if (!useNativeDefaultAccent &&
+        (useDynamicTheme ||
+            themeName != ThemeUtil.THEME_AMOLED_DARK)
+    ) {
+        miuixColors = miuixColors.withTintedCardSurfaces()
     }
 
     // Phase 371: the phase-344 secondaryContainer ->
@@ -430,6 +490,40 @@ fun SeedColorThemeOverride(
 // exactly one color source (the old per-attribute XML resolution
 // in getThemeColorForTheme is retired).
 internal val TiebaSeed = Color(0xFF4477E0)
+
+/**
+ * Phase 573: how far the card surfaces
+ * (surfaceContainer*) move toward primaryContainer.
+ * Enough to read as theme-tinted at a glance like the
+ * seeded forum page, short of turning cards into
+ * primaryContainer badges (chips keep that token).
+ */
+private const val CARD_TINT_FRACTION = 0.38f
+
+/**
+ * Phase 573: the card-surface tint, shared by
+ * [TiebaLiteTheme] and the theme page's light/dark
+ * previews so the preview cards match the real ones.
+ * Callers own the AMOLED exemption.
+ */
+internal fun MiuixColors.withTintedCardSurfaces(): MiuixColors =
+    copy(
+        surfaceContainer = lerp(
+            surfaceContainer,
+            primaryContainer,
+            CARD_TINT_FRACTION,
+        ),
+        surfaceContainerHigh = lerp(
+            surfaceContainerHigh,
+            primaryContainer,
+            CARD_TINT_FRACTION,
+        ),
+        surfaceContainerHighest = lerp(
+            surfaceContainerHighest,
+            primaryContainer,
+            CARD_TINT_FRACTION,
+        ),
+    )
 
 internal fun themeSeedColor(themeName: String): Color = when (themeName) {
     ThemeUtil.THEME_PINK -> Color(0xFFFF9A9E)

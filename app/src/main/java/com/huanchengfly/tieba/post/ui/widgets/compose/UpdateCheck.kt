@@ -340,7 +340,8 @@ fun UpdateDialog(
     }
     GlassDialog(
         show = visible,
-        backdrop = backdrop,
+        // Phase 572: 关闭模糊 -- opaque panel, no sampling.
+        backdrop = rememberBlurGatedBackdrop(backdrop),
         title = "v" + version,
         onDismissRequest = { visible = false },
         onDismissFinished = onDismiss,

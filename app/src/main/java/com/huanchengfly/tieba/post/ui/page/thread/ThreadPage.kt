@@ -102,6 +102,7 @@ import top.yukonga.miuix.kmp.glass.GlassBottomSheetDefaults
 import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
 import androidx.compose.ui.graphics.luminance
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlurGatedBackdrop
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
@@ -2408,7 +2409,8 @@ private fun ThreadPageContent(
                         renderInRootScaffold = false,
                         onDismissRequest = { threadMenuSheetShow = false },
                         onDismissFinished = { threadMenuSheetSession = false },
-                        backdrop = threadMiuixBackdrop,
+                        // Phase 572: 关闭模糊 -- opaque sheet.
+                        backdrop = rememberBlurGatedBackdrop(threadMiuixBackdrop),
                         insideMargin = DpSize(0.dp, 0.dp),
                     ) { _ ->
                 ThreadMenu(
@@ -2579,7 +2581,8 @@ private fun ThreadPageContent(
                         renderInRootScaffold = false,
                         onDismissRequest = { subPostsSheetShow = false },
                         onDismissFinished = { setSubPostsSheetTarget(null) },
-                        backdrop = threadMiuixBackdrop,
+                        // Phase 572: 关闭模糊 -- opaque sheet.
+                        backdrop = rememberBlurGatedBackdrop(threadMiuixBackdrop),
                         insideMargin = DpSize(0.dp, 0.dp),
                         progressiveBlur = true,
                         containerColor = if (

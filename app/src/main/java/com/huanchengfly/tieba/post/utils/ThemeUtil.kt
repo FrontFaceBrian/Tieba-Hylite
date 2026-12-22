@@ -213,6 +213,10 @@ object ThemeUtil {
     const val KEY_DARK_THEME = "dark_theme"
     const val KEY_OLD_THEME = "old_theme"
     const val KEY_USE_DYNAMIC_THEME = "useDynamicColorTheme"
+    // Phase 574: accent "default" = Miuix native blue, no
+    // Monet generation (see TiebaLiteTheme).
+    const val KEY_USE_MIUIX_DEFAULT_ACCENT =
+        "useMiuixDefaultAccent"
     const val KEY_SWITCH_REASON = "switch_reason"
     const val KEY_TRANSLUCENT_PRIMARY_COLOR = "translucent_primary_color"
     const val KEY_CUSTOM_STATUS_BAR_FONT_DARK = "custom_status_bar_font_dark"
@@ -350,7 +354,13 @@ object ThemeUtil {
                 appearance = appearanceAfterPick(selection, pickedDark = false),
             )
         }
-        persistSelection(next)
+        // Phase 574: an explicit theme pick leaves the
+        // Miuix-native default accent.
+        persistSelection(next) {
+            it[booleanPreferencesKey(
+                KEY_USE_MIUIX_DEFAULT_ACCENT
+            )] = false
+        }
     }
 
     /**
@@ -375,6 +385,9 @@ object ThemeUtil {
         persistSelection(next) {
             it[stringPreferencesKey(KEY_CUSTOM_PRIMARY_COLOR)] = customColorHex
             it[booleanPreferencesKey(KEY_USE_DYNAMIC_THEME)] = false
+            it[booleanPreferencesKey(
+                KEY_USE_MIUIX_DEFAULT_ACCENT
+            )] = false
         }
     }
 
@@ -385,6 +398,31 @@ object ThemeUtil {
 
     fun setUseDynamicTheme(useDynamicTheme: Boolean) {
         dataStore.putBoolean(KEY_USE_DYNAMIC_THEME, useDynamicTheme)
+    }
+
+    /**
+     * Phase 574: accent "default" pick. Stores the native
+     * accent and turns Monet (dynamic theme) off in one
+     * edit -- default means no Monet, Miuix native blue.
+     * The theme slots are left untouched: the Monet switch
+     * can overlay dynamic colour again, and turning it off
+     * returns to the native accent; picking a preset or a
+     * custom colour clears the flag (switchTheme /
+     * switchToCustomTheme).
+     */
+    fun setUseMiuixDefaultAccent() {
+        themeScope.launch {
+            themeWriteMutex.withLock {
+                dataStore.edit {
+                    it[booleanPreferencesKey(
+                        KEY_USE_MIUIX_DEFAULT_ACCENT
+                    )] = true
+                    it[booleanPreferencesKey(
+                        KEY_USE_DYNAMIC_THEME
+                    )] = false
+                }
+            }
+        }
     }
 
     fun isUsingDynamicTheme(): Boolean {

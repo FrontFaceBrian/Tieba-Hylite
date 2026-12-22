@@ -48,6 +48,7 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.blur
 import androidx.compose.foundation.border
@@ -373,6 +374,18 @@ fun rememberGlassPerformanceMode(): Boolean {
     )
     return on
 }
+
+/**
+ * Phase 572: 关闭模糊全覆盖 -- stock glass popups/dialogs/
+ * sheets/dropdowns sample whatever backdrop they are handed,
+ * so the switch only bites if callers pass null. Every such
+ * call site routes its backdrop through here: performance
+ * mode yields null and the stock component paints its opaque
+ * fallback fill instead of sampling/blur.
+ */
+@Composable
+fun rememberBlurGatedBackdrop(backdrop: Backdrop?): Backdrop? =
+    if (rememberGlassPerformanceMode()) null else backdrop
 
 /** Card press feedback honoring the user's disable switch. */
 @Composable
