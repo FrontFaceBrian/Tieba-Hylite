@@ -194,7 +194,7 @@ fun ReplyComposerHost(
         // Phase 593: through the warning gate first --
         // no focus, no keyboard, no panel until the
         // gate lets the proceed action run.
-        val proceed = { state.focusFieldHook?.invoke() }
+        val proceed: () -> Unit = { state.focusFieldHook?.invoke() }
         val gate = state.warningGateHook
         if (gate != null) gate(proceed) else proceed()
     }
