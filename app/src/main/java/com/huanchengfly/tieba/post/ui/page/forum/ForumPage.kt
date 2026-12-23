@@ -51,7 +51,7 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -1067,7 +1067,7 @@ private fun ForumPageContent(
     // kept in line with it.
     var headerHeldMoved by remember { mutableFloatStateOf(0f) }
     val forumClearancePx = with(density) {
-        (WindowInsets.statusBars.asPaddingValues()
+        (WindowInsets.systemBars.asPaddingValues()
             .calculateTopPadding() + 56.dp).toPx()
     }
 
@@ -1392,7 +1392,7 @@ private fun ForumPageContent(
                 // this clearance (status bar + bar height) sizes the
                 // top blur strip and the collapsed-header rest stop.
                 val forumTopClearance =
-                    WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp
+                    WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 56.dp
                 // Phase 422: flat style with a banner (head
                 // image or avatar gradient) extends it up
                 // under the top bar: the header shifts up by
@@ -2579,7 +2579,7 @@ fun LoadingPlaceholder(
     // placeholder, tiled info, bare tab capsules);
     // card skeleton deleted with card style.
     val topClearance =
-        WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
+        WindowInsets.systemBars.asPaddingValues().calculateTopPadding() +
             56.dp
 
     Box(modifier = Modifier.fillMaxSize()) {

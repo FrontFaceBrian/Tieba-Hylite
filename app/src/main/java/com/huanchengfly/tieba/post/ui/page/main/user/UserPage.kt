@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -363,7 +363,7 @@ fun UserPage(
         Text(text = stringResource(id = R.string.message_dialog_follow_system_night), style = LocalTextStyle.current)
     }
 
-    val topClearance = WindowInsets.statusBars.asPaddingValues()
+    val topClearance = WindowInsets.systemBars.asPaddingValues()
         .calculateTopPadding() + 16.dp
     MyScaffold(
         backgroundColor = Color.Transparent,

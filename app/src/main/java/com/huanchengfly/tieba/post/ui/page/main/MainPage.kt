@@ -27,6 +27,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationRail
+import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.WindowInsets
@@ -58,6 +59,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import androidx.compose.ui.graphics.Color
+import android.app.Activity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -145,16 +147,16 @@ private fun NavigationWrapper(
     val narrowRail = navigationType == MainNavigationType.NAVIGATION_RAIL ||
         compactHeight
     val railPanelWidth = if (narrowRail) 168.dp else 238.dp
-    // Phase 697: phone landscape (compact height) starts
-    // collapsed into the top capsule; taller wide windows
-    // (tablet) start expanded. Entering a wide window
-    // re-applies that default; the toggle then switches
-    // freely until the height class changes again.
+    // Phase 699: default to the expanded sidebar in every
+    // wide window, phone landscape included (the 696
+    // 168dp narrow panel stays); the toggle still folds
+    // it into the top capsule on demand. Entering a wide
+    // window re-applies the expanded default.
     val railState = rememberGlassNavigationRailState(
-        initialExpanded = !compactHeight
+        initialExpanded = true
     )
     LaunchedEffect(wide, compactHeight) {
-        if (wide) railState.expanded = !compactHeight
+        if (wide) railState.expanded = true
     }
     Box(
         modifier = Modifier
@@ -174,15 +176,40 @@ private fun NavigationWrapper(
                     // Phase 697: documented progress inset --
                     // read in the layout phase so the morph
                     // does not recompose the content per frame.
+                    // Phase 699: wider clearance (40dp past
+                    // the panel edge instead of 24dp). At
+                    // 24dp the content cards sat ~12dp from
+                    // the panel's right edge, inside the
+                    // glass blur kernel's reach, so a blurred
+                    // band of content showed along the
+                    // panel's right side.
                     val inset = if (wide) {
-                        ((railPanelWidth + 24.dp).toPx() *
+                        ((railPanelWidth + 40.dp).toPx() *
                             railState.progress).roundToInt()
                     } else 0
+                    // Phase 700 (user picked option 1): the
+                    // collapsed top capsule sits centred on
+                    // the pages' own top bars and covered
+                    // their titles/actions. Shift the whole
+                    // content down by the capsule's bottom
+                    // edge (CollapsedTop + CollapsedHeight,
+                    // rc06 defaults) plus an 8dp gap, scaled
+                    // by (1 - progress) so it eases in as
+                    // the panel folds and back out on expand.
+                    val topInset = if (wide) {
+                        ((GlassNavigationRailDefaults.CollapsedTop +
+                            GlassNavigationRailDefaults.CollapsedHeight +
+                            8.dp).toPx() *
+                            (1f - railState.progress)).roundToInt()
+                    } else 0
                     val placeable = measurable.measure(
-                        constraints.offset(horizontal = -inset)
+                        constraints.offset(
+                            horizontal = -inset,
+                            vertical = -topInset,
+                        )
                     )
-                    layout(constraints.maxWidth, placeable.height) {
-                        placeable.placeRelative(inset, 0)
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        placeable.placeRelative(inset, topInset)
                     }
                 }
         ) {
@@ -276,6 +303,10 @@ private fun NavigationWrapper(
                 showToggle = true,
                 defaultWindowInsetsPadding = false,
                 expandedWidth = railPanelWidth,
+                // Phase 699: no floating shadow -- its soft
+                // falloff landed on the panel's right edge
+                // as a blurred band over the content gap.
+                shadow = null,
             )
             // Phase 697: secondary items (search) are hidden
             // in the collapsed capsule by the stock rail, so
@@ -567,6 +598,16 @@ fun MainPage(
                     val narrowWindow = with(LocalDensity.current) {
                         LocalWindowInfo.current.containerSize.width.toDp() < 360.dp
                     }
+                    // Phase 701: in a freeform small window the
+                    // system drag handle is drawn over the
+                    // window's bottom edge and crossed the
+                    // floating bar (user screenshots); the
+                    // navigation-bar inset does not cover it.
+                    // Lift the bar clear only in multi-window;
+                    // fullscreen geometry is unchanged.
+                    val inMultiWindow =
+                        (LocalContext.current as? Activity)
+                            ?.isInMultiWindowMode == true
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -576,7 +617,7 @@ fun MainPage(
                             .padding(
                                 start = if (narrowWindow) 12.dp else 24.dp,
                                 end = if (narrowWindow) 12.dp else 24.dp,
-                                bottom = 10.dp,
+                                bottom = if (inMultiWindow) 28.dp else 10.dp,
                             ),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,

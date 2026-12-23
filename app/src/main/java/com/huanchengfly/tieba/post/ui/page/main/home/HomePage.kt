@@ -91,7 +91,7 @@ import top.yukonga.miuix.kmp.basic.InputField as MiuixInputField
 import top.yukonga.miuix.kmp.basic.SearchBar as MiuixSearchBar
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
@@ -461,7 +461,7 @@ fun HomePage(
         // height as their top content padding instead.
         // Phase 17: no topBar slot anymore — clearance is the status
         // bar inset plus the floating controls row (~64dp) and a gap.
-        val topClearance = WindowInsets.statusBars.asPaddingValues()
+        val topClearance = WindowInsets.systemBars.asPaddingValues()
             .calculateTopPadding() + 70.dp
         // Phase 375: stock GlassTopAppBar (373 scheme) --
         // title-less compact bar, progressiveBlur band and

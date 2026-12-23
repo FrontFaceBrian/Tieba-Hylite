@@ -62,7 +62,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.clip
@@ -330,7 +330,13 @@ fun ExplorePage() {
     // list instead of padding the pager, so items scroll all the way
     // under the floating pill (pager padding would clip them at the
     // page edge and leave a solid band).
-    val topClearance = WindowInsets.statusBars.asPaddingValues()
+    // Phase 701: systemBars, not statusBars -- in a freeform
+    // small window the caption-bar (handle) inset pushes the
+    // stock GlassTopAppBar capsule down, but statusBars alone
+    // reported no top inset, so the first card slid under the
+    // capsule (user screenshots). systemBars top includes the
+    // caption inset; fullscreen it equals the status bar.
+    val topClearance = WindowInsets.systemBars.asPaddingValues()
         .calculateTopPadding() + 64.dp
     // Phase 641: keyed on loggedIn so a late account state
     // cannot freeze the tab list without 关注 (which would

@@ -44,7 +44,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -92,7 +92,7 @@ fun NotificationsPage(
     val navigator = LocalNavigator.current
     // Phase 19: clearance threaded into each list page so items
     // scroll under the floating pill instead of clipping at a band.
-    val topClearance = WindowInsets.statusBars.asPaddingValues()
+    val topClearance = WindowInsets.systemBars.asPaddingValues()
         .calculateTopPadding() + 64.dp
     val pages = listOf<Pair<String, (@Composable () -> Unit)>>(
         stringResource(id = R.string.title_reply_me) to @Composable {
