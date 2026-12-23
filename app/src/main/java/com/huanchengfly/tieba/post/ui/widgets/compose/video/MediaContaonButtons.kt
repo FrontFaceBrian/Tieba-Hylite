@@ -57,6 +57,9 @@ fun MediaControlButtons(
         setControlsExistOnUITree(controlsVisible)
     }
 
+    val playbackState by controller.collect { playbackState }
+    val hasError by controller.collect { hasError }
+
     if (controlsEnabled && controlsExistOnUITree) {
         MediaControlButtonsContent(
             modifier = Modifier
@@ -73,6 +76,11 @@ fun MediaControlButtons(
                     interactionSource = remember { MutableInteractionSource() }
                 ) {}
             )
+            // Phase 637: mid-playback buffering with controls
+            // hidden used to freeze the frame with no hint.
+            if (playbackState == PlaybackState.BUFFERING && !hasError) {
+                BufferingSpinner(modifier = Modifier.align(Alignment.Center))
+            }
         }
     }
 }
@@ -109,29 +117,29 @@ fun PlayPauseButton(modifier: Modifier = Modifier) {
         minWidth = 48.dp,
         minHeight = 48.dp
     ) {
-        if (isPlaying) {
+        // Phase 637: buffering wins over the pause icon --
+        // isPlaying tracks playWhenReady, so a mid-playback
+        // stall used to show pause and no spinner at all.
+        if (playbackState == PlaybackState.BUFFERING) {
+            BufferingSpinner()
+        } else if (isPlaying) {
             ShadowedIcon(icon = AppIcons.PauseIcon)
+        } else if (playbackState == PlaybackState.ENDED) {
+            ShadowedIcon(icon = AppIcons.RestoreIcon)
         } else {
-            when (playbackState) {
-                PlaybackState.ENDED -> {
-                    ShadowedIcon(icon = AppIcons.RestoreIcon)
-                }
-
-                PlaybackState.BUFFERING -> {
-                    CircularProgressIndicator(
-                        colors = ProgressIndicatorDefaults.progressIndicatorColors(
-                            foregroundColor = MiuixTheme.colorScheme.primary,
-                            backgroundColor = Color.Transparent
-                        ),
-                        // Material default size was 40dp (Miuix default 30dp).
-                        size = 40.dp
-                    )
-                }
-
-                else -> {
-                    ShadowedIcon(icon = AppIcons.PlayArrowIcon)
-                }
-            }
+            ShadowedIcon(icon = AppIcons.PlayArrowIcon)
         }
     }
+}
+@Composable
+private fun BufferingSpinner(modifier: Modifier = Modifier) {
+    CircularProgressIndicator(
+        colors = ProgressIndicatorDefaults.progressIndicatorColors(
+            foregroundColor = MiuixTheme.colorScheme.primary,
+            backgroundColor = Color.Transparent
+        ),
+        // Material default size was 40dp (Miuix default 30dp).
+        size = 40.dp,
+        modifier = modifier
+    )
 }

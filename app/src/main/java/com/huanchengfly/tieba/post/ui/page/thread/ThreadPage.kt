@@ -227,6 +227,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar as MiuixSmallTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
+import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeaderPlaceholder
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalGrid
 import com.huanchengfly.tieba.post.ui.widgets.compose.buildChipInlineContent
@@ -2015,6 +2016,22 @@ private fun ThreadPageContent(
                                                             ?.toLongOrNull()
                                                     },
                                                     showSubPosts = false,
+                                                    // Phase 635:
+                                                    // preview
+                                                    // header is
+                                                    // unreliable
+                                                    // (list author
+                                                    // may differ,
+                                                    // no level/IP)
+                                                    // -- skeleton
+                                                    // placeholder
+                                                    // at final
+                                                    // geometry
+                                                    // until Load
+                                                    // lands.
+                                                    headerPlaceholder =
+                                                        isRefreshing &&
+                                                            data.isEmpty(),
                                                     onUserClick = {
                                                         navigator.navigate(
                                                             UserProfilePageDestination(
@@ -2429,7 +2446,27 @@ private fun ThreadPageContent(
                                                     it.key ==
                                                         "ThreadNavTabs"
                                                 }
-                                        val pullPushPx =
+                                        // Phase 636: only
+                                        // mirror the pull
+                                        // while pull-refresh
+                                        // is composed.
+                                        // Refreshing an
+                                        // anchored thread
+                                        // flips hasPrevious
+                                        // off, HyperPull-
+                                        // RefreshBox then
+                                        // unmounts PullTo-
+                                        // Refresh, and the
+                                        // hoisted state
+                                        // freezes at its
+                                        // refreshing offset
+                                        // -- the plate kept
+                                        // that ~56dp push
+                                        // and sat over the
+                                        // first comment.
+                                        val pullPushPx = if (!enablePullRefresh) {
+                                            0f
+                                        } else {
                                             with(threadDensity) {
                                                 56.dp.toPx()
                                             } * threadPullState
@@ -2441,6 +2478,7 @@ private fun ThreadPageContent(
                                                         threadWindowHeightPx /
                                                         24f,
                                                 )
+                                        }
                                         // Spacer offset
                                         // origin is the
                                         // content-padding
@@ -2822,8 +2860,29 @@ private fun ThreadPageContent(
                         .align(Alignment.BottomCenter)
                         .offset(y = bottomChromeOffset)
                 ) {
+                // Phase 635: seed the bottom bar from the
+                // local account on the first frame -- the
+                // VM user only lands with Load, so the
+                // reply capsule used to pop in half a
+                // second after entry and shove the agree /
+                // more buttons left.
+                val bottomAccount = LocalAccount.current
+                val bottomUser =
+                    if (user.get { is_login } == 1 ||
+                        bottomAccount == null
+                    ) {
+                        user
+                    } else {
+                        wrapImmutable(
+                            User(
+                                is_login = 1,
+                                name = bottomAccount.name,
+                                portrait = bottomAccount.portrait,
+                            )
+                        )
+                    }
                 BottomBar(
-                    user = user,
+                    user = bottomUser,
                     onClickReply = {
                         requestReply(
                             ReplyArgs(
@@ -3348,6 +3407,7 @@ fun PostCard(
     immersiveMode: Boolean = false,
     isCollected: (Post) -> Boolean = { false },
     showSubPosts: Boolean = true,
+    headerPlaceholder: Boolean = false,
     onUserClick: (User) -> Unit = {},
     onAgree: () -> Unit = {},
     onReplyClick: (Post) -> Unit = {},
@@ -3476,7 +3536,11 @@ fun PostCard(
             ) {
                 Card(
                     header = {
-                        if (!immersiveMode) {
+                        if (!immersiveMode && headerPlaceholder) {
+                            UserHeaderPlaceholder(
+                                avatarSize = Sizes.Small
+                            )
+                        } else if (!immersiveMode) {
                             UserHeader(
                                 avatar = {
                                     Avatar(

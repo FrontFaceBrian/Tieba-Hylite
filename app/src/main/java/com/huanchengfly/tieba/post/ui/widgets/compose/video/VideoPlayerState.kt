@@ -18,5 +18,8 @@ data class VideoPlayerState(
     val draggingProgress: DraggingProgress? = null,
     val playbackState: PlaybackState = PlaybackState.IDLE,
     val quickSeekAction: QuickSeekAction = QuickSeekAction.none(),
-    val isFullScreen: Boolean = false
+    val isFullScreen: Boolean = false,
+    // Phase 637: playback error (expired link / offline /
+    // decode failure). Drives the tap-to-retry overlay.
+    val hasError: Boolean = false
 ) : Parcelable

@@ -66,12 +66,14 @@ fun SeekBar(
     )
 
     BoxWithConstraints {
-        if (progress >= max) return@BoxWithConstraints
+        // Phase 637: keep the bar at full when playback ends
+        // instead of vanishing (percentage below clamps).
 
         val boxWidth = constraints.maxWidth.toFloat()
 
         val percentage = remember(progress, max) {
-            progress.coerceAtMost(max).toFloat() / max.toFloat()
+            progress.coerceIn(0L, max.coerceAtLeast(1L)).toFloat() /
+                max.coerceAtLeast(1L).toFloat()
         }
 
         val indicatorOffsetByPercentage = remember(percentage) {

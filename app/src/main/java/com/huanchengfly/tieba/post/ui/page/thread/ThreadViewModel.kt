@@ -46,6 +46,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flatMapConcat
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -181,20 +183,56 @@ class ThreadViewModel @Inject constructor() :
             ).catch { emit(ThreadPartialChange.Init.Failure(it)) }
 
         fun ThreadUiIntent.Load.producePartialChange(): Flow<ThreadPartialChange.Load> =
-            PbPageRepository
-                .pbPage(
-                    threadId, page, postId, forumId, seeLz, sortType,
-                    from = from.takeIf { it == ThreadPageFrom.FROM_STORE }.orEmpty()
-                )
-                .map<PbPageResponse, ThreadPartialChange.Load> { response ->
-                    if (response.data_?.page == null
-                        || response.data_.thread?.author == null
-                        || response.data_.forum == null
-                        || response.data_.anti == null
-                    ) throw TiebaUnknownException
-                    val postList = response.data_.post_list
-                    val firstPost = response.data_.first_floor_post
-                    val notFirstPosts = postList.filterNot { it.floor == 1 }
+            flow {
+                emit(ThreadPartialChange.Load.Start)
+                val response = PbPageRepository
+                    .pbPage(
+                        threadId, page, postId, forumId, seeLz, sortType,
+                        from = from.takeIf { it == ThreadPageFrom.FROM_STORE }.orEmpty()
+                    )
+                    .first()
+                if (response.data_?.page == null
+                    || response.data_.thread?.author == null
+                    || response.data_.forum == null
+                    || response.data_.anti == null
+                ) throw TiebaUnknownException
+                val postList = response.data_.post_list
+                var firstPost = response.data_.first_floor_post
+                // Phase 636: an anchored load (history /
+                // store / mention resume at a saved pid)
+                // returns a post_list that starts past
+                // floor 1, so the repository falls back to
+                // first_floor_post -- a stub whose video
+                // segment carries a placeholder cover and
+                // an unplayable link (the video only worked
+                // after a pull refresh reloaded page 1,
+                // whose post_list holds the full floor 1).
+                // Complete the first floor with one
+                // unanchored page-1 request and merge only
+                // it; the anchored comments, hasPrevious
+                // and the resume position are untouched. A
+                // failed completion keeps the stub instead
+                // of failing the whole load.
+                if (postId != 0L && postList.none { it.floor == 1 }) {
+                    // Plain ascending page 1 always holds
+                    // the full floor 1, whatever mode the
+                    // anchored load itself is in.
+                    try {
+                        PbPageRepository
+                            .pbPage(threadId, 0, 0, forumId)
+                            .first()
+                            .data_?.first_floor_post?.let {
+                                firstPost = it
+                            }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Keep the stub; the anchored load
+                        // itself already succeeded.
+                    }
+                }
+                val notFirstPosts = postList.filterNot { it.floor == 1 }
+                emit(
                     ThreadPartialChange.Load.Success(
                         response.data_.thread.title,
                         response.data_.thread.author,
@@ -217,9 +255,8 @@ class ThreadViewModel @Inject constructor() :
                         seeLz,
                         sortType,
                     )
-                }
-                .onStart { emit(ThreadPartialChange.Load.Start) }
-                .catch { emit(ThreadPartialChange.Load.Failure(it)) }
+                )
+            }.catch { emit(ThreadPartialChange.Load.Failure(it)) }
 
         fun ThreadUiIntent.LoadFirstPage.producePartialChange(): Flow<ThreadPartialChange.LoadFirstPage> =
             PbPageRepository
@@ -236,6 +273,7 @@ class ThreadViewModel @Inject constructor() :
                     ThreadPartialChange.LoadFirstPage.Success(
                         response.data_.thread.title,
                         response.data_.thread.author,
+                        firstPost,
                         notFirstPosts.map { PostItemData(it.wrapImmutable()) },
                         response.data_.thread,
                         response.data_.page.current_page,
@@ -744,6 +782,28 @@ sealed interface ThreadPartialChange : PartialChange<ThreadUiState> {
                         )
                     ) else null,
                 firstPostContentRenders = firstPostContentRenders.toImmutableList(),
+                // Phase 635: seed the forum from the
+                // handed-over preview so the top-bar
+                // capsule is composed on the first frame
+                // instead of popping in when Load lands
+                // (video-thread entry jump). Load.Success
+                // overwrites it with the real forum.
+                forum = threadInfo?.let { info ->
+                    val preview = info.forumInfo
+                    when {
+                        preview != null &&
+                            preview.name.isNotBlank() ->
+                            wrapImmutable(preview)
+                        info.forumName.isNotBlank() ->
+                            wrapImmutable(
+                                SimpleForum(
+                                    id = info.forumId,
+                                    name = info.forumName,
+                                )
+                            )
+                        else -> oldState.forum
+                    }
+                } ?: oldState.forum,
                 postId = postId,
                 seeLz = seeLz,
                 sortType = sortType,
@@ -859,6 +919,10 @@ sealed interface ThreadPartialChange : PartialChange<ThreadUiState> {
                 error = null,
                 title = title,
                 author = wrapImmutable(author),
+                // Phase 636: replace the first-floor holder
+                // too, not just its renders -- an anchored
+                // entry may hold the first_floor_post stub.
+                firstPost = if (firstPost != null) wrapImmutable(firstPost) else oldState.firstPost,
                 data = data.toImmutableList(),
                 threadInfo = threadInfo.wrapImmutable(),
                 currentPageMin = currentPage,
@@ -910,6 +974,7 @@ sealed interface ThreadPartialChange : PartialChange<ThreadUiState> {
         data class Success(
             val title: String,
             val author: User,
+            val firstPost: Post?,
             val data: List<PostItemData>,
             val threadInfo: ThreadInfo,
             val currentPage: Int,

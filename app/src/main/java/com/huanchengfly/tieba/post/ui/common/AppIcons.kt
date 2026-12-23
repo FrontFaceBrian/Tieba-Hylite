@@ -18,7 +18,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Close2
 import top.yukonga.miuix.kmp.icon.symbol.Community
 import top.yukonga.miuix.kmp.icon.symbol.Compass
-import top.yukonga.miuix.kmp.icon.symbol.Compress
 import top.yukonga.miuix.kmp.icon.symbol.ContactsCircle
 import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.Schedule
@@ -34,7 +33,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
 import top.yukonga.miuix.kmp.icon.symbol.Feedback1
 import top.yukonga.miuix.kmp.icon.symbol.Forward
-import top.yukonga.miuix.kmp.icon.symbol.FullScreen
 import top.yukonga.miuix.kmp.icon.symbol.GesturePassword
 import top.yukonga.miuix.kmp.icon.symbol.GoogleLens
 import top.yukonga.miuix.kmp.icon.symbol.GridView
@@ -71,6 +69,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.RemoveContact
 import top.yukonga.miuix.kmp.icon.symbol.Report
 import top.yukonga.miuix.kmp.icon.symbol.Rocket
+import top.yukonga.miuix.kmp.icon.symbol.ScreenSize
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Security2
 import top.yukonga.miuix.kmp.icon.symbol.Send
@@ -85,6 +84,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Unstar
 import top.yukonga.miuix.kmp.icon.symbol.UppercaseNumerals
 import top.yukonga.miuix.kmp.icon.symbol.Video
+import top.yukonga.miuix.kmp.icon.symbol.ZoomOut
 import top.yukonga.miuix.kmp.icon.symbol.Custom
 import top.yukonga.miuix.kmp.icon.symbol.Help
 import top.yukonga.miuix.kmp.icon.symbol.Reply
@@ -147,16 +147,18 @@ object AppIcons {
     val ExploreIcon: ImageVector by lazy { MiuixIcons.Symbol.Compass.toImageVector() }
     val Face6Icon: ImageVector by lazy { MiuixIcons.Symbol.Face.toImageVector() }
     val FaceRetouchingOffIcon: ImageVector by lazy { MiuixIcons.Symbol.Profile.toImageVector() }
-    val FastForwardIcon: ImageVector by lazy { MiuixIcons.Symbol.JumpNext.toImageVector() }
-    val FastRewindIcon: ImageVector by lazy { MiuixIcons.Symbol.JumpPrevious.toImageVector() }
+    // 634: JumpNext/JumpPrevious glyphs point opposite to
+    // their names on device (user-verified), so swap them.
+    val FastForwardIcon: ImageVector by lazy { MiuixIcons.Symbol.JumpPrevious.toImageVector() }
+    val FastRewindIcon: ImageVector by lazy { MiuixIcons.Symbol.JumpNext.toImageVector() }
     val OkSignIcon: ImageVector by lazy { MiuixIcons.Symbol.Schedule.toImageVector() }
     val FavoriteBorderIcon: ImageVector by lazy { MiuixIcons.Symbol.Favorites.toImageVector() }
     val FavoriteIcon: ImageVector by lazy { MiuixIcons.Symbol.FavoritesFill.toImageVector() }
     val FollowedOnlyIcon: ImageVector by lazy { MiuixIcons.Symbol.SharedMembers.toImageVector() }
     val FontDownloadIcon: ImageVector by lazy { MiuixIcons.Symbol.UppercaseNumerals.toImageVector() }
     val FormatListBulletedIcon: ImageVector by lazy { MiuixIcons.Symbol.ListView.toImageVector() }
-    val FullscreenExitIcon: ImageVector by lazy { MiuixIcons.Symbol.Compress.toImageVector() }
-    val FullscreenIcon: ImageVector by lazy { MiuixIcons.Symbol.FullScreen.toImageVector() }
+    val FullscreenExitIcon: ImageVector by lazy { MiuixIcons.Symbol.ZoomOut.toImageVector() }
+    val FullscreenIcon: ImageVector by lazy { MiuixIcons.Symbol.ScreenSize.toImageVector() }
     val HideSourceIcon: ImageVector by lazy { MiuixIcons.Symbol.Hide.toImageVector() }
     val HomeIcon: ImageVector by lazy { MiuixIcons.Symbol.HomeScreen.toImageVector() }
     val ImageIcon: ImageVector by lazy { MiuixIcons.Symbol.Image.toImageVector() }

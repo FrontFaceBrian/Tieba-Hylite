@@ -8,7 +8,10 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Player.STATE_ENDED
 import androidx.media3.common.Player.STATE_IDLE
@@ -29,6 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -72,7 +76,11 @@ internal class DefaultVideoPlayerController(
     @Composable
     fun <T> collect(filter: VideoPlayerState.() -> T): State<T> {
         return remember(filter) {
-            _state.map { it.filter() }
+            // Phase 638: the 250ms position poll copies the
+            // whole state; without distinct, every filtered
+            // collector (controlsVisible, isPlaying, ...)
+            // re-emits 4x/s even when its slice never changed.
+            _state.map { it.filter() }.distinctUntilChanged()
         }.collectAsState(
             initial = _state.value.filter()
         )
@@ -99,26 +107,37 @@ internal class DefaultVideoPlayerController(
                     null
                 }
 
-                updateDurationAndPositionJob?.cancel()
-                updateDurationAndPositionJob = coroutineScope.launch {
-                    while (this.isActive) {
-                        updateDurationAndPosition()
-                        delay(250)
-                    }
-                }
+                startPositionPolling()
             }
 
             _state.set {
                 copy(
                     playbackState = PlaybackState.of(playbackState),
-                    startedPlay = playbackState != STATE_IDLE
+                    startedPlay = playbackState != STATE_IDLE,
+                    // Recovered (retry / new source): drop the
+                    // error overlay once data flows again.
+                    hasError = hasError &&
+                        PlaybackState.of(playbackState) == PlaybackState.IDLE
                 )
             }
+        }
+
+        // Phase 637: without this, an expired link / offline /
+        // decode failure left a frozen cover or endless spinner
+        // with no way out but leaving the thread. Surface the
+        // error so the UI can offer tap-to-retry.
+        override fun onPlayerError(error: PlaybackException) {
+            Log.w("VideoPlayerController", "playback error", error)
+            _state.set { copy(hasError = true, isPlaying = false) }
+            showControls(autoHide = false)
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             _state.set {
                 copy(isPlaying = playWhenReady)
+            }
+            if (playWhenReady) {
+                startPositionPolling()
             }
         }
 
@@ -142,6 +161,17 @@ internal class DefaultVideoPlayerController(
         }
 
     private fun createExoPlayer() = ExoPlayer.Builder(context)
+        // Phase 637: request audio focus like the voice player
+        // does, so other apps' audio pauses/ducks us and we
+        // pause when headphones are unplugged.
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build(),
+            true
+        )
+        .setHandleAudioBecomingNoisy(true)
         .build()
         .apply {
             playWhenReady = initialState.isPlaying
@@ -173,7 +203,7 @@ internal class DefaultVideoPlayerController(
 
         coroutineScope.launch {
             previewSeekDebouncer.collect { position ->
-                previewExoPlayer.seekTo(position)
+                ensurePreviewExoPlayer().seekTo(position)
             }
         }
     }
@@ -201,6 +231,13 @@ internal class DefaultVideoPlayerController(
     private val waitPlayerViewToPrepare = AtomicBoolean(false)
 
     override fun play() {
+        // Phase 637: after an error the player sits in IDLE;
+        // flipping playWhenReady alone never recovers, so a
+        // play tap doubles as retry.
+        if (_state.value.hasError) {
+            retry()
+            return
+        }
         _state.set { copy(startedPlay = true) }
         if (exoPlayer.playbackState == STATE_ENDED) {
             exoPlayer.seekTo(0)
@@ -215,6 +252,31 @@ internal class DefaultVideoPlayerController(
     override fun pause() {
         exoPlayer.playWhenReady = false
         showControls(false)
+    }
+
+    // Phase 637: re-prepare from the same source and play.
+    // Position is kept where the player still knows it.
+    fun retry() {
+        _state.set { copy(hasError = false, startedPlay = true) }
+        if (this::source.isInitialized && playerView != null) {
+            prepare()
+        } else if (this::source.isInitialized) {
+            waitPlayerViewToPrepare.set(true)
+        }
+        exoPlayer.playWhenReady = true
+        coroutineScope.launch {
+            delay(200)
+            hideControls()
+        }
+    }
+
+    // Phase 637: backgrounding / screen-off pause. Only acts
+    // when actually playing (or about to), and never creates
+    // the player just to pause it.
+    fun pauseIfPlaying() {
+        if (_exoPlayer?.playWhenReady == true) {
+            pause()
+        }
     }
 
     override fun togglePlaying() {
@@ -249,8 +311,15 @@ internal class DefaultVideoPlayerController(
         updateDurationAndPosition()
     }
 
+    // Phase 636: cover updates after creation (see
+    // rememberVideoPlayerController).
+    fun setThumbnail(thumbnailUrl: String?) {
+        _state.set { copy(thumbnailUrl = thumbnailUrl) }
+    }
+
     override fun setSource(source: VideoPlayerSource) {
         this.source = source
+        _state.set { copy(hasError = false) }
         if (playerView == null) {
             waitPlayerViewToPrepare.set(true)
         } else {
@@ -301,48 +370,94 @@ internal class DefaultVideoPlayerController(
         _state.set { copy(quickSeekAction = quickSeekAction) }
     }
 
+    // Phase 638: poll position only while it can move
+    // (playing or buffering with playWhenReady). Paused /
+    // ended / idle positions are static and seek/quick-seek
+    // already refresh once, so the loop exits after one
+    // final update instead of waking 4x/s forever. Restarted
+    // on READY and on playWhenReady turning true.
+    private fun startPositionPolling() {
+        updateDurationAndPositionJob?.cancel()
+        updateDurationAndPositionJob = coroutineScope.launch {
+            while (this.isActive) {
+                updateDurationAndPosition()
+                val player = _exoPlayer ?: break
+                if (!player.playWhenReady ||
+                    player.playbackState == STATE_ENDED ||
+                    player.playbackState == STATE_IDLE
+                ) {
+                    break
+                }
+                delay(250)
+            }
+        }
+    }
+
     private fun updateDurationAndPosition() {
-        if (exoPlayer.playbackState == STATE_READY || exoPlayer.playbackState == STATE_ENDED) {
+        // Nullable access so a late poll/seek after release
+        // cannot resurrect a player just to read positions.
+        val player = _exoPlayer ?: return
+        if (player.playbackState == STATE_READY || player.playbackState == STATE_ENDED) {
             _state.set {
                 copy(
-                    duration = exoPlayer.duration.coerceAtLeast(0),
-                    currentPosition = exoPlayer.currentPosition.coerceAtLeast(0),
-                    secondaryProgress = exoPlayer.bufferedPosition.coerceAtLeast(0),
-                    isPlaying = exoPlayer.isPlaying
+                    duration = player.duration.coerceAtLeast(0),
+                    currentPosition = player.currentPosition.coerceAtLeast(0),
+                    secondaryProgress = player.bufferedPosition.coerceAtLeast(0),
+                    isPlaying = player.isPlaying
                 )
             }
         }
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    private fun prepare() {
-        fun createVideoSource(): MediaSource {
-            val dataSourceFactory: DataSource.Factory = DefaultDataSource.Factory(context)
+    private fun createVideoSource(): MediaSource {
+        val dataSourceFactory: DataSource.Factory = DefaultDataSource.Factory(context)
 
-            return when (val source = source) {
-                is VideoPlayerSource.Raw -> {
-                    ProgressiveMediaSource.Factory(dataSourceFactory)
-                        .createMediaSource(
-                            MediaItem.fromUri(
-                                RawResourceDataSource.buildRawResourceUri(
-                                    source.resId
-                                )
+        return when (val source = source) {
+            is VideoPlayerSource.Raw -> {
+                ProgressiveMediaSource.Factory(dataSourceFactory)
+                    .createMediaSource(
+                        MediaItem.fromUri(
+                            RawResourceDataSource.buildRawResourceUri(
+                                source.resId
                             )
                         )
-                }
+                    )
+            }
 
-                is VideoPlayerSource.Network -> {
-                    ProgressiveMediaSource.Factory(dataSourceFactory)
-                        .createMediaSource(MediaItem.fromUri(source.url))
-                }
+            is VideoPlayerSource.Network -> {
+                ProgressiveMediaSource.Factory(dataSourceFactory)
+                    .createMediaSource(MediaItem.fromUri(source.url))
             }
         }
+    }
 
+    private fun prepare() {
         exoPlayer.setMediaSource(createVideoSource())
-        previewExoPlayer.setMediaSource(createVideoSource())
-
         exoPlayer.prepare()
-        previewExoPlayer.prepare()
+        // Phase 638: the preview player used to be created
+        // and prepared here too, so every video card spun up
+        // two ExoPlayers and pulled the stream twice just
+        // for the seek-bar thumbnail. Now it is only created
+        // on first drag (ensurePreviewExoPlayer); if it
+        // already exists, keep it on the current source so
+        // a source swap (636) does not preview the old video.
+        _previewExoPlayer?.let { preview ->
+            preview.setMediaSource(createVideoSource())
+            preview.prepare()
+        }
+    }
+
+    // Phase 638: create + prepare the preview player on
+    // first actual use (dragging the seek bar).
+    private fun ensurePreviewExoPlayer(): ExoPlayer {
+        val existed = _previewExoPlayer != null
+        val preview = previewExoPlayer
+        if (!existed && this::source.isInitialized) {
+            preview.setMediaSource(createVideoSource())
+            preview.prepare()
+        }
+        return preview
     }
 
     fun playerViewAvailable(playerView: PlayerView) {
@@ -356,10 +471,14 @@ internal class DefaultVideoPlayerController(
     }
 
     fun previewPlayerViewAvailable(playerView: PlayerView) {
-        playerView.player = previewExoPlayer
+        playerView.player = ensurePreviewExoPlayer()
     }
 
     fun previewSeekTo(position: Long) {
+        // Phase 638: first drag creates the preview player;
+        // start preparing now so the 200ms seek debounce
+        // overlaps its buffering instead of stacking after it.
+        ensurePreviewExoPlayer()
         // position is very accurate. Thumbnail doesn't have to be.
         // Roll to the nearest "even" integer.
         val seconds = position.toInt() / 1000
@@ -370,15 +489,18 @@ internal class DefaultVideoPlayerController(
     }
 
     override fun reset() {
-        exoPlayer.stop()
-        previewExoPlayer.stop()
+        _exoPlayer?.stop()
+        _previewExoPlayer?.stop()
     }
 
     override fun release() {
         Log.i("VideoPlayerController", "$this is release. is released $released")
         if (released.compareAndSet(false, true)) {
-            exoPlayer.release()
-            previewExoPlayer.release()
+            updateDurationAndPositionJob?.cancel()
+            // Nullable access: never create a player (least
+            // of all the lazy preview one) just to release it.
+            _exoPlayer?.release()
+            _previewExoPlayer?.release()
             _exoPlayer = null
             _previewExoPlayer = null
         }
