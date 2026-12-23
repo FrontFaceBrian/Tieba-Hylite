@@ -56,6 +56,7 @@ import com.huanchengfly.tieba.post.api.models.UserPostBean
 import com.huanchengfly.tieba.post.api.models.WebReplyResultBean
 import com.huanchengfly.tieba.post.api.models.WebUploadPicBean
 import com.huanchengfly.tieba.post.api.models.web.ForumHead
+import com.huanchengfly.tieba.post.api.models.web.ForumRankingBean
 import com.huanchengfly.tieba.post.api.models.web.FrsBottomBean
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
@@ -147,7 +148,11 @@ import com.huanchengfly.tieba.post.models.MyInfoBean
 import com.huanchengfly.tieba.post.models.PhotoInfoBean
 import com.huanchengfly.tieba.post.toJson
 import com.huanchengfly.tieba.post.utils.AccountUtil
+import com.huanchengfly.tieba.post.utils.CacheUtil.base64Encode
+import com.huanchengfly.tieba.post.utils.ClientUtils
 import com.huanchengfly.tieba.post.utils.CuidUtils
+import com.huanchengfly.tieba.post.utils.MobileInfoUtil
+import com.huanchengfly.tieba.post.utils.UIDUtil
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -166,6 +171,9 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
 import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 object MixedTiebaApiImpl : ITiebaApi {
 
@@ -1272,6 +1280,68 @@ object MixedTiebaApiImpl : ITiebaApi {
                     )
                 )
             )
+        )
+    }
+
+    // Phase 645: forum ranking of the official informative
+    // (有料) page, GET c/f/material/forumbang. The signed
+    // query mirrors Oolong's signedWebQuery (GPL): classic
+    // common params with the account tbs, the ranking
+    // params (is_need_tab=1, phase 646: the response then
+    // carries every ranking tab's name/tab_code, so the
+    // six official measures self-discover instead of being
+    // hardcoded), subapp_type=tieba, then sign = MD5 over the
+    // key-sorted key=value concatenation plus the generic
+    // client salt. Privacy fields use this repo's existing
+    // base64 encoding (same as the sync call). Login cookie
+    // is injected by AddWebCookieInterceptor on WEB_TIEBA_API.
+    override fun forumRankingFlow(tabCode: String): Flow<ForumRankingBean> {
+        val params = mutableListOf(
+            "_client_type" to "2",
+            "_client_version" to ClientVersion.TIEBA_V22.version,
+            "_client_id" to (ClientUtils.clientId ?: RetrofitTiebaApi.randomClientId),
+            "from" to "1020031h",
+            "net_type" to "1",
+            "cuid" to CuidUtils.getNewCuid(),
+            "cuid_galaxy2" to CuidUtils.getNewCuid(),
+            "c3_aid" to UIDUtil.getAid(),
+            "cuid_gid" to "",
+            "active_timestamp" to ClientUtils.activeTimestamp.toString(),
+            "first_install_time" to App.Config.appFirstInstallTime.toString(),
+            "last_update_time" to App.Config.appLastUpdateTime.toString(),
+            "event_day" to SimpleDateFormat("yyyyMdd", Locale.getDefault()).format(Date()),
+            "cmode" to "1",
+            "is_teenager" to "0",
+            "start_type" to "1",
+            "start_scheme" to "",
+            "os_version" to Build.VERSION.SDK_INT.toString(),
+            "iemi" to base64Encode(MobileInfoUtil.getIMEI(App.INSTANCE)),
+            "cam" to "",
+            "di_diordna" to base64Encode(UIDUtil.getAndroidId("000")),
+            "ledom" to base64Encode(Build.MODEL),
+            "diao" to App.Config.oaid,
+            "dnarb" to base64Encode(Build.BRAND),
+            "need_decrypt" to "1",
+            "need_cam_decrypt" to "1",
+            "ad_context" to "",
+            "timestamp" to System.currentTimeMillis().toString(),
+        )
+        ClientUtils.baiduId?.let { params += "baiduid" to it }
+        ClientUtils.sampleId?.let { params += "sample_id" to it }
+        AccountUtil.getBduss()?.let { params += "BDUSS" to it }
+        AccountUtil.getSToken()?.let { params += "stoken" to it }
+        AccountUtil.getAccountInfo { zid }?.let { params += "z_id" to it }
+        AccountUtil.getAccountInfo { tbs }?.takeIf { it.isNotEmpty() }
+            ?.let { params += "tbs" to it }
+        params += "tab_code" to tabCode
+        params += "is_need_tab" to "1"
+        params += "subapp_type" to "tieba"
+        val sign = params.sortedBy { it.first }
+            .joinToString("") { "${it.first}=${it.second}" }
+            .plus("tiebaclient!!!")
+            .toMD5()
+        return RetrofitTiebaApi.WEB_TIEBA_API.forumRankingFlow(
+            (params + ("sign" to sign)).toMap()
         )
     }
 

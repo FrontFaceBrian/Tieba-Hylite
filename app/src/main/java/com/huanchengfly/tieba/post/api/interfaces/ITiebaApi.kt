@@ -30,6 +30,7 @@ import com.huanchengfly.tieba.post.api.models.protos.userLike.UserLikeResponse
 import com.huanchengfly.tieba.post.api.models.protos.userPost.UserPostResponse
 import com.huanchengfly.tieba.post.api.models.web.ForumBean
 import com.huanchengfly.tieba.post.api.models.web.ForumHead
+import com.huanchengfly.tieba.post.api.models.web.ForumRankingBean
 import com.huanchengfly.tieba.post.api.models.web.ForumHome
 import com.huanchengfly.tieba.post.api.models.web.HotMessageListBean
 import com.huanchengfly.tieba.post.api.retrofit.ApiResult
@@ -1392,6 +1393,17 @@ interface ITiebaApi {
     fun hotThreadListFlow(
         tabCode: String
     ): Flow<HotThreadListResponse>
+
+    /**
+     * Phase 645: 最有料吧榜单 (c/f/material/forumbang).
+     *
+     * @param tabCode 排名口径, e.g. forum_like_num 涨粉最多;
+     * is_need_tab=1, so the response also carries all
+     * ranking tabs (name/tab_code) for self-discovery
+     */
+    fun forumRankingFlow(
+        tabCode: String
+    ): Flow<ForumRankingBean>
 
     /**
      * 话题榜

@@ -39,9 +39,11 @@ import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogDefaults
 import top.yukonga.miuix.kmp.blur.Backdrop
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -343,6 +345,13 @@ fun BaseDialog(
     imePadding: Boolean = true,
     insideMargin: DpSize = DpSize(0.dp, 24.dp),
     backdrop: Backdrop? = null,
+    // Phase 643: optional material blur override. Null keeps
+    // the stock GlassDialog material (60dp); a smaller radius
+    // keeps the backdrop recording out of the deepest
+    // downsample levels where long straight edges behind the
+    // panel stair-step (same family as the forum-rule
+    // progressive-band aliasing).
+    materialBlurRadius: Dp? = null,
     content: @Composable (DialogScope.() -> Unit),
 ) {
     // Phase 357: the hand-rolled AnyPopDialog shell is replaced by
@@ -398,6 +407,15 @@ fun BaseDialog(
             },
             defaultWindowInsetsPadding = imePadding,
             insideMargin = insideMargin,
+            // Stock GlassDialog either way; only the material
+            // blur radius differs when overridden, colour
+            // layers stay the defaults'.
+            material = if (materialBlurRadius != null) {
+                GlassDialogDefaults.material()
+                    .copy(blurRadius = materialBlurRadius)
+            } else {
+                GlassDialogDefaults.material()
+            },
             modifier = modifier,
         ) {
             ProvideContentColor(color = ExtendedTheme.colors.text) {
@@ -418,6 +436,7 @@ fun Dialog(
     title: @Composable (DialogScope.() -> Unit)? = null,
     buttons: @Composable (DialogScope.() -> Unit) = {},
     backdrop: Backdrop? = null,
+    materialBlurRadius: Dp? = null,
     content: @Composable (DialogScope.() -> Unit),
 ) {
     // Phase 357: the solid rounded box is gone -- GlassDialog's panel
@@ -430,6 +449,7 @@ fun Dialog(
         cancelable = cancelable,
         cancelableOnTouchOutside = cancelableOnTouchOutside,
         backdrop = backdrop,
+        materialBlurRadius = materialBlurRadius,
     ) {
         Column(
             modifier = Modifier

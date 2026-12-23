@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.huanchengfly.tieba.post.App
+import com.huanchengfly.tieba.post.MainActivityV2
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.MessageListBean
 import com.huanchengfly.tieba.post.pendingIntentFlagImmutable
@@ -432,7 +433,21 @@ object MessageNotifier {
         val manager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                 ?: return
-        val intent = Intent(ACTION_VIEW, Uri.parse("tblite://notifications/$targetTab"))
+        // Phase 644: explicit component + task flags.
+        // The old implicit ACTION_VIEW intent relied on
+        // scheme resolution from the notification shade,
+        // which HyperOS/Android 14+ may drop for implicit
+        // PendingIntents -- tapping did nothing. Point
+        // straight at MainActivityV2 (singleTask) and keep
+        // the tblite data so onNewIntent/handleDeepLink
+        // still lands on the right notifications tab.
+        val intent = Intent(context, MainActivityV2::class.java).apply {
+            action = ACTION_VIEW
+            data = Uri.parse("tblite://notifications/$targetTab")
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
         val notification = NotificationCompat.Builder(context, channel)
             .setSubText(channelName)
             .setContentTitle(title)
@@ -446,7 +461,7 @@ object MessageNotifier {
                     context,
                     id,
                     intent,
-                    pendingIntentFlagImmutable(),
+                    PendingIntent.FLAG_UPDATE_CURRENT or pendingIntentFlagImmutable(),
                 )
             )
             .setColor(ThemeUtils.getColorByAttr(context, R.attr.colorPrimary))

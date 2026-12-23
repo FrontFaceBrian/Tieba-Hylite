@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.huanchengfly.tieba.post.MainActivityV2
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.models.MessageListBean
@@ -173,6 +174,16 @@ class NotifyJobService : JobService() {
         channelName: String,
         intent: Intent
     ) {
+        // Phase 644: retarget to explicit MainActivityV2
+        // with task flags (see MessageBadgeStore); the
+        // implicit scheme-only intent could be dropped
+        // from the shade. Data URI is preserved.
+        intent.setClass(this, MainActivityV2::class.java)
+        intent.addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+        )
         val notification = NotificationCompat.Builder(this, channel)
             .setSubText(channelName)
             .setContentText(getString(R.string.tip_touch_to_view))
@@ -184,9 +195,9 @@ class NotifyJobService : JobService() {
             .setContentIntent(
                 PendingIntent.getActivity(
                     this,
-                    0,
+                    id,
                     intent,
-                    pendingIntentFlagImmutable()
+                    PendingIntent.FLAG_UPDATE_CURRENT or pendingIntentFlagImmutable()
                 )
             )
             .setColor(ThemeUtils.getColorByAttr(this, R.attr.colorPrimary))

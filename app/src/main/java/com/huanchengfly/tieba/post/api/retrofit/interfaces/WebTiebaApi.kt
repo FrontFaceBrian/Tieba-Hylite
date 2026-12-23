@@ -96,6 +96,20 @@ interface WebTiebaApi {
     @GET("/mo/q/hotMessage/list?fr=newwise")
     fun hotMessageList(): Call<HotMessageListBean>
 
+    // Phase 645: forum ranking of the official informative
+    // (有料) page. Signed query built by the caller (common
+    // params + tbs + subapp_type=tieba + sign), headers as
+    // the in-app page sends them (Oolong HotLists.kt).
+    @Headers(
+        "Accept: application/json, text/plain, */*",
+        "X-Requested-With: XMLHttpRequest",
+        "${Header.REFERER}: https://tieba.baidu.com/mo/q/hybrid-usergrow-base/informativeTab"
+    )
+    @GET("c/f/material/forumbang")
+    fun forumRankingFlow(
+        @QueryMap params: Map<String, String>
+    ): Flow<ForumRankingBean>
+
     @GET("/f")
     fun frs(
         @Query("kw") forumName: String,

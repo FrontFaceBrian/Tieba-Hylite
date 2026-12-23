@@ -2,11 +2,9 @@ package com.huanchengfly.tieba.post.ui.page.main.explore.hot
 
 import androidx.compose.runtime.Stable
 import com.huanchengfly.tieba.post.api.TiebaApi
-import com.huanchengfly.tieba.post.api.models.AgreeBean
-import com.huanchengfly.tieba.post.api.models.protos.FrsTabInfo
 import com.huanchengfly.tieba.post.api.models.protos.RecommendTopicList
-import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
 import com.huanchengfly.tieba.post.api.models.protos.hotThreadList.HotThreadListResponse
+import com.huanchengfly.tieba.post.api.models.web.ForumRankingBean
 import com.huanchengfly.tieba.post.arch.BaseViewModel
 import com.huanchengfly.tieba.post.arch.ImmutableHolder
 import com.huanchengfly.tieba.post.arch.PartialChange
@@ -26,7 +24,34 @@ import kotlinx.coroutines.flow.flatMapConcat
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.zip
 import javax.inject.Inject
+
+/** One forum-ranking measure tab: server name + tab_code. */
+data class ForumRankTab(val name: String, val tabCode: String)
+
+/**
+ * Phase 645/646: fallback measures with the official labels,
+ * used until the server tab list self-discovers (and if it
+ * never does). Only codes verified from Oolong/official data
+ * are listed; the other official measures （升级吧友最多 /
+ * 最强守护） arrive via is_need_tab=1 discovery, their codes
+ * are not guessed here.
+ */
+val ForumRankingFallbackTabs = listOf(
+    ForumRankTab("涨粉最多", "forum_like_num"),
+    ForumRankTab("贴最受欢迎", "forum_thread_view"),
+    ForumRankTab("解答最快", "forum_thread_qa_avg_time"),
+    ForumRankTab("发帖飙升", "forum_post_num"),
+)
+
+/** Server tabs when discovery worked, else the fallback four. */
+private fun ForumRankingBean.resolvedTabs(): List<ForumRankTab> {
+    val discovered = discoveredTabs().map {
+        ForumRankTab(it.name.orEmpty(), it.tabCode.orEmpty())
+    }
+    return if (discovered.size >= 2) discovered else ForumRankingFallbackTabs
+}
 
 @Stable
 @HiltViewModel
@@ -44,61 +69,57 @@ class HotViewModel @Inject constructor() :
             merge(
                 intentFlow.filterIsInstance<HotUiIntent.Load>()
                     .flatMapConcat { produceLoadPartialChange() },
-                intentFlow.filterIsInstance<HotUiIntent.RefreshThreadList>()
-                    .flatMapConcat { it.producePartialChange() },
-                intentFlow.filterIsInstance<HotUiIntent.Agree>()
+                intentFlow.filterIsInstance<HotUiIntent.RefreshForumList>()
                     .flatMapConcat { it.producePartialChange() },
             )
 
+        // Phase 645: the topic ranking still comes from
+        // hotThreadList; below it the old category thread
+        // list is replaced by the forum ranking
+        // (c/f/material/forumbang). A ranking failure must
+        // not take the topics down with it, so it degrades
+        // to an empty ranking.
         private fun produceLoadPartialChange(): Flow<HotPartialChange.Load> =
             TiebaApi.getInstance().hotThreadListFlow("all")
-                .map<HotThreadListResponse, HotPartialChange.Load> {
+                .zip(
+                    TiebaApi.getInstance()
+                        .forumRankingFlow(ForumRankingFallbackTabs.first().tabCode)
+                        .catch { emit(ForumRankingBean()) }
+                ) { hot, ranking -> hot to ranking }
+                .map<Pair<HotThreadListResponse, ForumRankingBean>, HotPartialChange.Load> {
+                    val asked = ForumRankingFallbackTabs.first().tabCode
+                    val tab = it.second.rankingTab(asked)
                     HotPartialChange.Load.Success(
-                        it.data_?.topicList ?: emptyList(),
-                        it.data_?.hotThreadTabInfo ?: emptyList(),
-                        it.data_?.threadInfo ?: emptyList()
+                        it.first.data_?.topicList ?: emptyList(),
+                        it.second.resolvedTabs(),
+                        tab?.tabCode?.takeIf { code -> code.isNotBlank() } ?: asked,
+                        tab?.forumList ?: emptyList(),
+                        tab?.sortRule.orEmpty(),
                     )
                 }
                 .onStart { emit(HotPartialChange.Load.Start) }
                 .catch { emit(HotPartialChange.Load.Failure(it)) }
 
-        private fun HotUiIntent.RefreshThreadList.producePartialChange(): Flow<HotPartialChange.RefreshThreadList> =
-            TiebaApi.getInstance().hotThreadListFlow(tabCode)
-                .map<HotThreadListResponse, HotPartialChange.RefreshThreadList> {
-                    HotPartialChange.RefreshThreadList.Success(
+        private fun HotUiIntent.RefreshForumList.producePartialChange(): Flow<HotPartialChange.RefreshForumList> =
+            TiebaApi.getInstance().forumRankingFlow(tabCode)
+                .map<ForumRankingBean, HotPartialChange.RefreshForumList> {
+                    val tab = it.rankingTab(tabCode)
+                    HotPartialChange.RefreshForumList.Success(
                         tabCode,
-                        it.data_?.threadInfo ?: emptyList()
+                        it.resolvedTabs(),
+                        tab?.forumList ?: emptyList(),
+                        tab?.sortRule.orEmpty(),
                     )
                 }
-                .onStart { emit(HotPartialChange.RefreshThreadList.Start(tabCode)) }
-                .catch { emit(HotPartialChange.RefreshThreadList.Failure(tabCode, it)) }
-
-        private fun HotUiIntent.Agree.producePartialChange(): Flow<HotPartialChange.Agree> =
-            TiebaApi.getInstance()
-                .opAgreeFlow(
-                    threadId.toString(), postId.toString(), hasAgree, objType = 3
-                )
-                .map<AgreeBean, HotPartialChange.Agree> {
-                    HotPartialChange.Agree.Success(
-                        threadId,
-                        hasAgree xor 1
-                    )
-                }
-                .onStart { emit(HotPartialChange.Agree.Start(threadId, hasAgree xor 1)) }
-                .catch { emit(HotPartialChange.Agree.Failure(threadId, hasAgree, it)) }
+                .onStart { emit(HotPartialChange.RefreshForumList.Start(tabCode)) }
+                .catch { emit(HotPartialChange.RefreshForumList.Failure(tabCode, it)) }
     }
 }
 
 sealed interface HotUiIntent : UiIntent {
     object Load : HotUiIntent
 
-    data class RefreshThreadList(val tabCode: String) : HotUiIntent
-
-    data class Agree(
-        val threadId: Long,
-        val postId: Long,
-        val hasAgree: Int
-    ) : HotUiIntent
+    data class RefreshForumList(val tabCode: String) : HotUiIntent
 }
 
 sealed interface HotPartialChange : PartialChange<HotUiState> {
@@ -108,10 +129,11 @@ sealed interface HotPartialChange : PartialChange<HotUiState> {
                 Start -> oldState.copy(isRefreshing = true)
                 is Success -> oldState.copy(
                     isRefreshing = false,
-                    currentTabCode = "all",
+                    forumTabs = forumTabs.wrapImmutable(),
+                    currentTabCode = currentTabCode,
                     topicList = topicList.wrapImmutable(),
-                    tabList = tabList.wrapImmutable(),
-                    threadList = threadList.wrapImmutable()
+                    forumList = forumList.wrapImmutable(),
+                    forumSortRule = sortRule,
                 )
 
                 is Failure -> oldState.copy(isRefreshing = false)
@@ -121,8 +143,10 @@ sealed interface HotPartialChange : PartialChange<HotUiState> {
 
         data class Success(
             val topicList: List<RecommendTopicList>,
-            val tabList: List<FrsTabInfo>,
-            val threadList: List<ThreadInfo>,
+            val forumTabs: List<ForumRankTab>,
+            val currentTabCode: String,
+            val forumList: List<ForumRankingBean.Forum>,
+            val sortRule: String,
         ) : Load()
 
         data class Failure(
@@ -130,130 +154,53 @@ sealed interface HotPartialChange : PartialChange<HotUiState> {
         ) : Load()
     }
 
-    sealed class RefreshThreadList : HotPartialChange {
+    sealed class RefreshForumList : HotPartialChange {
         override fun reduce(oldState: HotUiState): HotUiState =
             when (this) {
-                is Start -> oldState.copy(isLoadingThreadList = true, currentTabCode = tabCode)
+                is Start -> oldState.copy(isLoadingForumList = true, currentTabCode = tabCode)
                 is Success -> oldState.copy(
-                    isLoadingThreadList = false,
+                    isLoadingForumList = false,
+                    // Keep the fuller tab list: a refresh that
+                    // only echoes one tab must not shrink the
+                    // discovered six back to the fallback four.
+                    forumTabs = if (forumTabs.size >= oldState.forumTabs.size) {
+                        forumTabs.wrapImmutable()
+                    } else {
+                        oldState.forumTabs
+                    },
                     currentTabCode = tabCode,
-                    threadList = threadList.wrapImmutable()
+                    forumList = forumList.wrapImmutable(),
+                    forumSortRule = sortRule,
                 )
 
-                is Failure -> oldState.copy(isLoadingThreadList = false)
+                is Failure -> oldState.copy(isLoadingForumList = false)
             }
 
-        data class Start(val tabCode: String) : RefreshThreadList()
+        data class Start(val tabCode: String) : RefreshForumList()
 
         data class Success(
             val tabCode: String,
-            val threadList: List<ThreadInfo>
-        ) : RefreshThreadList()
+            val forumTabs: List<ForumRankTab>,
+            val forumList: List<ForumRankingBean.Forum>,
+            val sortRule: String,
+        ) : RefreshForumList()
 
         data class Failure(
             val tabCode: String,
             val error: Throwable
-        ) : RefreshThreadList()
-    }
-
-    sealed class Agree private constructor() : HotPartialChange {
-        private fun List<ImmutableHolder<ThreadInfo>>.updateAgreeStatus(
-            threadId: Long,
-            hasAgree: Int
-        ): ImmutableList<ImmutableHolder<ThreadInfo>> {
-            return map {
-                val threadInfo = it.get()
-                if (threadInfo.threadId == threadId) {
-                    if (threadInfo.agree != null) {
-                        if (hasAgree != threadInfo.agree.hasAgree) {
-                            if (hasAgree == 1) {
-                                threadInfo.copy(
-                                    agreeNum = threadInfo.agreeNum + 1,
-                                    agree = threadInfo.agree.copy(
-                                        agreeNum = threadInfo.agree.agreeNum + 1,
-                                        diffAgreeNum = threadInfo.agree.diffAgreeNum + 1,
-                                        hasAgree = 1
-                                    )
-                                )
-                            } else {
-                                threadInfo.copy(
-                                    agreeNum = threadInfo.agreeNum - 1,
-                                    agree = threadInfo.agree.copy(
-                                        agreeNum = threadInfo.agree.agreeNum - 1,
-                                        diffAgreeNum = threadInfo.agree.diffAgreeNum - 1,
-                                        hasAgree = 0
-                                    )
-                                )
-                            }
-                        } else {
-                            threadInfo
-                        }
-                    } else {
-                        threadInfo.copy(
-                            agreeNum = if (hasAgree == 1) threadInfo.agreeNum + 1 else threadInfo.agreeNum - 1
-                        )
-                    }
-                } else {
-                    threadInfo
-                }
-            }.wrapImmutable()
-        }
-
-        override fun reduce(oldState: HotUiState): HotUiState =
-            when (this) {
-                is Start -> {
-                    oldState.copy(
-                        threadList = oldState.threadList.updateAgreeStatus(
-                            threadId,
-                            hasAgree
-                        )
-                    )
-                }
-
-                is Success -> {
-                    oldState.copy(
-                        threadList = oldState.threadList.updateAgreeStatus(
-                            threadId,
-                            hasAgree
-                        )
-                    )
-                }
-
-                is Failure -> {
-                    oldState.copy(
-                        threadList = oldState.threadList.updateAgreeStatus(
-                            threadId,
-                            hasAgree
-                        )
-                    )
-                }
-            }
-
-        data class Start(
-            val threadId: Long,
-            val hasAgree: Int
-        ) : Agree()
-
-        data class Success(
-            val threadId: Long,
-            val hasAgree: Int
-        ) : Agree()
-
-        data class Failure(
-            val threadId: Long,
-            val hasAgree: Int,
-            val error: Throwable
-        ) : Agree()
+        ) : RefreshForumList()
     }
 }
 
 data class HotUiState(
     val isRefreshing: Boolean = true,
-    val currentTabCode: String = "all",
-    val isLoadingThreadList: Boolean = false,
+    val forumTabs: ImmutableList<ImmutableHolder<ForumRankTab>> =
+        ForumRankingFallbackTabs.wrapImmutable(),
+    val currentTabCode: String = ForumRankingFallbackTabs.first().tabCode,
+    val isLoadingForumList: Boolean = false,
     val topicList: ImmutableList<ImmutableHolder<RecommendTopicList>> = persistentListOf(),
-    val tabList: ImmutableList<ImmutableHolder<FrsTabInfo>> = persistentListOf(),
-    val threadList: ImmutableList<ImmutableHolder<ThreadInfo>> = persistentListOf(),
+    val forumList: ImmutableList<ImmutableHolder<ForumRankingBean.Forum>> = persistentListOf(),
+    val forumSortRule: String = "",
 ) : UiState
 
 sealed interface HotUiEvent : UiEvent

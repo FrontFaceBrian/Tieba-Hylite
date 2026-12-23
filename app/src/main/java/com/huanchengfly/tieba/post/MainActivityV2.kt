@@ -195,10 +195,24 @@ class MainActivityV2 : BaseComposeActivity() {
     }
 
     private var direction: Direction? = null
+    private var pendingDeepLinkIntent: Intent? = null
     private var waitingNavCollectorToNavigate = AtomicBoolean(false)
     private var myNavController: NavHostController? = null
         set(value) {
             field = value
+            if (value != null && pendingDeepLinkIntent != null) {
+                // Phase 644: cold start from a notification
+                // (explicit tblite intent): NavHost may not
+                // consume the activity intent by itself, so
+                // replay it once the controller exists.
+                val deepLink = pendingDeepLinkIntent
+                pendingDeepLinkIntent = null
+                launch {
+                    value.currentDestinationFlow.take(1).collect {
+                        value.handleDeepLink(deepLink)
+                    }
+                }
+            }
             if (value != null && waitingNavCollectorToNavigate.get() && direction != null) {
                 launch {
                     value.currentDestinationFlow
@@ -330,7 +344,11 @@ class MainActivityV2 : BaseComposeActivity() {
         launch {
             ClientUtils.setActiveTimestamp()
         }
-        intent?.let { checkIntent(it) }
+        intent?.let {
+            if (!checkIntent(it) && it.data?.scheme == "tblite") {
+                pendingDeepLinkIntent = it
+            }
+        }
         // Phase 204: badge-store totals feed the same flow
         // the broadcast receiver writes to, and IM pushes
         // bump PM unread (plus a system notification while
