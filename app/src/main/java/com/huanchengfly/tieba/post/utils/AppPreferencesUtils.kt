@@ -7,7 +7,6 @@ import androidx.compose.runtime.setValue
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -18,6 +17,11 @@ import com.huanchengfly.tieba.post.getFloat
 import com.huanchengfly.tieba.post.getInt
 import com.huanchengfly.tieba.post.getLong
 import com.huanchengfly.tieba.post.getString
+import com.huanchengfly.tieba.post.putBoolean
+import com.huanchengfly.tieba.post.putFloat
+import com.huanchengfly.tieba.post.putInt
+import com.huanchengfly.tieba.post.putLong
+import com.huanchengfly.tieba.post.putString
 import com.huanchengfly.tieba.post.utils.ThemeUtil.TRANSLUCENT_THEME_LIGHT
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -273,11 +277,9 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
                 value: Int
             ) {
                 prefValue = value
-                thisRef.coroutineScope.launch {
-                    thisRef.preferencesDataStore.edit {
-                        it[intPreferencesKey(key ?: property.name)] = value
-                    }
-                }
+                // Phase 675: cache-aware write (overlay
+                // sync + async serialized edit).
+                thisRef.preferencesDataStore.putInt(key ?: property.name, value)
             }
         }
 
@@ -312,15 +314,7 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
                 value: String?
             ) {
                 prefValue = value
-                thisRef.coroutineScope.launch {
-                    thisRef.preferencesDataStore.edit {
-                        if (value == null) {
-                            it.remove(stringPreferencesKey(key ?: property.name))
-                        } else {
-                            it[stringPreferencesKey(key ?: property.name)] = value
-                        }
-                    }
-                }
+                thisRef.preferencesDataStore.putString(key ?: property.name, value)
             }
         }
 
@@ -355,11 +349,7 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
                 value: Float
             ) {
                 prefValue = value
-                thisRef.coroutineScope.launch {
-                    thisRef.preferencesDataStore.edit {
-                        it[floatPreferencesKey(key ?: property.name)] = value
-                    }
-                }
+                thisRef.preferencesDataStore.putFloat(key ?: property.name, value)
             }
         }
 
@@ -394,11 +384,7 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
                 value: Long
             ) {
                 prefValue = value
-                thisRef.coroutineScope.launch {
-                    thisRef.preferencesDataStore.edit {
-                        it[longPreferencesKey(key ?: property.name)] = value
-                    }
-                }
+                thisRef.preferencesDataStore.putLong(key ?: property.name, value)
             }
         }
 
@@ -438,11 +424,7 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
                 value: Boolean
             ) {
                 prefValue = value
-                thisRef.coroutineScope.launch {
-                    thisRef.preferencesDataStore.edit {
-                        it[booleanPreferencesKey(key ?: property.name)] = value
-                    }
-                }
+                thisRef.preferencesDataStore.putBoolean(key ?: property.name, value)
             }
         }
     }

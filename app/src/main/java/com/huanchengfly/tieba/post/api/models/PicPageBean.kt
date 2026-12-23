@@ -1,10 +1,13 @@
 package com.huanchengfly.tieba.post.api.models
 
+import androidx.compose.runtime.Immutable
+
 import com.google.gson.annotations.JsonAdapter
 import com.google.gson.annotations.SerializedName
 import com.huanchengfly.tieba.post.api.adapters.StringToBooleanAdapter
 import com.huanchengfly.tieba.post.models.BaseBean
 
+@Immutable
 data class PicPageBean(
     @SerializedName("error_code")
     val errorCode: String,
@@ -14,11 +17,13 @@ data class PicPageBean(
     @SerializedName("pic_list")
     val picList: List<PicBean>,
 ) : BaseBean() {
+    @Immutable
     data class ForumBean(
         val name: String,
         val id: String
     )
 
+    @Immutable
     data class PicBean(
         @SerializedName("overall_index")
         val overAllIndex: String,
@@ -40,12 +45,14 @@ data class PicPageBean(
         val userName: String?,
     )
 
+    @Immutable
     data class ImgBean(
         val original: ImgInfoBean,
         val medium: ImgInfoBean?,
         val screen: ImgInfoBean?,
     )
 
+    @Immutable
     data class ImgInfoBean(
         val id: String,
         val width: String?,

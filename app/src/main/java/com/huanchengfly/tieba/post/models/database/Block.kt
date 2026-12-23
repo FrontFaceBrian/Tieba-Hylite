@@ -1,11 +1,14 @@
 package com.huanchengfly.tieba.post.models.database
 
+import androidx.compose.runtime.Immutable
+
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.huanchengfly.tieba.post.fromJson
 
 @Entity(tableName = "block")
+@Immutable
 data class Block @JvmOverloads constructor(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val category: Int = 0,

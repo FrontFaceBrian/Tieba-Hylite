@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.api.models
 
+import androidx.compose.runtime.Immutable
+
 import com.google.gson.annotations.SerializedName
 import com.huanchengfly.tieba.post.models.BaseBean
 
@@ -30,6 +32,7 @@ data class FollowListBean(
     var followList: List<FollowUserBean> = emptyList(),
 ) : BaseBean() {
 
+    @Immutable
     data class FollowUserBean(
         @SerializedName("business_account_info")
         val businessAccountInfo: BusinessAccountInfoBean? = null,
@@ -56,6 +59,7 @@ data class FollowListBean(
         val workCreatorInfo: WorkCreatorInfoBean? = null,
     )
 
+    @Immutable
     data class BusinessAccountInfoBean(
         @SerializedName("is_business_account")
         val isBusinessAccount: Int = 0,
@@ -63,17 +67,20 @@ data class FollowListBean(
         val isForumBusinessAccount: Int = 0,
     )
 
+    @Immutable
     data class AlaInfoBean(
         val location: String? = null,
         val lng: Double = 0.0,
         val lat: Double = 0.0,
     )
 
+    @Immutable
     data class WorkCreatorInfoBean(
         @SerializedName("auth_desc")
         val authDesc: String? = null,
     )
 
+    @Immutable
     data class BazhuGradeBean(
         val desc: String? = null,
         val level: String? = null,

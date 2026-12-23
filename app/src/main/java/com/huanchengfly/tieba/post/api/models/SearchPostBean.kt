@@ -1,7 +1,10 @@
 package com.huanchengfly.tieba.post.api.models
 
+import androidx.compose.runtime.Immutable
+
 import com.google.gson.annotations.SerializedName
 
+@Immutable
 class SearchPostBean {
     @SerializedName("error_code")
     val errorCode: String? = null
@@ -13,6 +16,7 @@ class SearchPostBean {
     @SerializedName("post_list")
     val postList: List<ThreadInfoBean>? = null
 
+    @Immutable
     class PageBean {
         @SerializedName("page_size")
         val pageSize: String? = null
@@ -35,6 +39,7 @@ class SearchPostBean {
 
     }
 
+    @Immutable
     class ThreadInfoBean {
         val tid: String? = null
         val pid: String? = null
@@ -47,6 +52,7 @@ class SearchPostBean {
         val author: AuthorBean? = null
     }
 
+    @Immutable
     class AuthorBean {
         val name: String? = null
 

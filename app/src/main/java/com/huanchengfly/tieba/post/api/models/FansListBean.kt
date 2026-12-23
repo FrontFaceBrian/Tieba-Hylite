@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.api.models
 
+import androidx.compose.runtime.Immutable
+
 import com.google.gson.annotations.SerializedName
 import com.huanchengfly.tieba.post.models.BaseBean
 
@@ -23,6 +25,7 @@ data class FansListBean(
     val tipsText: String? = null,
 ) : BaseBean() {
 
+    @Immutable
     data class PageBean(
         @SerializedName("current_page")
         val currentPage: Int = 1,
@@ -32,6 +35,7 @@ data class FansListBean(
         val hasMore: Int = 0,
     )
 
+    @Immutable
     data class FanUserBean(
         val id: Long = 0,
         val name: String? = "",

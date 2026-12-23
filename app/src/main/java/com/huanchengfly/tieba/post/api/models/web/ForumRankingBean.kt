@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.api.models.web
 
+import androidx.compose.runtime.Immutable
+
 import com.google.gson.annotations.SerializedName
 
 /**
@@ -14,14 +16,17 @@ import com.google.gson.annotations.SerializedName
  * numbers for String fields, and the server is not
  * consistent about quoting (same call as FrsBottomBean).
  */
+@Immutable
 data class ForumRankingBean(
     val data: Data? = null,
 ) {
+    @Immutable
     data class Data(
         @SerializedName("tab_list")
         val tabList: List<Tab>? = null,
     )
 
+    @Immutable
     data class Tab(
         val name: String? = null,
         @SerializedName("tab_code")
@@ -32,6 +37,7 @@ data class ForumRankingBean(
         val forumList: List<Forum>? = null,
     )
 
+    @Immutable
     data class Forum(
         @SerializedName("forum_id")
         val forumId: String? = null,

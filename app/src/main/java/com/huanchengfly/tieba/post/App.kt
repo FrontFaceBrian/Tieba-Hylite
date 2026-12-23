@@ -87,6 +87,11 @@ class App : Application(), SketchFactory {
     override fun onCreate() {
         INSTANCE = this
         super.onCreate()
+        // Phase 675: warm the preferences snapshot
+        // off-thread so synchronous pref reads (theme,
+        // fontScale in getResources, delegates) hit
+        // memory instead of blocking on DataStore.
+        dataStore.preloadPreferencesCache()
         // Phase 664: re-enable the host / settle launcher
         // aliases for pre-664 installs; no-op once done.
         AppIconUtil.migrateIconComponents()

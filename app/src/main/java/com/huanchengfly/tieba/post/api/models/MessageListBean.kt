@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.api.models
 
+import androidx.compose.runtime.Immutable
+
 import com.google.gson.annotations.JsonAdapter
 import com.google.gson.annotations.SerializedName
 import com.huanchengfly.tieba.post.api.adapters.MessageListAdapter
@@ -27,6 +29,7 @@ class MessageListBean(
 
     fun getErrorCode(): Int = Integer.valueOf(errorCode!!)
 
+    @Immutable
     data class UserInfoBean(
         val id: String? = null,
         val name: String? = null,
@@ -38,6 +41,7 @@ class MessageListBean(
         val portrait: String? = null,
     )
 
+    @Immutable
     data class ReplyerInfoBean(
         val id: String? = null,
         val name: String? = null,
@@ -51,6 +55,7 @@ class MessageListBean(
         val isFans: String? = null,
     )
 
+    @Immutable
     data class MessageInfoBean(
         @SerializedName("is_floor")
         val isFloor: String? = null,
@@ -86,6 +91,7 @@ class MessageListBean(
     // Phase 137.2: the agreeme payload has its own item shape (nested
     // thread_info / post_info / agreeer), unlike replyme/atme. Field
     // names verified against a real response on 2026-12-07.
+    @Immutable
     data class AgreeInfoBean(
         @SerializedName("thread_id")
         val threadId: String? = null,
@@ -121,6 +127,7 @@ class MessageListBean(
         )
     }
 
+    @Immutable
     data class AgreeThreadInfoBean(
         val title: String? = null,
 
@@ -131,6 +138,7 @@ class MessageListBean(
         val threadType: String? = null,
     )
 
+    @Immutable
     data class AgreePostInfoBean(
         val content: List<AgreeContentBean>? = null,
 
@@ -138,10 +146,12 @@ class MessageListBean(
         val quoteId: String? = null,
     )
 
+    @Immutable
     data class AgreeContentBean(
         val text: String? = null,
     )
 
+    @Immutable
     class MessageBean {
         @SerializedName("replyme")
         val replyMe: String? = null
@@ -156,6 +166,7 @@ class MessageListBean(
 
     }
 
+    @Immutable
     class PageInfoBean(
         @SerializedName("current_page")
         val currentPage: String? = null,

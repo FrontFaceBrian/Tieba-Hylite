@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.api.models.web
 
+import androidx.compose.runtime.Immutable
+
 import com.google.gson.JsonElement
 import com.google.gson.annotations.SerializedName
 
@@ -16,14 +18,17 @@ import com.google.gson.annotations.SerializedName
  * order. Numeric fields are read as String, as in
  * ForumRankingBean.
  */
+@Immutable
 data class ThreadRankingBean(
     val data: Data? = null,
 ) {
+    @Immutable
     data class Data(
         @SerializedName("tab_list")
         val tabList: List<Tab>? = null,
     )
 
+    @Immutable
     data class Tab(
         val name: String? = null,
         @SerializedName("tab_code")
@@ -63,6 +68,7 @@ data class ThreadRankingBean(
             }
     }
 
+    @Immutable
     data class Thread(
         val id: String? = null,
         val tid: String? = null,
@@ -86,6 +92,7 @@ data class ThreadRankingBean(
                 ?: forumInfo?.forumName.orEmpty()
     }
 
+    @Immutable
     data class Author(
         val name: String? = null,
         @SerializedName("name_show")
@@ -97,6 +104,7 @@ data class ThreadRankingBean(
                 ?: name.orEmpty()
     }
 
+    @Immutable
     data class ForumInfo(
         @SerializedName("forum_name")
         val forumName: String? = null,

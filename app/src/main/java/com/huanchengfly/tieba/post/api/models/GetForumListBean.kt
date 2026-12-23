@@ -1,10 +1,13 @@
 package com.huanchengfly.tieba.post.api.models
 
+import androidx.compose.runtime.Immutable
+
 
 import androidx.annotation.Keep
 import com.google.gson.annotations.SerializedName
 
 @Keep
+@Immutable
 data class GetForumListBean(
     @SerializedName("button_content")
     val buttonContent: String,
@@ -45,6 +48,7 @@ data class GetForumListBean(
     val valid: String
 ) {
     @Keep
+    @Immutable
     data class Error(
         val errmsg: String,
         val errno: String,
@@ -52,6 +56,7 @@ data class GetForumListBean(
     )
 
     @Keep
+    @Immutable
     data class ForumInfo(
         val avatar: String,
         @SerializedName("cont_sign_num")
@@ -71,6 +76,7 @@ data class GetForumListBean(
     )
 
     @Keep
+    @Immutable
     data class User(
         @SerializedName("pay_member_info")
         val payMemberInfo: PayMemberInfo,
@@ -78,6 +84,7 @@ data class GetForumListBean(
         val unsignInfo: List<UnsignInfo>
     ) {
         @Keep
+        @Immutable
         data class PayMemberInfo(
             @SerializedName("end_time")
             val endTime: String,
@@ -88,6 +95,7 @@ data class GetForumListBean(
         )
 
         @Keep
+        @Immutable
         data class UnsignInfo(
             val level: String,
             val num: String

@@ -1,9 +1,12 @@
 package com.huanchengfly.tieba.post.api.models
 
+import androidx.compose.runtime.Immutable
+
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
+@Immutable
 data class TopicDetailBean(
     @SerialName("no")
     val errorCode: Int,
@@ -13,6 +16,7 @@ data class TopicDetailBean(
 )
 
 @Serializable
+@Immutable
 data class TopicDetailDataBean(
     @SerialName("topic_info")
     val topicInfo: TopicInfoBean,
@@ -31,12 +35,14 @@ data class TopicDetailDataBean(
 )
 
 @Serializable
+@Immutable
 data class RelateThreadBean(
     @SerialName("thread_list")
     val threadList: List<ThreadBean>,
 )
 
 @Serializable
+@Immutable
 data class Wreq(
     @SerialName("pn")
     val page: Int,
@@ -45,6 +51,7 @@ data class Wreq(
 )
 
 @Serializable
+@Immutable
 data class ThreadBean(
     @SerialName("feed_id")
     val feedId: Long,
@@ -56,6 +63,7 @@ data class ThreadBean(
 )
 
 @Serializable
+@Immutable
 data class TopicInfoBean(
     @SerialName("topic_id")
     val topicId: String,
@@ -79,6 +87,7 @@ data class TopicInfoBean(
 )
 
 @Serializable
+@Immutable
 data class UserBean(
     @SerialName("is_login")
     val isLogin: Boolean,
@@ -92,6 +101,7 @@ data class UserBean(
 )
 
 @Serializable
+@Immutable
 data class RelateForumBean(
     @SerialName("forum_id")
     val forumId: Long,
@@ -108,6 +118,7 @@ data class RelateForumBean(
 )
 
 @Serializable
+@Immutable
 data class SpecialTopicBean(
     val title: String,
     @SerialName("thread_list")
@@ -115,6 +126,7 @@ data class SpecialTopicBean(
 )
 
 @Serializable
+@Immutable
 data class ThreadInfoBean(
     val id: Long,
     @SerialName("feed_id")
@@ -158,6 +170,7 @@ data class ThreadInfoBean(
 
 
 @Serializable
+@Immutable
 data class Agree(
     @SerialName("agree_num")
     val agreeNum: Int,
@@ -170,6 +183,7 @@ data class Agree(
 )
 
 @Serializable
+@Immutable
 data class Author(
     val name: String?,
     val id: Long,
@@ -181,11 +195,13 @@ data class Author(
 )
 
 @Serializable
+@Immutable
 data class MediaNumBean(
     val pic: Int,
 )
 
 @Serializable
+@Immutable
 data class MediaBean(
     val type: String,
     val width: String,

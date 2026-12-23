@@ -1,7 +1,10 @@
 package com.huanchengfly.tieba.post.api.models
 
+import androidx.compose.runtime.Immutable
+
 import com.google.gson.annotations.SerializedName
 
+@Immutable
 data class SubFloorListBean(
     @SerializedName("error_code")
     val errorCode: String,
@@ -16,6 +19,7 @@ data class SubFloorListBean(
     val thread: ThreadInfo?
 ) {
 
+    @Immutable
     data class PostInfo(
         val id: String,
         val title: String,
@@ -25,6 +29,7 @@ data class SubFloorListBean(
         val author: ThreadContentBean.UserInfoBean
     )
 
+    @Immutable
     data class ThreadInfo(
         val id: String,
         val title: String,
@@ -35,10 +40,12 @@ data class SubFloorListBean(
         val collectStatus: String
     )
 
+    @Immutable
     data class AntiInfo(
         val tbs: String
     )
 
+    @Immutable
     data class PageInfo(
         @SerializedName("current_page")
         val currentPage: String,
@@ -50,6 +57,7 @@ data class SubFloorListBean(
         val pageSize: String
     )
 
+    @Immutable
     data class ForumInfo(
         val id: String,
         val name: String,
