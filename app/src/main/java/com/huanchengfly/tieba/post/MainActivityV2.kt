@@ -31,7 +31,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.basic.Surface
@@ -79,6 +81,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.page.NavGraphs
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.MainPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
@@ -704,12 +707,32 @@ class MainActivityV2 : BaseComposeActivity() {
                     // so fixed full-size bounds change
                     // nothing else (dialog destinations
                     // live in their own window).
-                    DestinationsNavHost(
-                        navController = navController,
-                        navGraph = NavGraphs.root,
+                    // Phase 693: wide/landscape windows cap
+                    // and centre the routed page instead of
+                    // stretching it. The main page gets
+                    // room for its side rail plus capped
+                    // content; secondary pages (forum,
+                    // thread, settings...) cap at reading
+                    // width. Portrait widths are below both
+                    // caps, so geometry is unchanged there.
+                    Box(
                         modifier = Modifier.fillMaxSize(),
-                        engine = engine,
-                    )
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        DestinationsNavHost(
+                            navController = navController,
+                            navGraph = NavGraphs.root,
+                            modifier = Modifier
+                                .widthIn(
+                                    max = if (
+                                        currentDestination?.baseRoute ==
+                                        MainPageDestination.baseRoute
+                                    ) 1120.dp else 840.dp
+                                )
+                                .fillMaxSize(),
+                            engine = engine,
+                        )
+                    }
 
                     // Phase 194: predictive back is opt-in
                     // (habit settings, default off). While

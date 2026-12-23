@@ -508,8 +508,13 @@ private fun ForumHeader(
                     }
                 }
             }
+            // Phase 692: narrow (small-window) widths cannot fit
+            // 40dp gaps + the 152dp sign-in pill; tighten both.
+            val narrowWindow = with(LocalDensity.current) {
+                LocalWindowInfo.current.containerSize.width.toDp() < 360.dp
+            }
             Row(
-                horizontalArrangement = Arrangement.spacedBy(40.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (narrowWindow) 16.dp else 40.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -548,8 +553,11 @@ private fun ForumHeader(
                         enabled = btnEnabled,
                         cornerRadius = 100.dp,
                         colors = MiuixButtonDefaults.buttonColorsPrimary(),
-                        insideMargin = PaddingValues(horizontal = 40.dp, vertical = 8.dp),
-                        modifier = Modifier.widthIn(min = 152.dp),
+                        insideMargin = PaddingValues(
+                            horizontal = if (narrowWindow) 20.dp else 40.dp,
+                            vertical = 8.dp,
+                        ),
+                        modifier = Modifier.widthIn(min = if (narrowWindow) 112.dp else 152.dp),
                     ) {
                         val text = when {
                             forum.is_like != 1 -> stringResource(id = R.string.button_follow)
@@ -564,8 +572,10 @@ private fun ForumHeader(
                             // Phase 443: one step up
                             // (footnote1 13sp -> body2
                             // 14sp) per user request.
+                            // Phase 690: stock Button
+                            // LocalContentColor, no pinned
+                            // onPrimary (disabled state).
                             style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onPrimary,
                         )
                     }
                 }
@@ -2696,8 +2706,13 @@ fun LoadingPlaceholder(
                         )
                     }
                 }
+                // Phase 692: skeleton mirrors the narrow-window
+                // stats row geometry above.
+                val narrowWindow = with(LocalDensity.current) {
+                    LocalWindowInfo.current.containerSize.width.toDp() < 360.dp
+                }
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(40.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (narrowWindow) 16.dp else 40.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // Phase 521: count + label both neutral
@@ -2742,7 +2757,7 @@ fun LoadingPlaceholder(
                         // not the flicker 479 fixed.
                         Box(
                             modifier = Modifier
-                                .widthIn(min = 152.dp)
+                                .widthIn(min = if (narrowWindow) 112.dp else 152.dp)
                                 .height(44.dp)
                                 .placeholder(
                                     visible = true,

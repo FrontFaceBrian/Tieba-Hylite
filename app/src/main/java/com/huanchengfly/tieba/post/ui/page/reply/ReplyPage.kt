@@ -778,16 +778,19 @@ internal fun ReplyPageContent(
                     colors = MiuixButtonDefaults.buttonColorsPrimary(),
                     insideMargin = PaddingValues(horizontal = 18.dp, vertical = 9.dp)
                 ) {
+                    // Phase 690: no explicit tint/color -- the
+                    // stock primary Button provides LocalContentColor
+                    // (onPrimary enabled, disabledOnPrimaryButton
+                    // disabled); pinning onPrimary kept enabled-state
+                    // text on the disabled container.
                     Icon(
                         imageVector = AppIcons.SendIcon,
                         contentDescription = stringResource(id = R.string.send_reply),
-                        modifier = Modifier.size(16.dp),
-                        tint = MiuixTheme.colorScheme.onPrimary
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = stringResource(id = R.string.send_reply),
-                        color = MiuixTheme.colorScheme.onPrimary,
                         style = MiuixTheme.textStyles.body2,
                         fontWeight = FontWeight.SemiBold
                     )

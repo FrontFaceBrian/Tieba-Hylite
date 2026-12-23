@@ -368,18 +368,18 @@ private fun NewThreadContent(
                             horizontal = 18.dp, vertical = 9.dp
                         ),
                     ) {
+                        // Phase 690: stock Button LocalContentColor
+                        // (enabled/disabled), no pinned onPrimary.
                         Icon(
                             imageVector = AppIcons.SendIcon,
                             contentDescription = stringResource(
                                 id = R.string.send_post
                             ),
                             modifier = Modifier.size(16.dp),
-                            tint = MiuixTheme.colorScheme.onPrimary,
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "发布",
-                            color = MiuixTheme.colorScheme.onPrimary,
                             style = MiuixTheme.textStyles.body2,
                             fontWeight = FontWeight.SemiBold,
                         )

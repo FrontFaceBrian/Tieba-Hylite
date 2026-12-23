@@ -14,6 +14,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.glass.GlassNavigationRail
+import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.navigationBars
@@ -41,6 +55,8 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -88,36 +104,114 @@ private fun NavigationWrapper(
     currentPosition: Int,
     onChangePosition: (position: Int) -> Unit,
     onReselected: (position: Int) -> Unit,
+    onSearch: () -> Unit,
+    backdrop: MiuixBackdrop,
     navigationItems: ImmutableList<NavigationItem>,
     navigationType: MainNavigationType,
     navigationContentPosition: MainNavigationContentPosition,
     content: @Composable () -> Unit,
 ) {
+    // Phase 693: wide/landscape shell. The old icon-only rail
+    // and solid 240dp drawer are replaced by the stock Miuix
+    // GlassNavigationRail (rc06): a floating glass panel with
+    // icon+label rows, search as a secondary destination, no
+    // collapse toggle (the panel is the wide layout). It sits
+    // in a fixed slot beside the content, outside the pager
+    // backdrop recording, sampling it as a sibling -- the
+    // glass contract. Portrait keeps the floating bottom bar
+    // and full-width content exactly as before.
+    val wide = navigationType != MainNavigationType.BOTTOM_NAVIGATION
     Row(modifier = Modifier.fillMaxSize()) {
-        AnimatedVisibility(visible = navigationType == MainNavigationType.PERMANENT_NAVIGATION_DRAWER) {
-            NavigationDrawerContent(
-                currentPosition = currentPosition,
-                onChangePosition = onChangePosition,
-                onReselected = onReselected,
-                navigationItems = navigationItems,
-                navigationContentPosition = navigationContentPosition
-            )
-        }
-        AnimatedVisibility(visible = navigationType == MainNavigationType.NAVIGATION_RAIL) {
-            NavigationRail(
-                currentPosition = currentPosition,
-                onChangePosition = onChangePosition,
-                onReselected = onReselected,
-                navigationItems = navigationItems,
-                navigationContentPosition = navigationContentPosition
-            )
+        if (wide) {
+            Box(
+                modifier = Modifier
+                    .width(262.dp)
+                    .fillMaxHeight()
+            ) {
+                GlassNavigationRail(
+                    items = navigationItems.mapIndexed { index, item ->
+                        GlassNavigationItem(
+                            icon = item.icon(),
+                            label = item.title(index == currentPosition),
+                            contentDescription = item.title(index == currentPosition),
+                            badge = if (item.badge) {
+                                {
+                                    if (item.badgeText.isNullOrEmpty()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(8.dp)
+                                                .height(8.dp)
+                                                .clip(CircleShape)
+                                                .background(MiuixTheme.colorScheme.primary)
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .height(16.dp)
+                                                .widthIn(min = 16.dp)
+                                                .clip(CircleShape)
+                                                .background(MiuixTheme.colorScheme.primary)
+                                                .padding(horizontal = 4.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = item.badgeText ?: "",
+                                                color = MiuixTheme.colorScheme.onPrimary,
+                                                fontSize = 9.sp,
+                                                textAlign = TextAlign.Center,
+                                            )
+                                        }
+                                    }
+                                }
+                            } else null,
+                        )
+                    },
+                    selectedIndex = currentPosition,
+                    onSelect = { index ->
+                        when {
+                            index >= navigationItems.size -> onSearch()
+                            index == currentPosition -> onReselected(index)
+                            else -> onChangePosition(index)
+                        }
+                    },
+                    backdrop = backdrop,
+                    modifier = Modifier.fillMaxSize(),
+                    state = rememberGlassNavigationRailState(initialExpanded = true),
+                    secondaryItems = listOf(
+                        GlassNavigationItem(
+                            icon = AppIcons.SearchIcon,
+                            label = stringResource(id = R.string.title_search),
+                            contentDescription = stringResource(id = R.string.title_search),
+                        )
+                    ),
+                    showToggle = false,
+                    expandedWidth = 238.dp,
+                )
+            }
         }
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
         ) {
-            content()
+            // Phase 693: cap and centre the tab content on
+            // wide windows instead of stretching cards and
+            // top bars across the whole landscape width.
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .then(
+                            if (wide) Modifier.widthIn(max = 760.dp)
+                            else Modifier
+                        )
+                        .fillMaxSize()
+                ) {
+                    content()
+                }
+            }
         }
     }
 }
@@ -305,11 +399,21 @@ fun MainPage(
             GlobalEvent.Refresh(key = navigationItems[it].id)
         )
     }
+    // Phase 693: the backdrop recording is created here so
+    // the wide side rail (a sibling of the content) and the
+    // portrait bottom bar sample the same pager recording.
+    val pageBackground = themeColors.background
+    val wallpaperSource = rememberWallpaperBackdropSource()
+    val miuixBackdrop = rememberMiuixLayerBackdrop {
+        drawBackdropBase(pageBackground, wallpaperSource)
+    }
     ProvideNavigator(navigator = navigator) {
         NavigationWrapper(
             currentPosition = pagerState.currentPage,
             onChangePosition = { coroutineScope.launch { pagerState.animateScrollToPage(it) } },
             onReselected = onReselected,
+            onSearch = { navigator.navigate(SearchPageDestination) },
+            backdrop = miuixBackdrop,
             navigationItems = navigationItems,
             navigationType = navigationType,
             navigationContentPosition = navigationContentPosition
@@ -323,13 +427,9 @@ fun MainPage(
             // can render real frosted glass over it (Kyant Backdrop). The
             // layer is seeded with the theme background so regions the
             // pager does not paint never sample transparent pixels.
-            val pageBackground = themeColors.background
-            val wallpaperSource = rememberWallpaperBackdropSource()
             // Phase 61: Miuix-pipeline twin recording for the morph
             // menu, published to the activity-root overlay.
-            val miuixBackdrop = rememberMiuixLayerBackdrop {
-                drawBackdropBase(pageBackground, wallpaperSource)
-            }
+            // (Created above since phase 693; see NavigationWrapper.)
             ProvideTeakMorphBackdrop(miuixBackdrop)
             // Phase 392: tab dialogs (user/explore/notifications)
             // sample the pager recording for true glass (364
@@ -374,13 +474,23 @@ fun MainPage(
                     // layout from the user's reference screenshot. The
                     // insets/margins that used to live inside
                     // BottomNavigation are applied here on the Row.
+                    // Phase 692: in a narrow small window the
+                    // 24dp side margins + 64dp search circle
+                    // squeeze the tab bar; halve the margins.
+                    val narrowWindow = with(LocalDensity.current) {
+                        LocalWindowInfo.current.containerSize.width.toDp() < 360.dp
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .windowInsetsPadding(
                                 WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
                             )
-                            .padding(start = 24.dp, end = 24.dp, bottom = 10.dp),
+                            .padding(
+                                start = if (narrowWindow) 12.dp else 24.dp,
+                                end = if (narrowWindow) 12.dp else 24.dp,
+                                bottom = 10.dp,
+                            ),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

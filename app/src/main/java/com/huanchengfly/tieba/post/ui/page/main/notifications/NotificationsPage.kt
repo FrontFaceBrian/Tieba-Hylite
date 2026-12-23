@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -199,7 +200,16 @@ private fun FloatingNotificationsTabs(
     modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val segmentWidth = 76.dp
+    // Phase 692: four fixed 76dp segments = 312dp pill, wider
+    // than a freeform small window; shrink to fit, full-width
+    // windows unchanged.
+    val windowWidthDp = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp()
+    }
+    val segmentWidth = minOf(
+        76.dp,
+        ((windowWidthDp - 32.dp) / pages.size).coerceAtLeast(52.dp),
+    )
     val segmentHeight = 40.dp
     // Phase 83: rebuilt with the explore page's recipe --
     // advanced-material tint, vibrancy + blur only (no lens),

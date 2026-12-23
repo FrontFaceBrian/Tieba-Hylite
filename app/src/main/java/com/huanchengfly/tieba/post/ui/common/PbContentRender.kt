@@ -27,6 +27,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -397,9 +398,39 @@ fun PbContentText(
     val context = LocalContext.current
     val navigator = LocalNavigator.current
 
+    // Phase 691: @user / link spans bake their colour in at
+    // build time from the legacy Views attr colorNewPrimary
+    // (Extensions.renders, StringUtil.buildAnnotatedStringWithUser,
+    // often built in a ViewModel), so they never saw the
+    // Compose theme -- forum head-image seeding included.
+    // Recolour the user/url annotation ranges here, at render
+    // time, from the ambient Miuix primary: inside a seeded
+    // subtree that is the seeded accent, elsewhere the app
+    // accent. The overlay span only sets colour, so the
+    // sub-post author name keeps its bold.
+    val accent = MiuixTheme.colorScheme.primary
+    val themedText = remember(text, accent) {
+        val ranges = text.getStringAnnotations(0, text.length)
+            .filter { it.tag == "user" || it.tag == "url" }
+        if (ranges.isEmpty()) {
+            text
+        } else {
+            buildAnnotatedString {
+                append(text)
+                ranges.forEach { range ->
+                    addStyle(
+                        SpanStyle(color = accent),
+                        range.start,
+                        range.end
+                    )
+                }
+            }
+        }
+    }
+
     val layoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
     EmoticonText(
-        text = text,
+        text = themedText,
         modifier = modifier.pointerInput(Unit) {
             awaitEachGesture {
                 val change = awaitFirstDown()

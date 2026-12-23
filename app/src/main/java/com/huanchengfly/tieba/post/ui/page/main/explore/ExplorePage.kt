@@ -67,6 +67,7 @@ import top.yukonga.miuix.kmp.theme.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
@@ -184,7 +185,16 @@ private fun FloatingExploreTabs(
     modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val segmentWidth = 76.dp
+    // Phase 692: shrink segments in a narrow (freeform small)
+    // window instead of letting the fixed 76dp x N pill
+    // overflow/clip off-centre; full-width windows unchanged.
+    val windowWidthDp = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp()
+    }
+    val segmentWidth = minOf(
+        76.dp,
+        ((windowWidthDp - 32.dp) / pages.size).coerceAtLeast(52.dp),
+    )
     val segmentHeight = 40.dp
     val glassTint = advancedGlassTint(GlassDefaults.AdvancedTintAlpha)
     val lensHeightPx = with(LocalDensity.current) { 14.dp.toPx() }

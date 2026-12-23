@@ -315,12 +315,23 @@ fun TiebaLiteTheme(
         ThemeUtil.THEME_GREY_DARK -> {
             // A neutral scheme generates a muted primary; the
             // original grey_dark keeps the Tieba blue primary over
-            // neutral surfaces.
-            miuixColors = miuixColors.copy(primary = TiebaSeed)
+            // neutral surfaces. Phase 690: onPrimary must follow
+            // the overridden primary -- the generated dark palette
+            // pairs its light primary with a dark onPrimary, so
+            // keeping it put near-black text (send/reply buttons)
+            // on the mid-blue TiebaSeed, the reverse of light mode.
+            // The stock Miuix onPrimary (white in both schemes)
+            // is the pair for a saturated blue primary.
+            miuixColors = miuixColors.copy(
+                primary = TiebaSeed,
+                onPrimary = darkColorScheme().onPrimary,
+            )
         }
         ThemeUtil.THEME_AMOLED_DARK -> {
             miuixColors = miuixColors.copy(
                 primary = TiebaSeed,
+                // Phase 690: same onPrimary pairing as grey_dark.
+                onPrimary = darkColorScheme().onPrimary,
                 background = Color.Black,
                 surface = Color.Black,
                 surfaceContainer = Color(0xFF101010),

@@ -35,6 +35,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -47,7 +48,6 @@ import com.github.panpf.sketch.request.DisplayRequest
 import com.github.panpf.sketch.request.DisplayResult
 import com.github.panpf.sketch.stateimage.ThumbnailMemoryCacheStateImage
 import com.github.panpf.sketch.transform.MaskTransformation
-import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
 import com.huanchengfly.tieba.post.goToActivity
 import com.huanchengfly.tieba.post.models.PhotoViewData
@@ -103,8 +103,19 @@ private fun PreviewImage(
         }
     }
     val imageAspectRatio = imageAspectRatioProvider()
-    val previewImageWidthPx = remember(widthFraction) {
-        App.ScreenInfo.EXACT_SCREEN_WIDTH * widthFraction
+    // Phase 692: size/centre against the current window, not
+    // the full display -- in a freeform small window the old
+    // EXACT_SCREEN_* basis made the long-press preview wider
+    // than the window and centred on the display, i.e.
+    // visibly misaligned. Tall images also cap at 80% of the
+    // window height (small windows are short too).
+    val windowSize = LocalWindowInfo.current.containerSize
+    val previewImageWidthPx = remember(widthFraction, windowSize, imageAspectRatio) {
+        var w = windowSize.width * widthFraction
+        if (imageAspectRatio > 0f && w * imageAspectRatio > windowSize.height * 0.8f) {
+            w = windowSize.height * 0.8f / imageAspectRatio
+        }
+        w
     }
     val previewImageHeightPx = remember(imageAspectRatio, previewImageWidthPx) {
         previewImageWidthPx * imageAspectRatio
@@ -116,10 +127,8 @@ private fun PreviewImage(
         with(density) { previewImageHeightPx.toDp() }
     }
 
-    val screenWidth = App.ScreenInfo.EXACT_SCREEN_WIDTH
-    val screenCenterX = screenWidth / 2
-    val screenHeight = App.ScreenInfo.EXACT_SCREEN_HEIGHT
-    val screenCenterY = screenHeight / 2
+    val screenCenterX = windowSize.width / 2
+    val screenCenterY = windowSize.height / 2
     val statusBarHeight = WindowInsets.statusBars.getTop(density)
 
     if (showFullScreenLayout) {
