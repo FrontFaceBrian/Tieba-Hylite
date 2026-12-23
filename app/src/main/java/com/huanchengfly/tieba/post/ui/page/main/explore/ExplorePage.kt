@@ -19,7 +19,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,7 +57,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.accountNavIconIfCompact
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -98,6 +97,10 @@ import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 
+
+private object ExploreTabState {
+    val selectedTabId = mutableStateOf("personalized")
+}
 
 @Immutable
 data class ExplorePageItem(
@@ -321,7 +324,14 @@ fun ExplorePage() {
     // Phase 641: keyed on loggedIn so a late account state
     // cannot freeze the tab list without 关注 (which would
     // shift every index and strand the pager on 推荐).
-    val pages = remember(loggedIn) {
+    // Phase 665: also keyed on topClearance. Cold-starting
+    // straight into 动态 (首选启动页) composes this page
+    // before the status-bar inset is dispatched, so
+    // topClearance starts short by the status-bar height;
+    // the content lambdas captured that first value and the
+    // cards stayed shifted up. Rebuild the page list when
+    // the real inset arrives (once, at startup).
+    val pages = remember(loggedIn, topClearance) {
         listOfNotNull(
             if (loggedIn) ExplorePageItem(
                 "concern",
@@ -349,26 +359,42 @@ fun ExplorePage() {
     // selected tab id in an explicitly keyed saveable and
     // seed/correct the pager from it, so the tab survives
     // regardless of which saveable slots the nav host kept.
-    var selectedTabId by rememberSaveable(key = "exploreSelectedTabId") {
-        mutableStateOf("personalized")
-    }
+    // Phase 662: process-level holder, not rememberSaveable.
+    // The saveable slot lives inside the main pager page and
+    // is occasionally dropped across navigation, resetting
+    // the tab to 推荐 on return. Cold start still defaults
+    // to 推荐; within a process the tab now always survives.
+    var selectedTabId by ExploreTabState.selectedTabId
     val selectedIndex = pages.indexOfFirst { it.id == selectedTabId }
         .takeIf { it >= 0 }
         ?: pages.indexOfFirst { it.id == "personalized" }.coerceAtLeast(0)
     val pagerState = rememberPagerState(initialPage = selectedIndex) { pages.size }
-    LaunchedEffect(pagerState) {
-        // drop(1): the first emission is wherever the pager
-        // happened to (re)start; recording it would clobber
-        // the saved tab before the correction below runs.
-        snapshotFlow { pagerState.settledPage }.drop(1).collect { page ->
-            pages.getOrNull(page)?.let { selectedTabId = it.id }
-        }
-    }
-    LaunchedEffect(pages) {
-        if (!pagerState.isScrollInProgress &&
-            pagerState.currentPage != selectedIndex
-        ) {
+    // Phase 662: correction must not be one-shot. On return
+    // the pager can still report a scroll in progress (nav
+    // transition / state restore); the old LaunchedEffect
+    // skipped correction then and never re-ran, and the
+    // settled recorder overwrote the saved tab with 推荐.
+    // Now: wait for scrolling to end, correct if needed,
+    // and never record while a correction is pending.
+    var correctionPending by remember { mutableStateOf(true) }
+    LaunchedEffect(pages, selectedIndex) {
+        correctionPending = true
+        snapshotFlow { pagerState.isScrollInProgress }
+            .first { !it }
+        if (pagerState.currentPage != selectedIndex) {
             pagerState.scrollToPage(selectedIndex)
+        }
+        correctionPending = false
+    }
+    LaunchedEffect(pagerState) {
+        // Record the target page, not only settled: tapping
+        // 热榜 then a forum before the pager settles used to
+        // leave 推荐 saved. Guarded by correctionPending so
+        // a wrongly restored pager cannot clobber the tab.
+        snapshotFlow { pagerState.targetPage }.collect { page ->
+            if (!correctionPending) {
+                pages.getOrNull(page)?.let { selectedTabId = it.id }
+            }
         }
     }
     val coroutineScope = rememberCoroutineScope()

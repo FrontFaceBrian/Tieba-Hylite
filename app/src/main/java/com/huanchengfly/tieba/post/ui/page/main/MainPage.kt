@@ -69,6 +69,7 @@ import com.huanchengfly.tieba.post.ui.page.main.explore.ExplorePage
 import com.huanchengfly.tieba.post.ui.page.main.home.HomePage
 import com.huanchengfly.tieba.post.ui.page.main.home.HomeUiIntent
 import com.huanchengfly.tieba.post.ui.page.main.home.HomeViewModel
+import com.huanchengfly.tieba.post.ui.page.main.notifications.NotificationDeepLinkState
 import com.huanchengfly.tieba.post.ui.page.main.notifications.NotificationsPage
 import com.huanchengfly.tieba.post.ui.page.main.user.UserPage
 import com.huanchengfly.tieba.post.ui.utils.DevicePosture
@@ -168,10 +169,27 @@ fun MainPage(
             if (hideExplore) 3 else 4
         }
     }
+    // Phase 663: a cold start from a notification parks
+    // the requested messages sub-tab before composition;
+    // start on the bottom-bar messages tab directly.
+    val pendingNotificationTab by NotificationDeepLinkState.pendingTab
+    val notificationTabIndex = if (hideExplore) 1 else 2
     val pagerState = rememberPagerState(
         pageCount = { pageCount },
-        initialPage = if (hideExplore && defaultStart > 0) defaultStart - 1 else defaultStart
+        initialPage = if (pendingNotificationTab != null) notificationTabIndex
+        else if (hideExplore && defaultStart > 0) defaultStart - 1 else defaultStart
     )
+
+    // Phase 663: warm notification tap -- switch the
+    // bottom bar to messages; NotificationsPage consumes
+    // and clears the parked sub-tab itself.
+    LaunchedEffect(pendingNotificationTab, hideExplore) {
+        if (pendingNotificationTab != null &&
+            pagerState.currentPage != notificationTabIndex
+        ) {
+            pagerState.scrollToPage(notificationTabIndex)
+        }
+    }
 
     LaunchedEffect(hideExplore) {
         if (pagerState.currentPage == 3 && hideExplore) {

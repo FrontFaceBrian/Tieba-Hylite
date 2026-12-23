@@ -238,6 +238,28 @@ class MainActivityV2 : BaseComposeActivity() {
     }
 
     private fun checkIntent(intent: Intent): Boolean {
+        // Phase 663: notification taps switch the bottom
+        // bar to the messages tab instead of pushing a
+        // separate notifications destination. Park the
+        // sub-tab (MainPage/NotificationsPage consume it)
+        // and pop back to the main page if a thread/forum
+        // page is on top. Cold start: no controller yet,
+        // the parked request alone steers initial pages.
+        if (intent.data?.scheme == "tblite" &&
+            intent.data?.host == "notifications"
+        ) {
+            val tab = intent.data?.pathSegments?.firstOrNull()
+                ?.toIntOrNull() ?: 0
+            com.huanchengfly.tieba.post.ui.page.main.notifications
+                .NotificationDeepLinkState.request(tab)
+            myNavController?.let { controller ->
+                controller.popBackStack(
+                    controller.graph.startDestinationId,
+                    false,
+                )
+            }
+            return true
+        }
         return if (intent.data?.scheme == "com.baidu.tieba" && intent.data?.host == "unidispatch") {
             val uri = intent.data!!
             when (uri.path.orEmpty().lowercase()) {

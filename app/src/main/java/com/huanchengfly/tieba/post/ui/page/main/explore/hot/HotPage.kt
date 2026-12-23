@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
@@ -180,7 +181,13 @@ fun HotPage(
                 .fillMaxWidth(),
             contentPadding = PaddingValues(top = topPadding, bottom = FloatingBarClearance),
         ) {
-            if (topicList.isNotEmpty()) {
+            // Phase 661: reserve the 热点 section while
+            // loading. It used to appear only once topics
+            // arrived, inserted above 热吧; the lazy list
+            // anchors on the first visible key, so the
+            // viewport stayed on 热吧 and every entry
+            // opened mid-page instead of at the top.
+            if (topicList.isNotEmpty() || isLoading) {
                 // Phase 654: the topic ranking moves into a
                 // single stock MiuixCard (same geometry and
                 // colours as the forum ranking cards below),
@@ -212,6 +219,20 @@ fun HotPage(
                             ),
                             colors = hyperCardColors(),
                         ) {
+                            if (topicList.isEmpty()) {
+                                // Phase 661: same-height
+                                // placeholder rows (7 topics
+                                // + more row) so the card
+                                // does not grow when topics
+                                // land.
+                                repeat(8) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(36.dp)
+                                    )
+                                }
+                            }
                             topicList.take(7).forEachIndexed { index, item ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -279,7 +300,7 @@ fun HotPage(
                                     }
                                 }
                             }
-                            ProvideContentColor(color = ExtendedTheme.colors.primary) {
+                            if (topicList.isNotEmpty()) ProvideContentColor(color = ExtendedTheme.colors.primary) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),

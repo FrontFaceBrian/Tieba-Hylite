@@ -9,11 +9,18 @@ import kotlinx.collections.immutable.persistentListOf
 
 /**
  * Phase 275: launcher icon picker restored (removed in 136).
- * The bear stays the default on MainActivityV2 itself; the
- * other choices are activity-aliases targeting it.
+ * Phase 664 (FluxTie-style root fix): MainActivityV2 is a
+ * plain host that carries no launcher icon and is never
+ * disabled; every icon -- the default bear included -- is
+ * an activity-alias targeting it, and every alias carries
+ * the VIEW tblite filter. Before 664 the bear lived on
+ * MainActivityV2 itself, so picking any other icon
+ * disabled the host and notification taps / tblite deep
+ * links resolved to a disabled component (644/648/652).
  */
 object LauncherIcons {
-    const val BEAR_ICON = "com.huanchengfly.tieba.post.MainActivityV2"
+    const val HOST = "com.huanchengfly.tieba.post.MainActivityV2"
+    const val BEAR_ICON = "com.huanchengfly.tieba.post.MainActivityIconDefault"
     const val NEW_ICON = "com.huanchengfly.tieba.post.MainActivityIconNew"
     const val NEW_ICON_INVERT = "com.huanchengfly.tieba.post.MainActivityIconInvert"
     const val OLD_ICON = "com.huanchengfly.tieba.post.MainActivityIconOld"
@@ -29,6 +36,16 @@ object LauncherIcons {
     const val DEFAULT_ICON = BEAR_ICON
 
     val ICONS = persistentListOf(BEAR_ICON, NEW_ICON, NEW_ICON_INVERT, OLD_ICON, BEAR_ICON_THEMED, NEW_ICON_THEMED)
+
+    /**
+     * Pre-664 installs stored the host component name as the
+     * bear choice; map it onto the new default alias.
+     */
+    fun normalize(icon: String?): String = when (icon) {
+        null, HOST -> BEAR_ICON
+        in ICONS -> icon
+        else -> DEFAULT_ICON
+    }
 }
 
 object AppIconUtil {
@@ -38,12 +55,12 @@ object AppIconUtil {
         get() = App.INSTANCE
 
     fun setIcon(icon: String, isThemed: Boolean = false) {
-        var newIcon = if (LauncherIcons.ICONS.contains(icon)) {
-            icon
-        } else LauncherIcons.DEFAULT_ICON
+        var newIcon = LauncherIcons.normalize(icon)
         if (isThemed && LauncherIcons.SUPPORT_THEMED_ICON.contains(newIcon)) {
             newIcon = LauncherIcons.THEMED_ICON_MAPPING[newIcon] ?: newIcon
         }
+        // Phase 664: only aliases toggle; the host is never
+        // in ICONS, so it can no longer be disabled here.
         LauncherIcons.ICONS.forEach {
             if (it == newIcon) {
                 context.packageManager.enableComponent(ComponentName(context, it))
@@ -54,25 +71,66 @@ object AppIconUtil {
     }
 
     /**
-     * Phase 648: the component a notification tap must
-     * target. Picking a non-default launcher icon disables
-     * MainActivityV2 itself (only the chosen alias stays
-     * enabled), so an explicit intent to MainActivityV2 --
-     * and the implicit tblite VIEW filter, which lives on
-     * it alone -- resolves to a disabled component and the
-     * shade tap silently does nothing. Resolve whichever
-     * MAIN/LAUNCHER component is currently enabled; the
-     * alias forwards to MainActivityV2 with data intact.
+     * Phase 664 migration, run once per process start from
+     * App.onCreate; no-ops once state is consistent.
+     * Component enabled settings persist across updates, so
+     * pre-664 installs arrive in one of two states:
+     *  - non-default icon chosen: that alias is ENABLED and
+     *    the host is DISABLED at runtime, while the new
+     *    default alias is manifest-enabled -- two launcher
+     *    entries until this runs. Keep the chosen alias,
+     *    disable the default alias, re-enable the host.
+     *  - default bear: host ENABLED, all old aliases
+     *    DISABLED, new default alias manifest-enabled.
+     *    Keep the default alias and disable the rest.
+     * Fresh installs land in the second shape already.
+     * Desktop shortcuts pinned to the old host component
+     * keep working (explicit component, host stays
+     * enabled); launchers may additionally surface the new
+     * default alias in the drawer.
+     */
+    fun migrateIconComponents() {
+        val pm = context.packageManager
+        fun state(icon: String) =
+            pm.getComponentEnabledSetting(ComponentName(context, icon))
+        val chosen = LauncherIcons.ICONS.firstOrNull {
+            it != LauncherIcons.DEFAULT_ICON &&
+                state(it) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        } ?: LauncherIcons.DEFAULT_ICON
+        if (state(LauncherIcons.HOST) ==
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        ) {
+            pm.enableComponent(ComponentName(context, LauncherIcons.HOST))
+        }
+        LauncherIcons.ICONS.forEach { icon ->
+            val component = ComponentName(context, icon)
+            if (icon == chosen) {
+                if (state(icon) !=
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                ) {
+                    pm.enableComponent(component)
+                }
+            } else if (state(icon) !=
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            ) {
+                pm.disableComponent(component)
+            }
+        }
+    }
+
+    /**
+     * Phase 648/652: the component a notification tap
+     * targets -- whichever MAIN/LAUNCHER alias is currently
+     * enabled at runtime. Since 664 the host is always
+     * enabled and every alias carries the VIEW tblite
+     * filter, so this is now belt-and-braces: even an
+     * implicit deep link resolves to the enabled alias.
+     * Query without MATCH_DISABLED_COMPONENTS and do not
+     * trust activityInfo.enabled (static manifest value,
+     * the 648 bug).
      */
     fun enabledLauncherComponent(context: Context): ComponentName {
         val pm = context.packageManager
-        // Phase 652: do NOT pass MATCH_DISABLED_COMPONENTS and do
-        // NOT trust activityInfo.enabled -- that is the static
-        // manifest value, so 648 always resolved MainActivityV2
-        // even after setIcon() disabled it at runtime in favour
-        // of an alias (e.g. the Monet bear). Query without the
-        // flag so only runtime-enabled components come back, and
-        // cross-check each candidate's runtime enabled setting.
         val query = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER)
             .setPackage(context.packageName)
@@ -88,8 +146,6 @@ object AppIconUtil {
         if (enabled != null) {
             return ComponentName(enabled.packageName, enabled.name)
         }
-        // Fallback: probe the known icon components directly for
-        // the one explicitly enabled at runtime.
         val runtimeEnabled = LauncherIcons.ICONS.firstOrNull { icon ->
             pm.getComponentEnabledSetting(ComponentName(context, icon)) ==
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED

@@ -23,7 +23,6 @@ import androidx.compose.ui.res.stringResource
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
-import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.main.notifications.list.NotificationsListPage
 import com.huanchengfly.tieba.post.ui.page.message.PrivateConversationList
@@ -41,9 +40,6 @@ import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.accountNavIconIfCompact
-import com.ramcosta.composedestinations.annotation.DeepLink
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -83,82 +79,20 @@ import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 
-@OptIn(ExperimentalFoundationApi::class)
-@Destination(
-    deepLinks = [
-        DeepLink(uriPattern = "tblite://notifications/{initialTab}")
-    ]
-)
-@Composable
-fun NotificationsPage(
-    navigator: DestinationsNavigator,
-    initialTab: Int = 0,
-) {
-    val pages = listOf<Pair<String, (@Composable () -> Unit)>>(
-        stringResource(id = R.string.title_reply_me) to @Composable {
-            NotificationsListPage(type = NotificationsType.ReplyMe)
-        },
-        stringResource(id = R.string.title_at_me) to @Composable {
-            NotificationsListPage(type = NotificationsType.AtMe)
-        },
-        stringResource(id = R.string.title_agree_me) to @Composable {
-            NotificationsListPage(type = NotificationsType.AgreeMe)
-        },
-        // Phase 204: private messages as the fourth tab, so
-        // the tblite://notifications/3 deep link used by PM
-        // notifications lands somewhere real (this variant
-        // used to stop at three tabs).
-        stringResource(id = R.string.title_private_messages) to @Composable {
-            PrivateConversationList(topPadding = 0.dp)
-        }
-    )
-    val pagerState = rememberPagerState(
-        initialPage = initialTab,
-    ) { pages.size }
-    val coroutineScope = rememberCoroutineScope()
-    ProvideNavigator(navigator = navigator) {
-        MyScaffold(
-            backgroundColor = Color.Transparent,
-            topBar = {
-                // Phase 379: stock GlassTopAppBar, same as the
-                // main tab; no recording backdrop on this deep-
-                // link variant, so the capsule keeps its solid
-                // fill and the material is pinned shown.
-                GlassCollapsingTopBar(
-                    backdrop = null,
-                    title = stringResource(id = R.string.title_notifications),
-                    onBack = { navigator.navigateUp() },
-                    expandable = false,
-                    alwaysShowMaterial = true,
-                    bottomContent = {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            FloatingNotificationsTabs(
-                                pagerState = pagerState,
-                                pages = pages,
-                                backdrop = null,
-                            )
-                        }
-                    },
-                )
-            },
-            modifier = Modifier.fillMaxSize(),
-        ) { paddingValues ->
-            LazyLoadHorizontalPager(
-                state = pagerState,
-                contentPadding = paddingValues,
-                key = { pages[it].first },
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.Top,
-                userScrollEnabled = true,
-            ) {
-                pages[it].second()
-            }
-        }
+/**
+ * Phase 663: notification taps no longer push a separate
+ * notifications destination. MainActivityV2 parks the
+ * requested sub-tab here; MainPage switches the bottom
+ * bar to the messages tab and the tab variant below
+ * scrolls its pager to the sub-tab, then clears it.
+ * Process-level so cold start (request parked before
+ * composition) and warm taps both land.
+ */
+object NotificationDeepLinkState {
+    val pendingTab = androidx.compose.runtime.mutableStateOf<Int?>(null)
+
+    fun request(tab: Int) {
+        pendingTab.value = tab.coerceIn(0, 3)
     }
 }
 
@@ -189,10 +123,20 @@ fun NotificationsPage(
             PrivateConversationList(topPadding = topClearance)
         }
     )
+    val pendingTab by NotificationDeepLinkState.pendingTab
     val pagerState = rememberPagerState(
-        initialPage = initialTab,
+        initialPage = (pendingTab ?: initialTab).coerceIn(0, pages.lastIndex),
     ) { pages.size }
     val coroutineScope = rememberCoroutineScope()
+    // Phase 663: a notification tap while this tab already
+    // exists scrolls the pager to the requested sub-tab.
+    androidx.compose.runtime.LaunchedEffect(pendingTab) {
+        val tab = pendingTab ?: return@LaunchedEffect
+        if (pagerState.currentPage != tab) {
+            pagerState.scrollToPage(tab.coerceIn(0, pages.lastIndex))
+        }
+        NotificationDeepLinkState.pendingTab.value = null
+    }
     // Phase 19: no top bar, no search button — the tabs float as a
     // glass pill over the pager, same as explore.
     val notificationsBackground = MiuixTheme.colorScheme.background

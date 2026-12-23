@@ -78,9 +78,14 @@ fun CustomSettingsPage(
             val scope = rememberCoroutineScope()
             val prefs by remember { context.dataStore.data }
                 .collectAsState(initial = null)
-            val currentIcon = prefs?.get(
-                stringPreferencesKey(AppIconUtil.PREF_KEY_APP_ICON)
-            ) ?: LauncherIcons.DEFAULT_ICON
+            // Phase 664: pre-664 installs stored the host
+            // component as the bear choice; normalize it
+            // onto the default alias.
+            val currentIcon = LauncherIcons.normalize(
+                prefs?.get(
+                    stringPreferencesKey(AppIconUtil.PREF_KEY_APP_ICON)
+                )
+            )
             val useThemedIcon = prefs?.get(
                 booleanPreferencesKey("useThemedIcon")
             ) ?: false
