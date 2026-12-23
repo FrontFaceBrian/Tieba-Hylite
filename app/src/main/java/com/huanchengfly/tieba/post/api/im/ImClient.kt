@@ -86,7 +86,126 @@ data class ImMessage(
     val content: String,
     val createTime: Int,
     val user: ImUser,
+    // Phase 688 (temporary diagnostic): sanitized raw
+    // field structure captured at decode time -- field
+    // numbers, wire types, id tags and content lengths,
+    // never names or message text. Empty for locally
+    // constructed messages. Remove with the diagnostic.
+    val diag: String = "",
 )
+
+/** Phase 688 diagnostic: stable short tag for an id, so
+ * equality/distinctness survive without exporting uids. */
+fun diagIdTag(id: Long): String {
+    if (id == 0L) return "0"
+    val mixed = (id xor (id ushr 32)) * 2654435761L
+    return "#" + (mixed and 0xFFFFFFL).toString(16).padStart(6, '0')
+}
+
+/** Phase 688 diagnostic: content shape only -- length,
+ * hash, and for JSON payloads the key names with numeric
+ * values reduced to id tags. Never the text itself. */
+fun diagContentTag(content: String): String {
+    val hash = (content.hashCode() and 0xFFFFFF)
+        .toString(16).padStart(6, '0')
+    val base = "len=${content.length} h=$hash"
+    val obj = runCatching { JSONObject(content) }.getOrNull()
+        ?: return base
+    val keys = obj.keys().asSequence().sorted().joinToString(",")
+    val param = obj.optJSONObject("eventParam")
+    val paramDiag = param?.let { p ->
+        p.keys().asSequence().sorted().joinToString(",") { key ->
+            val value = p.opt(key)
+            val shown = when (value) {
+                is Number -> diagIdTag(value.toLong())
+                is String -> value.toLongOrNull()
+                    ?.let { diagIdTag(it) } ?: "str${value.length}"
+                else -> value?.javaClass?.simpleName ?: "null"
+            }
+            "$key=$shown"
+        }
+    }
+    return base + " keys=[$keys]" +
+        (paramDiag?.let { " eventParam=[$it]" } ?: "")
+}
+
+/**
+ * Phase 688 diagnostic: walk protobuf wire bytes the
+ * .proto definition does not declare (Wire keeps them in
+ * unknownFields) and render the structure -- this is
+ * where a from/to field the definition lacks would show
+ * up. Varints above a million render as id tags,
+ * length-delimited payloads recurse when they parse as
+ * a nested message and are not plain printable text,
+ * otherwise only length + hash. No string content.
+ */
+fun diagUnknownFields(bytes: ByteArray, depth: Int = 0): String {
+    if (bytes.isEmpty()) return "-"
+    var pos = 0
+    fun varint(): Long? {
+        var result = 0L
+        var shift = 0
+        while (pos < bytes.size && shift < 64) {
+            val b = bytes[pos++].toInt()
+            result = result or ((b and 0x7F).toLong() shl shift)
+            if (b and 0x80 == 0) return result
+            shift += 7
+        }
+        return null
+    }
+    val parts = mutableListOf<String>()
+    while (pos < bytes.size) {
+        val tag = varint() ?: return "unparseable@${parts.size}"
+        val field = (tag ushr 3).toInt()
+        if (field <= 0 || field > 2048) return "unparseable@${parts.size}"
+        when ((tag and 0x7).toInt()) {
+            0 -> {
+                val value = varint() ?: return "unparseable@${parts.size}"
+                parts += "$field:v=" +
+                    if (value > 999_999L) diagIdTag(value) else "$value"
+            }
+            1 -> {
+                if (pos + 8 > bytes.size) return "unparseable@${parts.size}"
+                pos += 8
+                parts += "$field:64"
+            }
+            2 -> {
+                val len = varint()?.toInt()
+                    ?: return "unparseable@${parts.size}"
+                if (len < 0 || pos + len > bytes.size) {
+                    return "unparseable@${parts.size}"
+                }
+                val payload = bytes.copyOfRange(pos, pos + len)
+                pos += len
+                val printable = payload.all {
+                    val c = it.toInt() and 0xFF
+                    c in 0x20..0x7E || c >= 0x80
+                }
+                val nested = if (!printable && depth < 3) {
+                    diagUnknownFields(payload, depth + 1)
+                } else {
+                    null
+                }
+                parts += if (nested != null &&
+                    !nested.startsWith("unparseable")
+                ) {
+                    "$field:{$nested}"
+                } else {
+                    val hash = (payload.contentHashCode() and 0xFFFFFF)
+                        .toString(16).padStart(6, '0')
+                    "$field:len$len h=$hash"
+                }
+            }
+            5 -> {
+                if (pos + 4 > bytes.size) return "unparseable@${parts.size}"
+                pos += 4
+                parts += "$field:32"
+            }
+            else -> return "unparseable@${parts.size}"
+        }
+    }
+    return parts.joinToString(" ")
+}
 
 data class ImGroupMessages(
     val groupId: Long,
@@ -454,6 +573,20 @@ class ImClient(
                             portrait = msg.userInfo?.portrait ?: "",
                             nameShow = msg.userInfo?.userNameShow ?: "",
                         ),
+                        // Phase 688 diagnostic capture.
+                        diag = "author=" +
+                            diagIdTag(msg.userInfo?.userId ?: 0) +
+                            " nameLen=${msg.userInfo?.userName?.length ?: 0}" +
+                            " showLen=${msg.userInfo?.userNameShow?.length ?: 0}" +
+                            " portraitLen=${msg.userInfo?.portrait?.length ?: 0}" +
+                            " content[${diagContentTag(msg.content)}]" +
+                            " msgUnknown[" +
+                            diagUnknownFields(msg.unknownFields.toByteArray()) +
+                            "] userUnknown[" +
+                            diagUnknownFields(
+                                msg.userInfo?.unknownFields
+                                    ?.toByteArray() ?: ByteArray(0)
+                            ) + "]",
                     )
                 },
             )

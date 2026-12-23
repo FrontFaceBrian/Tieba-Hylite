@@ -2,12 +2,15 @@ package com.huanchengfly.tieba.post.ui.page.message
 
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
+import android.content.ClipData
 import android.net.Uri
 import com.huanchengfly.tieba.post.toastShort
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.size
@@ -56,6 +59,8 @@ import com.huanchengfly.tieba.post.api.im.ImGroupMessages
 import com.huanchengfly.tieba.post.api.im.ImMessage
 import com.huanchengfly.tieba.post.api.im.ImSession
 import com.huanchengfly.tieba.post.api.im.ImStore
+import com.huanchengfly.tieba.post.api.im.diagContentTag
+import com.huanchengfly.tieba.post.api.im.diagIdTag
 import com.huanchengfly.tieba.post.api.im.peerIdOf
 import com.huanchengfly.tieba.post.api.im.ImUser
 import com.github.panpf.sketch.compose.AsyncImage
@@ -80,6 +85,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.utils.AccountUtil
+import com.huanchengfly.tieba.post.utils.clipBoardManager
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.ramcosta.composedestinations.annotation.Destination
@@ -115,6 +121,7 @@ private sealed interface ImStatus {
  * login makes possible, then polls the group every few seconds
  * while the page is open (server pushes are not consumed yet).
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Destination
 @Composable
 fun PrivateChatPage(
@@ -133,6 +140,13 @@ fun PrivateChatPage(
     // seen-id set that then swallowed this peer's).
     val messages = remember(userId) { mutableStateListOf<ImMessage>() }
     val seenIds = remember(userId) { mutableSetOf<Long>() }
+    // Phase 688 (temporary diagnostic): raw stream
+    // attribution lines + cache snapshot, exported by
+    // long-pressing the header. Remove with the phase.
+    val diagLines = remember(userId) { mutableStateListOf<String>() }
+    val diagSeen = remember(userId) { mutableSetOf<String>() }
+    var diagCacheInfo by remember(userId) { mutableStateOf("cache: not loaded") }
+    var diagStreamSummary by remember(userId) { mutableStateOf("stream: none yet") }
     var client by remember { mutableStateOf<ImClient?>(null) }
     var selfUser by remember { mutableStateOf<ImUser?>(null) }
     // Phase 151: the store is Room-backed now (async);
@@ -198,6 +212,75 @@ fun PrivateChatPage(
         AccountUtil.getUid()?.toLongOrNull(),
     )
 
+    // Phase 688 diagnostic: record every raw stream
+    // message's attribution before any filtering, so the
+    // export shows what the server actually sent versus
+    // what peerIdOf decided. Accepted-for-this-peer lines
+    // are kept in full; rejected ones are counted by
+    // author relation/type with a few samples.
+    fun recordDiag(source: String, all: List<ImMessage>) {
+        val self = selfIds()
+        fun relation(id: Long): String = when {
+            id == 0L -> "zero"
+            id == userId -> "peer"
+            id in self -> "self"
+            else -> "other" + diagIdTag(id)
+        }
+        val counts = all.groupingBy {
+            "author=" + relation(it.user.userId) +
+                " type=" + it.msgType +
+                " peerOf=" + relation(it.peerIdOf(self))
+        }.eachCount()
+        diagStreamSummary = "stream[$source] total=${all.size} " +
+            counts.entries.sortedBy { it.key }
+                .joinToString("; ") { "${it.key} x${it.value}" }
+        var rejectedSamples = 0
+        for (msg in all.sortedBy { it.msgId }) {
+            val accepted = msg.peerIdOf(self) == userId
+            if (!accepted && rejectedSamples >= 15) continue
+            if (!diagSeen.add(source + ":" + msg.msgId)) continue
+            if (!accepted) rejectedSamples++
+            if (diagLines.size >= 120) break
+            diagLines += "[$source] msg=${diagIdTag(msg.msgId)}" +
+                " type=${msg.msgType} time=${msg.createTime}" +
+                " authorRel=${relation(msg.user.userId)}" +
+                " peerOfRel=${relation(msg.peerIdOf(self))}" +
+                " accepted=$accepted ${msg.diag}"
+        }
+    }
+
+    // Phase 688 diagnostic export: header relations,
+    // cache snapshot, stream summary and raw lines.
+    // Ids are tags, names/text never included.
+    fun exportDiag() {
+        val self = selfIds()
+        val left = messages.count {
+            !(it.user.userId != 0L && it.user.userId in self)
+        }
+        val text = buildString {
+            appendLine("phase688 im-diag")
+            appendLine(
+                "peer=" + diagIdTag(userId) +
+                    " peerIsSelf=" + (userId in self) +
+                    " selfTags=" + self.joinToString(",") { diagIdTag(it) } +
+                    " accountUidTag=" +
+                    diagIdTag(AccountUtil.getUid()?.toLongOrNull() ?: 0) +
+                    " group=" + diagIdTag(groupId)
+            )
+            appendLine(
+                "displayed=${messages.size} left=$left " +
+                    "right=${messages.size - left}"
+            )
+            appendLine(diagCacheInfo)
+            appendLine(diagStreamSummary)
+            diagLines.forEach { appendLine(it) }
+        }
+        context.clipBoardManager.setPrimaryClip(
+            ClipData.newPlainText("im-diag-688", text)
+        )
+        context.toastShort("688 诊断已复制，粘贴发我")
+    }
+
     fun appendMessages(incoming: List<ImMessage>) {
         // Phase 284: persist counterpart arrivals so the
         // next entry renders from Room instantly.
@@ -213,7 +296,11 @@ fun PrivateChatPage(
         // bubbles. The stream also carries type-22 read receipts
         // and type-11 system notices whose content is raw JSON --
         // TiebaFrosted consumes those as state, never as bubbles.
+        // Phase 688 review: enforce attribution here too,
+        // not only at call sites -- appendMessages used to
+        // render whatever it was handed.
         val fresh = incoming
+            .filter { it.peerIdOf(selfIds()) == userId }
             .filter {
                 (it.msgType == ImClient.MSG_TYPE_TEXT ||
                     it.msgType == ImClient.MSG_TYPE_IMAGE ||
@@ -279,6 +366,20 @@ fun PrivateChatPage(
                 messages.addAll(cachedMessages)
                 messages.sortBy { it.msgId }
             }
+            // Phase 688 diagnostic: cache rows carry no
+            // author column and render as the peer
+            // unconditionally; their msgIds also occupy
+            // seenIds before the stream pull, so a wrongly
+            // cached row blocks the stream's own copy.
+            // Export the row shapes to compare with the
+            // stream lines below.
+            diagCacheInfo = "cache peerRows=${cachedMessages.size} " +
+                cachedMessages.take(30).joinToString("; ") {
+                    "msg=" + diagIdTag(it.msgId) +
+                        " type=" + it.msgType +
+                        " time=" + it.createTime +
+                        " content[" + diagContentTag(it.content) + "]"
+                }
         }
         // Session loop: take the shared ImSession connection
         // (phase 132 -- it logs in once for the whole app),
@@ -322,6 +423,7 @@ fun PrivateChatPage(
                         messages.addAll(ownMessages)
                         messages.sortBy { it.msgId }
                     }
+                    diagCacheInfo += " ownRows=${ownMessages.size}" 
                 }
                 // ---- 128.13 pull model, settled by the
                 // 128.9-128.12 device experiments: the private
@@ -337,6 +439,7 @@ fun PrivateChatPage(
                 // ----
                 fun ingest(groups: List<ImGroupMessages>): Int {
                     val all = groups.flatMap { it.messages }
+                    recordDiag("hist", all)
                     noteIds(all)
                     // Only this peer's messages may land here.
                     // The stream is ONE group for EVERY
@@ -393,6 +496,7 @@ fun PrivateChatPage(
                         val groups = im.fetchMessages(mapOf(gid to cursor))
                         val all = groups.firstOrNull { it.groupId == gid }
                             ?.messages.orEmpty()
+                        recordDiag("poll", all)
                         noteIds(all)
                         appendMessages(
                             all.filter {
@@ -638,6 +742,11 @@ fun PrivateChatPage(
                         Row(
                             verticalAlignment =
                                 Alignment.CenterVertically,
+                            // Phase 688 diagnostic trigger.
+                            modifier = Modifier.combinedClickable(
+                                onClick = {},
+                                onLongClick = { exportDiag() },
+                            ),
                         ) {
                             GlassTopBarIconButton(
                                 onClick = {
@@ -718,6 +827,15 @@ fun PrivateChatPage(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                 )
             }
+            // Phase 688 temporary diagnostic hint.
+            Text(
+                text = "688 诊断：长按顶栏头像/名字复制归属诊断",
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onBackgroundVariant,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 2.dp)
+                    .debounceClickable(onClick = { exportDiag() }),
+            )
             if (status == ImStatus.Ready && messages.isEmpty()) {
                 Box(
                     modifier = Modifier
