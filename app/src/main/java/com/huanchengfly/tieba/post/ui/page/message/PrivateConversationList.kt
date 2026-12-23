@@ -289,6 +289,11 @@ private suspend fun loadImConversations(
         if (privGid != null) {
             val groups = im.fetchMessages(mapOf(privGid to 1L))
             val cacheByPeer = mutableMapOf<Long, MutableList<ImMessage>>()
+            // Phase 689: own messages now attribute to
+            // their recipient peer; they backfill the own
+            // store, never the peer cache (which renders
+            // as the peer's side).
+            val ownByPeer = mutableMapOf<Long, MutableList<ImMessage>>()
             for (group in groups) {
                 for (msg in group.messages) {
                     if (msg.msgType != ImClient.MSG_TYPE_TEXT &&
@@ -303,7 +308,11 @@ private suspend fun loadImConversations(
                     // the content JSON.
                     val peerId = msg.peerIdOf(selfIds)
                     if (peerId == 0L) continue
-                    cacheByPeer.getOrPut(peerId) { mutableListOf() } += msg
+                    if (msg.user.userId == peerId) {
+                        cacheByPeer.getOrPut(peerId) { mutableListOf() } += msg
+                    } else if (msg.user.userId in selfIds) {
+                        ownByPeer.getOrPut(peerId) { mutableListOf() } += msg
+                    }
                     val isNotice =
                         msg.msgType == ImClient.MSG_TYPE_FOLLOW_NOTICE
                     val prev = byPeer[peerId]
@@ -317,16 +326,24 @@ private suspend fun loadImConversations(
                         continue
                     }
                     if (prev == null || msg.msgId > prev.latestMsgId) {
-                        val author = msg.user
+                        // Phase 689: the peer's identity is
+                        // the author on peer messages and
+                        // the field-12 counterpart on own
+                        // messages, so a conversation whose
+                        // latest (or only) message is ours
+                        // still shows the peer's name/avatar.
+                        val peerUser = when {
+                            msg.user.userId == peerId -> msg.user
+                            msg.toUser?.userId == peerId -> msg.toUser
+                            else -> null
+                        }
                         byPeer[peerId] = ImConversation(
                             peerId = peerId,
-                            name = author.displayName
-                                .takeIf { author.userId == peerId }
+                            name = peerUser?.displayName
                                 ?.takeIf { it.isNotEmpty() }
                                 ?: prev?.name
                                 ?: peerId.toString(),
-                            portrait = author.portrait
-                                .takeIf { author.userId == peerId }
+                            portrait = peerUser?.portrait
                                 ?.takeIf { it.isNotEmpty() }
                                 ?: prev?.portrait ?: "",
                             preview = previewOf(context, msg),
@@ -342,6 +359,16 @@ private suspend fun loadImConversations(
             // the right sender's history immediately
             // instead of depending on the chat's own pull
             // racing the list's.
+            for ((peerId, ownMessages) in ownByPeer) {
+                runCatching {
+                    ownMessages.forEach { own ->
+                        store.saveOwnMessage(
+                            peerId, own.msgId, own.content,
+                            own.createTime, own.msgType,
+                        )
+                    }
+                }
+            }
             for ((peerId, peerMessages) in cacheByPeer) {
                 runCatching {
                     store.savePeerMessages(peerId, peerMessages)

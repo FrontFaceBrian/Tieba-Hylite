@@ -109,6 +109,14 @@ message GetGroupMsgResIdl {
           string userNameShow = 18;
         }
         UserInfo userInfo = 10;
+        // Phase 689: the counterpart, proven by the 688
+        // diagnostic's unknownFields dump -- on a
+        // peer-authored message 11/12 carry the account
+        // itself, on an own-authored message they carry
+        // the peer. Without these the stream's own
+        // messages had no recipient and were dropped.
+        int64 toUid = 11;
+        UserInfo toUserInfo = 12;
       }
       repeated MsgInfo msgList = 2;
     }

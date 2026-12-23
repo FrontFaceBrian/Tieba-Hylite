@@ -469,7 +469,12 @@ class MainActivityV2 : BaseComposeActivity() {
         }
         val msg = message.getOrNull()
         val peerIdOfMsg = msg?.peerIdOf(selfIds) ?: 0L
+        // Phase 689: peerIdOf attributes own echoes to
+        // their recipient now, so the unread gate must
+        // check the author explicitly -- our own sent
+        // message is never an unread.
         val renderable = msg != null &&
+            msg.user.userId !in selfIds &&
             (msg.msgType == com.huanchengfly.tieba.post.api.im.ImClient.MSG_TYPE_TEXT ||
                 msg.msgType == com.huanchengfly.tieba.post.api.im.ImClient.MSG_TYPE_IMAGE ||
                 msg.msgType == com.huanchengfly.tieba.post.api.im.ImClient.MSG_TYPE_FOLLOW_NOTICE) &&
@@ -495,7 +500,14 @@ class MainActivityV2 : BaseComposeActivity() {
             com.huanchengfly.tieba.post.services.MessageNotifier.postPm(
                 this,
                 peerId,
-                msg.user.displayName.takeIf { it.isNotEmpty() },
+                // Phase 689: title is the peer, whether
+                // they authored it or are the field-12
+                // counterpart of a system notice.
+                (if (msg.user.userId == peerId) {
+                    msg.user.displayName
+                } else {
+                    msg.toUser?.displayName.orEmpty()
+                }).takeIf { it.isNotEmpty() },
             )
         }
     }
