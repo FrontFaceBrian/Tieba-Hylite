@@ -78,19 +78,19 @@ class MyMultipartBody internal constructor(
             sink = byteCountBuffer
         }
         // writeTo() always passes a sink; counting substitutes the buffer above.
-        val sink = requireNotNull(sink) { "sink must not be null when not counting bytes" }
+        val outSink = requireNotNull(sink) { "sink must not be null when not counting bytes" }
 
         for (part in parts) {
             val headers = part.headers
             val body = part.body
 
-            sink.write(DASHDASH)
-            sink.write(boundaryByteString)
-            sink.write(CRLF)
+            outSink.write(DASHDASH)
+            outSink.write(boundaryByteString)
+            outSink.write(CRLF)
 
             if (headers != null) {
                 for (h in 0 until headers.size) {
-                    sink.writeUtf8(headers.name(h))
+                    outSink.writeUtf8(headers.name(h))
                         .write(COLONSPACE)
                         .writeUtf8(headers.value(h))
                         .write(CRLF)
@@ -99,7 +99,7 @@ class MyMultipartBody internal constructor(
 
             val contentType = body.contentType()
             if (contentType != null) {
-                sink.writeUtf8("Content-Type: ")
+                outSink.writeUtf8("Content-Type: ")
                     .writeUtf8(contentType.toString())
                     .write(CRLF)
             }
@@ -111,21 +111,21 @@ class MyMultipartBody internal constructor(
                 return -1L
             }
 
-            sink.write(CRLF)
+            outSink.write(CRLF)
 
             if (countBytes) {
                 byteCount += contentLength
             } else {
-                body.writeTo(sink)
+                body.writeTo(outSink)
             }
 
-            sink.write(CRLF)
+            outSink.write(CRLF)
         }
 
-        sink.write(DASHDASH)
-        sink.write(boundaryByteString)
-        sink.write(DASHDASH)
-        sink.write(CRLF)
+        outSink.write(DASHDASH)
+        outSink.write(boundaryByteString)
+        outSink.write(DASHDASH)
+        outSink.write(CRLF)
 
         if (countBytes) {
             byteCount += byteCountBuffer?.size ?: 0L
