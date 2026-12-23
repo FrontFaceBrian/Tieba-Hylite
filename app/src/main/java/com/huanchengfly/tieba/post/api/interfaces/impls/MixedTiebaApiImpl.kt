@@ -1246,7 +1246,9 @@ object MixedTiebaApiImpl : ITiebaApi {
             buildProtobufRequestBody(
                 UserLikeRequest(
                     UserLikeRequestData(
-                        common = buildCommonRequest(),
+                        // Phase 640: V12 like pbPageFlow; the V11
+                        // stack returned stale/missing nameShow.
+                        common = buildCommonRequest(clientVersion = ClientVersion.TIEBA_V12),
                         pageTag = pageTag,
                         lastRequestUnix = lastRequestUnix,
                         followType = 1,
@@ -1262,7 +1264,9 @@ object MixedTiebaApiImpl : ITiebaApi {
             buildProtobufRequestBody(
                 HotThreadListRequest(
                     HotThreadListRequestData(
-                        common = buildCommonRequest(),
+                        // Phase 640: V12 like pbPageFlow; the V11
+                        // stack returned stale/missing nameShow.
+                        common = buildCommonRequest(clientVersion = ClientVersion.TIEBA_V12),
                         tabCode = tabCode,
                         tabId = "1"
                     )

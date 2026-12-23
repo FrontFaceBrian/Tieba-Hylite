@@ -2016,22 +2016,45 @@ private fun ThreadPageContent(
                                                             ?.toLongOrNull()
                                                     },
                                                     showSubPosts = false,
-                                                    // Phase 635:
+                                                    // Phase 639:
+                                                    // show the
                                                     // preview
-                                                    // header is
-                                                    // unreliable
-                                                    // (list author
-                                                    // may differ,
-                                                    // no level/IP)
-                                                    // -- skeleton
-                                                    // placeholder
-                                                    // at final
+                                                    // author on
+                                                    // the first
+                                                    // frame as
+                                                    // before 635
+                                                    // (avatar /
+                                                    // name / time
+                                                    // from the
+                                                    // handed-over
+                                                    // threadInfo);
+                                                    // Load then
+                                                    // fills level
+                                                    // and IP in
+                                                    // the same
+                                                    // two header
+                                                    // lines, so
                                                     // geometry
-                                                    // until Load
-                                                    // lands.
+                                                    // does not
+                                                    // move. The
+                                                    // 635 skeleton
+                                                    // stays only
+                                                    // when the
+                                                    // preview
+                                                    // author is
+                                                    // blank (no
+                                                    // name and no
+                                                    // portrait).
                                                     headerPlaceholder =
                                                         isRefreshing &&
-                                                            data.isEmpty(),
+                                                            data.isEmpty() &&
+                                                            firstPost!!.get {
+                                                                author?.let {
+                                                                    it.name.isBlank() &&
+                                                                        it.nameShow.isBlank() &&
+                                                                        it.portrait.isBlank()
+                                                                } ?: true
+                                                            },
                                                     onUserClick = {
                                                         navigator.navigate(
                                                             UserProfilePageDestination(

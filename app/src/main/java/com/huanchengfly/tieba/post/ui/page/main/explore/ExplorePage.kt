@@ -13,7 +13,13 @@ import androidx.compose.foundation.layout.Column
 import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +58,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.accountNavIconIfCompact
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -311,7 +318,10 @@ fun ExplorePage() {
     // page edge and leave a solid band).
     val topClearance = WindowInsets.statusBars.asPaddingValues()
         .calculateTopPadding() + 64.dp
-    val pages = remember {
+    // Phase 641: keyed on loggedIn so a late account state
+    // cannot freeze the tab list without 关注 (which would
+    // shift every index and strand the pager on 推荐).
+    val pages = remember(loggedIn) {
         listOfNotNull(
             if (loggedIn) ExplorePageItem(
                 "concern",
@@ -330,7 +340,37 @@ fun ExplorePage() {
             ),
         ).toImmutableList()
     }
-    val pagerState = rememberPagerState(initialPage = if (account != null) 1 else 0) { pages.size }
+    // Phase 641: returning from a thread occasionally landed
+    // on 推荐 instead of 热榜. The pager state alone relies on
+    // rememberPagerState's position-keyed saveable slot inside
+    // the main pager; when that slot is not restored (main
+    // pager pages dispose/recompose around navigation), the
+    // fresh state starts at initialPage = 推荐. Keep the
+    // selected tab id in an explicitly keyed saveable and
+    // seed/correct the pager from it, so the tab survives
+    // regardless of which saveable slots the nav host kept.
+    var selectedTabId by rememberSaveable(key = "exploreSelectedTabId") {
+        mutableStateOf("personalized")
+    }
+    val selectedIndex = pages.indexOfFirst { it.id == selectedTabId }
+        .takeIf { it >= 0 }
+        ?: pages.indexOfFirst { it.id == "personalized" }.coerceAtLeast(0)
+    val pagerState = rememberPagerState(initialPage = selectedIndex) { pages.size }
+    LaunchedEffect(pagerState) {
+        // drop(1): the first emission is wherever the pager
+        // happened to (re)start; recording it would clobber
+        // the saved tab before the correction below runs.
+        snapshotFlow { pagerState.settledPage }.drop(1).collect { page ->
+            pages.getOrNull(page)?.let { selectedTabId = it.id }
+        }
+    }
+    LaunchedEffect(pages) {
+        if (!pagerState.isScrollInProgress &&
+            pagerState.currentPage != selectedIndex
+        ) {
+            pagerState.scrollToPage(selectedIndex)
+        }
+    }
     val coroutineScope = rememberCoroutineScope()
 
     onGlobalEvent<GlobalEvent.Refresh>(
