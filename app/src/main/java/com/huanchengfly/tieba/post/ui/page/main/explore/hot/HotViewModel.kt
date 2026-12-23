@@ -186,7 +186,10 @@ class HotViewModel @Inject constructor() :
                     val tab = ranking.rankingTab(asked)
                     val threadAsked = ThreadRankingFallbackTabs.first().tabCode
                     val threadTab = threadRanking.rankingTab(threadAsked)
-                    HotPartialChange.Load.Success(
+                    // Phase 660: widen to Load so onStart/catch
+                    // Start/Failure fit the flow type.
+                    val success: HotPartialChange.Load =
+                        HotPartialChange.Load.Success(
                         hot.data_?.topicList ?: emptyList(),
                         ranking.resolvedTabs(),
                         tab?.tabCode?.takeIf { code -> code.isNotBlank() } ?: asked,
@@ -198,7 +201,8 @@ class HotViewModel @Inject constructor() :
                             ?: threadAsked,
                         threadTab?.threadList ?: emptyList(),
                         threadTab?.labels() ?: emptyList(),
-                    )
+                        )
+                    success
                 }
                 .onStart { emit(HotPartialChange.Load.Start) }
                 .catch { emit(HotPartialChange.Load.Failure(it)) }
