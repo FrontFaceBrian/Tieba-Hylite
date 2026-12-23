@@ -38,6 +38,7 @@ import com.huanchengfly.tieba.post.api.im.ImException
 import com.huanchengfly.tieba.post.api.im.ImMessage
 import com.huanchengfly.tieba.post.api.im.ImSession
 import com.huanchengfly.tieba.post.api.im.ImStore
+import com.huanchengfly.tieba.post.api.im.peerIdOf
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
@@ -114,6 +115,10 @@ fun PrivateConversationList(topPadding: Dp) {
     var failed by remember(account?.uid) {
         mutableStateOf<String?>(null)
     }
+    // Phase 687: first load and push-triggered reloads
+    // race on a fresh login; only the newest refresh may
+    // land, or a stale pull overwrites the correct list.
+    val refreshGeneration = remember(account?.uid) { intArrayOf(0) }
     fun togglePin(conv: ImConversation) {
         val updated = conversations
             .map {
@@ -146,9 +151,11 @@ fun PrivateConversationList(topPadding: Dp) {
         // account must not land in another's list/cache
         // if the user switches mid-flight.
         val refreshUid = account?.uid
+        val generation = ++refreshGeneration[0]
         try {
             val list = loadImConversations(context, store)
             if (AccountUtil.getUid() != refreshUid) return
+            if (generation != refreshGeneration[0]) return
             // Phase 484: self-heal the unread dot against
             // what is actually openable -- pre-484
             // group-keyed counters and counters for
@@ -268,11 +275,20 @@ private suspend fun loadImConversations(
     // per-load login, and never closed here.
     val im = ImSession.acquire(bduss)
     try {
+        // Phase 687: own-echo detection must recognise
+        // both id spellings -- the IM login's userId and
+        // the account uid -- or own messages surface as a
+        // conversation with oneself after a fresh login.
+        val selfIds = setOfNotNull(
+            im.self?.userId?.takeIf { it != 0L },
+            AccountUtil.getUid()?.toLongOrNull(),
+        )
         val selfId = im.self?.userId ?: 0L
         val byPeer = mutableMapOf<Long, ImConversation>()
         val privGid = im.privateGroup?.groupId?.takeIf { it != 0L }
         if (privGid != null) {
             val groups = im.fetchMessages(mapOf(privGid to 1L))
+            val cacheByPeer = mutableMapOf<Long, MutableList<ImMessage>>()
             for (group in groups) {
                 for (msg in group.messages) {
                     if (msg.msgType != ImClient.MSG_TYPE_TEXT &&
@@ -281,17 +297,60 @@ private suspend fun loadImConversations(
                     ) {
                         continue
                     }
-                    val author = msg.user
-                    if (author.userId == 0L || author.userId == selfId) continue
-                    val prev = byPeer[author.userId]
+                    // Phase 687: attribute by peerIdOf, not
+                    // raw author -- system notices can carry
+                    // self/no author with the real peer in
+                    // the content JSON.
+                    val peerId = msg.peerIdOf(selfIds)
+                    if (peerId == 0L) continue
+                    cacheByPeer.getOrPut(peerId) { mutableListOf() } += msg
+                    val isNotice =
+                        msg.msgType == ImClient.MSG_TYPE_FOLLOW_NOTICE
+                    val prev = byPeer[peerId]
+                    // A notice never overwrites a real
+                    // message's preview/sender snapshot; it
+                    // only seeds a conversation that has
+                    // nothing else yet.
+                    if (prev != null && isNotice &&
+                        prev.preview.isNotEmpty()
+                    ) {
+                        continue
+                    }
                     if (prev == null || msg.msgId > prev.latestMsgId) {
-                        byPeer[author.userId] = ImConversation(
-                            peerId = author.userId,
-                            name = author.userName,
-                            portrait = author.portrait,
+                        val author = msg.user
+                        byPeer[peerId] = ImConversation(
+                            peerId = peerId,
+                            name = author.displayName
+                                .takeIf { author.userId == peerId }
+                                ?.takeIf { it.isNotEmpty() }
+                                ?: prev?.name
+                                ?: peerId.toString(),
+                            portrait = author.portrait
+                                .takeIf { author.userId == peerId }
+                                ?.takeIf { it.isNotEmpty() }
+                                ?: prev?.portrait ?: "",
                             preview = previewOf(context, msg),
                             createTime = msg.createTime,
                             latestMsgId = msg.msgId,
+                        )
+                    }
+                }
+            }
+            // Phase 687: backfill the per-peer cache and
+            // snapshots from this first full pull, so
+            // opening a chat after a data reset renders
+            // the right sender's history immediately
+            // instead of depending on the chat's own pull
+            // racing the list's.
+            for ((peerId, peerMessages) in cacheByPeer) {
+                runCatching {
+                    store.savePeerMessages(peerId, peerMessages)
+                }
+                val conv = byPeer[peerId]
+                if (conv != null && conv.name.isNotEmpty()) {
+                    runCatching {
+                        store.savePeerInfo(
+                            peerId, conv.name, conv.portrait,
                         )
                     }
                 }

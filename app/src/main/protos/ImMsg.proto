@@ -36,6 +36,7 @@ message UpdateClientInfoResIdl {
       int64 userId = 1;
       string userName = 2;
       string portrait = 4;
+      string userNameShow = 18;
     }
     repeated GroupInfo groupInfo = 1;
     UserInfo userInfo = 2;
@@ -105,6 +106,7 @@ message GetGroupMsgResIdl {
           int64 userId = 1;
           string userName = 2;
           string portrait = 4;
+          string userNameShow = 18;
         }
         UserInfo userInfo = 10;
       }

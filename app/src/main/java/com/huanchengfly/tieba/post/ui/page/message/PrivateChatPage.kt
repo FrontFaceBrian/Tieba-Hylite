@@ -56,6 +56,7 @@ import com.huanchengfly.tieba.post.api.im.ImGroupMessages
 import com.huanchengfly.tieba.post.api.im.ImMessage
 import com.huanchengfly.tieba.post.api.im.ImSession
 import com.huanchengfly.tieba.post.api.im.ImStore
+import com.huanchengfly.tieba.post.api.im.peerIdOf
 import com.huanchengfly.tieba.post.api.im.ImUser
 import com.github.panpf.sketch.compose.AsyncImage
 import com.huanchengfly.tieba.post.components.ImageUploader
@@ -126,8 +127,12 @@ fun PrivateChatPage(
     val account = LocalAccount.current
     val scope = rememberCoroutineScope()
     val store = remember { ImStore(context) }
-    val messages = remember { mutableStateListOf<ImMessage>() }
-    val seenIds = remember { mutableSetOf<Long>() }
+    // Phase 687: keyed by peer -- the destination slot
+    // can be reused with new arguments, and unkeyed
+    // state kept the previous peer's messages (and the
+    // seen-id set that then swallowed this peer's).
+    val messages = remember(userId) { mutableStateListOf<ImMessage>() }
+    val seenIds = remember(userId) { mutableSetOf<Long>() }
     var client by remember { mutableStateOf<ImClient?>(null) }
     var selfUser by remember { mutableStateOf<ImUser?>(null) }
     // Phase 151: the store is Room-backed now (async);
@@ -165,7 +170,7 @@ fun PrivateChatPage(
     var sendingImage by remember { mutableStateOf(false) }
     var pendingImageUri by remember { mutableStateOf<Uri?>(null) }
     val inputState = rememberTextFieldState()
-    val listState = rememberLazyListState()
+    val listState = remember(userId) { androidx.compose.foundation.lazy.LazyListState() }
     // Phase 499: same follow rule as the chatroom --
     // new messages only push the list to the bottom
     // when already at the latest (or sending our own);
@@ -187,10 +192,20 @@ fun PrivateChatPage(
             lastVisible >= messages.lastIndex - 1
     }
 
+    // Phase 687: both id spellings count as self.
+    fun selfIds(): Set<Long> = setOfNotNull(
+        selfUser?.userId?.takeIf { it != 0L },
+        AccountUtil.getUid()?.toLongOrNull(),
+    )
+
     fun appendMessages(incoming: List<ImMessage>) {
         // Phase 284: persist counterpart arrivals so the
         // next entry renders from Room instantly.
-        val peerIncoming = incoming.filter { it.user.userId == userId }
+        // Phase 687: attribute via peerIdOf so system
+        // notices land under their real peer.
+        val peerIncoming = incoming.filter {
+            it.peerIdOf(selfIds()) == userId
+        }
         if (peerIncoming.isNotEmpty()) {
             scope.launch { runCatching { store.savePeerMessages(userId, peerIncoming) } }
         }
@@ -229,7 +244,7 @@ fun PrivateChatPage(
     // Phase 483: keyed by account too -- switching while
     // this chat sits in the back stack must not keep the
     // old account's messages/session on return.
-    LaunchedEffect(sessionKey, account?.uid) {
+    LaunchedEffect(sessionKey, account?.uid, userId) {
         messages.clear()
         seenIds.clear()
         // Phase 499: fresh session lands at the bottom.
@@ -332,7 +347,7 @@ fun PrivateChatPage(
                     // come from the per-peer local store and
                     // from in-session sends instead.
                     appendMessages(
-                        all.filter { it.user.userId == userId }
+                        all.filter { it.peerIdOf(selfIds()) == userId }
                     )
                     return groups
                         .firstOrNull { it.groupId == privGid }
@@ -353,7 +368,7 @@ fun PrivateChatPage(
                             )
                         }.getOrDefault(-9)
                     }
-                    messages.filter { it.user.userId == userId }
+                    messages.filter { it.peerIdOf(selfIds()) == userId }
                         .maxByOrNull { it.msgId }?.let {
                             runCatching {
                                 im.markRead(privGid, userId, it.msgId)
@@ -380,9 +395,11 @@ fun PrivateChatPage(
                             ?.messages.orEmpty()
                         noteIds(all)
                         appendMessages(
-                            all.filter { it.user.userId == userId }
+                            all.filter {
+                                it.peerIdOf(selfIds()) == userId
+                            }
                         )
-                        all.filter { it.user.userId == userId }
+                        all.filter { it.peerIdOf(selfIds()) == userId }
                             .maxByOrNull { it.msgId }
                             ?.let { im.markRead(gid, userId, it.msgId) }
                     }
@@ -598,7 +615,8 @@ fun PrivateChatPage(
                     items(messages, key = { it.msgId }) { msg ->
                         MessageBubble(
                             msg = msg,
-                            mine = msg.user.userId == selfUser?.userId,
+                            mine = msg.user.userId != 0L &&
+                                msg.user.userId in selfIds(),
                         )
                     }
                 }

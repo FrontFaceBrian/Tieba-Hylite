@@ -65,7 +65,14 @@ data class ImUser(
     val userId: Long,
     val userName: String,
     val portrait: String,
-)
+    val nameShow: String = "",
+) {
+    /** Phase 687: nickname first -- the stream's userName
+     * is the login name, which reads as the wrong sender
+     * next to the nickname every other surface shows. */
+    val displayName: String
+        get() = nameShow.ifEmpty { userName }
+}
 
 data class ImGroupInfo(
     val groupId: Long,
@@ -107,6 +114,36 @@ data class ImPush(
     val type: Int,
 )
 
+/**
+ * Phase 687: which peer a stream message belongs to.
+ * The author field is authoritative for real messages,
+ * but system notices (type 11/30) can carry the account
+ * itself (or nobody) as author with the real peer only
+ * inside the content JSON's eventParam -- attributing
+ * those by author put the notice under the wrong sender
+ * (or dropped it), which is exactly what a fresh login's
+ * full-history pull surfaces first. Returns 0 when the
+ * message cannot be attributed to a peer (own echo with
+ * no peer in the payload, unparseable notice).
+ */
+fun ImMessage.peerIdOf(selfIds: Set<Long>): Long {
+    val author = user.userId
+    val isSystem = msgType == ImClient.MSG_TYPE_SYSTEM_NOTICE ||
+        msgType == ImClient.MSG_TYPE_FOLLOW_NOTICE
+    if (isSystem && (author == 0L || author in selfIds)) {
+        val parsed = runCatching {
+            val param = JSONObject(content)
+                .optJSONObject("eventParam")
+            listOf("fromUid", "toUid").firstNotNullOfOrNull { key ->
+                val uid = param?.optLong(key, 0L) ?: 0L
+                uid.takeIf { it > 0L && it !in selfIds }
+            }
+        }.getOrNull()
+        return parsed ?: 0L
+    }
+    return if (author == 0L || author in selfIds) 0L else author
+}
+
 class ImClient(
     private val bduss: String,
     private val clientVersion: String,
@@ -120,6 +157,7 @@ class ImClient(
         const val MSG_TYPE_TEXT = 1
         const val MSG_TYPE_IMAGE = 2
         const val MSG_TYPE_FOLLOW_NOTICE = 30
+        const val MSG_TYPE_SYSTEM_NOTICE = 11
         const val MSG_TYPE_READED = 22
         const val GROUP_TYPE_PRIVATE = 6
 
@@ -367,7 +405,12 @@ class ImClient(
         val data = res.data_ ?: throw ImException(-1, "私信登录回包为空")
         val userInfo = data.userInfo ?: throw ImException(-1, "私信登录回包缺少用户信息")
         if (data.isUserAvailable != userInfo.userId) throw ImException(-1, "当前账号无法使用私信")
-        self = ImUser(userInfo.userId, userInfo.userName, userInfo.portrait)
+        self = ImUser(
+            userInfo.userId,
+            userInfo.userName,
+            userInfo.portrait,
+            userInfo.userNameShow,
+        )
         groups = data.groupInfo.map { ImGroupInfo(it.groupId, it.groupType, it.lastMsgId) }
         privateGroup = groups.firstOrNull { it.groupType == GROUP_TYPE_PRIVATE }
     }
@@ -409,6 +452,7 @@ class ImClient(
                             userId = msg.userInfo?.userId ?: 0,
                             userName = msg.userInfo?.userName ?: "",
                             portrait = msg.userInfo?.portrait ?: "",
+                            nameShow = msg.userInfo?.userNameShow ?: "",
                         ),
                     )
                 },

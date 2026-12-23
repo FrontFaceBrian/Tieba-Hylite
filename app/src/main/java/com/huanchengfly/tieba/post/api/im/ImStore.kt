@@ -165,7 +165,18 @@ class ImStore(context: Context) {
         if (userId == 0L) return
         ensureMigrated()
         dao.ensurePeer(ImPeer(ownerUid = ownerUid(), peerId = userId))
-        dao.updatePeerInfo(ownerUid(), userId, name, portrait)
+        // Phase 687: never blank out a good snapshot --
+        // entry points with an empty name/portrait used
+        // to overwrite the stream's, after which the
+        // list showed the peer id / no avatar next to
+        // their messages.
+        val existing = dao.peer(ownerUid(), userId)
+        dao.updatePeerInfo(
+            ownerUid(),
+            userId,
+            name.ifEmpty { existing?.name ?: "" },
+            portrait.ifEmpty { existing?.portrait ?: "" },
+        )
     }
 
     /** Phase 204: reverse lookup for IM pushes, which

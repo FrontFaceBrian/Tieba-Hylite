@@ -1,5 +1,6 @@
 package com.huanchengfly.tieba.post
 
+import com.huanchengfly.tieba.post.api.im.peerIdOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -422,7 +423,11 @@ class MainActivityV2 : BaseComposeActivity() {
         val im = runCatching {
             com.huanchengfly.tieba.post.api.im.ImSession.acquire(bduss)
         }.getOrNull() ?: return
-        val selfId = im.self?.userId ?: 0L
+        // Phase 687: both id spellings count as self.
+        val selfIds = setOfNotNull(
+            im.self?.userId?.takeIf { it != 0L },
+            AccountUtil.getUid()?.toLongOrNull(),
+        )
         suspend fun pull(): com.huanchengfly.tieba.post.api.im.ImMessage? {
             val groups = im.fetchMessages(
                 mapOf(push.groupId to maxOf(1L, push.msgId - 1))
@@ -463,11 +468,12 @@ class MainActivityV2 : BaseComposeActivity() {
             return
         }
         val msg = message.getOrNull()
+        val peerIdOfMsg = msg?.peerIdOf(selfIds) ?: 0L
         val renderable = msg != null &&
             (msg.msgType == com.huanchengfly.tieba.post.api.im.ImClient.MSG_TYPE_TEXT ||
                 msg.msgType == com.huanchengfly.tieba.post.api.im.ImClient.MSG_TYPE_IMAGE ||
                 msg.msgType == com.huanchengfly.tieba.post.api.im.ImClient.MSG_TYPE_FOLLOW_NOTICE) &&
-            msg.user.userId != 0L && msg.user.userId != selfId
+            peerIdOfMsg != 0L
         if (!renderable) {
             // Own echo / read receipt / system notice /
             // vanished message: account for it so a replay
@@ -475,7 +481,7 @@ class MainActivityV2 : BaseComposeActivity() {
             badge.accountPmPush(push.msgId)
             return
         }
-        val peerId = msg?.user?.userId ?: return
+        val peerId = peerIdOfMsg
         if (peerId == badge.activeChatPeerId) {
             badge.accountPmPush(push.msgId)
             return
@@ -489,7 +495,7 @@ class MainActivityV2 : BaseComposeActivity() {
             com.huanchengfly.tieba.post.services.MessageNotifier.postPm(
                 this,
                 peerId,
-                msg.user.userName.takeIf { it.isNotEmpty() },
+                msg.user.displayName.takeIf { it.isNotEmpty() },
             )
         }
     }
