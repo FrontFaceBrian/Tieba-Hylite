@@ -3,8 +3,6 @@ package com.huanchengfly.tieba.post.ui.page.reply
 import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.UploadPictureResultBean
@@ -37,6 +35,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import javax.inject.Inject
+import com.huanchengfly.tieba.post.utils.AppLog
 
 enum class ReplyPanelType {
     NONE,
@@ -142,7 +141,7 @@ class ReplyViewModel @Inject constructor() :
                     .onStart { emit(ReplyPartialChange.Send.Start) }
                     .catch {
                         Log.i("ReplyViewModel", "failure: ${it.message}")
-                        it.printStackTrace()
+                        AppLog.e("ReplyViewModel", it)
                         emit(
                             ReplyPartialChange.Send.Failure(
                                 it.getErrorCode(),
@@ -173,7 +172,7 @@ class ReplyViewModel @Inject constructor() :
                 .onStart { emit(ReplyPartialChange.Send.Start) }
                 .catch {
                     Log.i("ReplyViewModel", "failure: ${it.message}")
-                    it.printStackTrace()
+                    AppLog.e("ReplyViewModel", it)
                     emit(ReplyPartialChange.Send.Failure(it.getErrorCode(), it.getErrorMessage()))
                 }
         }
@@ -194,7 +193,7 @@ class ReplyViewModel @Inject constructor() :
                 }
                 .onStart { emit(ReplyPartialChange.UploadImages.Start) }
                 .catch {
-                    it.printStackTrace()
+                    AppLog.e("ReplyViewModel", it)
                     emit(
                         ReplyPartialChange.UploadImages.Failure(
                             it.getErrorCode(),

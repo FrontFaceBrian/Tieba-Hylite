@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -29,16 +26,10 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
-import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
-import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberScaffoldState
@@ -83,7 +74,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.CollapseChromeDefaults
 import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
-import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
 import com.huanchengfly.tieba.post.ui.widgets.compose.LongClickMenu

@@ -3,7 +3,6 @@ package com.huanchengfly.tieba.post.ui.page.main.explore.hot
 import androidx.compose.runtime.Stable
 import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.models.protos.RecommendTopicList
-import com.huanchengfly.tieba.post.api.models.protos.hotThreadList.HotThreadListResponse
 import com.huanchengfly.tieba.post.api.models.web.ForumRankingBean
 import com.huanchengfly.tieba.post.api.models.web.ThreadRankingBean
 import com.huanchengfly.tieba.post.arch.BaseViewModel
@@ -170,18 +169,24 @@ class HotViewModel @Inject constructor() :
                 .zip(
                     TiebaApi.getInstance()
                         .forumRankingFlow(ForumRankingFallbackTabs.first().tabCode)
-                        .catch { emit(ForumRankingBean()) }
+                        // Phase 668: carry the failure
+                        // instead of silently degrading
+                        // to an empty ranking.
+                        .map { it to false }
+                        .catch { emit(ForumRankingBean() to true) }
                 ) { hot, ranking -> hot to ranking }
                 // Phase 658: 热贴 ranking in parallel; its
                 // failure likewise degrades to empty.
                 .zip(
                     TiebaApi.getInstance()
                         .threadRankingFlow(ThreadRankingFallbackTabs.first().tabCode)
-                        .catch { emit(ThreadRankingBean()) }
+                        .map { it to false }
+                        .catch { emit(ThreadRankingBean() to true) }
                 ) { pair, threadRanking -> pair to threadRanking }
                 .map {
-                    val (hot, ranking) = it.first
-                    val threadRanking = it.second
+                    val (hot, rankingPair) = it.first
+                    val (ranking, forumFailed) = rankingPair
+                    val (threadRanking, threadFailed) = it.second
                     val asked = ForumRankingFallbackTabs.first().tabCode
                     val tab = ranking.rankingTab(asked)
                     val threadAsked = ThreadRankingFallbackTabs.first().tabCode
@@ -201,6 +206,8 @@ class HotViewModel @Inject constructor() :
                             ?: threadAsked,
                         threadTab?.threadList ?: emptyList(),
                         threadTab?.labels() ?: emptyList(),
+                        forumFailed,
+                        threadFailed,
                         )
                     success
                 }
@@ -261,9 +268,15 @@ sealed interface HotPartialChange : PartialChange<HotUiState> {
                     currentThreadTabCode = currentThreadTabCode,
                     threadList = threadList.wrapImmutable(),
                     threadLabels = threadLabels.wrapImmutable(),
+                    topicFailed = false,
+                    forumFailed = forumFailed,
+                    threadFailed = threadFailed,
                 )
 
-                is Failure -> oldState.copy(isRefreshing = false)
+                is Failure -> oldState.copy(
+                    isRefreshing = false,
+                    topicFailed = true,
+                )
             }
 
         object Start : Load()
@@ -278,6 +291,8 @@ sealed interface HotPartialChange : PartialChange<HotUiState> {
             val currentThreadTabCode: String,
             val threadList: List<ThreadRankingBean.Thread>,
             val threadLabels: List<String>,
+            val forumFailed: Boolean,
+            val threadFailed: Boolean,
         ) : Load()
 
         data class Failure(
@@ -288,7 +303,11 @@ sealed interface HotPartialChange : PartialChange<HotUiState> {
     sealed class RefreshForumList : HotPartialChange {
         override fun reduce(oldState: HotUiState): HotUiState =
             when (this) {
-                is Start -> oldState.copy(isLoadingForumList = true, currentTabCode = tabCode)
+                is Start -> oldState.copy(
+                    isLoadingForumList = true,
+                    currentTabCode = tabCode,
+                    forumFailed = false,
+                )
                 is Success -> oldState.copy(
                     isLoadingForumList = false,
                     // Keep the fuller tab list: a refresh that
@@ -302,9 +321,13 @@ sealed interface HotPartialChange : PartialChange<HotUiState> {
                     currentTabCode = tabCode,
                     forumList = forumList.wrapImmutable(),
                     forumSortRule = sortRule,
+                    forumFailed = false,
                 )
 
-                is Failure -> oldState.copy(isLoadingForumList = false)
+                is Failure -> oldState.copy(
+                    isLoadingForumList = false,
+                    forumFailed = true,
+                )
             }
 
         data class Start(val tabCode: String) : RefreshForumList()
@@ -328,6 +351,7 @@ sealed interface HotPartialChange : PartialChange<HotUiState> {
                 is Start -> oldState.copy(
                     isLoadingThreadList = true,
                     currentThreadTabCode = tabCode,
+                    threadFailed = false,
                 )
 
                 is Success -> oldState.copy(
@@ -342,9 +366,13 @@ sealed interface HotPartialChange : PartialChange<HotUiState> {
                     currentThreadTabCode = tabCode,
                     threadList = threadList.wrapImmutable(),
                     threadLabels = threadLabels.wrapImmutable(),
+                    threadFailed = false,
                 )
 
-                is Failure -> oldState.copy(isLoadingThreadList = false)
+                is Failure -> oldState.copy(
+                    isLoadingThreadList = false,
+                    threadFailed = true,
+                )
             }
 
         data class Start(val tabCode: String) : RefreshThreadList()
@@ -379,6 +407,11 @@ data class HotUiState(
     val threadList: ImmutableList<ImmutableHolder<ThreadRankingBean.Thread>> =
         persistentListOf(),
     val threadLabels: ImmutableList<ImmutableHolder<String>> = persistentListOf(),
+    // Phase 668: per-section failure flags; a failed
+    // section shows a retry row instead of silent empty.
+    val topicFailed: Boolean = false,
+    val forumFailed: Boolean = false,
+    val threadFailed: Boolean = false,
 ) : UiState
 
 sealed interface HotUiEvent : UiEvent

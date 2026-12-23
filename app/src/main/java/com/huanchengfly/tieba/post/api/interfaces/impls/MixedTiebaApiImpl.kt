@@ -58,9 +58,7 @@ import com.huanchengfly.tieba.post.api.models.WebUploadPicBean
 import com.huanchengfly.tieba.post.api.models.web.ForumHead
 import com.huanchengfly.tieba.post.api.models.web.ForumRankingBean
 import com.huanchengfly.tieba.post.api.models.web.ThreadRankingBean
-import com.huanchengfly.tieba.post.api.models.web.FrsBottomBean
 import kotlinx.coroutines.flow.map
-import org.json.JSONObject
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostRequest
 import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeRequest
 import com.huanchengfly.tieba.post.api.models.protos.agreeMe.AgreeMeRequestData
@@ -175,6 +173,7 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.huanchengfly.tieba.post.utils.AppLog
 
 object MixedTiebaApiImpl : ITiebaApi {
 
@@ -654,11 +653,32 @@ object MixedTiebaApiImpl : ITiebaApi {
     // response records the next page's cursor.
     private val agreeMeCursors = mutableMapOf<Int, Long>()
 
-    private fun agreeMeBody(page: Int) = buildProtobufRequestBody(
+    // Phase 669: serial guard for the cursor. Page 1
+    // (list refresh and the badge poll can race) used
+    // to clear the cursors when its response landed,
+    // wiping a next-page cursor recorded meanwhile.
+    // Now page 1 bumps a generation and clears at
+    // request start, and a response only records its
+    // cursor if its generation is still current --
+    // stale responses never touch the map. All map
+    // access is synchronized on the map itself.
+    private var agreeMeGeneration = 0
+
+    private fun agreeMeBody(page: Int): Pair<MyMultipartBody, Int> {
+        val (cursor, generation) = synchronized(agreeMeCursors) {
+            if (page <= 1) {
+                agreeMeGeneration++
+                agreeMeCursors.clear()
+                0L to agreeMeGeneration
+            } else {
+                (agreeMeCursors[page] ?: 0L) to agreeMeGeneration
+            }
+        }
+        return buildProtobufRequestBody(
         AgreeMeRequest(
             AgreeMeRequestData(
                 common = buildCommonRequest(clientVersion = ClientVersion.TIEBA_V22),
-                id = if (page <= 1) 0L else agreeMeCursors[page] ?: 0L,
+                id = cursor,
                 rn = 20,
                 scr_w = getScreenWidth(),
                 scr_h = getScreenHeight(),
@@ -667,13 +687,22 @@ object MixedTiebaApiImpl : ITiebaApi {
         ),
         clientVersion = ClientVersion.TIEBA_V22,
         needSToken = true
-    )
+        ) to generation
+    }
 
-    private fun AgreeMeResponse.toMessageListBean(page: Int): MessageListBean {
+    private fun AgreeMeResponse.toMessageListBean(
+        page: Int,
+        generation: Int,
+    ): MessageListBean {
         val data = data_
         val items = data?.agree_list.orEmpty()
-        if (page <= 1) agreeMeCursors.clear()
-        items.lastOrNull()?.let { agreeMeCursors[page + 1] = it.id }
+        synchronized(agreeMeCursors) {
+            if (generation == agreeMeGeneration) {
+                items.lastOrNull()?.let {
+                    agreeMeCursors[page + 1] = it.id
+                }
+            }
+        }
         return MessageListBean(
             agreeList = items.map { item ->
                 MessageListBean.AgreeInfoBean(
@@ -714,13 +743,14 @@ object MixedTiebaApiImpl : ITiebaApi {
     }
 
     override fun agreeMe(page: Int): Call<MessageListBean> {
-        val delegate = RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V22_API.agreeMe(agreeMeBody(page))
+        val (body, generation) = agreeMeBody(page)
+        val delegate = RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V22_API.agreeMe(body)
         lateinit var mappedCall: Call<MessageListBean>
         mappedCall = object : Call<MessageListBean> {
             override fun execute(): Response<MessageListBean> {
                 val response = delegate.execute()
                 return if (response.isSuccessful) {
-                    Response.success(response.body()?.toMessageListBean(page), response.raw())
+                    Response.success(response.body()?.toMessageListBean(page, generation), response.raw())
                 } else {
                     Response.error(response.code(), response.errorBody()!!)
                 }
@@ -736,7 +766,7 @@ object MixedTiebaApiImpl : ITiebaApi {
                             mappedCall,
                             if (response.isSuccessful) {
                                 Response.success(
-                                    response.body()?.toMessageListBean(page),
+                                    response.body()?.toMessageListBean(page, generation),
                                     response.raw()
                                 )
                             } else {
@@ -770,9 +800,15 @@ object MixedTiebaApiImpl : ITiebaApi {
             }
         }
 
-    override fun agreeMeFlow(page: Int): Flow<MessageListBean> =
-        RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V22_API.agreeMeFlow(agreeMeBody(page))
-            .map { it.toMessageListBean(page) }
+    override fun agreeMeFlow(page: Int): Flow<MessageListBean> {
+        // Body (and the page-1 generation bump) is built
+        // when the flow is created; callers create it
+        // right before collecting.
+        val (body, generation) = agreeMeBody(page)
+        return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V22_API
+            .agreeMeFlow(body)
+            .map { it.toMessageListBean(page, generation) }
+    }
 
     override fun threadContent(
         threadId: String, page: Int, seeLz: Boolean, reverse: Boolean
@@ -990,7 +1026,7 @@ object MixedTiebaApiImpl : ITiebaApi {
                         ImageUtil.imageToBase64(FileInputStream(afd.parcelFileDescriptor.fileDescriptor))
                 }
             } catch (e: IOException) {
-                e.printStackTrace()
+                AppLog.e("MixedTiebaApiImpl", e)
                 base64 = null
             }
         }

@@ -90,7 +90,7 @@ object SofireUtils {
                 decryptData.token
             }
             .catch {
-                it.printStackTrace()
+                AppLog.e("SofireUtils", it)
             }
     }
 }

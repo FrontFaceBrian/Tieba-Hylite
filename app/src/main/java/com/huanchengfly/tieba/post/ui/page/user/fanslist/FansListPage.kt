@@ -61,7 +61,6 @@ import kotlinx.collections.immutable.persistentListOf
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 /**

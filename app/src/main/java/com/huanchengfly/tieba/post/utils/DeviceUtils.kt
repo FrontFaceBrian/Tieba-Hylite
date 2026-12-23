@@ -90,7 +90,7 @@ object DeviceUtils {
         return try {
             File(filePath).bufferedReader().use { it.readLine() }
         } catch (e: IOException) {
-            e.printStackTrace()
+            AppLog.e("DeviceUtils", e)
             ""
         }
     }

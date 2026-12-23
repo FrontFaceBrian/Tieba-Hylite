@@ -21,6 +21,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -161,6 +164,28 @@ fun HotPage(
         prop1 = HotUiState::isLoadingThreadList,
         initial = false
     )
+    // Phase 668: per-section failure flags.
+    val topicFailed by viewModel.uiState.collectPartialAsState(
+        prop1 = HotUiState::topicFailed,
+        initial = false
+    )
+    val forumFailed by viewModel.uiState.collectPartialAsState(
+        prop1 = HotUiState::forumFailed,
+        initial = false
+    )
+    val threadFailed by viewModel.uiState.collectPartialAsState(
+        prop1 = HotUiState::threadFailed,
+        initial = false
+    )
+    // Phase 667: threadbang has no pagination fields
+    // (no pn/rn in the signed query, no has_more in
+    // the bean -- checked, not guessed), so the full
+    // ranking arrives at once; show the first ten
+    // with a local expand row for the rest. Keyed by
+    // tab so switching measures collapses again.
+    var threadExpanded by remember(currentThreadTabCode) {
+        mutableStateOf(false)
+    }
     SkeletonCrossfade(
         visible = topicList.isEmpty() && forumList.isEmpty() &&
             threadList.isEmpty() && isLoading,
@@ -187,7 +212,7 @@ fun HotPage(
             // anchors on the first visible key, so the
             // viewport stayed on 热吧 and every entry
             // opened mid-page instead of at the top.
-            if (topicList.isNotEmpty() || isLoading) {
+            if (topicList.isNotEmpty() || isLoading || topicFailed) {
                 // Phase 654: the topic ranking moves into a
                 // single stock MiuixCard (same geometry and
                 // colours as the forum ranking cards below),
@@ -219,7 +244,11 @@ fun HotPage(
                             ),
                             colors = hyperCardColors(),
                         ) {
-                            if (topicList.isEmpty()) {
+                            if (topicList.isEmpty() && topicFailed && !isLoading) {
+                                SectionFailureRow {
+                                    viewModel.send(HotUiIntent.Load)
+                                }
+                            } else if (topicList.isEmpty()) {
                                 // Phase 661: same-height
                                 // placeholder rows (7 topics
                                 // + more row) so the card
@@ -410,6 +439,28 @@ fun HotPage(
                     )
                 }
             }
+            if (forumFailed && forumList.isEmpty() && !isLoadingForumList) {
+                item(key = "ForumFailure") {
+                    Container {
+                        MiuixCard(
+                            modifier = Modifier.padding(
+                                horizontal = 12.dp,
+                                vertical = 5.dp,
+                            ),
+                            insideMargin = PaddingValues(16.dp),
+                            colors = hyperCardColors(),
+                        ) {
+                            SectionFailureRow {
+                                viewModel.send(
+                                    HotUiIntent.RefreshForumList(
+                                        currentTabCode
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             val forumSlotCount =
                 if (isLoadingForumList) 10 else forumList.size
             items(
@@ -557,8 +608,33 @@ fun HotPage(
                     )
                 }
             }
-            val threadSlotCount =
-                if (isLoadingThreadList) 10 else threadList.size
+            if (threadFailed && threadList.isEmpty() && !isLoadingThreadList) {
+                item(key = "ThreadFailure") {
+                    Container {
+                        MiuixCard(
+                            modifier = Modifier.padding(
+                                horizontal = 12.dp,
+                                vertical = 5.dp,
+                            ),
+                            insideMargin = PaddingValues(16.dp),
+                            colors = hyperCardColors(),
+                        ) {
+                            SectionFailureRow {
+                                viewModel.send(
+                                    HotUiIntent.RefreshThreadList(
+                                        currentThreadTabCode
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            val threadSlotCount = when {
+                isLoadingThreadList -> 10
+                threadExpanded -> threadList.size
+                else -> minOf(10, threadList.size)
+            }
             items(
                 count = threadSlotCount,
                 key = { index -> "ThreadSlot_$index" },
@@ -654,9 +730,74 @@ fun HotPage(
                     }
                 }
             }
+            // Phase 667: local expand/collapse for the
+            // rest of the ranking (no server paging).
+            if (!isLoadingThreadList && threadList.size > 10) {
+                item(key = "ThreadExpand") {
+                    Container {
+                        MiuixCard(
+                            pressFeedbackType = rememberCardPressFeedbackType(),
+                            modifier = Modifier.padding(
+                                horizontal = 12.dp,
+                                vertical = 5.dp,
+                            ),
+                            insideMargin = PaddingValues(16.dp),
+                            colors = hyperCardColors(),
+                            onClick = {
+                                threadExpanded = !threadExpanded
+                            },
+                        ) {
+                            Text(
+                                text = if (threadExpanded) {
+                                    stringResource(
+                                        id = R.string.hot_thread_collapse
+                                    )
+                                } else {
+                                    stringResource(
+                                        id = R.string.hot_thread_expand,
+                                        threadList.size,
+                                    )
+                                },
+                                style = MiuixTheme.textStyles.body2,
+                                fontWeight = FontWeight.Bold,
+                                color = ExtendedTheme.colors.primary,
+                            )
+                        }
+                    }
+                }
+            }
         }
 
     }
+    }
+}
+
+/**
+ * Phase 668: visible per-section failure state with
+ * retry, replacing the old silent-empty degrade.
+ */
+@Composable
+private fun SectionFailureRow(onRetry: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = stringResource(id = R.string.hot_section_failed),
+            style = MiuixTheme.textStyles.body2,
+            color = ExtendedTheme.colors.textSecondary,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = stringResource(id = R.string.button_retry),
+            style = MiuixTheme.textStyles.body2,
+            fontWeight = FontWeight.Bold,
+            color = ExtendedTheme.colors.primary,
+            modifier = Modifier
+                .debounceClickable(onClick = onRetry)
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+        )
     }
 }
 

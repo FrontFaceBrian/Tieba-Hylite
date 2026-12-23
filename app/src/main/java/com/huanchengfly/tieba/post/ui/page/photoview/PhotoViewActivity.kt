@@ -56,6 +56,7 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
+import com.huanchengfly.tieba.post.utils.AppLog
 
 @Composable
 private fun ViewPhoto(
@@ -299,7 +300,7 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
         return try {
             super.dispatchTouchEvent(ev)
         } catch (e: RuntimeException) {
-            e.printStackTrace()
+            AppLog.e("PhotoViewActivity", e)
             true
         }
     }

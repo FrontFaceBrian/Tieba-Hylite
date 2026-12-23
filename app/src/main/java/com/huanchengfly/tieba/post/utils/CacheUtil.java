@@ -23,7 +23,7 @@ public final class CacheUtil {
             try {
                 return GsonUtil.getGson().fromJson(base64Decode(FileUtil.readFile(cacheFile)), tClass);
             } catch (JsonSyntaxException e) {
-                e.printStackTrace();
+                AppLog.e("CacheUtil", e);
             }
         }
         return null;
@@ -37,11 +37,11 @@ public final class CacheUtil {
                 try {
                     FileUtil.writeFile(cacheFile, base64Encode(GsonUtil.getGson().toJson(object)), false);
                 } catch (JsonSyntaxException e) {
-                    e.printStackTrace();
+                    AppLog.e("CacheUtil", e);
                 }
             }
         } catch (IOException e) {
-            e.printStackTrace();
+            AppLog.e("CacheUtil", e);
         }
     }
 

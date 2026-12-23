@@ -21,7 +21,7 @@ public class AssetUtil {
         try {
             is = context.getAssets().open(filename);
         } catch (IOException e) {
-            e.printStackTrace();
+            AppLog.e("AssetUtil", e);
             return null;
         }
         return new WebResourceResponse(mimeType, "utf-8", is);
@@ -42,7 +42,7 @@ public class AssetUtil {
             is.read(buffer);
             return new String(buffer, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            e.printStackTrace();
+            AppLog.e("AssetUtil", e);
         }
         return "";
     }

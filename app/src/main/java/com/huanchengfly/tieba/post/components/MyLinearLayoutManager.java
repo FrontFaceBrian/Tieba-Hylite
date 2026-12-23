@@ -5,6 +5,7 @@ import android.util.AttributeSet;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import com.huanchengfly.tieba.post.utils.AppLog;
 
 public class MyLinearLayoutManager extends LinearLayoutManager {
     private boolean mCanVerticalScroll = true;
@@ -39,7 +40,7 @@ public class MyLinearLayoutManager extends LinearLayoutManager {
         try {
             super.onLayoutChildren(recycler, state);
         } catch (IndexOutOfBoundsException e) {
-            e.printStackTrace();
+            AppLog.e("MyLinearLayoutManager", e);
         }
     }
 

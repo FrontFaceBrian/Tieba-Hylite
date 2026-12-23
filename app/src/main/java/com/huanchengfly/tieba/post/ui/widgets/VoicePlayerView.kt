@@ -43,6 +43,7 @@ import com.huanchengfly.tieba.post.utils.PopupUtil
 import java.io.IOException
 import java.util.Timer
 import java.util.TimerTask
+import com.huanchengfly.tieba.post.utils.AppLog
 
 class VoicePlayerView @JvmOverloads constructor(
     context: Context?,
@@ -192,7 +193,7 @@ class VoicePlayerView @JvmOverloads constructor(
             try {
                 player!!.reset()
             } catch (e: IllegalStateException) {
-                e.printStackTrace()
+                AppLog.e("VoicePlayerView", e)
                 player = null
                 initMediaPlayer()
             }
@@ -248,7 +249,7 @@ class VoicePlayerView @JvmOverloads constructor(
         try {
             player!!.reset()
         } catch (e: IllegalStateException) {
-            e.printStackTrace()
+            AppLog.e("VoicePlayerView", e)
             player = null
             initMediaPlayer()
         }
@@ -261,7 +262,7 @@ class VoicePlayerView @JvmOverloads constructor(
             player!!.prepare()
             setState(STATE_LOADING)
         } catch (e: IOException) {
-            e.printStackTrace()
+            AppLog.e("VoicePlayerView", e)
             Log.e(TAG, "set dataSource error", e)
         } catch (e: IllegalStateException) {
             Log.e(TAG, "set dataSource error", e)

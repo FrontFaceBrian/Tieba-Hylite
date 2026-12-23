@@ -44,7 +44,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeableDefaults.Velocity
 import com.huanchengfly.tieba.post.ui.widgets.compose.SwipeableDefaults.resistanceConfig
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.take
-import kotlin.math.abs
 import kotlin.math.sign
 
 /**

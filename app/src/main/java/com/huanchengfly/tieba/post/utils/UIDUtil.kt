@@ -47,7 +47,7 @@ object UIDUtil {
             val digest = MessageDigest.getInstance("SHA1")
             sha1 = digest.digest(str.toByteArray(StandardCharsets.UTF_8))
         } catch (e: Exception) {
-            e.printStackTrace()
+            AppLog.e("UIDUtil", e)
         }
         return sha1
     }

@@ -31,7 +31,9 @@ fun Context.getClipBoardTimestamp(): Long {
             timestampField.isAccessible = true
             timestamp = timestampField.getLong(clipDescription)
         } catch (e: NoSuchFieldException) {
+            AppLog.e("ClipBoardUtils", e)
         } catch (e: IllegalAccessException) {
+            AppLog.e("ClipBoardUtils", e)
         }
     }
     return timestamp

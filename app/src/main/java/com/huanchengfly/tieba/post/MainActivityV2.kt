@@ -19,7 +19,6 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.ExperimentalAnimationApi
@@ -135,6 +134,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
+import com.huanchengfly.tieba.post.utils.AppLog
 
 val LocalNotificationCountFlow =
     staticCompositionLocalOf<Flow<Int>> { throw IllegalStateException("not allowed here!") }
@@ -307,7 +307,7 @@ class MainActivityV2 : BaseComposeActivity() {
                     .flowOn(Dispatchers.IO)
                     .catch { e ->
                         toastShort(e.getErrorMessage())
-                        e.printStackTrace()
+                        AppLog.e("MainActivityV2", e)
                     }
                     .collect()
             }

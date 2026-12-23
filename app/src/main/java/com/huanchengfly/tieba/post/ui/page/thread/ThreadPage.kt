@@ -42,7 +42,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -50,7 +49,6 @@ import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -119,12 +117,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlurGatedBackdrop
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -134,10 +128,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.fastForEach
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.airbnb.lottie.compose.LottieAnimation
@@ -176,10 +168,7 @@ import com.huanchengfly.tieba.post.ui.common.PicWaterfallContentRender
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalForumSeedColorArgb
 import com.huanchengfly.tieba.post.ui.common.theme.compose.SeedColorThemeOverride
-import com.huanchengfly.tieba.post.ui.common.theme.compose.invertChipBackground
-import com.huanchengfly.tieba.post.ui.common.theme.compose.invertChipContent
 import com.huanchengfly.tieba.post.ui.common.theme.compose.loadMoreIndicator
-import com.huanchengfly.tieba.post.ui.common.theme.compose.pullRefreshIndicator
 import com.huanchengfly.tieba.post.ui.common.theme.compose.threadBottomBar
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
@@ -210,7 +199,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ErrorScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassTopBarIconButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
-import com.huanchengfly.tieba.post.ui.widgets.compose.HorizontalDivider
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.ListMenuItem
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadMoreLayout
@@ -224,7 +212,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.TextWithMinWidth
 import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
-import com.huanchengfly.tieba.post.ui.widgets.compose.TitleCentredToolbar
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar as MiuixSmallTopAppBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeaderPlaceholder
@@ -249,21 +236,15 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.serialization.Serializable
 import kotlin.concurrent.thread
 import kotlin.math.max
-import androidx.compose.foundation.shape.CircleShape
 import kotlinx.coroutines.flow.first
-import kotlinx.collections.immutable.toImmutableList
-import com.huanchengfly.tieba.post.api.models.protos.getContentText
 import com.huanchengfly.tieba.post.api.models.protos.renders
 import androidx.compose.ui.draw.shadow
-import com.huanchengfly.tieba.post.api.models.protos.updateAgreeStatus
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.isTranslucentTheme
@@ -2147,7 +2128,7 @@ private fun ThreadPageContent(
                                     // Phase 600: spacer
                                     // reserving the nav
                                     // plate's boundary slot
-                                    // (4dp + 40dp track +
+                                    // (4dp + 34dp track +
                                     // 8dp); the plate itself
                                     // rides the top bar's
                                     // bottomContent and is
@@ -2156,7 +2137,7 @@ private fun ThreadPageContent(
                                     // pins under the bar.
                                     Spacer(
                                         modifier = Modifier
-                                            .height(52.dp)
+                                            .height(46.dp)
                                     )
                                 }
                                 if (curSortType == ThreadSortType.SORT_TYPE_DESC) {
@@ -2542,7 +2523,7 @@ private fun ThreadPageContent(
                                         }
                                         val plateHeightPx =
                                             with(threadDensity) {
-                                                52.dp.toPx()
+                                                46.dp.toPx()
                                             }
                                         val pinnedProgress =
                                             when (naturalYPx) {
@@ -2808,6 +2789,9 @@ private fun ThreadPageContent(
                                     },
                                     backdrop = threadMiuixBackdrop,
                                     modifier = Modifier.weight(1.5f),
+                                    // Phase 666: flatter
+                                    // track (stock 40dp).
+                                    height = 34.dp,
                                     surfaceAlpha = if (navPerformanceMode) {
                                         0f
                                     } else {
@@ -2850,6 +2834,9 @@ private fun ThreadPageContent(
                                     },
                                     backdrop = threadMiuixBackdrop,
                                     modifier = Modifier.weight(1f),
+                                    // Phase 666: flatter
+                                    // track (stock 40dp).
+                                    height = 34.dp,
                                     surfaceAlpha = if (navPerformanceMode) {
                                         0f
                                     } else {

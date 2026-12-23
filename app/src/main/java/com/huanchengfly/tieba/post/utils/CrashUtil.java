@@ -35,7 +35,7 @@ public class CrashUtil {
                     .getPackageManager().getPackageInfo(context.getPackageName(), 0);
             return packageInfo;
         } catch (PackageManager.NameNotFoundException e) {
-            e.printStackTrace();
+            AppLog.e("CrashUtil", e);
             return null;
         }
     }
@@ -181,7 +181,7 @@ public class CrashUtil {
                 return;
             }
             crashing = true;
-            e.printStackTrace();
+            AppLog.e("CrashUtil", e);
             if (!handleException(e) && mDefaultHandler != null) {
                 mDefaultHandler.uncaughtException(t, e);
             }

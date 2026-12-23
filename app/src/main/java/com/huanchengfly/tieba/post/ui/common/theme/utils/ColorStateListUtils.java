@@ -17,6 +17,7 @@ import org.xmlpull.v1.XmlPullParserException;
 
 import java.io.IOException;
 import java.util.LinkedList;
+import com.huanchengfly.tieba.post.utils.AppLog;
 
 public class ColorStateListUtils {
     public static ColorStateList createColorStateList(Context context, int resId) {
@@ -53,9 +54,9 @@ public class ColorStateListUtils {
                     rp.close();
                 }
             } catch (IOException e) {
-                e.printStackTrace();
+                AppLog.e("ColorStateListUtils", e);
             } catch (XmlPullParserException e) {
-                e.printStackTrace();
+                AppLog.e("ColorStateListUtils", e);
             }
         }
         return cl;

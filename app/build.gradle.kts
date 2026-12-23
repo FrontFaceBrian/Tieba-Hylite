@@ -162,7 +162,6 @@ dependencies {
     //Local Files
 //    implementation fileTree(include: ["*.jar"], dir: "libs")
 
-    implementation(libs.net.swiftzer.semver.semver)
 
     implementation(libs.airbnb.lottie)
     implementation(libs.airbnb.lottie.compose)
@@ -259,11 +258,9 @@ dependencies {
     implementation(libs.androidx.core)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.datastore.preferences)
-    implementation(libs.androidx.gridlayout)
     implementation(libs.androidx.palette)
     implementation(libs.androidx.window)
     implementation(libs.androidx.startup.runtime)
-    implementation(libs.androidx.swiperefreshlayout)
 
     //Test
     testImplementation(libs.junit.junit)

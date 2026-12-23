@@ -25,11 +25,8 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
@@ -38,7 +35,6 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlurGatedBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.unit.offset
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.PullToRefreshState
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
@@ -50,8 +46,6 @@ import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
 import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import com.kyant.shapes.Capsule
-import android.graphics.RenderEffect
-import android.os.Build
 import com.kyant.shapes.RoundedRectangle
 
 /**

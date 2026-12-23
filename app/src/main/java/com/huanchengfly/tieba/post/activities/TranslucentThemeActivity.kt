@@ -19,7 +19,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.text.HtmlCompat
 import androidx.palette.graphics.Palette
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.github.panpf.sketch.request.DisplayRequest
 import com.github.panpf.sketch.request.DisplayResult
 import com.github.panpf.sketch.request.LoadRequest
@@ -49,6 +48,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.abs
+import com.huanchengfly.tieba.post.utils.AppLog
 
 class TranslucentThemeActivity : BaseActivity<ActivityTranslucentThemeBinding>(), View.OnClickListener, OnSeekBarChangeListener,
     ColorPickerDialogListener {
@@ -135,7 +135,7 @@ class TranslucentThemeActivity : BaseActivity<ActivityTranslucentThemeBinding>()
             refreshBackground()
         } else if (resultCode == UCrop.RESULT_ERROR) {
             val cropError = UCrop.getError(data!!)
-            cropError!!.printStackTrace()
+            AppLog.e("TranslucentThemeActivity", cropError!!)
         }
     }
 

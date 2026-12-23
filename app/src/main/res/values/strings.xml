@@ -456,6 +456,9 @@
     <string name="hot_topic_rank">热点</string>
     <string name="hot_forum_rank_title">热吧</string>
     <string name="hot_thread_rank_title">热贴</string>
+    <string name="hot_section_failed">加载失败</string>
+    <string name="hot_thread_expand">展开全部 %1$d 条</string>
+    <string name="hot_thread_collapse">收起</string>
     <string name="hot_forum_rank_rule">(按近一天数据排序)</string>
     <string name="topic_tag_hot">热</string>
     <string name="topic_tag_new">新</string>

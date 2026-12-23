@@ -1,7 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.main.user
 
 import androidx.compose.runtime.Stable
-import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.utils.DatabaseUtil
 import com.huanchengfly.tieba.post.api.models.protos.profile.ProfileResponse
@@ -26,6 +25,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.huanchengfly.tieba.post.utils.AppLog
 
 @Stable
 @HiltViewModel
@@ -122,7 +122,7 @@ class UserViewModel @Inject constructor() : BaseViewModel<UserUiIntent, UserPart
                         }
                     }
                     .catch {
-                        it.printStackTrace()
+                        AppLog.e("UserViewModel", it)
                         emit(UserPartialChange.Refresh.Failure(errorMessage = it.getErrorMessage()))
                     }
             }

@@ -82,7 +82,7 @@ object ImageUtil {
         try {
             return FileInputStream(file).use { isGifFile(it) }
         } catch (e: FileNotFoundException) {
-            e.printStackTrace()
+            AppLog.e("ImageUtil", e)
         }
         return false
     }
@@ -96,7 +96,7 @@ object ImageUtil {
             val str = String(bytes)
             return str.equals("GIF8", ignoreCase = true)
         } catch (e: IOException) {
-            e.printStackTrace()
+            AppLog.e("ImageUtil", e)
         }
         return false
     }
@@ -132,10 +132,10 @@ object ImageUtil {
                 fos.flush()
                 fos.close()
             } catch (e: IOException) {
-                e.printStackTrace()
+                AppLog.e("ImageUtil", e)
             }
         } catch (e: FileNotFoundException) {
-            e.printStackTrace()
+            AppLog.e("ImageUtil", e)
         }
         return output
     }
@@ -155,10 +155,10 @@ object ImageUtil {
                 fos.flush()
                 fos.close()
             } catch (e: IOException) {
-                e.printStackTrace()
+                AppLog.e("ImageUtil", e)
             }
         } catch (e: FileNotFoundException) {
-            e.printStackTrace()
+            AppLog.e("ImageUtil", e)
         }
         return output
     }
@@ -185,14 +185,14 @@ object ImageUtil {
             dstChannel = dest.channel
             srcChannel.transferTo(0, srcChannel.size(), dstChannel)
         } catch (e: IOException) {
-            e.printStackTrace()
+            AppLog.e("ImageUtil", e)
             return false
         }
         try {
             srcChannel.close()
             dstChannel.close()
         } catch (e: IOException) {
-            e.printStackTrace()
+            AppLog.e("ImageUtil", e)
         }
         return true
     }
@@ -207,7 +207,7 @@ object ImageUtil {
         try {
             dest.createNewFile()
         } catch (e: IOException) {
-            e.printStackTrace()
+            AppLog.e("ImageUtil", e)
         }
         val srcChannel: FileChannel?
         val dstChannel: FileChannel?
@@ -216,14 +216,14 @@ object ImageUtil {
             dstChannel = FileOutputStream(dest).channel
             srcChannel.transferTo(0, srcChannel.size(), dstChannel)
         } catch (e: IOException) {
-            e.printStackTrace()
+            AppLog.e("ImageUtil", e)
             return false
         }
         try {
             srcChannel.close()
             dstChannel.close()
         } catch (e: IOException) {
-            e.printStackTrace()
+            AppLog.e("ImageUtil", e)
         }
         return true
     }
@@ -354,7 +354,7 @@ object ImageUtil {
                             context.toastShort(R.string.toast_photo_saved, relativePath)
                         }
                     } catch (e: Exception) {
-                        e.printStackTrace()
+                        AppLog.e("ImageUtil", e)
                         cr.delete(uri, null, null)
                     }
                 }
@@ -582,7 +582,7 @@ object ImageUtil {
             val `is`: InputStream = FileInputStream(file)
             result = imageToBase64(`is`)
         } catch (e: IOException) {
-            e.printStackTrace()
+            AppLog.e("ImageUtil", e)
         }
         return result
     }

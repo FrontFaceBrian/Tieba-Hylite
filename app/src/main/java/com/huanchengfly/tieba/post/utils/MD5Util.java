@@ -40,6 +40,7 @@ public class MD5Util {
             paramString = p(paramString.getBytes(StandardCharsets.UTF_8));
             return paramString;
         } catch (Exception e) {
+            AppLog.e("MD5Util", e);
         }
         return null;
     }
@@ -51,7 +52,7 @@ public class MD5Util {
         try {
             return p(bytes);
         } catch (NoSuchAlgorithmException e) {
-            e.printStackTrace();
+            AppLog.e("MD5Util", e);
         }
         return null;
     }
@@ -73,7 +74,7 @@ public class MD5Util {
             }
             in.close();
         } catch (Exception e) {
-            e.printStackTrace();
+            AppLog.e("MD5Util", e);
             return "";
         }
         return toHexString(digest.digest());

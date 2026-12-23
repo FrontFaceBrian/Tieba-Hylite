@@ -63,7 +63,7 @@ object StringUtil {
             }
             spannableString
         } catch (e: Exception) {
-            e.printStackTrace()
+            AppLog.e("StringUtil", e)
             val spannableString: SpannableString = if (source is SpannableString) {
                 source
             } else {

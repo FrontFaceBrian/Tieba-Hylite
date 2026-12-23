@@ -182,6 +182,7 @@ public class Util {
             field.setAccessible(true);
             field.setInt(activity.getWindow().getDecorView(), Color.TRANSPARENT);
         } catch (Exception ignored) {
+            AppLog.e("Util", ignored);
         }
     }
 

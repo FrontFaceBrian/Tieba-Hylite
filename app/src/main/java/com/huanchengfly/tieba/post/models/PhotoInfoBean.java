@@ -10,6 +10,7 @@ import com.huanchengfly.tieba.post.api.models.WebUploadPicBean;
 import com.huanchengfly.tieba.post.utils.FileUtil;
 
 import java.io.File;
+import com.huanchengfly.tieba.post.utils.AppLog;
 
 public class PhotoInfoBean {
     public static final String TAG = "PhotoInfoBean";
@@ -29,7 +30,7 @@ public class PhotoInfoBean {
         try {
             this.file = new File(FileUtil.getRealPathFromUri(context, fileUri));
         } catch (Exception e) {
-            e.printStackTrace();
+            AppLog.e("PhotoInfoBean", e);
         }
     }
 

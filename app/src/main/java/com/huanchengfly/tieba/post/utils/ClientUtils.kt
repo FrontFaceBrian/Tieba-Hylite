@@ -80,7 +80,7 @@ object ClientUtils {
     private suspend fun sync(context: Context) {
         TiebaApi.getInstance()
             .syncFlow(clientId)
-            .catch { it.printStackTrace() }
+            .catch { AppLog.e("ClientUtils", it) }
             .collect {
                 clientId = it.client.clientId
                 sampleId = it.wlConfig.sampleId

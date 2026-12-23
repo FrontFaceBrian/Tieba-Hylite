@@ -20,7 +20,6 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.Preferences
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.github.panpf.sketch.fetch.newFileUri
 import com.github.panpf.sketch.request.DisplayRequest
 import com.github.panpf.sketch.request.DisplayResult
@@ -39,7 +38,6 @@ import com.huanchengfly.tieba.post.putBoolean
 import com.huanchengfly.tieba.post.putString
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
 import com.huanchengfly.tieba.post.ui.widgets.theme.TintAppBarLayout
-import com.huanchengfly.tieba.post.ui.widgets.theme.TintSwipeRefreshLayout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -524,25 +522,6 @@ object ThemeUtil {
         parent.backgroundTintList = ColorStateList.valueOf(color)
         for (textView in textViews) {
             textView.setTextColor(ThemeUtils.getColorByAttr(parent.context, R.attr.colorOnAccent))
-        }
-    }
-
-    @JvmStatic
-    fun setThemeForSwipeRefreshLayout(swipeRefreshLayout: SwipeRefreshLayout) {
-        if (swipeRefreshLayout is TintSwipeRefreshLayout) {
-            swipeRefreshLayout.tint()
-            return
-        }
-        val context = swipeRefreshLayout.context
-        val resources = context.resources
-        if (resources != null) {
-            swipeRefreshLayout.setProgressBackgroundColorSchemeColor(resources.getColor(R.color.color_swipe_refresh_bg))
-            swipeRefreshLayout.setColorSchemeColors(
-                ThemeUtils.getColorByAttr(
-                    context,
-                    R.attr.colorAccent
-                )
-            )
         }
     }
 

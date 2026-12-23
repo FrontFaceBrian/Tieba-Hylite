@@ -9,7 +9,6 @@ import com.huanchengfly.tieba.post.api.models.protos.plainText
 import com.huanchengfly.tieba.post.models.database.Block
 import com.huanchengfly.tieba.post.models.database.Block.Companion.getKeywords
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import java.util.regex.Pattern
 
@@ -33,7 +32,7 @@ object BlockManager {
         block: Block,
         callback: ((Boolean) -> Unit)? = null,
     ) {
-        GlobalScope.launch(Dispatchers.IO) {
+        AppScope.launch(Dispatchers.IO) {
             val id = DatabaseUtil.insertBlock(block)
             val savedBlock = block.copy(id = id)
             blockList.add(savedBlock)

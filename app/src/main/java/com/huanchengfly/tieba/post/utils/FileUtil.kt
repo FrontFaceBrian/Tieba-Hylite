@@ -35,6 +35,7 @@ object FileUtil {
                 try {
                     f.delete()
                 } catch (e: Exception) {
+                    AppLog.e("FileUtil", e)
                 }
             } else {
                 if (f.exists()) { // 判断是否存在
@@ -42,6 +43,7 @@ object FileUtil {
                     try {
                         f.delete()
                     } catch (e: Exception) {
+                        AppLog.e("FileUtil", e)
                     }
                 }
             }
@@ -229,7 +231,7 @@ object FileUtil {
             `is`.read(buffer)
             return String(buffer, StandardCharsets.UTF_8)
         } catch (e: IOException) {
-            e.printStackTrace()
+            AppLog.e("FileUtil", e)
         }
         return null
     }
@@ -246,7 +248,7 @@ object FileUtil {
             fos.close()
             return true
         } catch (e: IOException) {
-            e.printStackTrace()
+            AppLog.e("FileUtil", e)
         }
         return false
     }
@@ -267,7 +269,7 @@ object FileUtil {
             inputStream.close()
             return true
         } catch (e: IOException) {
-            e.printStackTrace()
+            AppLog.e("FileUtil", e)
         }
         return false
     }

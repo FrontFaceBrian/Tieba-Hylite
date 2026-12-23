@@ -5,7 +5,7 @@ import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostResponse
 import com.huanchengfly.tieba.post.api.models.protos.addThread.AddThreadResponse
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
-import kotlinx.coroutines.GlobalScope
+import com.huanchengfly.tieba.post.utils.AppScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -31,7 +31,7 @@ object AddPostRepository {
                 topicId?.toString()
             ).onEach {
                 val data = it.data_ ?: return@onEach
-                GlobalScope.launch {
+                AppScope.launch {
                     val threadId = data.tid.toLongOrNull() ?: return@launch
                     val postId = data.pid.toLongOrNull() ?: return@launch
                     val msg = data.toast?.content
@@ -69,7 +69,7 @@ object AddPostRepository {
             )
             .onEach {
                 val newPostId = checkNotNull(it.data_?.pid?.toLongOrNull())
-                GlobalScope.launch {
+                AppScope.launch {
                     if (postId != null) {
                         emitGlobalEvent(
                             GlobalEvent.ReplySuccess(

@@ -28,6 +28,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.interfaces.Tintable;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import com.huanchengfly.tieba.post.utils.AppLog;
 
 public class ThemeUtils {
     private static ThemeSwitcher mThemeSwitcher;
@@ -125,15 +126,15 @@ public class ThemeUtils {
                     }
                     sListViewClearMethod.invoke(sRecyclerBin.get(view));
                 } catch (NoSuchFieldException e) {
-                    e.printStackTrace();
+                    AppLog.e("ThemeUtils", e);
                 } catch (ClassNotFoundException e) {
-                    e.printStackTrace();
+                    AppLog.e("ThemeUtils", e);
                 } catch (NoSuchMethodException e) {
-                    e.printStackTrace();
+                    AppLog.e("ThemeUtils", e);
                 } catch (InvocationTargetException e) {
-                    e.printStackTrace();
+                    AppLog.e("ThemeUtils", e);
                 } catch (IllegalAccessException e) {
-                    e.printStackTrace();
+                    AppLog.e("ThemeUtils", e);
                 }
                 ListAdapter adapter = ((AbsListView) view).getAdapter();
                 while (adapter instanceof WrapperListAdapter) {
@@ -152,15 +153,15 @@ public class ThemeUtils {
                     sRecycleViewClearMethod.setAccessible(true);
                     sRecycleViewClearMethod.invoke(sRecycler.get(view));
                 } catch (NoSuchMethodException e) {
-                    e.printStackTrace();
+                    AppLog.e("ThemeUtils", e);
                 } catch (IllegalAccessException e) {
-                    e.printStackTrace();
+                    AppLog.e("ThemeUtils", e);
                 } catch (NoSuchFieldException e) {
-                    e.printStackTrace();
+                    AppLog.e("ThemeUtils", e);
                 } catch (InvocationTargetException e) {
-                    e.printStackTrace();
+                    AppLog.e("ThemeUtils", e);
                 } catch (ClassNotFoundException e) {
-                    e.printStackTrace();
+                    AppLog.e("ThemeUtils", e);
                 }
                 RecyclerView recyclerView = (RecyclerView) view;
                 recyclerView.getRecycledViewPool().clear();

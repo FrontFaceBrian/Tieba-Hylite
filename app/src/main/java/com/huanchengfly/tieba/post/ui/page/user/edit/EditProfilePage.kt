@@ -94,6 +94,7 @@ import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
+import com.huanchengfly.tieba.post.utils.AppLog
 
 /**
  * Phase 201: edit profile as a real in-app page. It
@@ -124,7 +125,7 @@ fun EditProfilePage(
                 )
             )
         } else if (result.resultCode == UCrop.RESULT_ERROR) {
-            result.data?.let { UCrop.getError(it)?.printStackTrace() }
+            result.data?.let { UCrop.getError(it)?.let { AppLog.e("EditProfilePage", it) } }
         }
     }
 

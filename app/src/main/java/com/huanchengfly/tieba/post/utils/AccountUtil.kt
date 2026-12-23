@@ -21,7 +21,6 @@ import com.huanchengfly.tieba.post.models.database.Account
 import com.huanchengfly.tieba.post.services.MessageBadgeStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapConcat
@@ -87,7 +86,7 @@ object AccountUtil {
     }
 
     fun newAccount(uid: String, account: Account, callback: (Long) -> Unit) {
-        GlobalScope.launch(Dispatchers.IO) {
+        AppScope.launch(Dispatchers.IO) {
             val newId = DatabaseUtil.upsertAccountByUid(account)
             mutableAllAccountsState.value = DatabaseUtil.getAllAccounts()
             callback(newId)
@@ -125,7 +124,7 @@ object AccountUtil {
         // Private-message rows and counters themselves are
         // account-scoped now, so nothing is deleted here.
         MessageBadgeStore.onAccountSwitched()
-        GlobalScope.launch {
+        AppScope.launch {
             ImSession.invalidate()
             emitGlobalEvent(GlobalEvent.AccountSwitched)
         }
@@ -242,7 +241,7 @@ object AccountUtil {
         // Phase 483: logged out -- no badge, no IM pushes
         // from the departed account (see switchAccount).
         MessageBadgeStore.onAccountSwitched()
-        GlobalScope.launch { ImSession.invalidate() }
+        AppScope.launch { ImSession.invalidate() }
         context.getSharedPreferences("accountData", Context.MODE_PRIVATE).edit().clear().commit()
         context.toastShort(R.string.toast_exit_account_success)
     }

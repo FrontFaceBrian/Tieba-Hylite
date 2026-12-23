@@ -53,7 +53,7 @@ object ImageCacheUtil {
                     .clear()
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            AppLog.e("ImageCacheUtil", e)
         }
     }
 
@@ -68,7 +68,7 @@ object ImageCacheUtil {
                     .clear()
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            AppLog.e("ImageCacheUtil", e)
         }
     }
 
@@ -136,7 +136,7 @@ object ImageCacheUtil {
         try {
             return getFormatSize(getCacheUsage(context).totalBytes.toDouble())
         } catch (e: Exception) {
-            e.printStackTrace()
+            AppLog.e("ImageCacheUtil", e)
         }
         return ""
     }
@@ -195,7 +195,7 @@ object ImageCacheUtil {
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            AppLog.e("ImageCacheUtil", e)
         }
         return size
     }
@@ -225,7 +225,7 @@ object ImageCacheUtil {
                     }
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                AppLog.e("ImageCacheUtil", e)
             }
         }
     }
