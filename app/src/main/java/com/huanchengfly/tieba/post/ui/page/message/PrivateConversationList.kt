@@ -208,7 +208,7 @@ fun PrivateConversationList(topPadding: Dp) {
     ) {
         when {
             failed != null && conversations.isEmpty() ->
-                CenterHint(text = failed!!)
+                failed?.let { CenterHint(text = it) }
             conversations.isEmpty() -> CenterHint(
                 text = stringResource(id = R.string.tip_im_empty),
             )

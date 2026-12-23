@@ -2,6 +2,7 @@ package com.huanchengfly.tieba.post.utils
 
 import android.content.Context
 import android.util.Log
+import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.models.MSignBean
 import com.huanchengfly.tieba.post.api.models.SignResultBean
@@ -24,7 +25,11 @@ abstract class IOKSigner(
     private val contextWeakReference: WeakReference<Context> = WeakReference(context)
 
     val context: Context
-        get() = contextWeakReference.get()!!
+        // Only used for appPreferences; fall back to the application
+        // context if the originating context has been collected.
+        get() = contextWeakReference.get()
+            ?: if (App.isInitialized) App.INSTANCE
+            else error("OKSigner context has been collected and App is not initialized")
 
     abstract suspend fun start(): Boolean
 

@@ -127,7 +127,7 @@ fun SearchForumPage(
                 .fillMaxSize()
         ) {
             MyLazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = topPadding)) {
-                if (showExactMatchResult) {
+                exactMatchForum?.let { forum ->
                     item(key = "ExactMatchHeader") {
                         Column(
                             modifier = Modifier
@@ -145,9 +145,9 @@ fun SearchForumPage(
                     }
                     item(key = "ExactMatch") {
                         SearchForumItem(
-                            item = exactMatchForum!!,
+                            item = forum,
                             onClick = {
-                                navigator.navigate(ForumPageDestination(exactMatchForum!!.forumName.orEmpty()))
+                                navigator.navigate(ForumPageDestination(forum.forumName.orEmpty()))
                             }
                         )
                     }

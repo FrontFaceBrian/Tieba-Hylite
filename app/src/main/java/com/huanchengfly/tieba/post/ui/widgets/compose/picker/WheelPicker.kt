@@ -59,7 +59,7 @@ fun <T> WheelPicker(
         }
     }
 
-    if (listState.isScrollInProgress.not() && itemHeightInPixels > 0) {
+    if (listState.isScrollInProgress.not() && itemHeightInPixels > 0 && items.isNotEmpty()) {
         val needScrollTop = -listState.firstVisibleItemScrollOffset + itemHeightInPixels / 2
 
         if (abs(listState.firstVisibleItemScrollOffset - itemHeightInPixels / 2) > 1) {
@@ -67,9 +67,11 @@ fun <T> WheelPicker(
             LaunchedEffect(key1 = listState) {
                 scope.launch {
                     listState.animateScrollBy(needScrollTop.toFloat())
-                    if (items[listState.firstVisibleItemIndex % items.size] != currItem) {
-                        currItem = items[listState.firstVisibleItemIndex % items.size]
-                        onItemChanged(currItem!!)
+                    val newItem =
+                        items[listState.firstVisibleItemIndex % items.size]
+                    if (newItem != currItem) {
+                        currItem = newItem
+                        onItemChanged(newItem)
                     }
                 }
             }

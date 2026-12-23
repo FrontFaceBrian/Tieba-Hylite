@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.getBoolean
 import com.huanchengfly.tieba.post.getFloat
@@ -48,7 +49,11 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
     private val contextWeakReference: WeakReference<Context> = WeakReference(ctx)
 
     private val context: Context
-        get() = contextWeakReference.get()!!
+        // Only used for the DataStore; fall back to the application
+        // context if the originating context has been collected.
+        get() = contextWeakReference.get()
+            ?: if (App.isInitialized) App.INSTANCE
+            else error("AppPreferencesUtils context has been collected and App is not initialized")
 
     private val preferencesDataStore: DataStore<Preferences>
         get() = context.dataStore

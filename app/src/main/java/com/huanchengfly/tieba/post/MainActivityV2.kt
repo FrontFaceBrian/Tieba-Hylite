@@ -218,8 +218,9 @@ class MainActivityV2 : BaseComposeActivity() {
                     value.currentDestinationFlow
                         .take(1)
                         .collect {
-                            if (waitingNavCollectorToNavigate.get() && direction != null) {
-                                value.toDestinationsNavigator().navigate(direction!!)
+                            val pendingDirection = direction
+                            if (waitingNavCollectorToNavigate.get() && pendingDirection != null) {
+                                value.toDestinationsNavigator().navigate(pendingDirection)
                                 waitingNavCollectorToNavigate.set(false)
                                 direction = null
                             }
@@ -261,7 +262,7 @@ class MainActivityV2 : BaseComposeActivity() {
             return true
         }
         return if (intent.data?.scheme == "com.baidu.tieba" && intent.data?.host == "unidispatch") {
-            val uri = intent.data!!
+            val uri = intent.data ?: return false
             when (uri.path.orEmpty().lowercase()) {
                 "/frs" -> {
                     val forumName = uri.getQueryParameter("kw") ?: return true
@@ -275,7 +276,7 @@ class MainActivityV2 : BaseComposeActivity() {
             }
             true
         } else return if (intent.data?.host == "tieba.baidu.com") {
-            val uri = intent.data!!
+            val uri = intent.data ?: return false
             when {
                 uri.path.orEmpty().lowercase() == "/f" -> {
                     val forumName = uri.getQueryParameter("kw") ?: return true
@@ -474,7 +475,7 @@ class MainActivityV2 : BaseComposeActivity() {
             badge.accountPmPush(push.msgId)
             return
         }
-        val peerId = msg!!.user.userId
+        val peerId = msg?.user?.userId ?: return
         if (peerId == badge.activeChatPeerId) {
             badge.accountPmPush(push.msgId)
             return

@@ -225,13 +225,13 @@ fun ChatroomListPage(
                 style = MiuixTheme.textStyles.body2,
             )
             rooms == null -> Spacer(modifier = Modifier.height(1.dp))
-            rooms!!.isEmpty() -> Text(
+            rooms?.isEmpty() == true -> Text(
                 text = "${forumName}吧暂时没有聊天频道",
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 style = MiuixTheme.textStyles.body2,
             )
             else -> Column {
-                rooms!!.forEach { room ->
+                rooms.orEmpty().forEach { room ->
                     Card(
                         cornerRadius = 20.dp,
                         colors = hyperCardColors(),
@@ -590,7 +590,7 @@ fun ChatroomPage(
                 messages == null -> Spacer(
                     modifier = Modifier.height(1.dp)
                 )
-                messages!!.isEmpty() -> Text(
+                messages?.isEmpty() == true -> Text(
                     text = "暂无消息",
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     style = MiuixTheme.textStyles.body2,
@@ -613,7 +613,7 @@ fun ChatroomPage(
                     ),
                 ) {
                     items(
-                        messages!!.asReversed(),
+                        messages.orEmpty().asReversed(),
                         key = { it.msgId },
                     ) { msg ->
                         val animateIn = firstLoadDone &&

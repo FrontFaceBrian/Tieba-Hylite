@@ -16,6 +16,6 @@ fun Throwable.getErrorMessage(): String {
     return if (message.isNullOrEmpty()) {
         App.INSTANCE.getString(R.string.error_unknown)
     } else {
-        message!!
+        message.orEmpty()
     }
 }

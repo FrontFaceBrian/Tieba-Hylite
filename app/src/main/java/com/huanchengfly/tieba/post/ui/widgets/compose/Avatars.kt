@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -21,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.github.panpf.sketch.compose.AsyncImage
 import com.github.panpf.sketch.fetch.newResourceUri
 import com.github.panpf.sketch.request.DisplayRequest
+import com.github.panpf.sketch.stateimage.ThumbnailMemoryCacheStateImage
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.eygraber.compose.placeholder.PlaceholderHighlight
 import com.eygraber.compose.placeholder.fade
@@ -127,14 +129,27 @@ fun Avatar(
 ) {
     val context = LocalContext.current
 
+    // 685: remember the request and use the memory-cache thumbnail as
+    // the placeholder (same recipe as NetworkImage in Images.kt).
+    // Previously a fresh DisplayRequest with a grey placeholder and a
+    // default crossfade was built on every composition, so entering a
+    // thread flashed the placeholder and faded the author avatar in
+    // again even when the list had just shown the same avatar at the
+    // same size. Now a cached avatar is on screen the first frame.
+    val request = remember(context, data) {
+        DisplayRequest(context, data) {
+            placeholder(ThumbnailMemoryCacheStateImage())
+            crossfade(fadeStart = false)
+        }
+    }
+
     AsyncImage(
-        request = DisplayRequest(LocalContext.current, data) {
-            placeholder(ImageUtil.getPlaceHolder(context, 0))
-            crossfade()
-        },
+        request = request,
         contentDescription = contentDescription,
         contentScale = ContentScale.Crop,
-        modifier = modifier.clip(shape),
+        modifier = modifier
+            .clip(shape)
+            .background(ExtendedTheme.colors.card),
     )
 }
 
@@ -147,16 +162,21 @@ fun Avatar(
 ) {
     val context = LocalContext.current
 
+    val request = remember(context, data) {
+        DisplayRequest(context, newResourceUri(data)) {
+            placeholder(ThumbnailMemoryCacheStateImage())
+            crossfade(fadeStart = false)
+        }
+    }
+
     AsyncImage(
-        request = DisplayRequest(LocalContext.current, newResourceUri(data)) {
-            placeholder(ImageUtil.getPlaceHolder(context, 0))
-            crossfade()
-        },
+        request = request,
         contentDescription = contentDescription,
         contentScale = ContentScale.Crop,
         modifier = modifier
             .size(size)
-            .clip(CircleShape),
+            .clip(CircleShape)
+            .background(ExtendedTheme.colors.card),
     )
 }
 

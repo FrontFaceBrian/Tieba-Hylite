@@ -332,7 +332,8 @@ internal fun SubPostsContent(
     ConfirmDialog(
         dialogState = confirmDeleteDialogState,
         onConfirm = {
-            if (deleteSubPost == null) {
+            val targetDeleteSubPost = deleteSubPost
+            if (targetDeleteSubPost == null) {
                 val isSelfPost =
                     if (post?.get { author_id } == 0L) post?.get { author?.id } == account?.uid?.toLongOrNull() else post?.get { author_id } == account?.uid?.toLongOrNull()
                 viewModel.send(
@@ -347,15 +348,15 @@ internal fun SubPostsContent(
                 )
             } else {
                 val isSelfSubPost =
-                    if (deleteSubPost!!.get { author_id } == 0L) deleteSubPost!!.get { author?.id } == account?.uid?.toLongOrNull() else
-                        deleteSubPost!!.get { author_id } == account?.uid?.toLongOrNull()
+                    if (targetDeleteSubPost.get { author_id } == 0L) targetDeleteSubPost.get { author?.id } == account?.uid?.toLongOrNull() else
+                        targetDeleteSubPost.get { author_id } == account?.uid?.toLongOrNull()
                 viewModel.send(
                     SubPostsUiIntent.DeletePost(
                         forumId = forum?.get { id } ?: forumId,
                         forumName = forum?.get { name }.orEmpty(),
                         threadId = threadId,
                         postId = post?.get { id } ?: postId,
-                        subPostId = deleteSubPost!!.get { id },
+                        subPostId = targetDeleteSubPost.get { id },
                         deleteMyPost = isSelfSubPost,
                         tbs = anti?.get { tbs } ?: account?.tbs,
                     )
@@ -367,10 +368,11 @@ internal fun SubPostsContent(
             style = MiuixTheme.textStyles.body1,
             text = stringResource(
                 id = R.string.message_confirm_delete,
-                if (deleteSubPost == null && post != null) stringResource(
-                    id = R.string.tip_post_floor,
-                    post!!.get { floor })
-                else stringResource(id = R.string.this_reply)
+                if (deleteSubPost == null) {
+                    post?.let {
+                        stringResource(id = R.string.tip_post_floor, it.get { floor })
+                    } ?: stringResource(id = R.string.this_reply)
+                } else stringResource(id = R.string.this_reply)
             )
         )
     }
@@ -1088,7 +1090,7 @@ private fun ParentFloorRow(
                 MorphMenuItem(
                     text = stringResource(id = R.string.menu_copy),
                     onClick = {
-                        onMenuCopyClick!!(contentRenders.joinToString("\n") { it.toString() })
+                        onMenuCopyClick?.invoke(contentRenders.joinToString("\n") { it.toString() })
                         menuState.expanded = false
                     }
                 )
@@ -1121,7 +1123,7 @@ private fun ParentFloorRow(
                 MorphMenuItem(
                     text = stringResource(id = R.string.title_delete),
                     onClick = {
-                        onMenuDeleteClick!!()
+                        onMenuDeleteClick?.invoke()
                         menuState.expanded = false
                     }
                 )
@@ -1245,7 +1247,7 @@ private fun SubPostItem(
                     MorphMenuItem(
                         text = stringResource(id = R.string.menu_copy),
                         onClick = {
-                            onMenuCopyClick!!(contentRenders.joinToString("\n") { it.toString() })
+                            onMenuCopyClick?.invoke(contentRenders.joinToString("\n") { it.toString() })
                             menuState.expanded = false
                         }
                     )
@@ -1278,7 +1280,7 @@ private fun SubPostItem(
                     MorphMenuItem(
                         text = stringResource(id = R.string.title_delete),
                         onClick = {
-                            onMenuDeleteClick!!(subPost.get())
+                            onMenuDeleteClick?.invoke(subPost.get())
                             menuState.expanded = false
                         }
                     )

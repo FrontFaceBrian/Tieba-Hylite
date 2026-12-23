@@ -68,8 +68,8 @@ class App : Application(), SketchFactory {
     private fun setWebViewPath(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val processName = getProcessName(context)
-            if (applicationContext.packageName != processName) { //判断不等于默认进程名称
-                WebView.setDataDirectorySuffix(processName!!)
+            if (processName != null && applicationContext.packageName != processName) { //判断不等于默认进程名称
+                WebView.setDataDirectorySuffix(processName)
             }
         }
     }

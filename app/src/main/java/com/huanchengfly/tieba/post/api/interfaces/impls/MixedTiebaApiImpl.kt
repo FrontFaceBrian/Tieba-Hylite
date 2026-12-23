@@ -163,6 +163,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.Request
+import okhttp3.ResponseBody.Companion.toResponseBody
+import com.huanchengfly.tieba.post.api.retrofit.exception.TiebaNotLoggedInException
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
@@ -541,14 +543,14 @@ object MixedTiebaApiImpl : ITiebaApi {
             threadId = threadId.toString(),
             forumId = forumId.toString(),
             user_id = AccountUtil.getUid(),
-            tbs = tbs ?: AccountUtil.getLoginInfo()!!.tbs
+            tbs = tbs ?: AccountUtil.getLoginInfo()?.tbs.orEmpty()
         )
 
     override fun removeStoreFlow(threadId: String): Flow<CommonResponse> =
         RetrofitTiebaApi.FORM_TIEBA_API.removeStoreFlow(
             threadId = threadId,
             user_id = AccountUtil.getUid(),
-            tbs = AccountUtil.getLoginInfo()!!.tbs
+            tbs = AccountUtil.getLoginInfo()?.tbs.orEmpty()
         )
 
     override fun addStore(threadId: String, postId: String, tbs: String): Call<CommonResponse> =
@@ -752,7 +754,7 @@ object MixedTiebaApiImpl : ITiebaApi {
                 return if (response.isSuccessful) {
                     Response.success(response.body()?.toMessageListBean(page, generation), response.raw())
                 } else {
-                    Response.error(response.code(), response.errorBody()!!)
+                    Response.error(response.code(), response.errorBody() ?: "".toResponseBody(null))
                 }
             }
 
@@ -770,7 +772,7 @@ object MixedTiebaApiImpl : ITiebaApi {
                                     response.raw()
                                 )
                             } else {
-                                Response.error(response.code(), response.errorBody()!!)
+                                Response.error(response.code(), response.errorBody() ?: "".toResponseBody(null))
                             }
                         )
                     }
@@ -1922,7 +1924,9 @@ object MixedTiebaApiImpl : ITiebaApi {
     }
 
     override fun getUserInfoFlow(): Flow<GetUserInfoResponse> {
-        return getUserInfoFlow(AccountUtil.getUid()!!.toLong(), null, null)
+        val uid = AccountUtil.getUid()?.toLongOrNull()
+            ?: return flow { throw TiebaNotLoggedInException() }
+        return getUserInfoFlow(uid, null, null)
     }
 
     override fun getUserInfoFlow(

@@ -153,12 +153,7 @@ internal class DefaultVideoPlayerController(
      */
     private var _exoPlayer: ExoPlayer? = null
     private val exoPlayer: ExoPlayer
-        get() {
-            if (_exoPlayer == null) {
-                _exoPlayer = createExoPlayer()
-            }
-            return _exoPlayer!!
-        }
+        get() = _exoPlayer ?: createExoPlayer().also { _exoPlayer = it }
 
     private fun createExoPlayer() = ExoPlayer.Builder(context)
         // Phase 637: request audio focus like the voice player
@@ -183,12 +178,8 @@ internal class DefaultVideoPlayerController(
      */
     private var _previewExoPlayer: ExoPlayer? = null
     private val previewExoPlayer: ExoPlayer
-        get() {
-            if (_previewExoPlayer == null) {
-                _previewExoPlayer = createPreviewExoPlayer()
-            }
-            return _previewExoPlayer!!
-        }
+        get() = _previewExoPlayer
+            ?: createPreviewExoPlayer().also { _previewExoPlayer = it }
 
     private fun createPreviewExoPlayer() = ExoPlayer.Builder(context)
         .build()
@@ -218,9 +209,7 @@ internal class DefaultVideoPlayerController(
         if (this::source.isInitialized) {
             setSource(source)
         }
-        if (playerView != null) {
-            playerViewAvailable(playerView!!)
-        }
+        playerView?.let { playerViewAvailable(it) }
         released.set(false)
     }
 

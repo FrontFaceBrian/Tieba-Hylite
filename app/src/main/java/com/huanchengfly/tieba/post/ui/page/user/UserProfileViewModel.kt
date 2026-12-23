@@ -134,7 +134,14 @@ class UserProfileViewModel @Inject constructor() :
             TiebaApi.getInstance()
                 .getUserBlackInfoFlow(uid)
                 .map<GetUserBlackInfoBean, UserProfilePartialChange.GetUserBlackInfoChange> {
-                    UserProfilePartialChange.GetUserBlackInfoChange.Success(it.permList!!)
+                    // A missing perm_list must not become an
+                    // all-zero PermissionListBean: confirming the
+                    // dialog would overwrite the real perms.
+                    it.permList?.let { permList ->
+                        UserProfilePartialChange.GetUserBlackInfoChange.Success(permList)
+                    } ?: UserProfilePartialChange.GetUserBlackInfoChange.Failure(
+                        IllegalStateException("perm_list missing in response")
+                    )
                 }
                 .onStart { emit(UserProfilePartialChange.GetUserBlackInfoChange.Start) }
                 .catch { emit(UserProfilePartialChange.GetUserBlackInfoChange.Failure(it)) }

@@ -1204,7 +1204,8 @@ private fun ThreadPageContent(
         dialogState = confirmDeleteDialogState,
         onConfirm = {
             curForumId ?: return@ConfirmDialog
-            if (deletePost == null) {
+            val targetDeletePost = deletePost
+            if (targetDeletePost == null) {
                 val isSelfThread = author?.get { id } == user.get { id }
                 viewModel.send(
                     ThreadUiIntent.DeleteThread(
@@ -1216,13 +1217,13 @@ private fun ThreadPageContent(
                     )
                 )
             } else {
-                val isSelfPost = deletePost!!.get { author_id } == user.get { id }
+                val isSelfPost = targetDeletePost.get { author_id } == user.get { id }
                 viewModel.send(
                     ThreadUiIntent.DeletePost(
                         forumId = curForumId,
                         forumName = curForumName.orEmpty(),
                         threadId = threadId,
-                        postId = deletePost!!.get { id },
+                        postId = targetDeletePost.get { id },
                         deleteMyPost = isSelfPost,
                         tbs = curTbs
                     )
@@ -1233,8 +1234,9 @@ private fun ThreadPageContent(
         Text(
             text = stringResource(
                 id = R.string.message_confirm_delete,
-                if (deletePost == null) stringResource(id = R.string.this_thread)
-                else stringResource(id = R.string.tip_post_floor, deletePost!!.get { floor })
+                deletePost?.let {
+                    stringResource(id = R.string.tip_post_floor, it.get { floor })
+                } ?: stringResource(id = R.string.this_thread)
             ),
             style = MiuixTheme.textStyles.body1
         )
@@ -1981,11 +1983,11 @@ private fun ThreadPageContent(
                                 )
                             ) {
                                 item(key = "FirstPost") {
-                                    if (firstPost != null) {
+                                    firstPost?.let { firstPostHolder ->
                                         Container {
                                             Column {
                                                 PostCard(
-                                                    postHolder = firstPost!!,
+                                                    postHolder = firstPostHolder,
                                                     contentRenders = firstPostContentRenders,
                                                     canDelete = { it.author_id == user.get { id } },
                                                     immersiveMode = isImmersiveMode,
@@ -2026,7 +2028,7 @@ private fun ThreadPageContent(
                                                     headerPlaceholder =
                                                         isRefreshing &&
                                                             data.isEmpty() &&
-                                                            firstPost!!.get {
+                                                            firstPostHolder.get {
                                                                 author?.let {
                                                                     it.get { name }.orEmpty().isBlank() &&
                                                                         it.get { nameShow }.orEmpty().isBlank() &&
@@ -2103,9 +2105,9 @@ private fun ThreadPageContent(
                                                         )
                                                     }
 
-                                                if (thread?.get { poll_info } != null) {
+                                                thread?.get { poll_info }?.let { pollInfo ->
                                                     PollWidget(
-                                                        thread?.get { poll_info }!!,
+                                                        pollInfo,
                                                         {selectedIds ->
                                                             viewModel.send(
                                                                 ThreadUiIntent.PollThread(
@@ -3434,7 +3436,7 @@ fun PostCard(
         postHolder.get { floor > 1 } && !immersiveMode
     }
     val paddingModifier = Modifier.padding(start = if (hasPadding) Sizes.Small + 8.dp else 0.dp)
-    val author = postHolder.get { author!! }
+    val author = postHolder.get { author }
     val showTitle = remember(postHolder) {
         post.title.isNotBlank() && post.floor <= 1 && post.is_ntitle != 1
     }
@@ -3493,7 +3495,7 @@ fun PostCard(
                             onClick = {
                                 val copyText =
                                     if (post.floor == 1) post.title + "\n" + post.content.plainText else post.content.plainText
-                                onMenuCopyClick!!(copyText)
+                                onMenuCopyClick?.invoke(copyText)
                                 menuState.expanded = false
                             }
                         )
@@ -3525,7 +3527,7 @@ fun PostCard(
                                 else R.string.title_collect_floor
                             ),
                             onClick = {
-                                onMenuFavoriteClick!!(post)
+                                onMenuFavoriteClick?.invoke(post)
                                 menuState.expanded = false
                             }
                         )
@@ -3534,7 +3536,7 @@ fun PostCard(
                         MorphMenuItem(
                             text = stringResource(id = R.string.title_delete),
                             onClick = {
-                                onMenuDeleteClick!!(post)
+                                onMenuDeleteClick?.invoke(post)
                                 menuState.expanded = false
                             }
                         )
@@ -3548,6 +3550,7 @@ fun PostCard(
                                 avatarSize = Sizes.Small
                             )
                         } else if (!immersiveMode) {
+                            author?.let { author ->
                             UserHeader(
                                 avatar = {
                                     Avatar(
@@ -3592,6 +3595,9 @@ fun PostCard(
                                     )
                                 }
                             }
+                            } ?: UserHeaderPlaceholder(
+                                avatarSize = Sizes.Small
+                            )
                         }
                     },
                     content = {
@@ -3627,8 +3633,10 @@ fun PostCard(
 
                             contentRenders.forEach { render ->
                                 if (render is PicContentRender) {
-                                    if (waterfallImages == null) waterfallImages = mutableListOf()
-                                    waterfallImages!!.add(render)
+                                    (waterfallImages
+                                        ?: mutableListOf<PicContentRender>().also {
+                                            waterfallImages = it
+                                        }).add(render)
                                 } else {
                                     waterfallImages?.let { PicWaterfallContentRender(it) }
                                     waterfallImages = null
@@ -3775,7 +3783,7 @@ private fun SubPostItem(
                 MorphMenuItem(
                     text = stringResource(id = R.string.menu_copy),
                     onClick = {
-                        onMenuCopyClick!!(subPostList.get())
+                        onMenuCopyClick?.invoke(subPostList.get())
                         menuState.expanded = false
                     }
                 )

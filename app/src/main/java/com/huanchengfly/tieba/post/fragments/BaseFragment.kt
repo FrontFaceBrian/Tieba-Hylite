@@ -66,13 +66,12 @@ abstract class BaseFragment<VB : ViewBinding> : Fragment(), BackHandledInterface
         get() {
             var mContext: Context? = context
             if (mContext == null && attachContextWeakReference != null) {
-                mContext = attachContextWeakReference!!.get()
+                mContext = attachContextWeakReference?.get()
                 ThemeUtils.getWrapperActivity(mContext)?.let { mContext = it }
             }
-            if (mContext == null) {
-                mContext = App.INSTANCE
-            }
-            return mContext!!
+            // App.INSTANCE is set in Application.onCreate, so
+            // it is the non-null last resort here.
+            return mContext ?: App.INSTANCE
         }
     protected val appPreferences: AppPreferencesUtils
         get() = AppPreferencesUtils.getInstance(attachContext)
@@ -147,7 +146,7 @@ abstract class BaseFragment<VB : ViewBinding> : Fragment(), BackHandledInterface
                 isFragmentVisible = true
             }
         }
-        super.onViewCreated((if (isReuseView) rootView else view)!!, savedInstanceState)
+        super.onViewCreated((if (isReuseView) rootView else view) ?: view, savedInstanceState)
     }
 
     override fun onDestroy() {

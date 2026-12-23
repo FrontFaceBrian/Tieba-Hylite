@@ -114,15 +114,16 @@ fun ConcernPage(
                         key = { _, item -> "${item.recommendType}_${item.threadList?.id}" },
                         contentType = { _, item -> item.recommendType }
                     ) { index, item ->
+                        val threadList = item.threadList
                         Container {
-                            if (item.recommendType == 1) {
+                            if (item.recommendType == 1 && threadList != null) {
                                 MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                     insideMargin = PaddingValues(0.dp),
                                     colors = hyperCardColors(),
                                 ) {
                                     FeedCard(
-                                        item = wrapImmutable(item.threadList!!),
+                                        item = wrapImmutable(threadList),
                                         onClick = {
                                             navigator.navigate(
                                                 ThreadPageDestination(

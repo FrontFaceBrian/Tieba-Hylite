@@ -649,13 +649,12 @@ private fun ThreadForumInfo(
     item: ImmutableHolder<ThreadInfo>,
     onClick: (SimpleForum) -> Unit,
 ) {
-    val hasForumInfo = remember(item) { item.isNotNull { forumInfo } }
-    if (hasForumInfo) {
-        val forumInfo = remember(item) { item.getImmutable { forumInfo!! } }
+    val forumInfo = remember(item) { item.getNullableImmutable { forumInfo } }
+    forumInfo?.let { holder ->
         ThreadForumInfo(
-            forumName = forumInfo.get { name },
-            forumAvatar = forumInfo.get { avatar },
-            onClick = { onClick(forumInfo.get()) }
+            forumName = holder.get { name },
+            forumAvatar = holder.get { avatar },
+            onClick = { onClick(holder.get()) }
         )
     }
 }
@@ -1006,7 +1005,7 @@ fun FeedCard(
         },
         content = {
             ThreadContent(
-                title = item.get { threadInfo.title!! },
+                title = item.get { threadInfo.title }.orEmpty(),
                 abstractText = item.get { threadInfo.abstractText },
                 showTitle = item.get { threadInfo.title?.isNotBlank() == true },
                 showAbstract = item.get { threadInfo.abstractText.isNotBlank() },

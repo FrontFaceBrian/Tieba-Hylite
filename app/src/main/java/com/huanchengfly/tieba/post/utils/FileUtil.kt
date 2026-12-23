@@ -59,7 +59,8 @@ object FileUtil {
         var directoryPath = ""
         //判断SD卡是否可用
         directoryPath = if (Environment.MEDIA_MOUNTED == Environment.getExternalStorageState()) {
-            context.getExternalFilesDir(dir)!!.absolutePath
+            context.getExternalFilesDir(dir)?.absolutePath
+                ?: (context.filesDir.toString() + File.separator + dir)
         } else {
             context.filesDir.toString() + File.separator + dir
         }
@@ -126,7 +127,8 @@ object FileUtil {
     ): String? {
         val column = "_data"
         val projection = arrayOf(column)
-        context.contentResolver.query(uri!!, projection, selection, selectionArgs, null)
+        val safeUri = uri ?: return null
+        context.contentResolver.query(safeUri, projection, selection, selectionArgs, null)
             .use { cursor ->
                 if (cursor != null && cursor.moveToFirst()) {
                     val column_index = cursor.getColumnIndexOrThrow(column)
@@ -151,7 +153,8 @@ object FileUtil {
     @JvmStatic
     fun getRealPathFromUri(context: Context, contentUri: Uri?): String {
         val proj = arrayOf(MediaStore.Images.Media.DATA)
-        context.contentResolver.query(contentUri!!, proj, null, null, null).use { cursor ->
+        val safeUri = contentUri ?: return ""
+        context.contentResolver.query(safeUri, proj, null, null, null).use { cursor ->
             if (cursor != null) {
                 val column_index = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATA)
                 cursor.moveToFirst()

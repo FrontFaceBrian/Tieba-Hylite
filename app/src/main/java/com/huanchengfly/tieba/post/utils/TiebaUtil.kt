@@ -58,10 +58,10 @@ object TiebaUtil {
             pendingIntentFlagMutable()
         )
         if (autoSign) {
-            val autoSignTimeStr = context.appPreferences.autoSignTime!!
-            val time = autoSignTimeStr.split(":").toTypedArray()
-            val hour = time[0].toInt()
-            val minute = time[1].toInt()
+            val autoSignTimeStr = context.appPreferences.autoSignTime ?: "09:00"
+            val time = autoSignTimeStr.split(":")
+            val hour = time.getOrNull(0)?.toIntOrNull() ?: return
+            val minute = time.getOrNull(1)?.toIntOrNull() ?: return
             val calendar = Calendar.getInstance()
             calendar[Calendar.HOUR_OF_DAY] = hour
             calendar[Calendar.MINUTE] = minute

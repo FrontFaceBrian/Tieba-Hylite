@@ -19,7 +19,7 @@ object FailureResponseInterceptor : Interceptor {
         val charset = if (contentType == null) {
             Charsets.UTF_8
         } else {
-            contentType.charset(Charsets.UTF_8)!!
+            contentType.charset(Charsets.UTF_8) ?: Charsets.UTF_8
         }
 
         val inputStreamReader = body.source().also {

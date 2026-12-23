@@ -22,9 +22,9 @@ class SortAndSignInterceptor(private val appSecret: String) : Interceptor {
 
         request = when {
             url.queryParameter("BDUSS") != null && url.queryParameter(Param.SIGN) == null -> {
-                val sortedQuery = url.query!!.split('&').sorted().joinToString(separator = "")
+                val sortedQuery = url.query.orEmpty().split('&').sorted().joinToString(separator = "")
                 val sortedEncodedQuery =
-                    url.encodedQuery!!.split('&').sorted().joinToString(separator = "&")
+                    url.encodedQuery.orEmpty().split('&').sorted().joinToString(separator = "&")
                 request.newBuilder()
                     .url(
                         url.newBuilder()

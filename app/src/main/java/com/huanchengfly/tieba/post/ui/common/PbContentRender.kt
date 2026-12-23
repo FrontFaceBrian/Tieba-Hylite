@@ -364,7 +364,7 @@ private fun assignToColumns(
     val result = MutableList(columns) { mutableListOf<PicContentRender>() }
     for (image in images) {
         val ratio = if (image.width > 0) image.height.toFloat() / image.width else 1f
-        val idx = ratios.indices.minByOrNull { ratios[it] }!!
+        val idx = ratios.indices.minBy { ratios[it] }
         result[idx].add(image)
         ratios[idx] += ratio
     }

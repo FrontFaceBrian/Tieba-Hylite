@@ -578,11 +578,15 @@ object SwipeableDefaults {
         factorAtMin: Float = StandardResistanceFactor,
         factorAtMax: Float = StandardResistanceFactor
     ): ResistanceConfig? {
-        return if (anchors.size <= 1) {
+        if (anchors.size <= 1) {
+            return null
+        }
+        val max = anchors.maxOrNull()
+        val min = anchors.minOrNull()
+        return if (max == null || min == null) {
             null
         } else {
-            val basis = anchors.maxOrNull()!! - anchors.minOrNull()!!
-            ResistanceConfig(basis, factorAtMin, factorAtMax)
+            ResistanceConfig(max - min, factorAtMin, factorAtMax)
         }
     }
 }

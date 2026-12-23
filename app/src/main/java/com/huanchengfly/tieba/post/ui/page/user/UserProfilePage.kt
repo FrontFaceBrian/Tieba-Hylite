@@ -223,21 +223,29 @@ fun UserProfilePage(
                     disableButton = disableButton,
                     isSelf = isSelf,
                     onBack = { navigator.navigateUp() },
+                    // account gates the buttons (showActionBtn),
+                    // but it can still be gone by click time
+                    // (logout / account switch); no-op then
+                    // instead of crashing or faking a tbs.
                     onFollow = {
-                        viewModel.send(
-                            UserProfileUiIntent.Follow(
-                                it.get { portrait },
-                                account!!.tbs,
+                        account?.let { acc ->
+                            viewModel.send(
+                                UserProfileUiIntent.Follow(
+                                    it.get { portrait },
+                                    acc.tbs,
+                                )
                             )
-                        )
+                        }
                     },
                     onUnfollow = {
-                        viewModel.send(
-                            UserProfileUiIntent.Unfollow(
-                                it.get { portrait },
-                                account!!.tbs,
+                        account?.let { acc ->
+                            viewModel.send(
+                                UserProfileUiIntent.Unfollow(
+                                    it.get { portrait },
+                                    acc.tbs,
+                                )
                             )
-                        )
+                        }
                     },
                     onSetUserBlack = { viewModel.send(UserProfileUiIntent.GetUserBlackInfo(uid)) },
                 )
@@ -250,7 +258,9 @@ fun UserProfilePage(
         dialogState = permissionSettingDialogDialogState,
         initialPermissionList = dialogPermissionList,
         onConfirm = { updatedBean ->
-            viewModel.send(UserProfileUiIntent.SetUserBlack(uid, account!!.tbs, updatedBean))
+            account?.let { acc ->
+                viewModel.send(UserProfileUiIntent.SetUserBlack(uid, acc.tbs, updatedBean))
+            }
         }
     )
 }

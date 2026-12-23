@@ -130,12 +130,18 @@ class TranslucentThemeActivity : BaseActivity<ActivityTranslucentThemeBinding>()
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode == Activity.RESULT_OK && requestCode == UCrop.REQUEST_CROP) {
-            mUri = UCrop.getOutput(data!!)
-            invalidateFinishBtn()
-            refreshBackground()
+            // data is nullable per the platform contract; a
+            // result without it carries no crop output to apply.
+            data?.let {
+                mUri = UCrop.getOutput(it)
+                invalidateFinishBtn()
+                refreshBackground()
+            }
         } else if (resultCode == UCrop.RESULT_ERROR) {
-            val cropError = UCrop.getError(data!!)
-            AppLog.e("TranslucentThemeActivity", cropError!!)
+            // AppLog.e already tolerates a null throwable.
+            data?.let {
+                AppLog.e("TranslucentThemeActivity", UCrop.getError(it))
+            }
         }
     }
 

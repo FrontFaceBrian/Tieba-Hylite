@@ -121,13 +121,24 @@ class HomeViewModel : BaseViewModel<HomeUiIntent, HomePartialChange, HomeUiState
             }.flowOn(Dispatchers.IO)
                 .catch { emit(HomePartialChange.TopForums.Add.Failure(it.getErrorMessage())) }
 
-        private fun HomeUiIntent.Unfollow.toPartialChangeFlow() =
-            TiebaApi.getInstance()
-                .unlikeForumFlow(forumId, forumName, AccountUtil.getLoginInfo()!!.tbs)
+        private fun HomeUiIntent.Unfollow.toPartialChangeFlow():
+            Flow<HomePartialChange.Unfollow> {
+            // Unlike requires a logged-in tbs; surface the
+            // logged-out case as a Failure instead of crashing
+            // or sending a request with a fake tbs.
+            val tbs = AccountUtil.getLoginInfo()?.tbs
+                ?: return flowOf(
+                    HomePartialChange.Unfollow.Failure(
+                        IllegalStateException("未登录，无法取关").getErrorMessage()
+                    )
+                )
+            return TiebaApi.getInstance()
+                .unlikeForumFlow(forumId, forumName, tbs)
                 .map<CommonResponse, HomePartialChange.Unfollow> {
                     HomePartialChange.Unfollow.Success(forumId)
                 }
                 .catch { emit(HomePartialChange.Unfollow.Failure(it.getErrorMessage())) }
+        }
 
         private fun HomeUiIntent.ToggleHistory.toPartialChangeFlow() =
             flowOf(HomePartialChange.ToggleHistory(!currentExpand))

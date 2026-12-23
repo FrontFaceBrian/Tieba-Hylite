@@ -144,25 +144,32 @@ fun NotificationsListPage(
                             Column(
                                 modifier = Modifier
                                     .debounceClickable(onClick =  {
-                                        if (info.isFloor == "1") {
-                                            navigator.navigate(
-                                                SubPostsPageDestination(
-                                                    threadId = info.threadId!!.toLong(),
-                                                    //postId = if (info.quotePid != null) info.quotePid.toLong() else 0,
-                                                    //quotePid引用不确定，可能为postId，也可能未subPostId,导致子楼加载失败或者子回复异常
-                                                    //先传0，在子楼页面获取正确的postId
-                                                    postId = 0,
-                                                    subPostId = info.postId!!.toLong(),
-                                                    loadFromSubPost = true
+                                        // Ids are nullable server
+                                        // strings: without a valid
+                                        // thread id there is nowhere
+                                        // to go; a missing post id
+                                        // uses 0, the destinations'
+                                        // own unspecified default.
+                                        info.threadId?.toLongOrNull()?.let { threadId ->
+                                            if (info.isFloor == "1") {
+                                                navigator.navigate(
+                                                    SubPostsPageDestination(
+                                                        threadId = threadId,
+                                                        //quotePid引用不确定，可能为postId，也可能未subPostId,导致子楼加载失败或者子回复异常
+                                                        //先传0，在子楼页面获取正确的postId
+                                                        postId = 0,
+                                                        subPostId = info.postId?.toLongOrNull() ?: 0,
+                                                        loadFromSubPost = true
+                                                    )
                                                 )
-                                            )
-                                        } else {
-                                            navigator.navigate(
-                                                ThreadPageDestination(
-                                                    threadId = info.threadId!!.toLong(),
-                                                    postId = info.postId!!.toLong()
+                                            } else {
+                                                navigator.navigate(
+                                                    ThreadPageDestination(
+                                                        threadId = threadId,
+                                                        postId = info.postId?.toLongOrNull() ?: 0
+                                                    )
                                                 )
-                                            )
+                                            }
                                         }
                                     })
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -193,14 +200,24 @@ fun NotificationsListPage(
                                             )
                                         },
                                         onClick = {
-                                            navigator.navigate(UserProfilePageDestination(info.replyer.id!!.toLong()))
+                                            info.replyer.id?.toLongOrNull()?.let { uid ->
+                                                navigator.navigate(UserProfilePageDestination(uid))
+                                            }
                                         },
                                         desc = {
                                             Text(
-                                                text = DateTimeUtils.getRelativeTimeString(
-                                                    LocalContext.current,
-                                                    info.time!!
-                                                ),
+                                                // Missing/malformed
+                                                // time shows nothing
+                                                // rather than crashing
+                                                // (or a 1970 date).
+                                                text = info.time
+                                                    ?.takeIf { it.toLongOrNull() != null }
+                                                    ?.let {
+                                                        DateTimeUtils.getRelativeTimeString(
+                                                            LocalContext.current,
+                                                            it
+                                                        )
+                                                    }.orEmpty(),
                                                 style = LocalTextStyle.current,
                                             )
                                         },
@@ -262,22 +279,24 @@ fun NotificationsListPage(
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(6.dp))
                                             .debounceClickable(onClick =  {
-                                                if (info.isFloor == "1") {
-                                                    navigator.navigate(
-                                                        SubPostsPageDestination(
-                                                            threadId = info.threadId!!.toLong(),
-                                                            postId = if (info.quotePid != null) info.quotePid.toLong() else 0,
-                                                            subPostId = info.postId!!.toLong(),
-                                                            loadFromSubPost = true
+                                                info.threadId?.toLongOrNull()?.let { threadId ->
+                                                    if (info.isFloor == "1") {
+                                                        navigator.navigate(
+                                                            SubPostsPageDestination(
+                                                                threadId = threadId,
+                                                                postId = info.quotePid?.toLongOrNull() ?: 0,
+                                                                subPostId = info.postId?.toLongOrNull() ?: 0,
+                                                                loadFromSubPost = true
+                                                            )
                                                         )
-                                                    )
-                                                } else {
-                                                    navigator.navigate(
-                                                        ThreadPageDestination(
-                                                            threadId = info.threadId!!.toLong(),
-                                                            postId = info.postId!!.toLong()
+                                                    } else {
+                                                        navigator.navigate(
+                                                            ThreadPageDestination(
+                                                                threadId = threadId,
+                                                                postId = info.postId?.toLongOrNull() ?: 0
+                                                            )
                                                         )
-                                                    )
+                                                    }
                                                 }
                                             })
                                             .background(

@@ -27,7 +27,7 @@ class MessageListBean(
     val message: MessageBean? = null,
 ) : BaseBean() {
 
-    fun getErrorCode(): Int = Integer.valueOf(errorCode!!)
+    fun getErrorCode(): Int = errorCode?.toIntOrNull() ?: -1
 
     @Immutable
     data class UserInfoBean(

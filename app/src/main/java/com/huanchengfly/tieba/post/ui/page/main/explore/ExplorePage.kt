@@ -48,6 +48,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.TabRow
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
@@ -130,6 +131,10 @@ private fun ColumnScope.ExplorePageTab(
                     if (pagerState.currentPage != index) {
                         tabSwitchHaptic()
                     }
+                    // Phase 684: record the intent synchronously,
+                    // before the animation starts, so rapid taps
+                    // cannot be overwritten by a stale correction.
+                    ExploreTabState.selectedTabId.value = item.id
                     coroutineScope.launch {
                         if (pagerState.currentPage == index) {
                             emitGlobalEvent(GlobalEvent.Refresh(item.id))
@@ -225,6 +230,9 @@ private fun FloatingExploreTabs(
                         val target = (current + dragFraction.value)
                             .roundToInt()
                             .coerceIn(0, pages.size - 1)
+                        // Phase 684: same synchronous intent record
+                        // as taps (see FloatingExploreTabs click).
+                        ExploreTabState.selectedTabId.value = pages[target].id
                         coroutineScope.launch {
                             launch {
                                 dragFraction.animateTo(
@@ -271,6 +279,10 @@ private fun FloatingExploreTabs(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) {
+                            // Phase 684: record intent synchronously
+                            // so the last tap always wins, even when
+                            // taps land faster than the pager settles.
+                            ExploreTabState.selectedTabId.value = item.id
                             coroutineScope.launch {
                                 if (pagerState.currentPage == index) {
                                     emitGlobalEvent(GlobalEvent.Refresh(item.id))
@@ -363,28 +375,44 @@ fun ExplorePage() {
     // transition / state restore); the old LaunchedEffect
     // skipped correction then and never re-ran, and the
     // settled recorder overwrote the saved tab with 推荐.
-    // Now: wait for scrolling to end, correct if needed,
-    // and never record while a correction is pending.
-    var correctionPending by remember { mutableStateOf(true) }
-    LaunchedEffect(pages, selectedIndex) {
-        correctionPending = true
+    // Phase 684: but keying correction on selectedIndex made
+    // every user switch re-arm it: the recorder updated
+    // selectedTabId, correctionPending went true again, and
+    // a fast follow-up tap/swipe was neither recorded (the
+    // guard blocked it) nor honoured -- once scrolling
+    // stopped, correction snapped the pager back to the
+    // previous tab, so the final tab disagreed with where
+    // the user landed. Correction now runs only when the
+    // page list itself changes (entry / login / inset),
+    // captures the tab to restore, and aborts if a newer
+    // user intent has superseded it while waiting.
+    LaunchedEffect(pages) {
+        val restoreTabId = selectedTabId
+        val restoreIndex = selectedIndex
         snapshotFlow { pagerState.isScrollInProgress }
             .first { !it }
-        if (pagerState.currentPage != selectedIndex) {
-            pagerState.scrollToPage(selectedIndex)
+        if (selectedTabId == restoreTabId &&
+            pagerState.currentPage != restoreIndex
+        ) {
+            pagerState.scrollToPage(restoreIndex)
         }
-        correctionPending = false
     }
     LaunchedEffect(pagerState) {
         // Record the target page, not only settled: tapping
         // 热榜 then a forum before the pager settles used to
-        // leave 推荐 saved. Guarded by correctionPending so
-        // a wrongly restored pager cannot clobber the tab.
-        snapshotFlow { pagerState.targetPage }.collect { page ->
-            if (!correctionPending) {
+        // leave 推荐 saved. Phase 684: drop the initial
+        // emission instead of guarding with correctionPending
+        // -- that first value is whatever page the pager was
+        // (possibly wrongly) restored to and must not clobber
+        // the saved tab; every later change is a real switch
+        // (tap, drag, swipe, or the correction itself) and is
+        // recorded immediately, so rapid switching always
+        // ends on the last landing page.
+        snapshotFlow { pagerState.targetPage }
+            .drop(1)
+            .collect { page ->
                 pages.getOrNull(page)?.let { selectedTabId = it.id }
             }
-        }
     }
     val coroutineScope = rememberCoroutineScope()
 

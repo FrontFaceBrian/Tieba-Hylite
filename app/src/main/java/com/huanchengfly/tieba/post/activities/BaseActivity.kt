@@ -189,16 +189,12 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        if (mTintToolbar != null) {
-            mTintToolbar!!.tint()
-        }
+        mTintToolbar?.tint()
         return true
     }
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        if (mTintToolbar != null) {
-            mTintToolbar!!.tint()
-        }
+        mTintToolbar?.tint()
         return true
     }
 
@@ -331,7 +327,7 @@ abstract class BaseActivity<VB : ViewBinding> : AppCompatActivity(), ExtraRefres
     @Keep
     protected class ImageViewAnimWrapper(private val mTarget: ImageView) {
         var tint: Int
-            get() = if (mTarget.imageTintList != null) mTarget.imageTintList!!.defaultColor else 0x00000000
+            get() = mTarget.imageTintList?.defaultColor ?: 0x00000000
             set(color) {
                 mTarget.imageTintList = ColorStateList.valueOf(color)
             }

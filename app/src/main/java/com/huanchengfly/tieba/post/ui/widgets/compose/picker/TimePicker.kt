@@ -105,7 +105,11 @@ fun TimePicker(
                 modifier = Modifier
                     .fillMaxHeight(1f)
                     .fillMaxWidth(.3f),
-                selectedItem = pickerTime.timesOfDay!!,
+                // parse() sets timesOfDay whenever the format is
+                // 12-hour; derive from the hour if a format flip
+                // left it null instead of crashing.
+                selectedItem = pickerTime.timesOfDay
+                    ?: if (pickerTime.hours >= 12) TimesOfDay.PM else TimesOfDay.AM,
                 onItemChanged = {
                     pickerTime.timesOfDay = it
                     onTimeChanged(pickerTime.toString())

@@ -22,6 +22,7 @@ import com.huanchengfly.tieba.post.services.MessageBadgeStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapConcat
 import kotlinx.coroutines.flow.flowOn
@@ -145,8 +146,11 @@ object AccountUtil {
         }
     }
 
-    fun fetchAccountFlow(account: Account = getLoginInfo()!!): Flow<Account> {
-        return fetchAccountFlow(account.bduss, account.sToken, account.cookie)
+    fun fetchAccountFlow(account: Account? = getLoginInfo()): Flow<Account> {
+        // Logged out (or logged out between the caller's check and here):
+        // nothing to fetch, complete empty instead of crashing.
+        val current = account ?: return emptyFlow()
+        return fetchAccountFlow(current.bduss, current.sToken, current.cookie)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

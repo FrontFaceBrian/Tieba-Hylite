@@ -605,11 +605,14 @@ fun BottomNavigation(
                     }
                     .shadow(elevation = 8.dp, shape = barShape)
                     .then(
-                        if (!classic) {
+                        if (!classic && backdrop != null) {
                             // Phase 116: the recipe (was the
-                            // Kyant frosted base).
+                            // Kyant frosted base). classic is
+                            // backdrop == null, so the explicit
+                            // check only adds the smart cast (and
+                            // a flat-surface fallback).
                             Modifier.miuixRecipeGlass(
-                                backdrop = backdrop!!,
+                                backdrop = backdrop,
                                 shape = barShape,
                             )
                         } else {

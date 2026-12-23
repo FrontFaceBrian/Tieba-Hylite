@@ -29,8 +29,9 @@ object GeneralTabListRepository {
         forceNew: Boolean = false,
     ): Flow<GeneralTabListResponse> {
         val hash = "${forumId}_${tabId}_${pn}_${sortType}_${lastThreadId}_${tabType}"
-        if (!forceNew && lastResponse != null && lastHash == hash) {
-            return flowOf(lastResponse!!)
+        val cachedResponse = lastResponse
+        if (!forceNew && cachedResponse != null && lastHash == hash) {
+            return flowOf(cachedResponse)
         }
         lastHash = hash
         return TiebaApi.getInstance().generalTabList(

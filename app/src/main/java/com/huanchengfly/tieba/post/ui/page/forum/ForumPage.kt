@@ -1210,9 +1210,11 @@ private fun ForumPageContent(
         ConfirmDialog(
             dialogState = unlikeDialogState,
             onConfirm = {
-                viewModel.send(
-                    ForumUiIntent.Unlike(forumInfo!!.get { id }, forumName, tbs ?: account.tbs)
-                )
+                forumInfo?.let { info ->
+                    viewModel.send(
+                        ForumUiIntent.Unlike(info.get { id }, forumName, tbs ?: account.tbs)
+                    )
+                }
             },
             title = {
                 Text(
@@ -1259,16 +1261,17 @@ private fun ForumPageContent(
     onGlobalEvent<ForumThreadListUiEvent.AddThread>(
         filter = { it.forumName == forumName },
     ) {
+        val currentForumInfo = forumInfo
         if (account == null) {
             context.toastShort(R.string.title_not_logged_in)
-        } else if (forumInfo != null) {
+        } else if (currentForumInfo != null) {
             // Phase 536: 发帖 is the rewritten standalone
             // NewThreadPage (531's full-page mode of the
             // old reply editor is removed). Replies keep
             // their composer.
             navigator.navigate(
                 NewThreadPageDestination(
-                    forumId = forumInfo!!.get { id },
+                    forumId = currentForumInfo.get { id },
                     forumName = forumName,
                     forumSeedColor = addThreadSeedArgb,
                 )
@@ -1747,7 +1750,7 @@ private fun ForumPageContent(
                         .fillMaxSize()
                         .miuixLayerBackdrop(forumTopMiuixBackdrop)
                 ) {
-                            if (forumInfo != null) {
+                            forumInfo?.let { forumInfoHolder ->
                                 Box(modifier = Modifier.fillMaxSize()) {
                                 LazyLoadHorizontalPager(
                                     state = pagerState,
@@ -1765,8 +1768,8 @@ private fun ForumPageContent(
                                 ) { pageIndex ->
                                     when (pageIndex) {
                                         0, 1, 2 -> ForumThreadListPage(
-                                            forumId = forumInfo!!.get { id },
-                                            forumName = forumInfo!!.get { name },
+                                            forumId = forumInfoHolder.get { id },
+                                            forumName = forumInfoHolder.get { name },
                                             isGood = pageIndex == 2,
                                             isHot = pageIndex == 1,
                                             lazyListState = when (pageIndex) {
@@ -1846,8 +1849,8 @@ private fun ForumPageContent(
                                                 }
                                                 GeneralTabListPage(
                                                     lazyListState = pageListState,
-                                                    forumId = forumInfo!!.get { id },
-                                                    forumName = forumInfo!!.get { name },
+                                                    forumId = forumInfoHolder.get { id },
+                                                    forumName = forumInfoHolder.get { name },
                                                     navTabInfo = generalTabs[tabIndex],
                                                     viewModel = pageViewModel(key = "general_tab_$tabIndex"),
                                                     topPadding = headerTopInset + with(density) { headerHeight.toDp() } + 66.dp,
@@ -1982,22 +1985,26 @@ private fun ForumPageContent(
                                             onBtnClick = {
                                                 val (forum) = holder
                                                 when {
-                                                    forum.is_like != 1 -> viewModel.send(
-                                                        ForumUiIntent.Like(
-                                                            forum.id,
-                                                            forum.name,
-                                                            tbs ?: account!!.tbs
-                                                        )
-                                                    )
-                            
-                                                    forum.sign_in_info?.user_info?.is_sign_in != 1 -> {
+                                                    forum.is_like != 1 -> (tbs ?: account?.tbs)?.let { resolvedTbs ->
                                                         viewModel.send(
-                                                            ForumUiIntent.SignIn(
+                                                            ForumUiIntent.Like(
                                                                 forum.id,
                                                                 forum.name,
-                                                                tbs ?: account!!.tbs
+                                                                resolvedTbs
                                                             )
                                                         )
+                                                    }
+                            
+                                                    forum.sign_in_info?.user_info?.is_sign_in != 1 -> {
+                                                        (tbs ?: account?.tbs)?.let { resolvedTbs ->
+                                                            viewModel.send(
+                                                                ForumUiIntent.SignIn(
+                                                                    forum.id,
+                                                                    forum.name,
+                                                                    resolvedTbs
+                                                                )
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             },
@@ -2487,8 +2494,8 @@ private fun ForumPageContent(
                                                 shareForum(context, forumName)
                                             },
                                             TeakMorphMenuItem(text = sendToDesktopText) {
-                                                if (forumInfo != null) {
-                                                    val (forum) = forumInfo!!
+                                                forumInfo?.let { info ->
+                                                    val (forum) = info
                                                     coroutineScope.launch {
                                                         sendToDesktop(
                                                             context,

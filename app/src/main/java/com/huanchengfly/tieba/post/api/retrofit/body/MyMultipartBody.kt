@@ -77,12 +77,14 @@ class MyMultipartBody internal constructor(
             byteCountBuffer = Buffer()
             sink = byteCountBuffer
         }
+        // writeTo() always passes a sink; counting substitutes the buffer above.
+        val sink = requireNotNull(sink) { "sink must not be null when not counting bytes" }
 
         for (part in parts) {
             val headers = part.headers
             val body = part.body
 
-            sink!!.write(DASHDASH)
+            sink.write(DASHDASH)
             sink.write(boundaryByteString)
             sink.write(CRLF)
 
@@ -105,7 +107,7 @@ class MyMultipartBody internal constructor(
             val contentLength = body.contentLength()
             if (countBytes) {
                 // We can't measure the body's size without the sizes of its components.
-                byteCountBuffer!!.clear()
+                byteCountBuffer?.clear()
                 return -1L
             }
 
@@ -120,14 +122,14 @@ class MyMultipartBody internal constructor(
             sink.write(CRLF)
         }
 
-        sink!!.write(DASHDASH)
+        sink.write(DASHDASH)
         sink.write(boundaryByteString)
         sink.write(DASHDASH)
         sink.write(CRLF)
 
         if (countBytes) {
-            byteCount += byteCountBuffer!!.size
-            byteCountBuffer.clear()
+            byteCount += byteCountBuffer?.size ?: 0L
+            byteCountBuffer?.clear()
         }
 
         return byteCount

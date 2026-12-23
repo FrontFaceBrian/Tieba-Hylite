@@ -12,11 +12,15 @@ import com.huanchengfly.tieba.post.ui.common.theme.interfaces.Tintable
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ColorStateListUtils
 
 @SuppressLint("CustomViewStyleable")
+// Context is non-null: a View cannot be created without one
+// (all uses are XML inflation, which always supplies it), so
+// the invariant lives in the type instead of a forced
+// unwrap at the super call.
 class TintTextView @JvmOverloads constructor(
-    context: Context?,
+    context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
-) : AppCompatTextView(context!!, attrs, defStyleAttr), Tintable {
+) : AppCompatTextView(context, attrs, defStyleAttr), Tintable {
     var backgroundTintResId: Int = 0
         set(value) {
             field = value

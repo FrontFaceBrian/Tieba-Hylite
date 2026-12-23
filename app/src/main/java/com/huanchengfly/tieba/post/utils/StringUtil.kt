@@ -151,9 +151,21 @@ object StringUtil {
         if (portrait.isNullOrEmpty()) {
             return ""
         }
-        return if (portrait.startsWith("http://") || portrait.startsWith("https://")) {
+        // 685: canonicalise full portrait URLs to the same form the
+        // bare-id branch builds, so the list (bare id) and the thread
+        // page (full URL) share one Sketch cache key for the same
+        // avatar instead of loading it twice under two URLs.
+        val marker = "/sys/portrait/item/"
+        val id = when {
+            portrait.startsWith("http://") || portrait.startsWith("https://") ->
+                portrait.substringAfter(marker, "")
+                    .substringBefore('?')
+                    .substringBefore('#')
+            else -> portrait
+        }
+        return if (id.isEmpty()) {
             portrait
-        } else "http://tb.himg.baidu.com/sys/portrait/item/$portrait"
+        } else "http://tb.himg.baidu.com/sys/portrait/item/$id"
     }
 
     @JvmStatic

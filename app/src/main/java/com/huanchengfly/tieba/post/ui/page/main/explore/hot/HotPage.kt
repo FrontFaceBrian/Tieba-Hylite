@@ -14,13 +14,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -76,6 +78,18 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorCol
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.material.GlassShadows
 
+// Phase 683: process-level scroll holder, same lesson
+// as 662's tab holder. rememberLazyListState's saveable
+// slot sits inside two nested pagers (main + explore);
+// navigating into a forum/thread and back drops it, so
+// the list always reopened at the top. Cold start still
+// defaults to the top; within a process the position
+// now survives navigation.
+private object HotScrollState {
+    var firstVisibleItemIndex = 0
+    var firstVisibleItemScrollOffset = 0
+}
+
 @Destination
 @Composable
 fun HotPage(
@@ -89,7 +103,17 @@ fun HotPage(
     // Phase 530: hoisted so the re-tap handler below can
     // scroll the list (MyLazyColumn's default state was
     // unreachable from here).
-    val lazyListState = rememberLazyListState()
+    // Phase 683: seeded from the process-level holder
+    // instead of rememberLazyListState's saveable slot
+    // (dropped across navigation, see HotScrollState).
+    val lazyListState = remember {
+        LazyListState(
+            firstVisibleItemIndex =
+                HotScrollState.firstVisibleItemIndex,
+            firstVisibleItemScrollOffset =
+                HotScrollState.firstVisibleItemScrollOffset,
+        )
+    }
     // Phase 569: 关闭模糊 gate for the segmented tab row,
     // same as phase 450.
     val performanceMode = rememberGlassPerformanceMode()
@@ -185,6 +209,41 @@ fun HotPage(
     // tab so switching measures collapses again.
     var threadExpanded by remember(currentThreadTabCode) {
         mutableStateOf(false)
+    }
+    // Phase 683: record/restore the scroll position.
+    // Recording is gated on data being present: before
+    // the lists land the column has only the section
+    // headers/tabs, and the seeded index would clamp
+    // to near the top and overwrite the holder with
+    // that clamped value. Restore runs once data is
+    // present, covering the same clamp on the way in.
+    val hotDataReady = topicList.isNotEmpty() ||
+        forumList.isNotEmpty() || threadList.isNotEmpty()
+    var hotScrollRestored by remember { mutableStateOf(false) }
+    LaunchedEffect(hotDataReady) {
+        if (hotDataReady && !hotScrollRestored) {
+            hotScrollRestored = true
+            if (lazyListState.firstVisibleItemIndex !=
+                HotScrollState.firstVisibleItemIndex ||
+                lazyListState.firstVisibleItemScrollOffset !=
+                HotScrollState.firstVisibleItemScrollOffset
+            ) {
+                lazyListState.scrollToItem(
+                    HotScrollState.firstVisibleItemIndex,
+                    HotScrollState.firstVisibleItemScrollOffset,
+                )
+            }
+        }
+    }
+    LaunchedEffect(lazyListState, hotDataReady) {
+        if (!hotDataReady) return@LaunchedEffect
+        snapshotFlow {
+            lazyListState.firstVisibleItemIndex to
+                lazyListState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            HotScrollState.firstVisibleItemIndex = index
+            HotScrollState.firstVisibleItemScrollOffset = offset
+        }
     }
     SkeletonCrossfade(
         visible = topicList.isEmpty() && forumList.isEmpty() &&

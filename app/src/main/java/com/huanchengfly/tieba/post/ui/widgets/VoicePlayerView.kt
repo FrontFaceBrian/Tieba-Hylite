@@ -148,10 +148,7 @@ class VoicePlayerView @JvmOverloads constructor(
         if (isInEditMode) {
             return
         }
-        if (timer != null) {
-            timer!!.cancel()
-            timer = null
-        }
+        timer?.cancel()
         timer = Timer()
         player = Player(this)
     }
@@ -191,7 +188,7 @@ class VoicePlayerView @JvmOverloads constructor(
             initMediaPlayer()
         } else {
             try {
-                player!!.reset()
+                player?.reset()
             } catch (e: IllegalStateException) {
                 AppLog.e("VoicePlayerView", e)
                 player = null
@@ -203,10 +200,7 @@ class VoicePlayerView @JvmOverloads constructor(
         completed = false
         setState(STATE_PAUSING)
         animationView.visibility = GONE
-        if (timer != null) {
-            timer!!.cancel()
-            timer = null
-        }
+        timer?.cancel()
         timer = Timer()
     }
 
@@ -246,8 +240,11 @@ class VoicePlayerView @JvmOverloads constructor(
             throw NullPointerException("Url is null.")
         }
         Player.notifyReset()
+        if (player == null) {
+            initMediaPlayer()
+        }
         try {
-            player!!.reset()
+            player?.reset()
         } catch (e: IllegalStateException) {
             AppLog.e("VoicePlayerView", e)
             player = null
@@ -258,8 +255,9 @@ class VoicePlayerView @JvmOverloads constructor(
         hasPrepared = false
         completed = false
         try {
-            player!!.setDataSource(url)
-            player!!.prepare()
+            val currentPlayer = player ?: return
+            currentPlayer.setDataSource(url)
+            currentPlayer.prepare()
             setState(STATE_LOADING)
         } catch (e: IOException) {
             AppLog.e("VoicePlayerView", e)
@@ -270,14 +268,10 @@ class VoicePlayerView @JvmOverloads constructor(
     }
 
     fun release() {
-        if (timer != null) {
-            timer!!.cancel()
-            timer = null
-        }
-        if (player != null) {
-            player!!.release()
-            player = null
-        }
+        timer?.cancel()
+        timer = null
+        player?.release()
+        player = null
     }
 
     override fun onClick(v: View) {
@@ -291,7 +285,7 @@ class VoicePlayerView @JvmOverloads constructor(
         if (!isThisPlaying) {
             Log.i(TAG, "toggleStatus: startPlay")
             startPlay()
-        } else if (player!!.isPlaying) {
+        } else if (player?.isPlaying == true) {
             Log.i(TAG, "toggleStatus: pause")
             pause()
         } else {
@@ -301,12 +295,13 @@ class VoicePlayerView @JvmOverloads constructor(
     }
 
     fun play() {
-        if (player != null && hasPrepared && !player!!.isPlaying) {
+        val currentPlayer = player
+        if (currentPlayer != null && hasPrepared && !currentPlayer.isPlaying) {
             if (completed || forceReset) {
                 startPlay()
                 return
             }
-            player!!.start()
+            currentPlayer.start()
             setState(STATE_PLAYING)
         }
     }
@@ -315,8 +310,9 @@ class VoicePlayerView @JvmOverloads constructor(
         get() = TextUtils.equals(Player.PLAYING_DATA_SOURCE, url)
 
     private fun pause() {
-        if (player != null && hasPrepared && player!!.isPlaying) {
-            player!!.pause()
+        val currentPlayer = player
+        if (currentPlayer != null && hasPrepared && currentPlayer.isPlaying) {
+            currentPlayer.pause()
             setState(STATE_PAUSING)
         }
     }
@@ -329,7 +325,7 @@ class VoicePlayerView @JvmOverloads constructor(
             play()
             setState(STATE_PLAYING)
             setText(calculateTime(duration / 1000))
-            timer!!.schedule(object : TimerTask() {
+            timer?.schedule(object : TimerTask() {
                 override fun run() {
                     if (!completed) {
                         Companion.handler.post {
@@ -380,10 +376,11 @@ class VoicePlayerView @JvmOverloads constructor(
         @OptIn(UnstableApi::class)
         @Throws(IOException::class)
         override fun setDataSource(url: String?) {
+            val uri = url ?: throw IOException("Url is null.")
             mExoPlayer.setMediaSource(
                 DefaultMediaSourceFactory(voicePlayerView.context)
                     .createMediaSource(
-                        MediaItem.fromUri(url!!)
+                        MediaItem.fromUri(uri)
                     )
             )
             dataSource = url
@@ -400,11 +397,9 @@ class VoicePlayerView @JvmOverloads constructor(
             if (current != null) {
                 CURRENT = current
                 Manager.notifyPlaying(CURRENT)
-                mExoPlayer.addListener(CURRENT!!)
+                mExoPlayer.addListener(current)
             } else {
-                if (CURRENT != null) mExoPlayer.removeListener(
-                    CURRENT!!
-                )
+                CURRENT?.let { mExoPlayer.removeListener(it) }
                 CURRENT = null
             }
         }
@@ -414,7 +409,7 @@ class VoicePlayerView @JvmOverloads constructor(
         }
 
         override fun release() {
-            if (CURRENT != null) CURRENT!!.reset()
+            CURRENT?.reset()
             mExoPlayer.release()
             PLAYING_DATA_SOURCE = null
             setCurrent(null)
@@ -450,9 +445,7 @@ class VoicePlayerView @JvmOverloads constructor(
             var CURRENT: VoicePlayerView? = null
             var PLAYING_DATA_SOURCE: String? = null
             fun notifyReset() {
-                if (CURRENT != null) {
-                    CURRENT!!.reset()
-                }
+                CURRENT?.reset()
             }
         }
     }
@@ -466,28 +459,27 @@ class VoicePlayerView @JvmOverloads constructor(
 
         @OptIn(UnstableApi::class)
         fun getExoPlayer(context: Context): ExoPlayer {
-            if (sExoPlayer == null) {
-                synchronized(Manager::class.java) {
-                    if (sExoPlayer == null) {
-                        sExoPlayer = ExoPlayer.Builder(context)
-                            .setAudioAttributes(
-                                AudioAttributes.Builder()
-                                    .setUsage(C.USAGE_MEDIA)
-                                    .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
-                                    .build(), true
-                            )
-                            .setHandleAudioBecomingNoisy(true) // 自动暂停播放
-                            .setRenderersFactory(
-                                DefaultRenderersFactory(context).setExtensionRendererMode(
-                                    DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER /* We prefer extensions, such as FFmpeg */
-                                )
-                            )
-                            .build()
-                            .apply { playWhenReady = true }
-                    }
-                }
+            sExoPlayer?.let { return it }
+            synchronized(Manager::class.java) {
+                sExoPlayer?.let { return it }
+                val created = ExoPlayer.Builder(context)
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(C.USAGE_MEDIA)
+                            .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+                            .build(), true
+                    )
+                    .setHandleAudioBecomingNoisy(true) // 自动暂停播放
+                    .setRenderersFactory(
+                        DefaultRenderersFactory(context).setExtensionRendererMode(
+                            DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER /* We prefer extensions, such as FFmpeg */
+                        )
+                    )
+                    .build()
+                    .apply { playWhenReady = true }
+                sExoPlayer = created
+                return created
             }
-            return sExoPlayer!!
         }
 
         fun notifyPlaying(voicePlayerView: VoicePlayerView?) {
@@ -496,10 +488,10 @@ class VoicePlayerView @JvmOverloads constructor(
 
         fun release() {
             if (current != null) {
-                current!!.release()
+                current?.release()
                 current = null
-            } else if (sExoPlayer != null) {
-                sExoPlayer!!.release()
+            } else {
+                sExoPlayer?.release()
             }
             sExoPlayer = null
         }
