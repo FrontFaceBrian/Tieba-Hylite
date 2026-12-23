@@ -10,12 +10,12 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.huanchengfly.tieba.post.App
-import com.huanchengfly.tieba.post.MainActivityV2
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.MessageListBean
 import com.huanchengfly.tieba.post.pendingIntentFlagImmutable
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
 import com.huanchengfly.tieba.post.utils.AccountUtil
+import com.huanchengfly.tieba.post.utils.AppIconUtil
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -441,7 +441,12 @@ object MessageNotifier {
         // straight at MainActivityV2 (singleTask) and keep
         // the tblite data so onNewIntent/handleDeepLink
         // still lands on the right notifications tab.
-        val intent = Intent(context, MainActivityV2::class.java).apply {
+        // Phase 648: target the currently enabled launcher
+        // component -- a non-default icon disables
+        // MainActivityV2 itself, so pointing at it (644)
+        // still tapped to nothing.
+        val intent = Intent().apply {
+            component = AppIconUtil.enabledLauncherComponent(context)
             action = ACTION_VIEW
             data = Uri.parse("tblite://notifications/$targetTab")
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or

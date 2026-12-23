@@ -40,7 +40,6 @@ import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.theme.compose.rememberTabSwitchHaptic
-import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorColor
 import com.huanchengfly.tieba.post.ui.common.theme.compose.OrangeA700
 import com.huanchengfly.tieba.post.ui.common.theme.compose.RedA700
 import com.huanchengfly.tieba.post.ui.common.theme.compose.White
@@ -71,8 +70,7 @@ import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
-import top.yukonga.miuix.kmp.material.GlassShadows
+import com.huanchengfly.tieba.post.ui.widgets.compose.GlassPillTabRow
 
 @Destination
 @Composable
@@ -280,13 +278,19 @@ fun HotPage(
             }
             // Phase 645/646: below the topic ranking, the old
             // category thread list is replaced by the forum
-            // ranking (最有料吧): the official measures in
-            // the stock GlassSegmentedTabRow (569 recipe),
+            // ranking (最有料吧): the official measures,
             // forums below. Tabs self-discover from the
             // server (name/tab_code, server order); until
             // then the known four show with official labels.
-            // Tap or drag the indicator to switch; the
-            // content itself does not swipe.
+            // Phase 649: six official labels in the stock
+            // GlassSegmentedTabRow divided the row equally
+            // and every label ellipsised to "...". The strip
+            // is now GlassPillTabRow (the forum plate's
+            // GlassScrollableTabRow fork, 402/616): pills
+            // size to their text, the row scrolls sideways,
+            // and the selected pill is followed into view.
+            // Tap to switch; the content itself does not
+            // swipe.
             item(key = "ForumTabs") {
                 Box(
                     modifier = Modifier
@@ -298,7 +302,7 @@ fun HotPage(
                 ) {
                     val tabSwitchHaptic =
                         rememberTabSwitchHaptic()
-                    GlassSegmentedTabRow(
+                    GlassPillTabRow(
                         tabs = forumTabs.map { it.get { name } },
                         selectedIndex = forumTabs
                             .indexOfFirst { it.get { tabCode } == currentTabCode }
@@ -314,23 +318,16 @@ fun HotPage(
                                 )
                             }
                         },
-                        backdrop = hotTabBackdrop,
-                        modifier = Modifier.fillMaxWidth(),
-                        surfaceAlpha = if (performanceMode) {
-                            0f
-                        } else {
-                            1f
-                        },
-                        // Phase 459: themed indicator.
-                        indicatorColor = segmentedIndicatorColor(),
-                        // Phase 460: no material colour
-                        // layers, only the style blur.
-                        material = null,
-                        shadow = if (performanceMode) {
+                        // Phase 569: dedicated unrecorded
+                        // backdrop (see above); performance
+                        // mode drops glass and shadow, as
+                        // the segmented row did.
+                        backdrop = if (performanceMode) {
                             null
                         } else {
-                            GlassShadows.Float
+                            hotTabBackdrop
                         },
+                        shadowEnabled = !performanceMode,
                     )
                 }
             }

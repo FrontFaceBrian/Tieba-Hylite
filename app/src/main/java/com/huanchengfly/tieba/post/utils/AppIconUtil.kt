@@ -2,6 +2,7 @@ package com.huanchengfly.tieba.post.utils
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import com.huanchengfly.tieba.post.App
 import kotlinx.collections.immutable.persistentListOf
@@ -49,6 +50,32 @@ object AppIconUtil {
             } else {
                 context.packageManager.disableComponent(ComponentName(context, it))
             }
+        }
+    }
+
+    /**
+     * Phase 648: the component a notification tap must
+     * target. Picking a non-default launcher icon disables
+     * MainActivityV2 itself (only the chosen alias stays
+     * enabled), so an explicit intent to MainActivityV2 --
+     * and the implicit tblite VIEW filter, which lives on
+     * it alone -- resolves to a disabled component and the
+     * shade tap silently does nothing. Resolve whichever
+     * MAIN/LAUNCHER component is currently enabled; the
+     * alias forwards to MainActivityV2 with data intact.
+     */
+    fun enabledLauncherComponent(context: Context): ComponentName {
+        val query = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setPackage(context.packageName)
+        val enabled = context.packageManager
+            .queryIntentActivities(query, PackageManager.MATCH_DISABLED_COMPONENTS)
+            .firstOrNull { it.activityInfo.enabled }
+            ?.activityInfo
+        return if (enabled != null) {
+            ComponentName(enabled.packageName, enabled.name)
+        } else {
+            ComponentName(context, LauncherIcons.DEFAULT_ICON)
         }
     }
 

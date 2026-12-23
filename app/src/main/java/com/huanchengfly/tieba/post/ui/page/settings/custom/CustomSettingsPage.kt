@@ -113,16 +113,6 @@ fun CustomSettingsPage(
             if (iconDialogState.show) {
             Dialog(
                 dialogState = iconDialogState,
-                // Phase 643: stock dialog material blurs 60dp,
-                // which records the settings page behind the
-                // panel at the deepest downsample level; the
-                // settings group card's long straight edges and
-                // text stair-step through the panel (same
-                // family as the forum-rule band aliasing).
-                // 12dp keeps the recording around the 6x level
-                // while the default colour layers still veil
-                // the backdrop. Still the stock GlassDialog.
-                materialBlurRadius = 12.dp,
                 title = {
                     Text(
                         text = stringResource(id = R.string.settings_app_icon),

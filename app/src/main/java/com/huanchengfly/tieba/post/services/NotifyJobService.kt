@@ -13,13 +13,13 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import com.huanchengfly.tieba.post.MainActivityV2
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.models.MessageListBean
 import com.huanchengfly.tieba.post.api.models.MsgBean
 import com.huanchengfly.tieba.post.pendingIntentFlagImmutable
 import com.huanchengfly.tieba.post.ui.common.theme.utils.ThemeUtils
+import com.huanchengfly.tieba.post.utils.AppIconUtil
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
@@ -178,7 +178,7 @@ class NotifyJobService : JobService() {
         // with task flags (see MessageBadgeStore); the
         // implicit scheme-only intent could be dropped
         // from the shade. Data URI is preserved.
-        intent.setClass(this, MainActivityV2::class.java)
+        intent.component = AppIconUtil.enabledLauncherComponent(this)
         intent.addFlags(
             Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or

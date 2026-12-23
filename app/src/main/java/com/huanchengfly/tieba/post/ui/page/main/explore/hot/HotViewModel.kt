@@ -34,9 +34,10 @@ data class ForumRankTab(val name: String, val tabCode: String)
  * Phase 645/646: fallback measures with the official labels,
  * used until the server tab list self-discovers (and if it
  * never does). Only codes verified from Oolong/official data
- * are listed; the other official measures （升级吧友最多 /
- * 最强守护） arrive via is_need_tab=1 discovery, their codes
- * are not guessed here.
+ * are listed; 升级吧友最多 arrives via is_need_tab=1
+ * discovery, its code is not guessed here. Phase 651:
+ * 650's removal of the fifth/sixth measures is reverted
+ * at user request; all six official tabs stay.
  */
 val ForumRankingFallbackTabs = listOf(
     ForumRankTab("涨粉最多", "forum_like_num"),
@@ -45,7 +46,7 @@ val ForumRankingFallbackTabs = listOf(
     ForumRankTab("发帖飙升", "forum_post_num"),
 )
 
-/** Server tabs when discovery worked, else the fallback four. */
+/** Server tabs when discovery worked, else the fallback tabs. */
 private fun ForumRankingBean.resolvedTabs(): List<ForumRankTab> {
     val discovered = discoveredTabs().map {
         ForumRankTab(it.name.orEmpty(), it.tabCode.orEmpty())
@@ -162,7 +163,7 @@ sealed interface HotPartialChange : PartialChange<HotUiState> {
                     isLoadingForumList = false,
                     // Keep the fuller tab list: a refresh that
                     // only echoes one tab must not shrink the
-                    // discovered six back to the fallback four.
+                    // discovered tabs back to the fallback.
                     forumTabs = if (forumTabs.size >= oldState.forumTabs.size) {
                         forumTabs.wrapImmutable()
                     } else {
