@@ -5,6 +5,7 @@ import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.models.protos.RecommendTopicList
 import com.huanchengfly.tieba.post.api.models.protos.hotThreadList.HotThreadListResponse
 import com.huanchengfly.tieba.post.api.models.web.ForumRankingBean
+import com.huanchengfly.tieba.post.api.models.web.ThreadRankingBean
 import com.huanchengfly.tieba.post.arch.BaseViewModel
 import com.huanchengfly.tieba.post.arch.ImmutableHolder
 import com.huanchengfly.tieba.post.arch.PartialChange
@@ -90,6 +91,52 @@ private fun ForumRankingBean.resolvedTabs(): List<ForumRankTab> {
     }
 }
 
+/**
+ * Phase 658: 热贴 measures. Only the two verified codes
+ * are listed; 盖楼最多 arrives via is_need_tab=1
+ * discovery, its code is not guessed here. Fallback
+ * shows the known two until discovery lands.
+ */
+val ThreadRankingFallbackTabs = listOf(
+    ForumRankTab("浏览最多贴", "thread_uv_num"),
+    ForumRankTab("点赞最多", "thread_agree_num"),
+)
+
+/** Official 热贴 order, pinned like phase 653. */
+private val ThreadRankingOfficialOrder = mapOf(
+    "浏览最多贴" to 0,
+    "浏览最多帖" to 0,
+    "点赞最多" to 1,
+    "盖楼最多" to 2,
+)
+
+private val ThreadRankingOfficialCodeOrder = mapOf(
+    "thread_uv_num" to 0,
+    "thread_agree_num" to 1,
+)
+
+private fun ForumRankTab.threadOfficialIndex(): Int? =
+    ThreadRankingOfficialCodeOrder[tabCode]
+        ?: ThreadRankingOfficialOrder[name]
+
+/**
+ * The three official 热贴 tabs in official order when
+ * discovery worked, else the known two. Server tabs
+ * outside the three are dropped, as the user asked
+ * for exactly these measures in the segmented row.
+ */
+private fun ThreadRankingBean.resolvedThreadTabs(): List<ForumRankTab> {
+    val discovered = discoveredTabs()
+        .map { ForumRankTab(it.name.orEmpty(), it.tabCode.orEmpty()) }
+        .filter { it.threadOfficialIndex() != null }
+        .sortedBy { it.threadOfficialIndex() }
+    return if (discovered.size >= 2) {
+        discovered
+    } else {
+        ThreadRankingFallbackTabs
+    }
+}
+
 @Stable
 @HiltViewModel
 class HotViewModel @Inject constructor() :
@@ -108,6 +155,8 @@ class HotViewModel @Inject constructor() :
                     .flatMapConcat { produceLoadPartialChange() },
                 intentFlow.filterIsInstance<HotUiIntent.RefreshForumList>()
                     .flatMapConcat { it.producePartialChange() },
+                intentFlow.filterIsInstance<HotUiIntent.RefreshThreadList>()
+                    .flatMapConcat { it.producePartialChange() },
             )
 
         // Phase 645: the topic ranking still comes from
@@ -123,15 +172,32 @@ class HotViewModel @Inject constructor() :
                         .forumRankingFlow(ForumRankingFallbackTabs.first().tabCode)
                         .catch { emit(ForumRankingBean()) }
                 ) { hot, ranking -> hot to ranking }
-                .map<Pair<HotThreadListResponse, ForumRankingBean>, HotPartialChange.Load> {
+                // Phase 658: 热贴 ranking in parallel; its
+                // failure likewise degrades to empty.
+                .zip(
+                    TiebaApi.getInstance()
+                        .threadRankingFlow(ThreadRankingFallbackTabs.first().tabCode)
+                        .catch { emit(ThreadRankingBean()) }
+                ) { pair, threadRanking -> pair to threadRanking }
+                .map {
+                    val (hot, ranking) = it.first
+                    val threadRanking = it.second
                     val asked = ForumRankingFallbackTabs.first().tabCode
-                    val tab = it.second.rankingTab(asked)
+                    val tab = ranking.rankingTab(asked)
+                    val threadAsked = ThreadRankingFallbackTabs.first().tabCode
+                    val threadTab = threadRanking.rankingTab(threadAsked)
                     HotPartialChange.Load.Success(
-                        it.first.data_?.topicList ?: emptyList(),
-                        it.second.resolvedTabs(),
+                        hot.data_?.topicList ?: emptyList(),
+                        ranking.resolvedTabs(),
                         tab?.tabCode?.takeIf { code -> code.isNotBlank() } ?: asked,
                         tab?.forumList ?: emptyList(),
                         tab?.sortRule.orEmpty(),
+                        threadRanking.resolvedThreadTabs(),
+                        threadTab?.tabCode
+                            ?.takeIf { code -> code.isNotBlank() }
+                            ?: threadAsked,
+                        threadTab?.threadList ?: emptyList(),
+                        threadTab?.labels() ?: emptyList(),
                     )
                 }
                 .onStart { emit(HotPartialChange.Load.Start) }
@@ -150,6 +216,20 @@ class HotViewModel @Inject constructor() :
                 }
                 .onStart { emit(HotPartialChange.RefreshForumList.Start(tabCode)) }
                 .catch { emit(HotPartialChange.RefreshForumList.Failure(tabCode, it)) }
+
+        private fun HotUiIntent.RefreshThreadList.producePartialChange(): Flow<HotPartialChange.RefreshThreadList> =
+            TiebaApi.getInstance().threadRankingFlow(tabCode)
+                .map<ThreadRankingBean, HotPartialChange.RefreshThreadList> {
+                    val tab = it.rankingTab(tabCode)
+                    HotPartialChange.RefreshThreadList.Success(
+                        tabCode,
+                        it.resolvedThreadTabs(),
+                        tab?.threadList ?: emptyList(),
+                        tab?.labels() ?: emptyList(),
+                    )
+                }
+                .onStart { emit(HotPartialChange.RefreshThreadList.Start(tabCode)) }
+                .catch { emit(HotPartialChange.RefreshThreadList.Failure(tabCode, it)) }
     }
 }
 
@@ -157,6 +237,8 @@ sealed interface HotUiIntent : UiIntent {
     object Load : HotUiIntent
 
     data class RefreshForumList(val tabCode: String) : HotUiIntent
+
+    data class RefreshThreadList(val tabCode: String) : HotUiIntent
 }
 
 sealed interface HotPartialChange : PartialChange<HotUiState> {
@@ -171,6 +253,10 @@ sealed interface HotPartialChange : PartialChange<HotUiState> {
                     topicList = topicList.wrapImmutable(),
                     forumList = forumList.wrapImmutable(),
                     forumSortRule = sortRule,
+                    threadTabs = threadTabs.wrapImmutable(),
+                    currentThreadTabCode = currentThreadTabCode,
+                    threadList = threadList.wrapImmutable(),
+                    threadLabels = threadLabels.wrapImmutable(),
                 )
 
                 is Failure -> oldState.copy(isRefreshing = false)
@@ -184,6 +270,10 @@ sealed interface HotPartialChange : PartialChange<HotUiState> {
             val currentTabCode: String,
             val forumList: List<ForumRankingBean.Forum>,
             val sortRule: String,
+            val threadTabs: List<ForumRankTab>,
+            val currentThreadTabCode: String,
+            val threadList: List<ThreadRankingBean.Thread>,
+            val threadLabels: List<String>,
         ) : Load()
 
         data class Failure(
@@ -227,6 +317,46 @@ sealed interface HotPartialChange : PartialChange<HotUiState> {
             val error: Throwable
         ) : RefreshForumList()
     }
+
+    sealed class RefreshThreadList : HotPartialChange {
+        override fun reduce(oldState: HotUiState): HotUiState =
+            when (this) {
+                is Start -> oldState.copy(
+                    isLoadingThreadList = true,
+                    currentThreadTabCode = tabCode,
+                )
+
+                is Success -> oldState.copy(
+                    isLoadingThreadList = false,
+                    // Keep the fuller tab list, as with
+                    // the forum ranking above.
+                    threadTabs = if (threadTabs.size >= oldState.threadTabs.size) {
+                        threadTabs.wrapImmutable()
+                    } else {
+                        oldState.threadTabs
+                    },
+                    currentThreadTabCode = tabCode,
+                    threadList = threadList.wrapImmutable(),
+                    threadLabels = threadLabels.wrapImmutable(),
+                )
+
+                is Failure -> oldState.copy(isLoadingThreadList = false)
+            }
+
+        data class Start(val tabCode: String) : RefreshThreadList()
+
+        data class Success(
+            val tabCode: String,
+            val threadTabs: List<ForumRankTab>,
+            val threadList: List<ThreadRankingBean.Thread>,
+            val threadLabels: List<String>,
+        ) : RefreshThreadList()
+
+        data class Failure(
+            val tabCode: String,
+            val error: Throwable
+        ) : RefreshThreadList()
+    }
 }
 
 data class HotUiState(
@@ -238,6 +368,13 @@ data class HotUiState(
     val topicList: ImmutableList<ImmutableHolder<RecommendTopicList>> = persistentListOf(),
     val forumList: ImmutableList<ImmutableHolder<ForumRankingBean.Forum>> = persistentListOf(),
     val forumSortRule: String = "",
+    val threadTabs: ImmutableList<ImmutableHolder<ForumRankTab>> =
+        ThreadRankingFallbackTabs.wrapImmutable(),
+    val currentThreadTabCode: String = ThreadRankingFallbackTabs.first().tabCode,
+    val isLoadingThreadList: Boolean = false,
+    val threadList: ImmutableList<ImmutableHolder<ThreadRankingBean.Thread>> =
+        persistentListOf(),
+    val threadLabels: ImmutableList<ImmutableHolder<String>> = persistentListOf(),
 ) : UiState
 
 sealed interface HotUiEvent : UiEvent

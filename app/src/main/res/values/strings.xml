@@ -453,8 +453,9 @@
     <string name="block_type_user">用户</string>
     <string name="tip_add_block">可用空格分隔多个关键词，含有全部关键词的内容将会被屏蔽</string>
     <string name="desc_download_pic">下载图片</string>
-    <string name="hot_topic_rank">最有料热点</string>
-    <string name="hot_forum_rank_title">最有料吧</string>
+    <string name="hot_topic_rank">热点</string>
+    <string name="hot_forum_rank_title">热吧</string>
+    <string name="hot_thread_rank_title">热贴</string>
     <string name="hot_forum_rank_rule">(按近一天数据排序)</string>
     <string name="topic_tag_hot">热</string>
     <string name="topic_tag_new">新</string>

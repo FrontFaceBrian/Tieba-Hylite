@@ -104,11 +104,23 @@ fun GlassPillTabRow(
     morphStateFor: (Int) -> TeakMorphMenuState? = { null },
     backdrop: MiuixLayerBackdrop?,
     shadowEnabled: Boolean = true,
+    // Phase 657: compact sizing for the hot page's six
+    // ranking tabs; the forum plate keeps the stock size.
+    compact: Boolean = false,
 ) {
     if (tabs.isEmpty()) return
-    val height = 44.dp
-    val tabGap = 8.dp
-    val minTabWidth = 64.dp
+    val height = if (compact) 36.dp else 44.dp
+    val tabGap = if (compact) 6.dp else 8.dp
+    val minTabWidth = if (compact) 52.dp else 64.dp
+    val tabPaddingHorizontal =
+        if (compact) 12.dp
+        else GlassTabRowDefaults.TabPaddingHorizontal
+    val selectedTextStyle =
+        if (compact) MiuixTheme.textStyles.body2
+        else MiuixTheme.textStyles.subtitle
+    val unselectedTextStyle =
+        if (compact) MiuixTheme.textStyles.footnote1
+        else MiuixTheme.textStyles.body2
     val index = selectedIndex.coerceIn(0, tabs.lastIndex)
     val shape = GlassTabRowDefaults.shape(height)
     val stroke = GlassTabRowDefaults.stroke()
@@ -296,8 +308,7 @@ fun GlassPillTabRow(
                                         Text(
                                             text = copyLabel,
                                             color = copyColor,
-                                            style = MiuixTheme
-                                                .textStyles.subtitle,
+                                            style = selectedTextStyle,
                                             maxLines = 1,
                                             overflow =
                                                 TextOverflow.Ellipsis,
@@ -428,11 +439,11 @@ fun GlassPillTabRow(
                                     indication = remember { MiuixIndication() },
                                 )
                                 .padding(
-                                    start = GlassTabRowDefaults.TabPaddingHorizontal,
+                                    start = tabPaddingHorizontal,
                                     end = if (hasDropdown) {
                                         10.dp
                                     } else {
-                                        GlassTabRowDefaults.TabPaddingHorizontal
+                                        tabPaddingHorizontal
                                     },
                                     top = GlassTabRowDefaults.TabPaddingVertical,
                                     bottom = GlassTabRowDefaults.TabPaddingVertical,
@@ -449,7 +460,7 @@ fun GlassPillTabRow(
                                 ) {
                                     Text(
                                         text = label,
-                                        style = MiuixTheme.textStyles.subtitle,
+                                        style = selectedTextStyle,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -470,9 +481,9 @@ fun GlassPillTabRow(
                                     text = label,
                                     color = contentColorProducer,
                                     style = if (selected) {
-                                        MiuixTheme.textStyles.subtitle
+                                        selectedTextStyle
                                     } else {
-                                        MiuixTheme.textStyles.body2
+                                        unselectedTextStyle
                                     },
                                     textAlign = TextAlign.Center,
                                     maxLines = 1,

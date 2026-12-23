@@ -57,6 +57,7 @@ import com.huanchengfly.tieba.post.api.models.WebReplyResultBean
 import com.huanchengfly.tieba.post.api.models.WebUploadPicBean
 import com.huanchengfly.tieba.post.api.models.web.ForumHead
 import com.huanchengfly.tieba.post.api.models.web.ForumRankingBean
+import com.huanchengfly.tieba.post.api.models.web.ThreadRankingBean
 import com.huanchengfly.tieba.post.api.models.web.FrsBottomBean
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
@@ -1295,7 +1296,20 @@ object MixedTiebaApiImpl : ITiebaApi {
     // client salt. Privacy fields use this repo's existing
     // base64 encoding (same as the sync call). Login cookie
     // is injected by AddWebCookieInterceptor on WEB_TIEBA_API.
-    override fun forumRankingFlow(tabCode: String): Flow<ForumRankingBean> {
+    override fun forumRankingFlow(tabCode: String): Flow<ForumRankingBean> =
+        RetrofitTiebaApi.WEB_TIEBA_API.forumRankingFlow(
+            signedMaterialRankingParams(tabCode)
+        )
+
+    // Phase 658: thread ranking, same signed query.
+    override fun threadRankingFlow(tabCode: String): Flow<ThreadRankingBean> =
+        RetrofitTiebaApi.WEB_TIEBA_API.threadRankingFlow(
+            signedMaterialRankingParams(tabCode)
+        )
+
+    private fun signedMaterialRankingParams(
+        tabCode: String
+    ): Map<String, String> {
         val params = mutableListOf(
             "_client_type" to "2",
             "_client_version" to ClientVersion.TIEBA_V22.version,
@@ -1340,9 +1354,7 @@ object MixedTiebaApiImpl : ITiebaApi {
             .joinToString("") { "${it.first}=${it.second}" }
             .plus("tiebaclient!!!")
             .toMD5()
-        return RetrofitTiebaApi.WEB_TIEBA_API.forumRankingFlow(
-            (params + ("sign" to sign)).toMap()
-        )
+        return (params + ("sign" to sign)).toMap()
     }
 
     override fun topicListFlow(): Flow<TopicListResponse> {

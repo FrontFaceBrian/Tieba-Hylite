@@ -31,6 +31,7 @@ import com.huanchengfly.tieba.post.api.models.protos.userPost.UserPostResponse
 import com.huanchengfly.tieba.post.api.models.web.ForumBean
 import com.huanchengfly.tieba.post.api.models.web.ForumHead
 import com.huanchengfly.tieba.post.api.models.web.ForumRankingBean
+import com.huanchengfly.tieba.post.api.models.web.ThreadRankingBean
 import com.huanchengfly.tieba.post.api.models.web.ForumHome
 import com.huanchengfly.tieba.post.api.models.web.HotMessageListBean
 import com.huanchengfly.tieba.post.api.retrofit.ApiResult
@@ -1404,6 +1405,16 @@ interface ITiebaApi {
     fun forumRankingFlow(
         tabCode: String
     ): Flow<ForumRankingBean>
+
+    /**
+     * Phase 658: 热贴榜单 (c/f/material/threadbang).
+     *
+     * @param tabCode 排名口径, e.g. thread_uv_num 浏览最多贴;
+     * is_need_tab=1 for tab self-discovery, as above
+     */
+    fun threadRankingFlow(
+        tabCode: String
+    ): Flow<ThreadRankingBean>
 
     /**
      * 话题榜

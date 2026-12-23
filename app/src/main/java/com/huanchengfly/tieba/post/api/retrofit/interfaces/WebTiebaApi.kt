@@ -110,6 +110,18 @@ interface WebTiebaApi {
         @QueryMap params: Map<String, String>
     ): Flow<ForumRankingBean>
 
+    // Phase 658: thread ranking of the same page,
+    // same signed query and headers as forumbang.
+    @Headers(
+        "Accept: application/json, text/plain, */*",
+        "X-Requested-With: XMLHttpRequest",
+        "${Header.REFERER}: https://tieba.baidu.com/mo/q/hybrid-usergrow-base/informativeTab"
+    )
+    @GET("c/f/material/threadbang")
+    fun threadRankingFlow(
+        @QueryMap params: Map<String, String>
+    ): Flow<ThreadRankingBean>
+
     @GET("/f")
     fun frs(
         @Query("kw") forumName: String,

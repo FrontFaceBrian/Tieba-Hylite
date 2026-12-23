@@ -46,6 +46,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.Yellow
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.HotTopicListPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.TopicDetailPageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.Container
@@ -67,6 +68,9 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackT
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassPillTabRow
+import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorColor
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.material.GlassShadows
 
 @Destination
 @Composable
@@ -136,15 +140,37 @@ fun HotPage(
         prop1 = HotUiState::forumSortRule,
         initial = ""
     )
+    val threadList by viewModel.uiState.collectPartialAsState(
+        prop1 = HotUiState::threadList,
+        initial = emptyList()
+    )
+    val threadLabels by viewModel.uiState.collectPartialAsState(
+        prop1 = HotUiState::threadLabels,
+        initial = emptyList()
+    )
+    val threadTabs by viewModel.uiState.collectPartialAsState(
+        prop1 = HotUiState::threadTabs,
+        initial = ThreadRankingFallbackTabs.wrapImmutable()
+    )
+    val currentThreadTabCode by viewModel.uiState.collectPartialAsState(
+        prop1 = HotUiState::currentThreadTabCode,
+        initial = ThreadRankingFallbackTabs.first().tabCode
+    )
+    val isLoadingThreadList by viewModel.uiState.collectPartialAsState(
+        prop1 = HotUiState::isLoadingThreadList,
+        initial = false
+    )
     SkeletonCrossfade(
-        visible = topicList.isEmpty() && forumList.isEmpty() && isLoading,
+        visible = topicList.isEmpty() && forumList.isEmpty() &&
+            threadList.isEmpty() && isLoading,
         modifier = Modifier.fillMaxSize(),
         skeleton = { ThreadListSkeleton(topPadding = topPadding) },
     ) {
     HyperPullRefreshBox(
         // Phase 252: first load shows the skeleton, not
         // the pull-refresh spinner.
-        isRefreshing = isLoading && (topicList.isNotEmpty() || forumList.isNotEmpty()),
+        isRefreshing = isLoading && (topicList.isNotEmpty() ||
+            forumList.isNotEmpty() || threadList.isNotEmpty()),
         onRefresh = { viewModel.send(HotUiIntent.Load) },
         topPadding = topPadding
     ) {
@@ -341,6 +367,9 @@ fun HotPage(
                             hotTabBackdrop
                         },
                         shadowEnabled = !performanceMode,
+                        // Phase 657: smaller pills on
+                        // the hot page only.
+                        compact = true,
                     )
                 }
             }
@@ -440,6 +469,159 @@ fun HotPage(
                                 if (scoreDesc.isNotEmpty()) {
                                     Text(
                                         text = scoreDesc,
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = rankColor,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // Phase 658: 热贴 below all of 最有料吧 --
+            // section big title, stock GlassSegmentedTabRow
+            // (equal shares fit three short labels) with
+            // 浏览最多贴/点赞最多/盖楼最多, thread cards
+            // below. Same 569 recipe as the old category
+            // strip: dedicated unrecorded backdrop, themed
+            // indicator, material=null, switch haptic.
+            item(key = "ThreadTitle") {
+                SectionTitle(
+                    text = stringResource(
+                        id = R.string.hot_thread_rank_title
+                    )
+                )
+            }
+            item(key = "ThreadTabs") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = 12.dp,
+                            vertical = 4.dp,
+                        ),
+                ) {
+                    val tabSwitchHaptic =
+                        rememberTabSwitchHaptic()
+                    GlassSegmentedTabRow(
+                        tabs = threadTabs.map { it.get { name } },
+                        selectedIndex = threadTabs
+                            .indexOfFirst {
+                                it.get { tabCode } == currentThreadTabCode
+                            }
+                            .coerceAtLeast(0),
+                        onSelect = { index ->
+                            val tabCode = threadTabs[index].get { tabCode }
+                            if (tabCode != currentThreadTabCode) {
+                                tabSwitchHaptic()
+                                viewModel.send(
+                                    HotUiIntent.RefreshThreadList(
+                                        tabCode
+                                    )
+                                )
+                            }
+                        },
+                        backdrop = hotTabBackdrop,
+                        modifier = Modifier.fillMaxWidth(),
+                        surfaceAlpha = if (performanceMode) 0f else 1f,
+                        indicatorColor = segmentedIndicatorColor(),
+                        material = null,
+                        shadow = if (performanceMode) {
+                            null
+                        } else {
+                            GlassShadows.Float
+                        },
+                    )
+                }
+            }
+            val threadSlotCount =
+                if (isLoadingThreadList) 10 else threadList.size
+            items(
+                count = threadSlotCount,
+                key = { index -> "ThreadSlot_$index" },
+            ) { index ->
+                SkeletonCrossfade(
+                    visible = isLoadingThreadList,
+                    modifier = Modifier.fillMaxWidth(),
+                    skeleton = { ThreadListItemPlaceholder() },
+                ) {
+                    val item = threadList.getOrNull(index)
+                        ?: return@SkeletonCrossfade
+                    val threadId = item.get { threadId() }
+                    Container {
+                        MiuixCard(
+                            pressFeedbackType = rememberCardPressFeedbackType(),
+                            modifier = Modifier.padding(
+                                horizontal = 12.dp,
+                                vertical = 5.dp,
+                            ),
+                            insideMargin = PaddingValues(16.dp),
+                            colors = hyperCardColors(),
+                            onClick = {
+                                if (threadId != null) {
+                                    navigator.navigate(
+                                        ThreadPageDestination(
+                                            threadId = threadId,
+                                            forumId = item.get { fid }
+                                                ?.toLongOrNull(),
+                                        )
+                                    )
+                                }
+                            },
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                val rankColor = when (index) {
+                                    0 -> RedA700
+                                    1 -> OrangeA700
+                                    2 -> Yellow
+                                    else -> ExtendedTheme.colors.text.copy(
+                                        alpha = 0.6f
+                                    )
+                                }
+                                Text(
+                                    text = "${index + 1}",
+                                    color = rankColor,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MiuixTheme.textStyles.headline2,
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = item.get { title }.orEmpty(),
+                                        style = MiuixTheme.textStyles.body1,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    val authorName = item.get { author }
+                                        ?.displayName().orEmpty()
+                                    val forumName = item.get { forumName() }
+                                    val meta = listOf(authorName, forumName)
+                                        .filter { it.isNotBlank() }
+                                        .joinToString(" · ")
+                                    if (meta.isNotEmpty()) {
+                                        Text(
+                                            text = meta,
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = ExtendedTheme.colors.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                val label = threadLabels
+                                    .getOrNull(index)?.get().orEmpty()
+                                if (label.isNotEmpty()) {
+                                    Text(
+                                        text = label,
                                         style = MiuixTheme.textStyles.footnote1,
                                         color = rankColor,
                                         maxLines = 2,
