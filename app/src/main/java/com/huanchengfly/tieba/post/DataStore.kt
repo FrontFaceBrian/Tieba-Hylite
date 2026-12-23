@@ -6,7 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -15,7 +15,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
-import androidx.preference.PreferenceDataStore
 import com.huanchengfly.tieba.post.utils.AppLog
 import com.huanchengfly.tieba.post.utils.AppScope
 import kotlinx.coroutines.CancellationException
@@ -285,7 +284,7 @@ fun <T> DataStore<Preferences>.collectPreferenceAsState(
     key: Preferences.Key<T>,
     defaultValue: T
 ): State<T> {
-    return data.map { it[key] ?: defaultValue }.collectAsState(initial = defaultValue)
+    return data.map { it[key] ?: defaultValue }.collectAsStateWithLifecycle(initialValue = defaultValue)
 }
 
 // Phase 675: put* update the in-memory overlay
@@ -351,60 +350,3 @@ fun DataStore<Preferences>.getLong(key: String, defaultValue: Long): Long {
 }
 
 
-class DataStorePreference : PreferenceDataStore() {
-    // Phase 675: writes go through the cache-aware
-    // put* extensions (synchronous overlay + async
-    // serialized edit) instead of fire-and-forget
-    // MainScope launches, so PreferenceDataStore
-    // write-then-read is consistent too.
-    override fun putString(key: String, value: String?) {
-        App.INSTANCE.dataStore.putString(key, value)
-    }
-
-    override fun putStringSet(key: String, values: MutableSet<String>?) {
-        App.INSTANCE.dataStore.putStringSet(key, values)
-    }
-
-    override fun putInt(key: String, value: Int) {
-        App.INSTANCE.dataStore.putInt(key, value)
-    }
-
-    override fun putLong(key: String, value: Long) {
-        App.INSTANCE.dataStore.putLong(key, value)
-    }
-
-    override fun putFloat(key: String, value: Float) {
-        App.INSTANCE.dataStore.putFloat(key, value)
-    }
-
-    override fun putBoolean(key: String, value: Boolean) {
-        App.INSTANCE.dataStore.putBoolean(key, value)
-    }
-
-    override fun getString(key: String, defValue: String?): String? {
-        return App.INSTANCE.dataStore.getString(key) ?: defValue
-    }
-
-    override fun getStringSet(
-        key: String,
-        defValues: MutableSet<String>?
-    ): MutableSet<String>? {
-        return App.INSTANCE.dataStore.getStringSet(key, defValues)
-    }
-
-    override fun getInt(key: String, defValue: Int): Int {
-        return App.INSTANCE.dataStore.getInt(key, defValue)
-    }
-
-    override fun getLong(key: String, defValue: Long): Long {
-        return App.INSTANCE.dataStore.getLong(key, defValue)
-    }
-
-    override fun getFloat(key: String, defValue: Float): Float {
-        return App.INSTANCE.dataStore.getFloat(key, defValue)
-    }
-
-    override fun getBoolean(key: String, defValue: Boolean): Boolean {
-        return App.INSTANCE.dataStore.getBoolean(key, defValue)
-    }
-}

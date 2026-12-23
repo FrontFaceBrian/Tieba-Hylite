@@ -42,49 +42,6 @@ abstract class IOKSigner(
     }
 }
 
-/*
-class MultiAccountSigner(
-        context: Context
-) : IOKSigner(context) {
-    private val accounts: MutableList<Account> = mutableListOf()
-
-    override suspend fun start() {
-        accounts.clear()
-        accounts.addAll(AccountUtil.allAccounts)
-    }
-
-    interface ProgressListener {
-        fun onStart(
-                total: Int
-        )
-
-        fun onProgressStart(
-                signDataBean: SignDataBean,
-                current: Int,
-                total: Int
-        )
-
-        fun onProgressFinish(
-                signResultBean: SignResultBean,
-                current: Int,
-                total: Int
-        )
-
-        fun onFinish(
-                success: Boolean,
-                signedCount: Int,
-                total: Int
-        )
-
-        fun onFailure(
-                current: Int,
-                total: Int,
-                errorCode: Int,
-                errorMsg: String
-        )
-    }
-}
-*/
 
 class SingleAccountSigner(
     context: Context,

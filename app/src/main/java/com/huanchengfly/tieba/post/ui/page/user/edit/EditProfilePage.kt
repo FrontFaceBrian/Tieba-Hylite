@@ -34,7 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -130,7 +130,7 @@ fun EditProfilePage(
     }
 
     // Phase 590: copy the picked Uri to a cache file on
-    // IO and hand UCrop the file Uri (no Glide asFile hop
+    // IO and hand UCrop the file Uri (no image-engine asFile hop
     // in the chain); the guard catches Throwable. The
     // crash itself was UCropActivity failing to load:
     // androidx.transition left with google-material in
@@ -263,7 +263,7 @@ fun EditProfilePage(
             }
     }
 
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val scrollState = rememberScrollState()

@@ -1,13 +1,29 @@
 # Phase 207: hand-curated startup baseline profile.
-# Covers the cold-start path only: application init,
-# the main activity and the first composition of the
-# main page with its glass chrome. Rules that match
-# nothing after R8 mapping are dropped silently.
+# Phase 677: expanded to first-screen critical paths
+# (main tabs, explore/home lists, forum and thread
+# pages). Class rules only beyond the two verified
+# onCreate entries; every class name checked against
+# the source tree. Rules that match nothing after R8
+# mapping are dropped silently.
 Lcom/huanchengfly/tieba/post/App;
 HSPLcom/huanchengfly/tieba/post/App;->onCreate()V
 Lcom/huanchengfly/tieba/post/MainActivityV2;
 HSPLcom/huanchengfly/tieba/post/MainActivityV2;->onCreate(Landroid/os/Bundle;)V
+Lcom/huanchengfly/tieba/post/DataStoreKt;
 Lcom/huanchengfly/tieba/post/ui/page/main/MainPageKt;
+Lcom/huanchengfly/tieba/post/ui/page/main/NavigationComponentsKt;
+Lcom/huanchengfly/tieba/post/ui/page/main/explore/ExplorePageKt;
+Lcom/huanchengfly/tieba/post/ui/page/main/home/HomePageKt;
+Lcom/huanchengfly/tieba/post/ui/page/main/notifications/NotificationsPageKt;
+Lcom/huanchengfly/tieba/post/ui/page/main/user/UserPageKt;
+Lcom/huanchengfly/tieba/post/ui/page/forum/ForumPageKt;
+Lcom/huanchengfly/tieba/post/ui/page/thread/ThreadPageKt;
 Lcom/huanchengfly/tieba/post/ui/widgets/compose/GlassRecipeKt;
 Lcom/huanchengfly/tieba/post/ui/widgets/compose/CollapseChromeKt;
-Lcom/huanchengfly/tieba/post/ui/page/main/NavigationComponentsKt;
+Lcom/huanchengfly/tieba/post/ui/widgets/compose/GlassChromeKt;
+Lcom/huanchengfly/tieba/post/ui/widgets/compose/GlassTopBarKt;
+Lcom/huanchengfly/tieba/post/ui/widgets/compose/GlassPillTabRowKt;
+Lcom/huanchengfly/tieba/post/ui/widgets/compose/FeedCardKt;
+Lcom/huanchengfly/tieba/post/ui/widgets/compose/ImagesKt;
+Lcom/huanchengfly/tieba/post/ui/widgets/compose/LazyListsKt;
+Lcom/huanchengfly/tieba/post/ui/widgets/compose/AvatarsKt;

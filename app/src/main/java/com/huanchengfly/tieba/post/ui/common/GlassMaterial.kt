@@ -17,8 +17,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.huanchengfly.tieba.post.rememberPreferenceAsMutableState
-import com.bumptech.glide.Glide
-import java.io.File
+import com.github.panpf.sketch.fetch.newFileUri
+import com.github.panpf.sketch.request.LoadRequest
+import com.github.panpf.sketch.request.LoadResult
+import com.github.panpf.sketch.request.execute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -107,14 +109,16 @@ fun rememberWallpaperBackdropSource(): WallpaperBackdropSource {
             if (WallpaperBitmapCache.path == path) {
                 WallpaperBitmapCache.bitmap
             } else {
+                // Phase 678: Sketch (already the app's image
+                // engine) instead of Glide, whose only remaining
+                // use this was.
                 val loaded = withContext(Dispatchers.IO) {
                     runCatching {
-                        Glide.with(context.applicationContext)
-                            .asBitmap()
-                            .load(File(path))
-                            .submit()
-                            .get()
-                            .asImageBitmap()
+                        val result = LoadRequest(
+                            context.applicationContext,
+                            newFileUri(path),
+                        ).execute()
+                        (result as? LoadResult.Success)?.bitmap?.asImageBitmap()
                     }.getOrNull()
                 }
                 WallpaperBitmapCache.path = path

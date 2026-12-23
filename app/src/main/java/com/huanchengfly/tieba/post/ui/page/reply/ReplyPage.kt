@@ -55,7 +55,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -303,7 +303,7 @@ internal fun ReplyPageContent(
     }
 
     val curTextFlow = remember { MutableStateFlow("") }
-    val curText by curTextFlow.collectAsState()
+    val curText by curTextFlow.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         snapshotFlow { fieldState.text.toString() }
             .collect { curTextFlow.emit(it) }

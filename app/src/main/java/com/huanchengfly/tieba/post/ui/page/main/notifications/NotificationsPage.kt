@@ -47,7 +47,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
@@ -281,7 +281,7 @@ private fun FloatingNotificationsTabs(
         )
         // Phase 234: per-category unread badges on the tabs.
         val counts by com.huanchengfly.tieba.post.services
-            .MessageBadgeStore.countsFlow.collectAsState()
+            .MessageBadgeStore.countsFlow.collectAsStateWithLifecycle()
         val tabCounts = listOf(counts.reply, counts.at, counts.like, counts.pm)
         Row {
             pages.forEachIndexed { index, pair ->

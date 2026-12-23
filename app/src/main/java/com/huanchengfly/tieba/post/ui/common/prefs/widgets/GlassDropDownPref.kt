@@ -2,7 +2,7 @@ package com.huanchengfly.tieba.post.ui.common.prefs.widgets
 
 import android.util.Log
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,7 +46,7 @@ fun GlassDropDownPref(
     val selectionKey = stringPreferencesKey(key)
     val scope = rememberCoroutineScope()
     val datastore = LocalPrefsDataStore.current
-    val prefs by remember { datastore.data }.collectAsState(initial = null)
+    val prefs by remember { datastore.data }.collectAsStateWithLifecycle(initialValue = null)
 
     var value = defaultValue
     prefs?.get(selectionKey)?.also { value = it }
@@ -106,7 +106,7 @@ fun GlassDropDownPrefInt(
     val selectionKey = intPreferencesKey(key)
     val scope = rememberCoroutineScope()
     val datastore = LocalPrefsDataStore.current
-    val prefs by remember { datastore.data }.collectAsState(initial = null)
+    val prefs by remember { datastore.data }.collectAsStateWithLifecycle(initialValue = null)
 
     var value = defaultValue
     prefs?.get(selectionKey)?.also { value = it }

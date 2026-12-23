@@ -23,7 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -266,7 +266,7 @@ fun SettingsSwitchRow(
     val scope = rememberCoroutineScope()
     val selectionKey = remember(key) { booleanPreferencesKey(key) }
     val prefs by remember { context.dataStore.data }
-        .collectAsState(initial = null)
+        .collectAsStateWithLifecycle(initialValue = null)
     val checked = prefs?.get(selectionKey) ?: defaultChecked
 
     fun edit(newState: Boolean) {
@@ -332,7 +332,7 @@ fun SettingsEditRow(
         androidx.datastore.preferences.core.stringPreferencesKey(key)
     }
     val prefs by remember { context.dataStore.data }
-        .collectAsState(initial = null)
+        .collectAsStateWithLifecycle(initialValue = null)
     val value = prefs?.get(selectionKey)
     val dialogState =
         com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState()
@@ -386,7 +386,7 @@ fun rememberPrefBoolean(
     val context = LocalContext.current
     val selectionKey = remember(key) { booleanPreferencesKey(key) }
     val prefs by remember { context.dataStore.data }
-        .collectAsState(initial = null)
+        .collectAsStateWithLifecycle(initialValue = null)
     return prefs?.get(selectionKey) ?: defaultValue
 }
 
@@ -411,7 +411,7 @@ fun SettingsTimeRow(
         androidx.datastore.preferences.core.stringPreferencesKey(key)
     }
     val prefs by remember { context.dataStore.data }
-        .collectAsState(initial = null)
+        .collectAsStateWithLifecycle(initialValue = null)
     val value = prefs?.get(selectionKey) ?: defaultValue
     val dialogState =
         com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState()

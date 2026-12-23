@@ -40,7 +40,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -517,7 +517,7 @@ class MainActivityV2 : BaseComposeActivity() {
 
     @Composable
     private fun ClipBoardDetectDialog() {
-        val previewInfo by ClipBoardLinkDetector.previewInfoStateFlow.collectAsState()
+        val previewInfo by ClipBoardLinkDetector.previewInfoStateFlow.collectAsStateWithLifecycle()
 
         val dialogState = rememberDialogState()
 
@@ -770,7 +770,7 @@ class MainActivityV2 : BaseComposeActivity() {
     fun TiebaLiteLocalProvider(content: @Composable () -> Unit) {
         CompositionLocalProvider(
             LocalNotificationCountFlow provides notificationCountFlow,
-            LocalDevicePosture provides devicePostureFlow.collectAsState(),
+            LocalDevicePosture provides devicePostureFlow.collectAsStateWithLifecycle(),
         ) {
             content()
         }

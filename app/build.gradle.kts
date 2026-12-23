@@ -244,6 +244,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
 
     //AndroidX
     implementation(libs.androidx.activity)
@@ -269,11 +270,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestRuntimeOnly(libs.androidx.test.runner)
-
-    //Glide
-    implementation(libs.glide.core)
-    ksp(libs.glide.ksp)
-    implementation(libs.glide.okhttp3.integration)
 
     implementation(libs.okhttp3.core)
     implementation(libs.retrofit2.core)

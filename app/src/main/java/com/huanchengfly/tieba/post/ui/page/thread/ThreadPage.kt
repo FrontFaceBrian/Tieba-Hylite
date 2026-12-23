@@ -479,9 +479,6 @@ object ThreadPageFrom {
 sealed interface ThreadPageExtra
 
 @Serializable
-data object ThreadPageNoExtra : ThreadPageExtra
-
-@Serializable
 data class ThreadPageFromStoreExtra(
     val maxPid: Long,
     val maxFloor: Int,

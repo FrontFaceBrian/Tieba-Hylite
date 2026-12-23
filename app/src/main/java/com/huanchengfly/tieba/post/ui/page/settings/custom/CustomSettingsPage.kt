@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,7 +77,7 @@ fun CustomSettingsPage(
             val context = LocalContext.current
             val scope = rememberCoroutineScope()
             val prefs by remember { context.dataStore.data }
-                .collectAsState(initial = null)
+                .collectAsStateWithLifecycle(initialValue = null)
             // Phase 664: pre-664 installs stored the host
             // component as the bear choice; normalize it
             // onto the default alias.

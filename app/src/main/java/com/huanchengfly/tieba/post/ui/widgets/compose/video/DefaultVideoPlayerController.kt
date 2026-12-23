@@ -5,7 +5,7 @@ import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.media3.common.AudioAttributes
@@ -69,7 +69,7 @@ internal class DefaultVideoPlayerController(
 
     @Composable
     fun collect(): State<VideoPlayerState> {
-        return _state.collectAsState()
+        return _state.collectAsStateWithLifecycle()
     }
 
     @SuppressLint("StateFlowValueCalledInComposition")
@@ -81,8 +81,8 @@ internal class DefaultVideoPlayerController(
             // collector (controlsVisible, isPlaying, ...)
             // re-emits 4x/s even when its slice never changed.
             _state.map { it.filter() }.distinctUntilChanged()
-        }.collectAsState(
-            initial = _state.value.filter()
+        }.collectAsStateWithLifecycle(
+            initialValue = _state.value.filter()
         )
     }
 
