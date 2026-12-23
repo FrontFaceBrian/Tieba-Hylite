@@ -2050,9 +2050,9 @@ private fun ThreadPageContent(
                                                             data.isEmpty() &&
                                                             firstPost!!.get {
                                                                 author?.let {
-                                                                    it.name.isBlank() &&
-                                                                        it.nameShow.isBlank() &&
-                                                                        it.portrait.isBlank()
+                                                                    it.get { name }.orEmpty().isBlank() &&
+                                                                        it.get { nameShow }.orEmpty().isBlank() &&
+                                                                        it.get { portrait }.orEmpty().isBlank()
                                                                 } ?: true
                                                             },
                                                     onUserClick = {
