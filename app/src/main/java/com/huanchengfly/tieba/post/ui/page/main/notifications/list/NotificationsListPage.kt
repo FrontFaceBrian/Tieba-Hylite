@@ -3,6 +3,10 @@ package com.huanchengfly.tieba.post.ui.page.main.notifications.list
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,8 +18,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -31,7 +40,9 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.common.windowsizeclass.LocalPaneEmbedded
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
+import com.huanchengfly.tieba.post.ui.page.thread.ThreadPage
 import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
@@ -95,6 +106,45 @@ fun NotificationsListPage(
     )
     val lazyListState = rememberLazyListState()
     val skeletonVisible = data.isEmpty() && isRefreshing
+    // Phase 695: notification list-detail two-pane. The
+    // list lives inside the main page's 760dp content cap
+    // beside the 262dp rail, so the window size class
+    // cannot tell whether two panes fit -- measure the
+    // actual width handed to this page instead. At
+    // >= 720dp the list takes 340dp and the tapped thread
+    // renders embedded beside it; below that the layout
+    // and push navigation are exactly as before.
+    // Selection is per notification type (each tab is its
+    // own instance) and survives width changes, so
+    // narrowing and widening again keeps the open thread.
+    var selected by remember(type) {
+        mutableStateOf<Pair<Long, Long>?>(null)
+    }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    val twoPane = maxWidth >= 720.dp
+    // Plain threads switch the detail pane in two-pane
+    // mode and push as before otherwise; floor (sub-post)
+    // entries keep pushing SubPostsPage in both modes.
+    fun openThread(threadId: Long, postId: Long) {
+        if (twoPane) {
+            selected = threadId to postId
+        } else {
+            navigator.navigate(
+                ThreadPageDestination(
+                    threadId = threadId,
+                    postId = postId
+                )
+            )
+        }
+    }
+    Row(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = if (twoPane) {
+            Modifier.width(340.dp).fillMaxHeight()
+        } else {
+            Modifier.fillMaxSize()
+        }
+    ) {
     SkeletonCrossfade(
         visible = skeletonVisible,
         modifier = Modifier.fillMaxSize(),
@@ -120,7 +170,13 @@ fun NotificationsListPage(
                             items = data,
                             key = { "${it.info.postId}_${it.info.replyer?.id}_${it.info.time}" },
                         ) { (info, blocked) ->
-                            Container {
+                            // Phase 695: in the 340dp list
+                            // pane the Container's Expanded
+                            // 0.75 fraction would shrink
+                            // cards to ~255dp; fluid keeps
+                            // them at pane width. Single
+                            // column keeps the fraction.
+                            Container(fluid = twoPane) {
                       // Phase 31: notification rows become Miuix cards, same
                       // recipe as the feed cards (phases 20/21/28/30).
                       MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
@@ -163,11 +219,9 @@ fun NotificationsListPage(
                                                     )
                                                 )
                                             } else {
-                                                navigator.navigate(
-                                                    ThreadPageDestination(
-                                                        threadId = threadId,
-                                                        postId = info.postId?.toLongOrNull() ?: 0
-                                                    )
+                                                openThread(
+                                                    threadId,
+                                                    info.postId?.toLongOrNull() ?: 0
                                                 )
                                             }
                                         }
@@ -290,11 +344,9 @@ fun NotificationsListPage(
                                                             )
                                                         )
                                                     } else {
-                                                        navigator.navigate(
-                                                            ThreadPageDestination(
-                                                                threadId = threadId,
-                                                                postId = info.postId?.toLongOrNull() ?: 0
-                                                            )
+                                                        openThread(
+                                                            threadId,
+                                                            info.postId?.toLongOrNull() ?: 0
                                                         )
                                                     }
                                                 }
@@ -317,6 +369,57 @@ fun NotificationsListPage(
                 }
             }
         }
+    }
+    }
+    if (twoPane) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        ) {
+            val sel = selected
+            if (sel == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = 120.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Text(
+                        text = "选择一条通知查看",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme
+                            .onBackgroundVariant,
+                    )
+                }
+            } else {
+                CompositionLocalProvider(
+                    LocalPaneEmbedded provides true
+                ) {
+                    // Keyed by thread/post so switching
+                    // notifications swaps the whole page
+                    // state; the keyed view model matters
+                    // too -- the default pageViewModel()
+                    // would hand back the first thread's
+                    // already-initialised instance from
+                    // the main page's store and never load
+                    // the newly selected thread.
+                    key(sel.first, sel.second) {
+                        ThreadPage(
+                            threadId = sel.first,
+                            postId = sel.second,
+                            navigator = navigator,
+                            viewModel = pageViewModel(
+                                key = "notif_thread_${type}_" +
+                                    "${sel.first}_${sel.second}"
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+    }
     }
 }
 

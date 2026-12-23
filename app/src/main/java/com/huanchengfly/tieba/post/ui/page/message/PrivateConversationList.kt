@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +45,9 @@ import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.arch.BaseComposeActivity.Companion.LocalWindowSizeClass
+import com.huanchengfly.tieba.post.ui.common.windowsizeclass.LocalPaneEmbedded
+import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.PrivateChatPageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
@@ -119,6 +124,16 @@ fun PrivateConversationList(topPadding: Dp) {
     // race on a fresh login; only the newest refresh may
     // land, or a stale pull overwrites the correct list.
     val refreshGeneration = remember(account?.uid) { intArrayOf(0) }
+    // Phase 694: tablet two-pane. On Expanded windows the
+    // list becomes the list pane and the tapped
+    // conversation renders embedded beside it instead of
+    // being pushed; narrower windows keep push navigation.
+    // Selection is keyed by account like the list itself.
+    val expanded = LocalWindowSizeClass.current
+        .widthSizeClass == WindowWidthSizeClass.Expanded
+    var selected by remember(account?.uid) {
+        mutableStateOf<ImConversation?>(null)
+    }
     fun togglePin(conv: ImConversation) {
         val updated = conversations
             .map {
@@ -208,6 +223,14 @@ fun PrivateConversationList(topPadding: Dp) {
         }
     }
 
+    Row(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = if (expanded) {
+            Modifier.width(340.dp).fillMaxHeight()
+        } else {
+            Modifier.fillMaxSize()
+        }
+    ) {
     SkeletonCrossfade(
         visible = loading,
         modifier = Modifier.fillMaxSize(),
@@ -245,13 +268,17 @@ fun PrivateConversationList(topPadding: Dp) {
                         ConversationItem(
                             conv = conv,
                             onClick = {
-                                navigator.navigate(
-                                    PrivateChatPageDestination(
-                                        userId = conv.peerId,
-                                        userName = conv.name,
-                                        portrait = conv.portrait,
+                                if (expanded) {
+                                    selected = conv
+                                } else {
+                                    navigator.navigate(
+                                        PrivateChatPageDestination(
+                                            userId = conv.peerId,
+                                            userName = conv.name,
+                                            portrait = conv.portrait,
+                                        )
                                     )
-                                )
+                                }
                             },
                             onTogglePin = { togglePin(conv) },
                             onDelete = { deleteConversation(conv) },
@@ -260,6 +287,38 @@ fun PrivateConversationList(topPadding: Dp) {
                 }
             }
         }
+    }
+    }
+    if (expanded) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        ) {
+            val conv = selected
+            if (conv == null) {
+                CenterHint(
+                    text = stringResource(
+                        id = R.string.title_private_messages
+                    ),
+                )
+            } else {
+                CompositionLocalProvider(
+                    LocalPaneEmbedded provides true
+                ) {
+                    // Keyed by peer inside (687), so
+                    // switching conversations swaps state
+                    // cleanly without a navigation push.
+                    PrivateChatPage(
+                        userId = conv.peerId,
+                        userName = conv.name,
+                        portrait = conv.portrait,
+                        navigator = navigator,
+                    )
+                }
+            }
+        }
+    }
     }
 }
 

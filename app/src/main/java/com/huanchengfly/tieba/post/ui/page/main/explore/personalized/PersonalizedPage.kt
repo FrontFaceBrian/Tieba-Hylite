@@ -40,6 +40,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -314,6 +316,29 @@ private fun FeedList(
     val data = dataProvider()
     val refreshPosition = refreshPositionProvider()
     val hiddenThreadIds = hiddenThreadIdsProvider()
+    // Phase 695: two-column feed on very wide windows.
+    // The main content is capped at 760dp beside the
+    // 262dp rail, so gate on the window width itself:
+    // >= 1000dp leaves roughly 738dp of content, enough
+    // for two cards. Hidden (disliked / blocked-hidden)
+    // items are paired out in this mode only -- an
+    // empty half-row per hidden item would scatter
+    // holes through the feed; single-column mode keeps
+    // the shrink-out animation exactly as before.
+    val twoColumn = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp()
+    } >= 1000.dp
+    val visibleRows = if (twoColumn) {
+        data.withIndex()
+            .filterNot { (_, itemData) ->
+                hiddenThreadIds.contains(
+                    itemData.thread.get { threadId }
+                ) || itemData.hidden
+            }
+            .chunked(2)
+    } else {
+        emptyList()
+    }
 
     MyLazyColumn(
         state = state,
@@ -321,79 +346,157 @@ private fun FeedList(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(top = topPadding, bottom = FloatingBarClearance),
     ) {
-        itemsIndexed(
-            items = data,
-            key = { _, (item) -> "${item.get { id }}" },
-            contentType = { _, (item) ->
-                when {
-                    item.get { videoInfo } != null -> "Video"
-                    item.get { media }.size == 1 -> "SingleMedia"
-                    item.get { media }.size > 1 -> "MultiMedia"
-                    else -> "PlainText"
-                }
-            }
-        ) { index, (item, blocked, personalized, hidden) ->
-            val isHidden =
-                remember(
-                    hiddenThreadIds,
-                    item,
-                    hidden
-                ) { hiddenThreadIds.contains(item.get { threadId }) || hidden }
-            val isRefreshPosition =
-                remember(index, refreshPosition) { index + 1 == refreshPosition }
-            val isNotLast = remember(index, data.size) { index < data.size - 1 }
-            val showDivider = remember(
-                isHidden,
-                isRefreshPosition,
-                isNotLast
-            ) { !isHidden && !isRefreshPosition && isNotLast }
-            Container {
-                AnimatedVisibility(
-                    visible = !isHidden,
-                    enter = EnterTransition.None,
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    Column {
-                        BlockableContent(
-                            blocked = blocked,
-                            blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread), style = LocalTextStyle.current) }) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                        ) {
-                            MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(), 
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                insideMargin = PaddingValues(0.dp),
-                                colors = hyperCardColors(),
-                            ) {
-                            Column {
-                                FeedCard(
-                                    item = item,
-                                    onClick = onItemClick,
-                                    onClickReply = onItemReplyClick,
+        if (twoColumn) {
+            itemsIndexed(
+                items = visibleRows,
+                key = { index, row ->
+                    "${index}_${row[0].value.thread.get { id }}_" +
+                        "${row.getOrNull(1)?.value.thread.get { id } ?: 0}"
+                },
+                contentType = { _, _ -> "FeedRowPair" }
+            ) { _, row ->
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        row.forEach { (_, itemData) ->
+                            Box(modifier = Modifier.weight(1f)) {
+                                FeedCardItem(
+                                    data = itemData,
+                                    fluidContainer = true,
+                                    isHidden = false,
+                                    showRefreshTip = false,
+                                    onItemClick = onItemClick,
+                                    onItemReplyClick = onItemReplyClick,
                                     onAgree = onAgree,
-                                    onClickForum = remember {
-                                        {
-                                            onOpenForum(it.name)
-                                        }
-                                    },
+                                    onDislike = onDislike,
+                                    onRefresh = onRefresh,
+                                    onOpenForum = onOpenForum,
                                     onClickUser = onClickUser,
-                                ) {
-                                    if (personalized != null) {
-                                        Dislike(
-                                            personalized = personalized,
-                                            onDislike = { clickTime, reasons ->
-                                                onDislike(item.get(), clickTime, reasons)
-                                            }
-                                        )
-                                    }
-                                }
-                            }
+                                )
                             }
                         }
-                        if (isRefreshPosition) {
-                            RefreshTip(onRefresh)
+                        if (row.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
+                    // The "last seen here" tip stays a
+                    // full-width row under the pair that
+                    // contains the refresh position.
+                    if (row.any { it.index + 1 == refreshPosition }) {
+                        RefreshTip(onRefresh)
+                    }
+                }
+            }
+        } else {
+            itemsIndexed(
+                items = data,
+                key = { _, (item) -> "${item.get { id }}" },
+                contentType = { _, (item) ->
+                    when {
+                        item.get { videoInfo } != null -> "Video"
+                        item.get { media }.size == 1 -> "SingleMedia"
+                        item.get { media }.size > 1 -> "MultiMedia"
+                        else -> "PlainText"
+                    }
+                }
+            ) { index, itemData ->
+                val (item, _, _, hidden) = itemData
+                val isHidden =
+                    remember(
+                        hiddenThreadIds,
+                        item,
+                        hidden
+                    ) { hiddenThreadIds.contains(item.get { threadId }) || hidden }
+                val isRefreshPosition =
+                    remember(index, refreshPosition) { index + 1 == refreshPosition }
+                FeedCardItem(
+                    data = itemData,
+                    isHidden = isHidden,
+                    showRefreshTip = isRefreshPosition,
+                    onItemClick = onItemClick,
+                    onItemReplyClick = onItemReplyClick,
+                    onAgree = onAgree,
+                    onDislike = onDislike,
+                    onRefresh = onRefresh,
+                    onOpenForum = onOpenForum,
+                    onClickUser = onClickUser,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Phase 695: one feed card, shared by the
+ * single-column list and the wide two-column rows so
+ * both keep the exact Container / hide-animation /
+ * BlockableContent structure and callbacks.
+ */
+@Composable
+private fun FeedCardItem(
+    data: ThreadItemData,
+    // Phase 695: two-column slots pass fluid so the
+    // Container's Expanded 0.75 fraction does not
+    // shrink each card inside its half-width slot.
+    fluidContainer: Boolean = false,
+    isHidden: Boolean,
+    showRefreshTip: Boolean,
+    onItemClick: (ThreadInfo) -> Unit,
+    onItemReplyClick: (ThreadInfo) -> Unit,
+    onAgree: (ThreadInfo) -> Unit,
+    onDislike: (ThreadInfo, Long, ImmutableList<ImmutableHolder<DislikeReason>>) -> Unit,
+    onRefresh: () -> Unit,
+    onOpenForum: (forumName: String) -> Unit,
+    onClickUser: (User) -> Unit,
+) {
+    val (item, blocked, personalized, _) = data
+    Container(fluid = fluidContainer) {
+        AnimatedVisibility(
+            visible = !isHidden,
+            enter = EnterTransition.None,
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Column {
+                BlockableContent(
+                    blocked = blocked,
+                    blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread), style = LocalTextStyle.current) }) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                ) {
+                    MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+                        insideMargin = PaddingValues(0.dp),
+                        colors = hyperCardColors(),
+                    ) {
+                    Column {
+                        FeedCard(
+                            item = item,
+                            onClick = onItemClick,
+                            onClickReply = onItemReplyClick,
+                            onAgree = onAgree,
+                            onClickForum = remember {
+                                {
+                                    onOpenForum(it.name)
+                                }
+                            },
+                            onClickUser = onClickUser,
+                        ) {
+                            if (personalized != null) {
+                                Dislike(
+                                    personalized = personalized,
+                                    onDislike = { clickTime, reasons ->
+                                        onDislike(item.get(), clickTime, reasons)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    }
+                }
+                if (showRefreshTip) {
+                    RefreshTip(onRefresh)
                 }
             }
         }

@@ -7,6 +7,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -301,10 +303,10 @@ private fun ThreadList(
     onUserClicked: (User) -> Unit,
 ) {
     val windowSizeClass = LocalWindowSizeClass.current
-    val itemFraction = when (windowSizeClass.widthSizeClass) {
-        WindowWidthSizeClass.Expanded -> 0.5f
-        else -> 1f
-    }
+    // Phase 695: Expanded two-column rows, same as
+    // ForumThreadListPage; narrower windows unchanged.
+    val twoColumn = windowSizeClass.widthSizeClass ==
+        WindowWidthSizeClass.Expanded
     // Phase 463: pinned entries fold into one
     // collapsed-by-default section (see
     // ForumThreadListPage); regular order is unchanged.
@@ -318,6 +320,7 @@ private fun ThreadList(
         )
     }
     val regularItems = items.filter { it.thread.get { isTop } != 1 }
+    val regularRows = if (twoColumn) regularItems.chunked(2) else emptyList()
     MyLazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize(),
@@ -361,49 +364,102 @@ private fun ThreadList(
             item(key = "TopSection", contentType = "TopSection") {
                 CollapsibleTopThreadSection(
                     entries = topEntries,
-                    modifier = Modifier.fillMaxWidth(itemFraction)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
-        itemsIndexed(
-            items = regularItems,
-            key = { index, (holder) ->
-                val (item) = holder
-                "${index}_${item.id}"
-            },
-            contentType = { _, (holder) ->
-                val (item) = holder
-                if (item.media.isNotEmpty())
-                    if (item.media.size == 1) ItemType.SingleMedia else ItemType.MultiMedia
-                else if (item.videoInfo != null) ItemType.Video
-                else ItemType.PlainText
-            }
-        ) { index, (holder, blocked) ->
-            BlockableContent(
-                blocked = blocked,
-                blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread), style = MiuixTheme.textStyles.footnote1) }) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp, horizontal = 16.dp),
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(itemFraction)
+        if (twoColumn) {
+            itemsIndexed(
+                items = regularRows,
+                key = { index, row ->
+                    "${index}_${row[0].thread.get { id }}_" +
+                        "${row.getOrNull(1)?.thread.get { id } ?: 0}"
+                },
+                contentType = { _, _ -> "ThreadRowPair" }
+            ) { _, row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                        insideMargin = PaddingValues(0.dp),
-                        colors = hyperCardColors(),
-                    ) {
-                        FeedCard(
-                            item = holder,
-                            onClick = onItemClicked,
-                            onClickReply = onItemReplyClicked,
-                            onAgree = onAgree,
-                            onClickUser = onUserClicked,
-                        )
+                    row.forEach { data ->
+                        Box(modifier = Modifier.weight(1f)) {
+                            ThreadCardItem(
+                                data = data,
+                                onItemClicked = onItemClicked,
+                                onItemReplyClicked = onItemReplyClicked,
+                                onAgree = onAgree,
+                                onUserClicked = onUserClicked,
+                            )
+                        }
+                    }
+                    if (row.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
+        } else {
+            itemsIndexed(
+                items = regularItems,
+                key = { index, (holder) ->
+                    val (item) = holder
+                    "${index}_${item.id}"
+                },
+                contentType = { _, (holder) ->
+                    val (item) = holder
+                    if (item.media.isNotEmpty())
+                        if (item.media.size == 1) ItemType.SingleMedia else ItemType.MultiMedia
+                    else if (item.videoInfo != null)
+                        ItemType.Video
+                    else ItemType.PlainText
+                }
+            ) { _, data ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    ThreadCardItem(
+                        data = data,
+                        onItemClicked = onItemClicked,
+                        onItemReplyClicked = onItemReplyClicked,
+                        onAgree = onAgree,
+                        onUserClicked = onUserClicked,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Phase 695: one regular thread card, shared by the
+ * single-column list and the Expanded two-column rows
+ * (see ForumThreadListPage).
+ */
+@Composable
+private fun ThreadCardItem(
+    data: ThreadItemData,
+    onItemClicked: (ThreadInfo) -> Unit,
+    onItemReplyClicked: (ThreadInfo) -> Unit,
+    onAgree: (ThreadInfo) -> Unit,
+    onUserClicked: (User) -> Unit,
+) {
+    val (holder, blocked) = data
+    BlockableContent(
+        blocked = blocked,
+        blockedTip = { BlockTip(text = { Text(text = stringResource(id = R.string.tip_blocked_thread), style = MiuixTheme.textStyles.footnote1) }) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp, horizontal = 16.dp),
+    ) {
+        MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+            insideMargin = PaddingValues(0.dp),
+            colors = hyperCardColors(),
+        ) {
+            FeedCard(
+                item = holder,
+                onClick = onItemClicked,
+                onClickReply = onItemReplyClicked,
+                onAgree = onAgree,
+                onClickUser = onUserClicked,
+            )
         }
     }
 }

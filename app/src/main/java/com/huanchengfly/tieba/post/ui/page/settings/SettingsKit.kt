@@ -40,6 +40,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.common.windowsizeclass.LocalPaneEmbedded
 import com.huanchengfly.tieba.post.ui.common.prefs.LocalPrefsDataStore
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollBehavior
@@ -111,7 +112,14 @@ fun SettingsScaffold(
                         backdrop = dualBackdrops.miuix,
                         title = title,
                         scrollBehavior = topBarScrollBehavior,
-                        onBack = onBack,
+                        // Phase 694: embedded as a two-pane
+                        // detail, no back button (selection in
+                        // the list pane drives this page).
+                        onBack = if (LocalPaneEmbedded.current) {
+                            null
+                        } else {
+                            onBack
+                        },
                         isContentScrolled = scrollState.value > 0,
                     )
                 },

@@ -1,6 +1,8 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore.concern
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,9 +13,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.api.models.protos.hasAgree
+import com.huanchengfly.tieba.post.api.models.protos.userLike.ConcernData
+import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.huanchengfly.tieba.post.arch.CommonUiEvent.ScrollToTop.bindScrollToTopEvent
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
@@ -66,6 +72,22 @@ fun ConcernPage(
     )
 
     val lazyListState = rememberLazyListState()
+    // Phase 695: two-column feed on very wide windows,
+    // same gate as PersonalizedPage (window >= 1000dp,
+    // roughly 738dp of capped content). Non-thread
+    // entries render empty in single-column mode; they
+    // are paired out here so they leave no half-row
+    // holes.
+    val twoColumn = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp()
+    } >= 1000.dp
+    val visibleRows = if (twoColumn) {
+        data.filter {
+            it.recommendType == 1 && it.threadList != null
+        }.chunked(2)
+    } else {
+        emptyList()
+    }
     onGlobalEvent<GlobalEvent.Refresh>(
         filter = { it.key == "concern" }
     ) {
@@ -109,59 +131,111 @@ fun ConcernPage(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(top = topPadding, bottom = FloatingBarClearance),
                 ) {
-                    itemsIndexed(
-                        items = data,
-                        key = { _, item -> "${item.recommendType}_${item.threadList?.id}" },
-                        contentType = { _, item -> item.recommendType }
-                    ) { index, item ->
-                        val threadList = item.threadList
-                        Container {
-                            if (item.recommendType == 1 && threadList != null) {
-                                MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                    insideMargin = PaddingValues(0.dp),
-                                    colors = hyperCardColors(),
-                                ) {
-                                    FeedCard(
-                                        item = wrapImmutable(threadList),
-                                        onClick = {
-                                            navigator.navigate(
-                                                ThreadPageDestination(
-                                                    it.threadId,
-                                                    it.forumId,
-                                                    threadInfo = it
-                                                )
-                                            )
-                                        },
-                                        onClickReply = {
-                                            navigator.navigate(
-                                                ThreadPageDestination(
-                                                    it.threadId,
-                                                    it.forumId,
-                                                    scrollToReply = true
-                                                )
-                                            )
-                                        },
-                                        onAgree = {
-                                            viewModel.send(
-                                                ConcernUiIntent.Agree(
-                                                    it.threadId,
-                                                    it.firstPostId,
-                                                    it.hasAgree
-                                                )
-                                            )
-                                        },
-                                        onClickForum = { navigator.navigate(ForumPageDestination(it.name)) },
-                                        onClickUser = { navigator.navigate(UserProfilePageDestination(it.id)) },
+                    if (twoColumn) {
+                        itemsIndexed(
+                            items = visibleRows,
+                            key = { index, row ->
+                                "${index}_${row[0].threadList?.id}_" +
+                                    "${row.getOrNull(1)?.threadList?.id}"
+                            },
+                            contentType = { _, _ -> "FeedRowPair" }
+                        ) { _, row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                row.forEach { item ->
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        ConcernCardItem(
+                                            item = item,
+                                            navigator = navigator,
+                                            viewModel = viewModel,
+                                        )
+                                    }
+                                }
+                                if (row.size == 1) {
+                                    Spacer(
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
-                            } else {
-                                Box {}
+                            }
+                        }
+                    } else {
+                        itemsIndexed(
+                            items = data,
+                            key = { _, item -> "${item.recommendType}_${item.threadList?.id}" },
+                            contentType = { _, item -> item.recommendType }
+                        ) { _, item ->
+                            Container {
+                                if (item.recommendType == 1 &&
+                                    item.threadList != null
+                                ) {
+                                    ConcernCardItem(
+                                        item = item,
+                                        navigator = navigator,
+                                        viewModel = viewModel,
+                                    )
+                                } else {
+                                    Box {}
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * Phase 695: one concern feed card, shared by the
+ * single-column list and the wide two-column rows.
+ * Callers guarantee a thread entry
+ * (recommendType == 1 with a threadList).
+ */
+@Composable
+private fun ConcernCardItem(
+    item: ConcernData,
+    navigator: DestinationsNavigator,
+    viewModel: ConcernViewModel,
+) {
+    val threadList = item.threadList ?: return
+    MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+        insideMargin = PaddingValues(0.dp),
+        colors = hyperCardColors(),
+    ) {
+        FeedCard(
+            item = wrapImmutable(threadList),
+            onClick = {
+                navigator.navigate(
+                    ThreadPageDestination(
+                        it.threadId,
+                        it.forumId,
+                        threadInfo = it
+                    )
+                )
+            },
+            onClickReply = {
+                navigator.navigate(
+                    ThreadPageDestination(
+                        it.threadId,
+                        it.forumId,
+                        scrollToReply = true
+                    )
+                )
+            },
+            onAgree = {
+                viewModel.send(
+                    ConcernUiIntent.Agree(
+                        it.threadId,
+                        it.firstPostId,
+                        it.hasAgree
+                    )
+                )
+            },
+            onClickForum = { navigator.navigate(ForumPageDestination(it.name)) },
+            onClickUser = { navigator.navigate(UserProfilePageDestination(it.id)) },
+        )
     }
 }

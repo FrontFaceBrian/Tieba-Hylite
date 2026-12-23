@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.message
 
 import com.huanchengfly.tieba.post.ui.common.AppIcons
+import com.huanchengfly.tieba.post.ui.common.windowsizeclass.LocalPaneEmbedded
 
 import android.net.Uri
 import com.huanchengfly.tieba.post.toastShort
@@ -667,19 +668,26 @@ fun PrivateChatPage(
                             verticalAlignment =
                                 Alignment.CenterVertically,
                         ) {
-                            GlassTopBarIconButton(
-                                onClick = {
-                                    navigator.navigateUp()
-                                },
-                                icon = AppIcons.ArrowBackIcon,
-                                contentDescription =
-                                    stringResource(
-                                        id = R.string.button_back,
-                                    ),
-                            )
-                            Spacer(
-                                modifier = Modifier.width(6.dp)
-                            )
+                            // Phase 694: embedded as the
+                            // detail pane of the wide
+                            // two-pane message layout, no
+                            // back button -- tapping another
+                            // conversation switches panes.
+                            if (!LocalPaneEmbedded.current) {
+                                GlassTopBarIconButton(
+                                    onClick = {
+                                        navigator.navigateUp()
+                                    },
+                                    icon = AppIcons.ArrowBackIcon,
+                                    contentDescription =
+                                        stringResource(
+                                            id = R.string.button_back,
+                                        ),
+                                )
+                                Spacer(
+                                    modifier = Modifier.width(6.dp)
+                                )
+                            }
                             Avatar(
                                 data = StringUtil
                                     .getAvatarUrl(portrait),

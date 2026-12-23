@@ -69,6 +69,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.common.g2Rounded
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.common.windowsizeclass.LocalPaneEmbedded
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -2300,13 +2301,22 @@ private fun ThreadPageContent(
                         verticalAlignment =
                             Alignment.CenterVertically,
                     ) {
-                    GlassTopBarIconButton(
-                        onClick = { navigator.navigateUp() },
-                        icon = AppIcons.ArrowBackIcon,
-                        contentDescription = stringResource(
-                            id = R.string.button_back
-                        ),
-                    )
+                    // Phase 695: embedded as the detail
+                    // pane of the wide notification
+                    // two-pane layout, no back button --
+                    // tapping another notification
+                    // switches panes (same as
+                    // PrivateChatPage in 694). Navigation
+                    // logic itself is unchanged.
+                    if (!LocalPaneEmbedded.current) {
+                        GlassTopBarIconButton(
+                            onClick = { navigator.navigateUp() },
+                            icon = AppIcons.ArrowBackIcon,
+                            contentDescription = stringResource(
+                                id = R.string.button_back
+                            ),
+                        )
+                    }
                     val topForum = forum
                     if (topForum != null) {
                         val topForumName = topForum.get { name }

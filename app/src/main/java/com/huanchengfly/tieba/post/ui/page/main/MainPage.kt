@@ -23,19 +23,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
+import top.yukonga.miuix.kmp.blur.LayerBackdrop as MiuixLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationRail
 import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -49,6 +51,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideTeakMorphBackdrop
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideDialogBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
@@ -97,6 +100,7 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 
 @Composable
@@ -105,94 +109,81 @@ private fun NavigationWrapper(
     onChangePosition: (position: Int) -> Unit,
     onReselected: (position: Int) -> Unit,
     onSearch: () -> Unit,
-    backdrop: MiuixBackdrop,
+    backdrop: MiuixLayerBackdrop,
     navigationItems: ImmutableList<NavigationItem>,
     navigationType: MainNavigationType,
     navigationContentPosition: MainNavigationContentPosition,
+    compactHeight: Boolean,
     content: @Composable () -> Unit,
 ) {
     // Phase 693: wide/landscape shell. The old icon-only rail
     // and solid 240dp drawer are replaced by the stock Miuix
     // GlassNavigationRail (rc06): a floating glass panel with
-    // icon+label rows, search as a secondary destination, no
-    // collapse toggle (the panel is the wide layout). It sits
-    // in a fixed slot beside the content, outside the pager
-    // backdrop recording, sampling it as a sibling -- the
-    // glass contract. Portrait keeps the floating bottom bar
-    // and full-width content exactly as before.
+    // icon+label rows, search as a secondary destination.
+    // Phase 697: the stock collapse toggle is on -- the panel
+    // morphs into a top-centre text capsule (the Miuix demo
+    // form). The rail is an overlay over the content (its
+    // documented contract), outside the pager backdrop
+    // recording, sampling it as a sibling; the content makes
+    // room for the panel in the layout phase by
+    // railState.progress, so it widens smoothly as the panel
+    // collapses into the capsule and narrows again on expand.
+    // Portrait keeps the floating bottom bar and full-width
+    // content exactly as before.
     val wide = navigationType != MainNavigationType.BOTTOM_NAVIGATION
-    Row(modifier = Modifier.fillMaxSize()) {
-        if (wide) {
-            Box(
-                modifier = Modifier
-                    .width(262.dp)
-                    .fillMaxHeight()
-            ) {
-                GlassNavigationRail(
-                    items = navigationItems.mapIndexed { index, item ->
-                        GlassNavigationItem(
-                            icon = item.icon(),
-                            label = item.title(index == currentPosition),
-                            contentDescription = item.title(index == currentPosition),
-                            badge = if (item.badge) {
-                                {
-                                    if (item.badgeText.isNullOrEmpty()) {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(8.dp)
-                                                .height(8.dp)
-                                                .clip(CircleShape)
-                                                .background(MiuixTheme.colorScheme.primary)
-                                        )
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .height(16.dp)
-                                                .widthIn(min = 16.dp)
-                                                .clip(CircleShape)
-                                                .background(MiuixTheme.colorScheme.primary)
-                                                .padding(horizontal = 4.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(
-                                                text = item.badgeText ?: "",
-                                                color = MiuixTheme.colorScheme.onPrimary,
-                                                fontSize = 9.sp,
-                                                textAlign = TextAlign.Center,
-                                            )
-                                        }
-                                    }
-                                }
-                            } else null,
-                        )
-                    },
-                    selectedIndex = currentPosition,
-                    onSelect = { index ->
-                        when {
-                            index >= navigationItems.size -> onSearch()
-                            index == currentPosition -> onReselected(index)
-                            else -> onChangePosition(index)
-                        }
-                    },
-                    backdrop = backdrop,
-                    modifier = Modifier.fillMaxSize(),
-                    state = rememberGlassNavigationRailState(initialExpanded = true),
-                    secondaryItems = listOf(
-                        GlassNavigationItem(
-                            icon = AppIcons.SearchIcon,
-                            label = stringResource(id = R.string.title_search),
-                            contentDescription = stringResource(id = R.string.title_search),
-                        )
-                    ),
-                    showToggle = false,
-                    expandedWidth = 238.dp,
-                )
-            }
-        }
+    // Phase 696: a phone in landscape is Expanded by width
+    // but Compact by height -- the 238dp tablet panel took a
+    // third of the screen. Medium windows and compact-height
+    // (phone landscape) get a narrower 168dp panel; true
+    // tablet Expanded keeps 238dp. The start safe-area inset
+    // is applied to the whole shell and the rail's own insets
+    // padding is off: with it on, the display-cutout inset
+    // was added inside the fixed slot, pushing the panel
+    // past the slot over the content (the overlap and the
+    // sampled band at its right edge in the screenshot).
+    val narrowRail = navigationType == MainNavigationType.NAVIGATION_RAIL ||
+        compactHeight
+    val railPanelWidth = if (narrowRail) 168.dp else 238.dp
+    // Phase 697: phone landscape (compact height) starts
+    // collapsed into the top capsule; taller wide windows
+    // (tablet) start expanded. Entering a wide window
+    // re-applies that default; the toggle then switches
+    // freely until the height class changes again.
+    val railState = rememberGlassNavigationRailState(
+        initialExpanded = !compactHeight
+    )
+    LaunchedEffect(wide, compactHeight) {
+        if (wide) railState.expanded = !compactHeight
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (wide) Modifier.windowInsetsPadding(
+                    WindowInsets.systemBars
+                        .union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Start)
+                ) else Modifier
+            )
+    ) {
         Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
+                .fillMaxSize()
+                .layout { measurable, constraints ->
+                    // Phase 697: documented progress inset --
+                    // read in the layout phase so the morph
+                    // does not recompose the content per frame.
+                    val inset = if (wide) {
+                        ((railPanelWidth + 24.dp).toPx() *
+                            railState.progress).roundToInt()
+                    } else 0
+                    val placeable = measurable.measure(
+                        constraints.offset(horizontal = -inset)
+                    )
+                    layout(constraints.maxWidth, placeable.height) {
+                        placeable.placeRelative(inset, 0)
+                    }
+                }
         ) {
             // Phase 693: cap and centre the tab content on
             // wide windows instead of stretching cards and
@@ -211,6 +202,100 @@ private fun NavigationWrapper(
                 ) {
                     content()
                 }
+            }
+        }
+        if (wide) {
+            GlassNavigationRail(
+                items = navigationItems.mapIndexed { index, item ->
+                    GlassNavigationItem(
+                        icon = item.icon(),
+                        label = item.title(index == currentPosition),
+                        contentDescription = item.title(index == currentPosition),
+                        badge = if (item.badge) {
+                            {
+                                if (item.badgeText.isNullOrEmpty()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(8.dp)
+                                            .height(8.dp)
+                                            .clip(CircleShape)
+                                            .background(MiuixTheme.colorScheme.primary)
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .height(16.dp)
+                                            .widthIn(min = 16.dp)
+                                            .clip(CircleShape)
+                                            .background(MiuixTheme.colorScheme.primary)
+                                            .padding(horizontal = 4.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = item.badgeText ?: "",
+                                            color = MiuixTheme.colorScheme.onPrimary,
+                                            fontSize = 9.sp,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                }
+                            }
+                        } else null,
+                    )
+                },
+                selectedIndex = currentPosition,
+                onSelect = { index ->
+                    when {
+                        index >= navigationItems.size -> onSearch()
+                        index == currentPosition -> onReselected(index)
+                        else -> onChangePosition(index)
+                    }
+                },
+                backdrop = backdrop,
+                // Phase 697: top safe area on the rail only
+                // (its own insets padding stays off per 696),
+                // so the collapsed capsule sits below the
+                // status bar without shifting the content.
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(
+                        WindowInsets.systemBars
+                            .only(WindowInsetsSides.Top)
+                    ),
+                state = railState,
+                secondaryItems = listOf(
+                    GlassNavigationItem(
+                        icon = AppIcons.SearchIcon,
+                        label = stringResource(id = R.string.title_search),
+                        contentDescription = stringResource(id = R.string.title_search),
+                    )
+                ),
+                // Phase 697: stock toggle on (was false in
+                // 693) -- panel <-> top capsule morph.
+                showToggle = true,
+                defaultWindowInsetsPadding = false,
+                expandedWidth = railPanelWidth,
+            )
+            // Phase 697: secondary items (search) are hidden
+            // in the collapsed capsule by the stock rail, so
+            // the portrait floating search circle stands in
+            // at the bottom end while collapsed.
+            AnimatedVisibility(
+                visible = !railState.expanded,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.align(Alignment.BottomEnd)
+            ) {
+                FloatingSearchButton(
+                    backdrop = backdrop,
+                    onClick = onSearch,
+                    modifier = Modifier
+                        .windowInsetsPadding(
+                            WindowInsets.navigationBars
+                                .only(WindowInsetsSides.Bottom)
+                        )
+                        .padding(end = 24.dp, bottom = 10.dp),
+                )
             }
         }
     }
@@ -416,7 +501,8 @@ fun MainPage(
             backdrop = miuixBackdrop,
             navigationItems = navigationItems,
             navigationType = navigationType,
-            navigationContentPosition = navigationContentPosition
+            navigationContentPosition = navigationContentPosition,
+            compactHeight = windowHeightSizeClass == WindowHeightSizeClass.Compact
         ) {
             // HyperOS 4 shell (phase 3): true floating bottom bar. The bar is
             // an overlay on top of the pager instead of a scaffold slot, so

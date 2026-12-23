@@ -1,6 +1,7 @@
 package com.huanchengfly.tieba.post.ui.common.windowsizeclass
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -161,3 +162,14 @@ value class WindowHeightSizeClass private constructor(private val value: Int) :
         }
     }
 }
+/**
+ * Phase 694: true while a page is embedded as the detail
+ * pane of a wide-window two-pane layout (settings hub,
+ * private-message list; phase 695 adds the notification
+ * list) instead of being pushed as its
+ * own destination. Embedded pages hide their back button
+ * -- there is nowhere to pop to; selection in the list
+ * pane drives the detail. Provided by the pane host only,
+ * so pushed destinations and narrow windows are unchanged.
+ */
+val LocalPaneEmbedded = staticCompositionLocalOf { false }

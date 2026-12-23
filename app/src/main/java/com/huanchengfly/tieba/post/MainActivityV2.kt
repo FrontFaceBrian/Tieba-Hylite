@@ -82,6 +82,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.page.NavGraphs
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.MainPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.SettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
@@ -724,9 +725,15 @@ class MainActivityV2 : BaseComposeActivity() {
                             navGraph = NavGraphs.root,
                             modifier = Modifier
                                 .widthIn(
+                                    // Phase 694: settings also
+                                    // gets the wide cap -- its
+                                    // Expanded layout is a
+                                    // two-pane hub + detail.
                                     max = if (
                                         currentDestination?.baseRoute ==
-                                        MainPageDestination.baseRoute
+                                        MainPageDestination.baseRoute ||
+                                        currentDestination?.baseRoute ==
+                                        SettingsPageDestination.baseRoute
                                     ) 1120.dp else 840.dp
                                 )
                                 .fillMaxSize(),
