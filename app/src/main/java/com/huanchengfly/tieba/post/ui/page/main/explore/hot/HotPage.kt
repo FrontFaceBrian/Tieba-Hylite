@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.basic.Icon
@@ -57,11 +56,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.ThreadListSkeleton
 import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
-import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalDivider
-import com.huanchengfly.tieba.post.ui.widgets.compose.VerticalGrid
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.items
-import com.huanchengfly.tieba.post.ui.widgets.compose.itemsIndexed
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.ramcosta.composedestinations.annotation.Destination
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
@@ -159,32 +155,52 @@ fun HotPage(
             contentPadding = PaddingValues(top = topPadding, bottom = FloatingBarClearance),
         ) {
             if (topicList.isNotEmpty()) {
-                item(key = "TopicHeader") {
-                    Container {
-                        Box(
-                            modifier = Modifier
-                                .padding(bottom = 8.dp)
-                                .padding(horizontal = 16.dp)
-                        ) { ChipHeader(text = stringResource(id = R.string.hot_topic_rank)) }
-                    }
+                // Phase 654: the topic ranking moves into a
+                // single stock MiuixCard (same geometry and
+                // colours as the forum ranking cards below),
+                // one column: seven topics, then the
+                // more-topics row. Row taps are unchanged;
+                // the card itself is not clickable.
+                // Phase 656: the in-card 话题榜 chip becomes
+                // a section big title above the card
+                // (最有料热点), matching the 最有料吧 title
+                // above the forum tabs below; no divider
+                // between the two sections (654 removed it).
+                item(key = "TopicTitle") {
+                    SectionTitle(
+                        text = stringResource(
+                            id = R.string.hot_topic_rank
+                        )
+                    )
                 }
                 item(key = "TopicList") {
                     Container {
-                        VerticalGrid(
-                            column = 2,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        MiuixCard(
+                            modifier = Modifier.padding(
+                                horizontal = 12.dp,
+                                vertical = 5.dp,
+                            ),
+                            insideMargin = PaddingValues(
+                                horizontal = 16.dp,
+                                vertical = 12.dp,
+                            ),
+                            colors = hyperCardColors(),
                         ) {
-                            itemsIndexed(
-                                items = topicList,
-                            ) { index, item ->
+                            topicList.take(7).forEachIndexed { index, item ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.padding(vertical = 8.dp)
-                                        .debounceClickable(onClick =  {
-                                            navigator.navigate(TopicDetailPageDestination(item.get { topicId }, item.get { topicName }))
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .debounceClickable(onClick = {
+                                            navigator.navigate(
+                                                TopicDetailPageDestination(
+                                                    item.get { topicId },
+                                                    item.get { topicName },
+                                                )
+                                            )
                                         })
+                                        .padding(vertical = 8.dp)
                                 ) {
                                     Text(
                                         text = "${index + 1}",
@@ -237,42 +253,30 @@ fun HotPage(
                                     }
                                 }
                             }
-                            item {
-                                ProvideContentColor(color = ExtendedTheme.colors.primary) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .debounceClickable( onClick =  {
-                                                navigator.navigate(HotTopicListPageDestination)
-                                            })
-                                            .padding(vertical = 8.dp)
-                                    ) {
-                                        Text(
-                                            text = stringResource(id = R.string.tip_more_topic),
-                                            style = MiuixTheme.textStyles.body2,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Icon(
-                                            imageVector = AppIcons.KeyboardArrowRightIcon,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
+                            ProvideContentColor(color = ExtendedTheme.colors.primary) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .debounceClickable(onClick = {
+                                            navigator.navigate(HotTopicListPageDestination)
+                                        })
+                                        .padding(vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(id = R.string.tip_more_topic),
+                                        style = MiuixTheme.textStyles.body2,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Icon(
+                                        imageVector = AppIcons.KeyboardArrowRightIcon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                 }
                             }
                         }
-                    }
-                }
-                item(key = "TopicDivider") {
-                    Container {
-                        VerticalDivider(
-                            modifier = Modifier
-                                .padding(top = 16.dp, bottom = 8.dp)
-                                .padding(horizontal = 16.dp),
-                            thickness = 2.dp
-                        )
                     }
                 }
             }
@@ -291,6 +295,15 @@ fun HotPage(
             // and the selected pill is followed into view.
             // Tap to switch; the content itself does not
             // swipe.
+            // Phase 656: section big title above the forum
+            // ranking tabs, same style as 最有料热点 above.
+            item(key = "ForumTitle") {
+                SectionTitle(
+                    text = stringResource(
+                        id = R.string.hot_forum_rank_title
+                    )
+                )
+            }
             item(key = "ForumTabs") {
                 Box(
                     modifier = Modifier
@@ -484,21 +497,19 @@ private fun ThreadListItemPlaceholder() {
     }
 }
 
+// Phase 656: section big title (最有料热点 / 最有料吧),
+// title3 bold -- the same size as the page big title.
 @Composable
-private fun ChipHeader(
-    text: String,
-    invert: Boolean = false,
-    modifier: Modifier = Modifier
-) {
+private fun SectionTitle(text: String) {
     Text(
-        color = if (invert) ExtendedTheme.colors.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer,
-        style = MiuixTheme.textStyles.footnote1,
-        fontWeight = FontWeight.Bold,
         text = text,
-        modifier = Modifier
-            .clip(RoundedCornerShape(100))
-            .then(modifier)
-            .background(color = if (invert) ExtendedTheme.colors.primary else MiuixTheme.colorScheme.secondaryContainer)
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+        style = MiuixTheme.textStyles.title3,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(
+            start = 16.dp,
+            end = 16.dp,
+            top = 16.dp,
+            bottom = 4.dp,
+        ),
     )
 }

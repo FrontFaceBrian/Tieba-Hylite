@@ -65,18 +65,36 @@ object AppIconUtil {
      * alias forwards to MainActivityV2 with data intact.
      */
     fun enabledLauncherComponent(context: Context): ComponentName {
+        val pm = context.packageManager
+        // Phase 652: do NOT pass MATCH_DISABLED_COMPONENTS and do
+        // NOT trust activityInfo.enabled -- that is the static
+        // manifest value, so 648 always resolved MainActivityV2
+        // even after setIcon() disabled it at runtime in favour
+        // of an alias (e.g. the Monet bear). Query without the
+        // flag so only runtime-enabled components come back, and
+        // cross-check each candidate's runtime enabled setting.
         val query = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER)
             .setPackage(context.packageName)
-        val enabled = context.packageManager
-            .queryIntentActivities(query, PackageManager.MATCH_DISABLED_COMPONENTS)
-            .firstOrNull { it.activityInfo.enabled }
+        val enabled = pm.queryIntentActivities(query, 0)
+            .firstOrNull { resolveInfo ->
+                val name = resolveInfo.activityInfo.name
+                name in LauncherIcons.ICONS &&
+                    pm.getComponentEnabledSetting(
+                        ComponentName(context.packageName, name)
+                    ) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
             ?.activityInfo
-        return if (enabled != null) {
-            ComponentName(enabled.packageName, enabled.name)
-        } else {
-            ComponentName(context, LauncherIcons.DEFAULT_ICON)
+        if (enabled != null) {
+            return ComponentName(enabled.packageName, enabled.name)
         }
+        // Fallback: probe the known icon components directly for
+        // the one explicitly enabled at runtime.
+        val runtimeEnabled = LauncherIcons.ICONS.firstOrNull { icon ->
+            pm.getComponentEnabledSetting(ComponentName(context, icon)) ==
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        }
+        return ComponentName(context, runtimeEnabled ?: LauncherIcons.DEFAULT_ICON)
     }
 
     fun PackageManager.enableComponent(componentName: ComponentName) {

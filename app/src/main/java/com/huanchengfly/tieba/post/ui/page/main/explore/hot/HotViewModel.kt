@@ -46,12 +46,48 @@ val ForumRankingFallbackTabs = listOf(
     ForumRankTab("发帖飙升", "forum_post_num"),
 )
 
+/**
+ * Phase 653: the official tab order. The server does not
+ * return tab_list in a stable order -- switching measures
+ * reshuffled the last tabs on every response -- so
+ * discovered tabs are always re-sorted into this order
+ * and a refresh can never reorder the strip.
+ */
+private val ForumRankingOfficialOrder = listOf(
+    "涨粉最多",
+    "升级吧友最多",
+    "贴最受欢迎",
+    "解答最快",
+    "发帖飙升",
+    "最强守护",
+)
+
+/** Known tab_codes pinned to their official slot as well. */
+private val ForumRankingOfficialCodeOrder = mapOf(
+    "forum_like_num" to 0,
+    "forum_thread_view" to 2,
+    "forum_thread_qa_avg_time" to 3,
+    "forum_post_num" to 4,
+)
+
+private fun ForumRankTab.officialIndex(): Int =
+    ForumRankingOfficialCodeOrder[tabCode]
+        ?: ForumRankingOfficialOrder.indexOf(name)
+            .takeIf { it >= 0 }
+        ?: ForumRankingOfficialOrder.size
+
 /** Server tabs when discovery worked, else the fallback tabs. */
 private fun ForumRankingBean.resolvedTabs(): List<ForumRankTab> {
     val discovered = discoveredTabs().map {
         ForumRankTab(it.name.orEmpty(), it.tabCode.orEmpty())
     }
-    return if (discovered.size >= 2) discovered else ForumRankingFallbackTabs
+    // sortedBy is stable: unknown tabs keep server order
+    // after the six official ones.
+    return if (discovered.size >= 2) {
+        discovered.sortedBy { it.officialIndex() }
+    } else {
+        ForumRankingFallbackTabs
+    }
 }
 
 @Stable
