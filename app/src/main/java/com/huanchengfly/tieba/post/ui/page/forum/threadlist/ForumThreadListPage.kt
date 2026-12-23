@@ -192,7 +192,7 @@ private fun ThreadList(
                 items = regularRows,
                 key = { index, row ->
                     "${index}_${row[0].thread.get { id }}_" +
-                        "${row.getOrNull(1)?.thread.get { id } ?: 0}"
+                        "${row.getOrNull(1)?.thread?.get { id } ?: 0}"
                 },
                 contentType = { _, _ -> "ThreadRowPair" }
             ) { _, row ->

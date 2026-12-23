@@ -351,7 +351,7 @@ private fun FeedList(
                 items = visibleRows,
                 key = { index, row ->
                     "${index}_${row[0].value.thread.get { id }}_" +
-                        "${row.getOrNull(1)?.value.thread.get { id } ?: 0}"
+                        "${row.getOrNull(1)?.value?.thread?.get { id } ?: 0}"
                 },
                 contentType = { _, _ -> "FeedRowPair" }
             ) { _, row ->
