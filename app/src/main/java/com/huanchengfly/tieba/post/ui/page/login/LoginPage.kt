@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.basic.DropdownDefaults
+import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
@@ -39,7 +41,10 @@ import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.ui.page.webview.MyWebChromeClient
 import com.huanchengfly.tieba.post.ui.page.webview.MyWebViewClient
 import com.huanchengfly.tieba.post.ui.page.webview.isInternalHost
+import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
+import com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog
+import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadingState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
@@ -148,6 +153,10 @@ fun LoginPage(
 
     // Phase 97: HyperOS chrome -- floating glass title
     // bar over the recorded web content (shared GlassChrome).
+    val loginClient = remember(navigator) {
+        LoginWebViewClient(navigator, coroutineScope)
+    }
+    val cookieDialogState = rememberDialogState()
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
@@ -180,12 +189,7 @@ fun LoginPage(
                         displayZoomControls = false
                     }
                 },
-                client = remember(navigator) {
-                    LoginWebViewClient(
-                        navigator,
-                        coroutineScope
-                    )
-                },
+                client = loginClient,
                 chromeClient = remember { MyWebChromeClient(context, coroutineScope) }
             )
 
@@ -228,7 +232,7 @@ fun LoginPage(
                 menuContent = {
                     DropdownImpl(
                         text = stringResource(id = R.string.title_refresh),
-                        optionSize = 1,
+                        optionSize = 2,
                         isSelected = false,
                         index = 0,
                         dropdownColors = DropdownDefaults.dropdownColors(
@@ -237,6 +241,20 @@ fun LoginPage(
                         ),
                         onSelectedIndexChange = {
                             webViewNavigator.reload()
+                            dismiss()
+                        }
+                    )
+                    DropdownImpl(
+                        text = stringResource(id = R.string.title_cookie_login),
+                        optionSize = 2,
+                        isSelected = false,
+                        index = 1,
+                        dropdownColors = DropdownDefaults.dropdownColors(
+                            containerColor = Color.Transparent,
+                            selectedContainerColor = Color.Transparent,
+                        ),
+                        onSelectedIndexChange = {
+                            cookieDialogState.show()
                             dismiss()
                         }
                     )
@@ -252,7 +270,129 @@ fun LoginPage(
             }
             },
         )
+        // Phase 705: manual-complete FAB (stock Miuix
+        // FloatingActionButton, pill shape). Auto
+        // detection can still miss a landing page, so
+        // this bypasses the host check and the
+        // per-BDUSS attempt cap and grabs cookies now.
+        FloatingActionButton(
+            onClick = { loginClient.manualComplete(webViewState.lastLoadedUrl) },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = 24.dp),
+            shape = RoundedCornerShape(50),
+            minWidth = 0.dp,
+            minHeight = 48.dp,
+        ) {
+            Text(
+                text = stringResource(id = R.string.title_manual_login_complete),
+                color = MiuixTheme.colorScheme.onPrimary,
+                style = MiuixTheme.textStyles.button,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        }
+        // Phase 704: paste-cookie login. Same account
+        // fetch/store path as the WebView flow; the
+        // pasted text only supplies BDUSS+STOKEN.
+        PromptDialog(
+            onConfirm = { pasted ->
+                val parsed = parsePastedCookie(pasted)
+                if (parsed == null) {
+                    coroutineScope.launch {
+                        AppToast.showSnackbar(
+                            context.getString(R.string.text_cookie_invalid),
+                            duration = SnackbarDuration.Short
+                        )
+                    }
+                } else {
+                    val (bduss, sToken) = parsed
+                    coroutineScope.launch {
+                        AppToast.showSnackbar(
+                            context.getString(R.string.text_please_wait),
+                            duration = SnackbarDuration.Indefinite
+                        )
+                    }
+                    coroutineScope.launch {
+                        AccountUtil.fetchAccountFlow(
+                            bduss,
+                            sToken,
+                            "BDUSS=$bduss; STOKEN=$sToken"
+                        )
+                            .catch {
+                                AppToast.dismissCurrent()
+                                AppToast.showSnackbar(
+                                    context.getString(
+                                        R.string.text_login_failed,
+                                        it.getErrorMessage()
+                                    ), duration = SnackbarDuration.Short
+                                )
+                            }
+                            .flowOn(Dispatchers.Main)
+                            .collect { account ->
+                                AccountUtil.newAccount(account.uid, account) {
+                                    if (it >= 0) {
+                                        AccountUtil.switchAccount(context, it.toInt())
+                                        coroutineScope.launch {
+                                            AppToast.dismissCurrent()
+                                            AppToast.showSnackbar(
+                                                context.getString(R.string.text_login_success),
+                                                duration = SnackbarDuration.Short
+                                            )
+                                            delay(1500L)
+                                            navigator.navigateUp()
+                                        }
+                                    } else {
+                                        coroutineScope.launch {
+                                            AppToast.dismissCurrent()
+                                            AppToast.showSnackbar(
+                                                context.getString(R.string.text_database_failed_default),
+                                                duration = SnackbarDuration.Short
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                    }
+                }
+            },
+            dialogState = cookieDialogState,
+            confirmText = stringResource(id = R.string.button_sure_default),
+            title = {
+                Text(
+                    text = stringResource(id = R.string.title_cookie_login),
+                    style = MiuixTheme.textStyles.title3,
+                )
+            }
+        ) {
+            Text(
+                text = stringResource(id = R.string.text_cookie_login_hint),
+                style = MiuixTheme.textStyles.body2,
+            )
+        }
     }
+}
+
+// Phase 704: accept "BDUSS=..; STOKEN=..", whitespace/
+// newline separated pairs, JSON-ish "BDUSS":"..", or two
+// bare values (BDUSS first, STOKEN second).
+internal fun parsePastedCookie(pasted: String): Pair<String, String>? {
+    fun extract(name: String): String? =
+        Regex("""(?i)$name\s*["']?\s*[:=]\s*["']?([^"';\s,}]+)""")
+            .find(pasted)?.groupValues?.getOrNull(1)
+            ?.trim()?.trim('"', '\'')
+            ?.takeIf { it.isNotEmpty() }
+    val bduss = extract("BDUSS")
+    val sToken = extract("STOKEN")
+    if (!bduss.isNullOrEmpty() && !sToken.isNullOrEmpty()) {
+        return bduss to sToken
+    }
+    val bare = pasted.trim().split(Regex("""[\s;]+"""))
+        .map { it.trim().trim('"', '\'', ',') }
+        .filter { it.isNotEmpty() && !it.contains("=") }
+    if (bduss.isNullOrEmpty() && sToken.isNullOrEmpty() && bare.size == 2) {
+        return bare[0] to bare[1]
+    }
+    return null
 }
 
 class LoginWebViewClient(
@@ -265,19 +405,19 @@ class LoginWebViewClient(
     // dropped on the Tieba web home page and the
     // hard-coded URL check never fired, so login
     // never jumped back. Accept any Tieba host page
-    // once BDUSS+STOKEN cookies exist, but only try
-    // each BDUSS once so a stale/expired cookie on
-    // the web home page cannot loop fetch+reload.
-    private val attemptedBduss = mutableSetOf<String>()
+    // once BDUSS+STOKEN cookies exist, but cap tries
+    // per BDUSS so a stale/expired cookie on the web
+    // home page cannot loop fetch+reload. Phase 703:
+    // cap is 3, not 1 -- a transient fetch failure
+    // returns to the login form in this same page,
+    // and re-login must be able to retry.
+    private val attemptCounts = mutableMapOf<String, Int>()
 
     override fun injectCookies(url: String) {}
 
     override fun onPageFinished(view: WebView, url: String?) {
         super.onPageFinished(view, url)
         if (url == null) {
-            return
-        }
-        if (isLoadingAccount) {
             return
         }
         val host = url.toUri().host.orEmpty().lowercase()
@@ -287,38 +427,70 @@ class LoginWebViewClient(
         if (!isTiebaHost) {
             return
         }
+        completeLogin(url, manual = false, view = view)
+    }
+
+    // Phase 705: manual completion from the FAB.
+    // Bypasses the Tieba-host landing check and the
+    // per-BDUSS attempt cap -- the user tapping it
+    // is the signal that login finished.
+    fun manualComplete(currentUrl: String?) {
+        if (isLoadingAccount) {
+            return
+        }
+        if (!completeLogin(currentUrl, manual = true, view = null)) {
+            coroutineScope.launch {
+                AppToast.showSnackbar(
+                    context.getString(R.string.text_login_not_detected),
+                    duration = SnackbarDuration.Short
+                )
+            }
+        }
+    }
+
+    private fun completeLogin(
+        url: String?,
+        manual: Boolean,
+        view: WebView?,
+    ): Boolean {
+        if (isLoadingAccount) {
+            return false
+        }
         // Merge cookies across hosts: BDUSS/STOKEN are
         // .baidu.com cookies but which host's jar returns
         // them varies with the landing page.
         val cookieManager = CookieManager.getInstance()
         val cookieParts = listOfNotNull(
-            cookieManager.getCookie(url),
+            url?.let { cookieManager.getCookie(it) },
             cookieManager.getCookie("https://tieba.baidu.com/"),
             cookieManager.getCookie("https://www.baidu.com/"),
         ).flatMap { it.split(";") }.map { it.trim() }
             .filter { it.contains("=") }
             .distinctBy { it.substringBefore("=").uppercase() }
         if (cookieParts.isEmpty()) {
-            return
+            return false
         }
         val cookieStr = cookieParts.joinToString("; ")
         val cookies = parseCookie(cookieStr).mapKeys { it.key.uppercase() }
         val bduss = cookies["BDUSS"]
         val sToken = cookies["STOKEN"]
         val baiduId = cookies["BAIDUID"]
-        if (true) {
-            if (bduss.isNullOrEmpty() || sToken.isNullOrEmpty()) {
-                return
+        if (bduss.isNullOrEmpty() || sToken.isNullOrEmpty()) {
+            return false
+        }
+        if (!manual) {
+            val attempts = (attemptCounts[bduss] ?: 0) + 1
+            if (attempts > 3) {
+                return false
             }
-            if (!attemptedBduss.add(bduss)) {
-                return
+            attemptCounts[bduss] = attempts
+        }
+        isLoadingAccount = true
+        if (!baiduId.isNullOrEmpty() && ClientUtils.baiduId.isNullOrEmpty()) {
+            coroutineScope.launch {
+                ClientUtils.saveBaiduId(context, baiduId)
             }
-            isLoadingAccount = true
-            if (!baiduId.isNullOrEmpty() && ClientUtils.baiduId.isNullOrEmpty()) {
-                coroutineScope.launch {
-                    ClientUtils.saveBaiduId(context, baiduId)
-                }
-            }
+        }
             coroutineScope.launch {
                 AppToast.showSnackbar(
                     context.getString(R.string.text_please_wait),
@@ -365,11 +537,11 @@ class LoginWebViewClient(
                                         duration = SnackbarDuration.Short
                                     )
                                 }
-                                view.loadUrl(LOGIN_URL)
+                                view?.loadUrl(LOGIN_URL) ?: navigator.loadUrl(LOGIN_URL)
                             }
                         }
                     }
             }
-        }
+        return true
     }
 }
