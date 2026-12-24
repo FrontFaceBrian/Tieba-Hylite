@@ -7,7 +7,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +49,15 @@ import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
+// Phase 708: process-level scroll holder, same as
+// HotPage 683 / PersonalizedPage. The saveable slot
+// inside two nested pagers is occasionally dropped
+// across thread navigation, returning to the top.
+private object ConcernScrollState {
+    var firstVisibleItemIndex = 0
+    var firstVisibleItemScrollOffset = 0
+}
+
 @Composable
 fun ConcernPage(
     topPadding: Dp = 0.dp,
@@ -71,7 +85,39 @@ fun ConcernPage(
         initial = persistentListOf()
     )
 
-    val lazyListState = rememberLazyListState()
+    val lazyListState = remember {
+        LazyListState(
+            ConcernScrollState.firstVisibleItemIndex,
+            ConcernScrollState.firstVisibleItemScrollOffset,
+        )
+    }
+    val feedDataReady = data.isNotEmpty()
+    var feedScrollRestored by remember { mutableStateOf(false) }
+    LaunchedEffect(feedDataReady) {
+        if (feedDataReady && !feedScrollRestored) {
+            feedScrollRestored = true
+            if (lazyListState.firstVisibleItemIndex !=
+                ConcernScrollState.firstVisibleItemIndex ||
+                lazyListState.firstVisibleItemScrollOffset !=
+                ConcernScrollState.firstVisibleItemScrollOffset
+            ) {
+                lazyListState.scrollToItem(
+                    ConcernScrollState.firstVisibleItemIndex,
+                    ConcernScrollState.firstVisibleItemScrollOffset,
+                )
+            }
+        }
+    }
+    LaunchedEffect(lazyListState, feedDataReady) {
+        if (!feedDataReady) return@LaunchedEffect
+        snapshotFlow {
+            lazyListState.firstVisibleItemIndex to
+                lazyListState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            ConcernScrollState.firstVisibleItemIndex = index
+            ConcernScrollState.firstVisibleItemScrollOffset = offset
+        }
+    }
     // Phase 695: two-column feed on very wide windows,
     // same gate as PersonalizedPage (window >= 1000dp,
     // roughly 738dp of capped content). Non-thread

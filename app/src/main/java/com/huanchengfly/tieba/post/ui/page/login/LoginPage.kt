@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.basic.DropdownDefaults
-import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
@@ -41,10 +39,7 @@ import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.ui.page.webview.MyWebChromeClient
 import com.huanchengfly.tieba.post.ui.page.webview.MyWebViewClient
 import com.huanchengfly.tieba.post.ui.page.webview.isInternalHost
-import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.widgets.compose.ClickMenu
-import com.huanchengfly.tieba.post.ui.widgets.compose.PromptDialog
-import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
 import com.huanchengfly.tieba.post.ui.widgets.compose.LoadingState
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
@@ -72,6 +67,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 const val LOGIN_URL =
@@ -156,7 +153,6 @@ fun LoginPage(
     val loginClient = remember(navigator) {
         LoginWebViewClient(navigator, coroutineScope)
     }
-    val cookieDialogState = rememberDialogState()
     val dualBackdrops = rememberDualGlassBackdrops()
     ProvideTeakMorphBackdrop(dualBackdrops.miuix)
     val topClearance = glassTopClearance()
@@ -245,7 +241,7 @@ fun LoginPage(
                         }
                     )
                     DropdownImpl(
-                        text = stringResource(id = R.string.title_cookie_login),
+                        text = stringResource(id = R.string.title_manual_login_complete),
                         optionSize = 2,
                         isSelected = false,
                         index = 1,
@@ -254,7 +250,9 @@ fun LoginPage(
                             selectedContainerColor = Color.Transparent,
                         ),
                         onSelectedIndexChange = {
-                            cookieDialogState.show()
+                            // Phase 707: manual completion lives in
+                            // the overflow menu (was 705 FAB).
+                            loginClient.manualComplete(webViewState.lastLoadedUrl)
                             dismiss()
                         }
                     )
@@ -270,129 +268,7 @@ fun LoginPage(
             }
             },
         )
-        // Phase 705: manual-complete FAB (stock Miuix
-        // FloatingActionButton, pill shape). Auto
-        // detection can still miss a landing page, so
-        // this bypasses the host check and the
-        // per-BDUSS attempt cap and grabs cookies now.
-        FloatingActionButton(
-            onClick = { loginClient.manualComplete(webViewState.lastLoadedUrl) },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = 24.dp),
-            shape = RoundedCornerShape(50),
-            minWidth = 0.dp,
-            minHeight = 48.dp,
-        ) {
-            Text(
-                text = stringResource(id = R.string.title_manual_login_complete),
-                color = MiuixTheme.colorScheme.onPrimary,
-                style = MiuixTheme.textStyles.button,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
-        }
-        // Phase 704: paste-cookie login. Same account
-        // fetch/store path as the WebView flow; the
-        // pasted text only supplies BDUSS+STOKEN.
-        PromptDialog(
-            onConfirm = { pasted ->
-                val parsed = parsePastedCookie(pasted)
-                if (parsed == null) {
-                    coroutineScope.launch {
-                        AppToast.showSnackbar(
-                            context.getString(R.string.text_cookie_invalid),
-                            duration = SnackbarDuration.Short
-                        )
-                    }
-                } else {
-                    val (bduss, sToken) = parsed
-                    coroutineScope.launch {
-                        AppToast.showSnackbar(
-                            context.getString(R.string.text_please_wait),
-                            duration = SnackbarDuration.Indefinite
-                        )
-                    }
-                    coroutineScope.launch {
-                        AccountUtil.fetchAccountFlow(
-                            bduss,
-                            sToken,
-                            "BDUSS=$bduss; STOKEN=$sToken"
-                        )
-                            .catch {
-                                AppToast.dismissCurrent()
-                                AppToast.showSnackbar(
-                                    context.getString(
-                                        R.string.text_login_failed,
-                                        it.getErrorMessage()
-                                    ), duration = SnackbarDuration.Short
-                                )
-                            }
-                            .flowOn(Dispatchers.Main)
-                            .collect { account ->
-                                AccountUtil.newAccount(account.uid, account) {
-                                    if (it >= 0) {
-                                        AccountUtil.switchAccount(context, it.toInt())
-                                        coroutineScope.launch {
-                                            AppToast.dismissCurrent()
-                                            AppToast.showSnackbar(
-                                                context.getString(R.string.text_login_success),
-                                                duration = SnackbarDuration.Short
-                                            )
-                                            delay(1500L)
-                                            navigator.navigateUp()
-                                        }
-                                    } else {
-                                        coroutineScope.launch {
-                                            AppToast.dismissCurrent()
-                                            AppToast.showSnackbar(
-                                                context.getString(R.string.text_database_failed_default),
-                                                duration = SnackbarDuration.Short
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                    }
-                }
-            },
-            dialogState = cookieDialogState,
-            confirmText = stringResource(id = R.string.button_sure_default),
-            title = {
-                Text(
-                    text = stringResource(id = R.string.title_cookie_login),
-                    style = MiuixTheme.textStyles.title3,
-                )
-            }
-        ) {
-            Text(
-                text = stringResource(id = R.string.text_cookie_login_hint),
-                style = MiuixTheme.textStyles.body2,
-            )
-        }
     }
-}
-
-// Phase 704: accept "BDUSS=..; STOKEN=..", whitespace/
-// newline separated pairs, JSON-ish "BDUSS":"..", or two
-// bare values (BDUSS first, STOKEN second).
-internal fun parsePastedCookie(pasted: String): Pair<String, String>? {
-    fun extract(name: String): String? =
-        Regex("""(?i)$name\s*["']?\s*[:=]\s*["']?([^"';\s,}]+)""")
-            .find(pasted)?.groupValues?.getOrNull(1)
-            ?.trim()?.trim('"', '\'')
-            ?.takeIf { it.isNotEmpty() }
-    val bduss = extract("BDUSS")
-    val sToken = extract("STOKEN")
-    if (!bduss.isNullOrEmpty() && !sToken.isNullOrEmpty()) {
-        return bduss to sToken
-    }
-    val bare = pasted.trim().split(Regex("""[\s;]+"""))
-        .map { it.trim().trim('"', '\'', ',') }
-        .filter { it.isNotEmpty() && !it.contains("=") }
-    if (bduss.isNullOrEmpty() && sToken.isNullOrEmpty() && bare.size == 2) {
-        return bare[0] to bare[1]
-    }
-    return null
 }
 
 class LoginWebViewClient(
@@ -400,6 +276,10 @@ class LoginWebViewClient(
     val coroutineScope: CoroutineScope,
 ) : MyWebViewClient(nativeNavigator) {
     private var isLoadingAccount = false
+    // Phase 706: track the in-flight fetch so a manual
+    // tap can cancel a stuck auto attempt instead of
+    // being silently swallowed by isLoadingAccount.
+    private var fetchJob: Job? = null
     // Phase 702: Baidu no longer always lands on
     // /index/tbwise/mine after login -- users were
     // dropped on the Tieba web home page and the
@@ -430,13 +310,18 @@ class LoginWebViewClient(
         completeLogin(url, manual = false, view = view)
     }
 
-    // Phase 705: manual completion from the FAB.
+    // Phase 705/707: manual completion from the overflow menu.
     // Bypasses the Tieba-host landing check and the
     // per-BDUSS attempt cap -- the user tapping it
     // is the signal that login finished.
     fun manualComplete(currentUrl: String?) {
+        // Phase 706: never silently swallow the tap. If an
+        // auto attempt is stuck (fetch hung / completed
+        // empty), cancel it and retry manually.
         if (isLoadingAccount) {
-            return
+            fetchJob?.cancel()
+            fetchJob = null
+            isLoadingAccount = false
         }
         if (!completeLogin(currentUrl, manual = true, view = null)) {
             coroutineScope.launch {
@@ -460,12 +345,20 @@ class LoginWebViewClient(
         // .baidu.com cookies but which host's jar returns
         // them varies with the landing page.
         val cookieManager = CookieManager.getInstance()
+        cookieManager.flush()
+        // Phase 706: several jars can carry the same name
+        // (e.g. STOKEN on .baidu.com and tieba.baidu.com),
+        // and an empty/deleted value in the first jar used
+        // to shadow the real one via distinctBy. Keep the
+        // first non-empty value per name.
         val cookieParts = listOfNotNull(
             url?.let { cookieManager.getCookie(it) },
             cookieManager.getCookie("https://tieba.baidu.com/"),
             cookieManager.getCookie("https://www.baidu.com/"),
+            cookieManager.getCookie("https://passport.baidu.com/"),
+            cookieManager.getCookie("https://wappass.baidu.com/"),
         ).flatMap { it.split(";") }.map { it.trim() }
-            .filter { it.contains("=") }
+            .filter { it.contains("=") && it.substringAfter("=").isNotEmpty() }
             .distinctBy { it.substringBefore("=").uppercase() }
         if (cookieParts.isEmpty()) {
             return false
@@ -497,7 +390,7 @@ class LoginWebViewClient(
                     duration = SnackbarDuration.Indefinite
                 )
             }
-            coroutineScope.launch {
+            fetchJob = coroutineScope.launch {
                 AccountUtil.fetchAccountFlow(bduss, sToken, cookieStr)
                     .catch {
                         coroutineScope.launch {
@@ -512,6 +405,7 @@ class LoginWebViewClient(
                         navigator.loadUrl(LOGIN_URL)
                         isLoadingAccount = false
                     }
+                    .onCompletion { isLoadingAccount = false }
                     .flowOn(Dispatchers.Main)
                     .collect { account ->
                         isLoadingAccount = false

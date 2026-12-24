@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -84,6 +84,16 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
+// Phase 708: process-level scroll holder, same as
+// HotPage 683. rememberLazyListState's saveable slot
+// inside two nested pagers is occasionally dropped
+// across thread navigation, returning the feed to
+// the top. Cold start still defaults to the top.
+private object PersonalizedScrollState {
+    var firstVisibleItemIndex = 0
+    var firstVisibleItemScrollOffset = 0
+}
+
 @Composable
 fun PersonalizedPage(
     topPadding: Dp = 0.dp,
@@ -122,7 +132,42 @@ fun PersonalizedPage(
         prop1 = PersonalizedUiState::hiddenThreadIds,
         initial = persistentListOf()
     )
-    val lazyListState = rememberLazyListState()
+    val lazyListState = remember {
+        LazyListState(
+            PersonalizedScrollState.firstVisibleItemIndex,
+            PersonalizedScrollState.firstVisibleItemScrollOffset,
+        )
+    }
+    // Phase 708: record/restore gated on data present
+    // so the empty/skeleton list cannot clamp the
+    // seeded index and overwrite the holder.
+    val feedDataReady = data.isNotEmpty()
+    var feedScrollRestored by remember { mutableStateOf(false) }
+    LaunchedEffect(feedDataReady) {
+        if (feedDataReady && !feedScrollRestored) {
+            feedScrollRestored = true
+            if (lazyListState.firstVisibleItemIndex !=
+                PersonalizedScrollState.firstVisibleItemIndex ||
+                lazyListState.firstVisibleItemScrollOffset !=
+                PersonalizedScrollState.firstVisibleItemScrollOffset
+            ) {
+                lazyListState.scrollToItem(
+                    PersonalizedScrollState.firstVisibleItemIndex,
+                    PersonalizedScrollState.firstVisibleItemScrollOffset,
+                )
+            }
+        }
+    }
+    LaunchedEffect(lazyListState, feedDataReady) {
+        if (!feedDataReady) return@LaunchedEffect
+        snapshotFlow {
+            lazyListState.firstVisibleItemIndex to
+                lazyListState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            PersonalizedScrollState.firstVisibleItemIndex = index
+            PersonalizedScrollState.firstVisibleItemScrollOffset = offset
+        }
+    }
     viewModel.bindScrollToTopEvent(lazyListState = lazyListState)
     val isEmpty by remember {
         derivedStateOf {
