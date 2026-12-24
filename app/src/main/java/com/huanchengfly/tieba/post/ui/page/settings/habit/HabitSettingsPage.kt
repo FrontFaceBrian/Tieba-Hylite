@@ -157,16 +157,6 @@ fun HabitSettingsPage(
             SettingsSwitchRow(
                 key = "doNotUsePhotoPicker",
                 title = stringResource(id = R.string.title_do_not_use_photo_picker),
-                summary = { checked ->
-                    when {
-                        !isPhotoPickerAvailable() ->
-                            context.getString(R.string.summary_photo_picker_not_supported)
-                        checked ->
-                            context.getString(R.string.summary_do_not_use_photo_picker)
-                        else ->
-                            context.getString(R.string.summary_use_photo_picker)
-                    }
-                },
                 defaultChecked = false,
                 enabled = isPhotoPickerAvailable(),
             )
