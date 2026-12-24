@@ -260,6 +260,15 @@ class LoginWebViewClient(
     val coroutineScope: CoroutineScope,
 ) : MyWebViewClient(nativeNavigator) {
     private var isLoadingAccount = false
+    // Phase 702: Baidu no longer always lands on
+    // /index/tbwise/mine after login -- users were
+    // dropped on the Tieba web home page and the
+    // hard-coded URL check never fired, so login
+    // never jumped back. Accept any Tieba host page
+    // once BDUSS+STOKEN cookies exist, but only try
+    // each BDUSS once so a stale/expired cookie on
+    // the web home page cannot loop fetch+reload.
+    private val attemptedBduss = mutableSetOf<String>()
 
     override fun injectCookies(url: String) {}
 
@@ -271,15 +280,40 @@ class LoginWebViewClient(
         if (isLoadingAccount) {
             return
         }
-        val cookieStr = CookieManager.getInstance().getCookie(url) ?: return
+        val host = url.toUri().host.orEmpty().lowercase()
+        val isTiebaHost = host == "tieba.baidu.com" ||
+            host.endsWith(".tieba.baidu.com") ||
+            host == "tiebac.baidu.com"
+        if (!isTiebaHost) {
+            return
+        }
+        // Merge cookies across hosts: BDUSS/STOKEN are
+        // .baidu.com cookies but which host's jar returns
+        // them varies with the landing page.
+        val cookieManager = CookieManager.getInstance()
+        val cookieParts = listOfNotNull(
+            cookieManager.getCookie(url),
+            cookieManager.getCookie("https://tieba.baidu.com/"),
+            cookieManager.getCookie("https://www.baidu.com/"),
+        ).flatMap { it.split(";") }.map { it.trim() }
+            .filter { it.contains("=") }
+            .distinctBy { it.substringBefore("=").uppercase() }
+        if (cookieParts.isEmpty()) {
+            return
+        }
+        val cookieStr = cookieParts.joinToString("; ")
         val cookies = parseCookie(cookieStr).mapKeys { it.key.uppercase() }
         val bduss = cookies["BDUSS"]
         val sToken = cookies["STOKEN"]
         val baiduId = cookies["BAIDUID"]
-        if (url.startsWith("https://tieba.baidu.com/index/tbwise/") || url.startsWith("https://tiebac.baidu.com/index/tbwise/")) {
-            if (bduss == null || sToken == null) {
+        if (true) {
+            if (bduss.isNullOrEmpty() || sToken.isNullOrEmpty()) {
                 return
             }
+            if (!attemptedBduss.add(bduss)) {
+                return
+            }
+            isLoadingAccount = true
             if (!baiduId.isNullOrEmpty() && ClientUtils.baiduId.isNullOrEmpty()) {
                 coroutineScope.launch {
                     ClientUtils.saveBaiduId(context, baiduId)
