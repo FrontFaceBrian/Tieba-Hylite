@@ -502,7 +502,10 @@ class WebViewNavigator(private val coroutineScope: CoroutineScope) {
         }
     }
 
-    private val navigationEvents: MutableSharedFlow<NavigationEvent> = MutableSharedFlow(replay = 1)
+    // Phase 709: extra buffer so emit() never suspends/drops an
+    // event (e.g. Reload) while the collector is restarting.
+    private val navigationEvents: MutableSharedFlow<NavigationEvent> =
+        MutableSharedFlow(replay = 1, extraBufferCapacity = 64)
 
     // Use Dispatchers.Main to ensure that the webview methods are called on UI thread
     internal suspend fun WebView.handleNavigationEvents(): Nothing = withContext(Dispatchers.Main) {

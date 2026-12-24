@@ -280,7 +280,17 @@ fun WebViewPage(
                         index = 2,
                         dropdownColors = menuColors,
                         onSelectedIndexChange = {
-                            webViewNavigator.reload()
+                            // Phase 709: reload the WebView directly.
+                            // Routing through the navigator's
+                            // SharedFlow could drop the event when
+                            // the collector was not ready, making
+                            // refresh appear to do nothing.
+                            val wv = webViewState.webView
+                            if (wv?.url != null) {
+                                wv.reload()
+                            } else {
+                                webViewNavigator.loadUrl(initialUrl)
+                            }
                             dismiss()
                         }
                     )

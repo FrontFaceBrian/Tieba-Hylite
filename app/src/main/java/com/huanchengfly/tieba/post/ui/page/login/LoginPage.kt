@@ -236,7 +236,15 @@ fun LoginPage(
                             selectedContainerColor = Color.Transparent,
                         ),
                         onSelectedIndexChange = {
-                            webViewNavigator.reload()
+                            // Phase 709: direct reload, see
+                            // WebViewPage (navigator flow could
+                            // drop the event).
+                            val wv = webViewState.webView
+                            if (wv?.url != null) {
+                                wv.reload()
+                            } else {
+                                webViewNavigator.loadUrl(LOGIN_URL)
+                            }
                             dismiss()
                         }
                     )
