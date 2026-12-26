@@ -121,7 +121,14 @@ suspend fun fetchLatestRelease(): UpdateResult =
                             }
                         }
                         val local = BuildConfig.VERSION_NAME.substringBefore('+')
-                        if (tag.isNotEmpty() && isNewerVersion(tag, local)) {
+                        // Phase 711: newer tag without an APK asset
+                        // means the release is published but the
+                        // package is not attached yet: stay silent
+                        // instead of offering the release page HTML
+                        // as the download.
+                        if (tag.isNotEmpty() && apkUrl != null &&
+                            isNewerVersion(tag, local)
+                        ) {
                             UpdateResult.Available(
                                 tag,
                                 url,

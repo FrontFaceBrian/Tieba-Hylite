@@ -31,7 +31,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -1730,7 +1730,7 @@ private fun ThreadPageContent(
             isLoading = isRefreshing && !isSwitchingComments,
             loadingScreen = {
                 PostListSkeleton(
-                    topPadding = WindowInsets.statusBars
+                    topPadding = WindowInsets.systemBars
                         .asPaddingValues()
                         .calculateTopPadding() + 56.dp
                 )
@@ -1762,10 +1762,23 @@ private fun ThreadPageContent(
             // Phase 42: the solid top bar is gone; the floating
             // glass row overlays the content, so the list reserves
             // this much room at the top.
-            val threadStatusBarTop = WindowInsets.statusBars
+            // Phase 713: systemBars, not statusBars
+            // (701 missed this page) -- the stock bar
+            // pads by systemBars, whose top includes
+            // the freeform caption bar, while
+            // statusBars is 0 in a small window. The
+            // nav plate's pinned slot below derives
+            // from this same value, so with
+            // statusBars it pinned a caption-bar
+            // height too high, overlapping the top
+            // bar instead of sitting under it, and
+            // the list clearance was short by the
+            // same amount. Fullscreen systemBars
+            // top == statusBars, geometry unchanged.
+            val threadSystemBarTop = WindowInsets.systemBars
                 .asPaddingValues()
                 .calculateTopPadding()
-            val threadTopClearance = threadStatusBarTop +
+            val threadTopClearance = threadSystemBarTop +
                 56.dp * chromeFraction
             // Phase 600: hoisted pull state so the pinned
             // nav plate can mirror the stock header push
@@ -2443,7 +2456,7 @@ private fun ThreadPageContent(
                                     .offset {
                                         val slotYPx =
                                             with(threadDensity) {
-                                                (threadStatusBarTop +
+                                                (threadSystemBarTop +
                                                     56.dp).toPx()
                                             }
                                         val clearancePx =

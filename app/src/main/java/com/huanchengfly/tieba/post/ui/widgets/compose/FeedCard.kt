@@ -42,6 +42,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -1270,33 +1273,60 @@ fun VideoPlayer(
             )
         }
 
+    // Phase 712: entering fullscreen used to kill playback and
+    // strand the activity in landscape. The old code wrapped
+    // each branch in its own DisposableEffect whose onDispose
+    // released the controller, so switching branches released
+    // the player; and the movable content was moved into a
+    // separate WindowManager composition where it did not
+    // render, leaving only the rotated page behind with no
+    // way back. Now: release only when this composable leaves
+    // for good, fullscreen is a Dialog in the same composition
+    // (movable content and the ExoPlayer survive the move),
+    // and disposal while fullscreen restores orientation and
+    // system bars so landscape can never stick.
+    val fullScreenState = rememberUpdatedState(fullScreen)
+    DisposableEffect(videoPlayerController) {
+        onDispose {
+            if (fullScreenState.value) {
+                systemUIBarsTweaker.tweakStatusBarVisibility(true)
+                systemUIBarsTweaker.tweakNavigationBarVisibility(true)
+                context.findActivity()?.requestedOrientation =
+                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+            videoPlayerController.release()
+        }
+    }
     if (fullScreen) {
         Spacer(
             modifier = modifier
         )
-        FullScreen {
-            DisposableEffect(
+        Dialog(
+            onDismissRequest = {
+                (videoPlayerController as? DefaultVideoPlayerController)
+                    ?.toggleFullScreen()
+            },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+            ) {
                 videoPlayerContent(
                     true,
                     Modifier.fillMaxSize()
                 )
-            ) {
-                onDispose {
-                    videoPlayerController.release()
-                }
             }
         }
     } else {
-        DisposableEffect(
-            videoPlayerContent(
-                false,
-                modifier
-            )
-        ) {
-            onDispose {
-                videoPlayerController.release()
-            }
-        }
+        videoPlayerContent(
+            false,
+            modifier
+        )
     }
 }
 
