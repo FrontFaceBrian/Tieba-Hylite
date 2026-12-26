@@ -66,6 +66,15 @@ fun rememberVideoPlayerController(
     thumbnailUrl: String? = null,
     fullScreenModeChangedListener: OnFullScreenModeChangedListener? = null,
     playWhenReady: Boolean = false,
+    // Phase 717: seed for the standalone fullscreen
+    // page, handed over from the inline player so
+    // playback continues where it left off and the
+    // surface keeps the real aspect ratio from the
+    // first frame instead of the 16:9 default.
+    startPositionMs: Long = 0L,
+    initialFullScreen: Boolean = false,
+    initialVideoWidth: Float = 1920f,
+    initialVideoHeight: Float = 1080f,
 ): VideoPlayerController {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -93,7 +102,15 @@ fun rememberVideoPlayerController(
                 context = context,
                 initialState = VideoPlayerState(
                     thumbnailUrl = thumbnailUrl,
-                    isPlaying = playWhenReady
+                    // The fullscreen page opens on an
+                    // already-started video: show the
+                    // surface and controls, not the
+                    // thumbnail play button.
+                    startedPlay = initialFullScreen || playWhenReady,
+                    isPlaying = playWhenReady,
+                    currentPosition = startPositionMs,
+                    videoSize = initialVideoWidth to initialVideoHeight,
+                    isFullScreen = initialFullScreen
                 ),
                 coroutineScope = coroutineScope,
                 fullScreenModeChangedListener = fullScreenModeChangedListener
@@ -153,10 +170,10 @@ fun VideoPlayer(
     LaunchedEffect(Unit) { videoPlayerController.initialize() }
 
     // Phase 637: pause when the app backgrounds / screen turns
-    // off instead of playing on unseen. Fullscreen is a
-    // WindowManager overlay on the same activity and the
-    // activity handles orientation configChanges, so toggling
-    // fullscreen never fires ON_PAUSE and cannot mis-pause.
+    // off instead of playing on unseen. Phase 717: fullscreen
+    // is a separate destination on the same activity and the
+    // activity handles orientation configChanges, so entering
+    // or leaving it never fires ON_PAUSE and cannot mis-pause.
     val view = LocalView.current
     DisposableEffect(view, videoPlayerController) {
         val owner = view.findViewTreeLifecycleOwner()

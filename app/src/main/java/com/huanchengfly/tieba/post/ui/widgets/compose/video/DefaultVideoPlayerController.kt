@@ -39,7 +39,16 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
 interface OnFullScreenModeChangedListener {
-    fun onFullScreenModeChanged(isFullScreen: Boolean)
+    /**
+     * Phase 717: fullscreen is a standalone page, not a
+     * state flip inside the inline player. The listener
+     * handles the transition itself (navigate to the
+     * fullscreen page / pop back) and returns true; the
+     * controller then leaves its isFullScreen state
+     * untouched. Returning false keeps the old
+     * flip-the-state behaviour.
+     */
+    fun onFullScreenModeChanged(isFullScreen: Boolean): Boolean
 }
 
 internal class DefaultVideoPlayerController(
@@ -501,8 +510,57 @@ internal class DefaultVideoPlayerController(
 
     override fun toggleFullScreen() {
         require(fullScreenModeChangedListener != null) { "Full screen mode is not supported" }
-        fullScreenModeChangedListener.onFullScreenModeChanged(!currentState { it.isFullScreen })
-        _state.set { copy(isFullScreen = !isFullScreen) }
+        val target = !currentState { it.isFullScreen }
+        val handled = fullScreenModeChangedListener.onFullScreenModeChanged(target)
+        if (!handled) {
+            _state.set { copy(isFullScreen = target) }
+        }
+    }
+
+    // Phase 717: live position / playing state for the
+    // inline <-> fullscreen-page handoff. The polled
+    // state can lag up to 250ms, so read the player
+    // directly when it exists.
+    fun currentPositionMs(): Long =
+        _exoPlayer?.currentPosition?.coerceAtLeast(0)
+            ?: _state.value.currentPosition
+
+    fun isPlayingNow(): Boolean =
+        _exoPlayer?.playWhenReady ?: _state.value.isPlaying
+
+    fun videoSizeNow(): Pair<Float, Float> = _state.value.videoSize
+
+    /**
+     * Phase 717: resume from the fullscreen page's final
+     * state. Works in either order against initialize():
+     * the state copy makes initialize()'s seek runner
+     * land on [positionMs], and if the player is already
+     * ready we seek immediately as well. The runner also
+     * covers a player that only becomes ready later.
+     */
+    fun resumeAt(positionMs: Long, play: Boolean) {
+        _state.set {
+            copy(
+                currentPosition = positionMs,
+                isPlaying = play,
+                startedPlay = true,
+            )
+        }
+        initialStateRunner = {
+            exoPlayer.seekTo(positionMs)
+        }
+        val player = _exoPlayer
+        if (player != null &&
+            (player.playbackState == STATE_READY ||
+                player.playbackState == STATE_ENDED)
+        ) {
+            player.seekTo(positionMs)
+            initialStateRunner = null
+        }
+        exoPlayer.playWhenReady = play
+        if (play) {
+            startPositionPolling()
+        }
     }
 }
 

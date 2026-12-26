@@ -20,6 +20,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.ExperimentalAnimationApi
@@ -86,6 +87,7 @@ import com.huanchengfly.tieba.post.ui.page.destinations.SettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.FullScreenVideoPageDestination
 import com.huanchengfly.tieba.post.ui.utils.DevicePosture
 import com.huanchengfly.tieba.post.ui.utils.isBookPosture
 import com.huanchengfly.tieba.post.ui.utils.isSeparating
@@ -724,17 +726,34 @@ class MainActivityV2 : BaseComposeActivity() {
                             navController = navController,
                             navGraph = NavGraphs.root,
                             modifier = Modifier
-                                .widthIn(
-                                    // Phase 694: settings also
-                                    // gets the wide cap -- its
-                                    // Expanded layout is a
-                                    // two-pane hub + detail.
-                                    max = if (
+                                .then(
+                                    // Phase 717: the
+                                    // fullscreen video page
+                                    // is exempt from the
+                                    // reading-width cap --
+                                    // in landscape it must
+                                    // cover the whole
+                                    // display, not sit in
+                                    // an 840dp column.
+                                    if (
                                         currentDestination?.baseRoute ==
-                                        MainPageDestination.baseRoute ||
-                                        currentDestination?.baseRoute ==
-                                        SettingsPageDestination.baseRoute
-                                    ) 1120.dp else 840.dp
+                                        FullScreenVideoPageDestination.baseRoute
+                                    ) {
+                                        Modifier
+                                    } else {
+                                        Modifier.widthIn(
+                                            // Phase 694: settings also
+                                            // gets the wide cap -- its
+                                            // Expanded layout is a
+                                            // two-pane hub + detail.
+                                            max = if (
+                                                currentDestination?.baseRoute ==
+                                                MainPageDestination.baseRoute ||
+                                                currentDestination?.baseRoute ==
+                                                SettingsPageDestination.baseRoute
+                                            ) 1120.dp else 840.dp
+                                        )
+                                    }
                                 )
                                 .fillMaxSize(),
                             engine = engine,
@@ -871,13 +890,26 @@ private object TiebaNavHostDefaults {
                 it == ForumSearchPostPageDestination.baseRoute
         }
 
+    // Phase 717: the fullscreen video page hard-cuts
+    // in and out. A slide would show the page behind
+    // while the display rotates to landscape (the
+    // 714 flash of the landscape list); entering with
+    // no animation covers it with black first, and
+    // the page restores portrait before popping, so
+    // the hard cut back lands on the portrait list.
+    private fun isFullScreenVideoRoute(route: String?): Boolean =
+        route?.substringBefore('/') ==
+            FullScreenVideoPageDestination.baseRoute
+
     @Composable
     @OptIn(ExperimentalAnimationApi::class)
     fun rememberNavHostEngine() = rememberAnimatedNavHostEngine(
         navHostContentAlignment = Alignment.TopStart,
         rootDefaultAnimations = RootNavGraphDefaultAnimations(
             enterTransition = {
-                if (isSearchRoute(targetState.destination.route)) {
+                if (isSearchRoute(targetState.destination.route) ||
+                    isFullScreenVideoRoute(targetState.destination.route)
+                ) {
                     EnterTransition.None
                 } else {
                     slideIntoContainer(
@@ -888,7 +920,9 @@ private object TiebaNavHostDefaults {
                 }
             },
             exitTransition = {
-                if (isSearchRoute(targetState.destination.route)) {
+                if (isFullScreenVideoRoute(targetState.destination.route)) {
+                    ExitTransition.None
+                } else if (isSearchRoute(targetState.destination.route)) {
                     fadeOut(animationSpec = tween(200))
                 } else {
                     slideOutOfContainer(
@@ -899,7 +933,9 @@ private object TiebaNavHostDefaults {
                 }
             },
             popEnterTransition = {
-                if (isSearchRoute(initialState.destination.route)) {
+                if (isFullScreenVideoRoute(initialState.destination.route)) {
+                    EnterTransition.None
+                } else if (isSearchRoute(initialState.destination.route)) {
                     fadeIn(animationSpec = tween(200))
                 } else {
                     slideIntoContainer(
@@ -910,7 +946,9 @@ private object TiebaNavHostDefaults {
                 }
             },
             popExitTransition = {
-                if (isSearchRoute(initialState.destination.route)) {
+                if (isFullScreenVideoRoute(initialState.destination.route)) {
+                    ExitTransition.None
+                } else if (isSearchRoute(initialState.destination.route)) {
                     fadeOut(animationSpec = tween(200))
                 } else {
                     slideOutOfContainer(

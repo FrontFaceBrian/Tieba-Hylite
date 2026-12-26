@@ -2,7 +2,6 @@ package com.huanchengfly.tieba.post.ui.widgets.compose
 
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
-import android.content.pm.ActivityInfo
 import android.util.Log
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -37,14 +36,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,8 +49,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -69,7 +63,6 @@ import androidx.compose.ui.util.fastForEachIndexed
 import com.eygraber.compose.placeholder.PlaceholderHighlight
 import com.eygraber.compose.placeholder.fade
 import com.eygraber.compose.placeholder.placeholder
-import com.stoyanvuchev.systemuibarstweaker.rememberSystemUIBarsTweaker
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.TiebaApi
@@ -91,8 +84,10 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
 import com.huanchengfly.tieba.post.ui.page.LocalNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.FullScreenVideoPageDestination
 import com.huanchengfly.tieba.post.ui.utils.getPhotoViewData
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.DefaultVideoPlayerController
+import com.huanchengfly.tieba.post.ui.widgets.compose.video.FullScreenVideoHandoff
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.OnFullScreenModeChangedListener
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.VideoPlayerSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.rememberVideoPlayerController
@@ -1223,135 +1218,108 @@ fun VideoPlayer(
     modifier: Modifier = Modifier,
     title: String = "",
 ) {
-    val systemUIBarsTweaker = rememberSystemUIBarsTweaker()
-    // Phase 362: fullscreen orientation follows the video aspect
-    // ratio instead of forcing landscape (portrait videos were
-    // rotated sideways). The listener is created before the
-    // controller exists, so it reads the size through a holder
-    // filled in right after creation; by the time fullscreen is
-    // toggled the controller (and usually the real videoSize)
-    // is ready. Unknown size keeps the 16:9 default -> landscape.
+    // Phase 717: fullscreen is a standalone page
+    // (FullScreenVideoPage), not a Dialog over this
+    // card. The Dialog window never rotated the
+    // display (712/716: landscape video expanded into
+    // a portrait page), and forcing the activity
+    // landscape rotated the list behind it. The
+    // fullscreen button now navigates to the page,
+    // handing over the live position, playing state
+    // and video size; the page hands its final state
+    // back through FullScreenVideoHandoff and this
+    // player resumes from it below.
+    val navigator = LocalNavigator.current
+    // The listener is captured when the controller is
+    // created, but cards are recycled onto other
+    // videos (636): read the live values through
+    // holders updated every composition.
     val controllerHolder = remember {
         mutableStateOf<DefaultVideoPlayerController?>(null)
+    }
+    val latestHolder = remember {
+        mutableStateOf(videoUrl to thumbnailUrl)
+    }
+    SideEffect {
+        latestHolder.value = videoUrl to thumbnailUrl
     }
     val videoPlayerController = rememberVideoPlayerController(
         source = VideoPlayerSource.Network(videoUrl),
         thumbnailUrl = thumbnailUrl,
-        // Phase 716: the listener only marks fullscreen as
-        // supported. Orientation is owned by the fullscreen
-        // Dialog window alone (below); the activity never
-        // requests an orientation. 714 had both the activity
-        // (LaunchedEffect) and the Dialog window requesting
-        // landscape, and the two authorities fought: the
-        // display oscillated between the landscape list and
-        // the portrait video. One authority cannot fight
-        // itself, and removing the Dialog window removes
-        // the request, so portrait restores by itself.
-        fullScreenModeChangedListener = object : OnFullScreenModeChangedListener {
-            override fun onFullScreenModeChanged(isFullScreen: Boolean) {
-                Log.i("VideoPlayer", "onFullScreenModeChanged $isFullScreen")
+        fullScreenModeChangedListener =
+            object : OnFullScreenModeChangedListener {
+                override fun onFullScreenModeChanged(
+                    isFullScreen: Boolean
+                ): Boolean {
+                    if (isFullScreen) {
+                        val controller = controllerHolder.value
+                        val (url, thumbnail) = latestHolder.value
+                        val (width, height) =
+                            controller?.videoSizeNow()
+                                ?: (1920f to 1080f)
+                        val wasPlaying =
+                            controller?.isPlayingNow() ?: false
+                        val position =
+                            controller?.currentPositionMs() ?: 0L
+                        // Pause inline before navigating
+                        // so it never overlaps the
+                        // fullscreen page in audio if this
+                        // card stays composed underneath.
+                        controller?.pause()
+                        navigator.navigate(
+                            FullScreenVideoPageDestination(
+                                videoUrl = url,
+                                thumbnailUrl = thumbnail,
+                                startPositionMs = position,
+                                playWhenReady = wasPlaying,
+                                videoWidth = width,
+                                videoHeight = height,
+                            )
+                        )
+                    }
+                    // Handled by navigation; the inline
+                    // controller never enters a
+                    // fullscreen state of its own.
+                    return true
+                }
             }
-        }
     )
     SideEffect {
         controllerHolder.value =
             videoPlayerController as? DefaultVideoPlayerController
     }
-    val fullScreen by (videoPlayerController as DefaultVideoPlayerController).collect { isFullScreen }
-    val videoPlayerContent =
-        movableContentOf { isFullScreen: Boolean, playerModifier: Modifier ->
-            com.huanchengfly.tieba.post.ui.widgets.compose.video.VideoPlayer(
-                videoPlayerController = videoPlayerController,
-                modifier = playerModifier,
-                backgroundColor = if (isFullScreen) Color.Black else Color.Transparent
-            )
-        }
 
-    // Phase 712: entering fullscreen used to kill playback and
-    // strand the activity in landscape. The old code wrapped
-    // each branch in its own DisposableEffect whose onDispose
-    // released the controller, so switching branches released
-    // the player; and the movable content was moved into a
-    // separate WindowManager composition where it did not
-    // render, leaving only the rotated page behind with no
-    // way back. Now: release only when this composable leaves
-    // for good, fullscreen is a Dialog in the same composition
-    // (movable content and the ExoPlayer survive the move).
+    // Resume from the fullscreen page's final state.
+    // Observing the holder covers both lifecycles:
+    // this card kept composed under the page, and
+    // this card disposed and recreated on return
+    // (rememberSaveable restores the pre-fullscreen
+    // position, which this then corrects).
+    val pendingReturn by FullScreenVideoHandoff.pendingReturn
+    LaunchedEffect(pendingReturn, videoUrl) {
+        val returned =
+            FullScreenVideoHandoff.consumeReturn(videoUrl)
+        if (returned != null) {
+            (videoPlayerController as? DefaultVideoPlayerController)
+                ?.resumeAt(returned.positionMs, returned.isPlaying)
+        }
+    }
+
+    // Release only when this card leaves for good.
+    // Navigating to the fullscreen page may dispose
+    // it; the saveable state plus the handoff above
+    // restore position and playing state on return.
     DisposableEffect(videoPlayerController) {
         onDispose {
             videoPlayerController.release()
         }
     }
-    // Phase 716: target orientation for the Dialog window,
-    // following the video aspect ratio (362). Read once per
-    // composition from the controller state; unknown size
-    // keeps the 16:9 default -> landscape.
-    val fullScreenOrientation = run {
-        val (width, height) =
-            controllerHolder.value?.state?.value?.videoSize
-                ?: (1920f to 1080f)
-        if (width >= height) {
-            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-        }
-    }
-    if (fullScreen) {
-        Spacer(
-            modifier = modifier
-        )
-        Dialog(
-            onDismissRequest = {
-                (videoPlayerController as? DefaultVideoPlayerController)
-                    ?.toggleFullScreen()
-            },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            )
-        ) {
-            // Phase 716: this Dialog window is the single
-            // orientation authority. Setting its
-            // screenOrientation rotates the display; the
-            // activity behind keeps UNSPECIFIED, so there is
-            // no second request to oscillate against. On
-            // exit the window is removed and the display
-            // returns to portrait on its own -- no restore
-            // code, no wasFullScreen flag. System bars hide
-            // with the window and come back on dispose.
-            val dialogView = LocalView.current
-            DisposableEffect(fullScreenOrientation) {
-                (dialogView.parent as? DialogWindowProvider)
-                    ?.window?.let { window ->
-                        val attributes = window.attributes
-                        attributes.screenOrientation =
-                            fullScreenOrientation
-                        window.attributes = attributes
-                    }
-                systemUIBarsTweaker.tweakStatusBarVisibility(false)
-                systemUIBarsTweaker.tweakNavigationBarVisibility(false)
-                onDispose {
-                    systemUIBarsTweaker.tweakStatusBarVisibility(true)
-                    systemUIBarsTweaker.tweakNavigationBarVisibility(true)
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-            ) {
-                videoPlayerContent(
-                    true,
-                    Modifier.fillMaxSize()
-                )
-            }
-        }
-    } else {
-        videoPlayerContent(
-            false,
-            modifier
-        )
-    }
+
+    com.huanchengfly.tieba.post.ui.widgets.compose.video.VideoPlayer(
+        videoPlayerController = videoPlayerController,
+        modifier = modifier,
+        backgroundColor = Color.Transparent
+    )
 }
 
 @Preview("FeedCardPreview")
