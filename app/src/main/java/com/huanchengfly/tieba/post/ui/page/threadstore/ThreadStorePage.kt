@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -156,7 +156,9 @@ fun ThreadStorePage(
         drawBackdropBase(pageBackground, wallpaperSource)
     }
     ProvideTeakMorphBackdrop(storeMiuixBackdrop)
-    val storeTopClearance = WindowInsets.statusBars
+    // Phase 715: systemBars, not statusBars (701/713
+    // missed this page) -- see UserProfilePage.
+    val storeTopClearance = WindowInsets.systemBars
         .asPaddingValues()
         .calculateTopPadding() + 56.dp
     val glassTint = glassTintColor(GlassDefaults.GlassTintAlpha)

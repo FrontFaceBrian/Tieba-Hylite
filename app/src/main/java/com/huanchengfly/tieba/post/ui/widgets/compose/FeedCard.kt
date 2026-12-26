@@ -36,6 +36,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -1237,25 +1240,22 @@ fun VideoPlayer(
     val videoPlayerController = rememberVideoPlayerController(
         source = VideoPlayerSource.Network(videoUrl),
         thumbnailUrl = thumbnailUrl,
+        // Phase 714: the listener fires synchronously from
+        // toggleFullScreen(), before the isFullScreen state
+        // reaches composition. Setting requestedOrientation
+        // here rotated the activity while the list was still
+        // the topmost surface, so the landscape list flashed
+        // before the fullscreen Dialog appeared; and the
+        // Dialog window itself carries no screenOrientation,
+        // so once it became topmost the display fell back to
+        // portrait. The listener now only marks fullscreen
+        // as supported; orientation and system bars are
+        // applied from an effect after the Dialog is composed
+        // (below), and the Dialog window gets the same
+        // orientation so it cannot pull the display back.
         fullScreenModeChangedListener = object : OnFullScreenModeChangedListener {
             override fun onFullScreenModeChanged(isFullScreen: Boolean) {
                 Log.i("VideoPlayer", "onFullScreenModeChanged $isFullScreen")
-                systemUIBarsTweaker.tweakStatusBarVisibility(!isFullScreen)
-                systemUIBarsTweaker.tweakNavigationBarVisibility(!isFullScreen)
-                if (isFullScreen) {
-                    val (width, height) =
-                        controllerHolder.value?.state?.value?.videoSize
-                            ?: (1920f to 1080f)
-                    context.findActivity()?.requestedOrientation =
-                        if (width >= height) {
-                            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                        } else {
-                            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-                        }
-                } else {
-                    context.findActivity()?.requestedOrientation =
-                        ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                }
             }
         }
     )
@@ -1297,6 +1297,39 @@ fun VideoPlayer(
             videoPlayerController.release()
         }
     }
+    // Phase 714 (see listener note above): apply orientation
+    // and system bars only after the fullscreen branch has
+    // composed, so the black Dialog covers the list before
+    // the activity rotates and the list never flashes in
+    // landscape. On exit the Dialog is already gone when
+    // this runs, so restoring UNSPECIFIED rotates straight
+    // back to the portrait list.
+    val fullScreenOrientation = run {
+        val (width, height) =
+            controllerHolder.value?.state?.value?.videoSize
+                ?: (1920f to 1080f)
+        if (width >= height) {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        }
+    }
+    var wasFullScreen by remember { mutableStateOf(false) }
+    LaunchedEffect(fullScreen) {
+        if (fullScreen) {
+            wasFullScreen = true
+            systemUIBarsTweaker.tweakStatusBarVisibility(false)
+            systemUIBarsTweaker.tweakNavigationBarVisibility(false)
+            context.findActivity()?.requestedOrientation =
+                fullScreenOrientation
+        } else if (wasFullScreen) {
+            wasFullScreen = false
+            systemUIBarsTweaker.tweakStatusBarVisibility(true)
+            systemUIBarsTweaker.tweakNavigationBarVisibility(true)
+            context.findActivity()?.requestedOrientation =
+                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
     if (fullScreen) {
         Spacer(
             modifier = modifier
@@ -1311,6 +1344,25 @@ fun VideoPlayer(
                 decorFitsSystemWindows = false,
             )
         ) {
+            // Phase 714: pin the Dialog window to the same
+            // orientation as the activity. A Dialog window
+            // with unspecified orientation is the topmost
+            // window and wins over the activity request,
+            // which dropped fullscreen back to portrait.
+            val dialogView = LocalView.current
+            SideEffect {
+                (dialogView.parent as? DialogWindowProvider)
+                    ?.window?.let { window ->
+                        val attributes = window.attributes
+                        if (attributes.screenOrientation !=
+                            fullScreenOrientation
+                        ) {
+                            attributes.screenOrientation =
+                                fullScreenOrientation
+                            window.attributes = attributes
+                        }
+                    }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()

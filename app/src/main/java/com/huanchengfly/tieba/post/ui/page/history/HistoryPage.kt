@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberScaffoldState
@@ -117,7 +117,9 @@ fun HistoryPage(
     val forumListState = rememberLazyListState()
     val threadScrollBehavior = rememberGlassTopBarScrollBehavior()
     val forumScrollBehavior = rememberGlassTopBarScrollBehavior()
-    val statusBarTop = WindowInsets.statusBars
+    // Phase 715: systemBars, not statusBars (701/713
+    // missed this page) -- see UserProfilePage.
+    val statusBarTop = WindowInsets.systemBars
         .asPaddingValues()
         .calculateTopPadding()
     InsertionSnapEffect(threadListState)

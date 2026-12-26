@@ -8,7 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.shadow
@@ -732,7 +732,12 @@ private fun UserProfileContentNormal(
         drawBackdropBase(profileBackground, wallpaperSource)
     }
     ProvideTeakMorphBackdrop(profileMiuixBackdrop)
-    val profileTopClearance = WindowInsets.statusBars.asPaddingValues()
+    // Phase 715: systemBars, not statusBars (701/713
+    // missed this page) -- stock bar pads by systemBars
+    // incl. freeform caption bar, statusBars is 0 in a
+    // small window, so clearance was short by that height
+    // and content slid under the bar. Fullscreen equal.
+    val profileTopClearance = WindowInsets.systemBars.asPaddingValues()
         .calculateTopPadding() + 56.dp
     // Phase 501: pages/pager/collapse hoisted out of the
     // pull-refresh box so the tab row can live in the top
