@@ -733,6 +733,7 @@ object MixedTiebaApiImpl : ITiebaApi {
                                 MessageListBean.AgreeContentBean(text = it.text)
                             },
                             quoteId = post.quote_id,
+                            floor = post.floor.toInt(),
                         )
                     },
                 )

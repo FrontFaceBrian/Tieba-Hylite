@@ -280,7 +280,7 @@ fun NotificationsListPage(
                                 if (type == NotificationsType.AgreeMe) {
                                     Text(
                                         text = stringResource(
-                                            id = if (info.postId == "0") {
+                                            id = if (info.agreeIsThread) {
                                                 R.string.text_agree_my_thread
                                             } else {
                                                 R.string.text_agree_my_post

@@ -86,6 +86,9 @@ class MessageListBean(
         @SerializedName("thread_type")
         val threadType: String? = null,
         val unread: String? = null,
+        // Phase 718: agree-me only -- true when the like targets
+        // the thread itself rather than a reply in it.
+        val agreeIsThread: Boolean = false,
     )
 
     // Phase 137.2: the agreeme payload has its own item shape (nested
@@ -124,6 +127,18 @@ class MessageListBean(
             quotePid = postInfo?.quoteId,
             threadType = threadInfo?.threadType,
             unread = null,
+            // Phase 718: the label used to key on postId == "0",
+            // which held for the old JSON stack (type 3 carried
+            // post_id=0 and no post_info, verified 137.2) but
+            // broke on protobuf (621): a thread like there has
+            // no post_info either, so postId maps to null, not
+            // "0", and every thread like read as a reply like.
+            // Decide from the type instead, with the first-floor
+            // case covered in case protobuf reports a thread
+            // like as type 1 on floor 1.
+            agreeIsThread = type == "3" || postId.isNullOrEmpty() ||
+                postId == "0" ||
+                (type == "1" && postInfo?.floor == 1),
         )
     }
 
@@ -141,6 +156,7 @@ class MessageListBean(
     @Immutable
     data class AgreePostInfoBean(
         val content: List<AgreeContentBean>? = null,
+        val floor: Int? = null,
 
         @SerializedName("quote_id")
         val quoteId: String? = null,
