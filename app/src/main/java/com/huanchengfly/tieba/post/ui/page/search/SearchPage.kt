@@ -29,7 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
 import top.yukonga.miuix.kmp.basic.Text
@@ -238,7 +238,9 @@ fun SearchPage(
     // Phase 457: the overlay search pill sits at status bar +
     // 4dp + 44dp; the segmented tabs float just under it and the
     // result lists keep running full height underneath both.
-    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // Phase 720: systemBars, not statusBars -- see
+    // SearchGlassOverlay (small-window caption bar).
+    val statusTop = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
     val contentTopPadding = statusTop + 52.dp
     val resultsTopPadding = statusTop + 108.dp
     val pages by remember {

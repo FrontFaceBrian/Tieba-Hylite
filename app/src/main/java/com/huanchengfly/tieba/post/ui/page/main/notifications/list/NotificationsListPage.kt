@@ -296,10 +296,19 @@ fun NotificationsListPage(
                                 // colour the thread page gives type-4
                                 // segments. Highlight them here.
                                 val mentionColor = MiuixTheme.colorScheme.primary
-                                val contentText = remember(info.content, mentionColor) {
-                                    highlightMentions(info.content ?: "", mentionColor)
+                                // Phase 719: a liked thread has no
+                                // post content, so rendering the
+                                // empty string still reserved a
+                                // blank line (plus the column's
+                                // 8dp gaps) between the agree text
+                                // and the title chip. Skip the row
+                                // entirely when there is no content.
+                                if (!info.content.isNullOrBlank()) {
+                                    val contentText = remember(info.content, mentionColor) {
+                                        highlightMentions(info.content ?: "", mentionColor)
+                                    }
+                                    EmoticonText(text = contentText)
                                 }
-                                EmoticonText(text = contentText)
                                 val quoteText = if (type == NotificationsType.ReplyMe) {
                                     if ("1" == info.isFloor) {
                                         info.quoteContent

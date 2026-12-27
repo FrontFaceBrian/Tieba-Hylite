@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -129,7 +129,11 @@ private fun PreviewImage(
 
     val screenCenterX = windowSize.width / 2
     val screenCenterY = windowSize.height / 2
-    val statusBarHeight = WindowInsets.statusBars.getTop(density)
+    // Phase 720: systemBars top (incl. freeform
+    // caption bar), not statusBars -- the preview
+    // centring offset must count the caption bar
+    // in a small window too.
+    val statusBarHeight = WindowInsets.systemBars.getTop(density)
 
     if (showFullScreenLayout) {
         val animProgress = remember { Animatable(0f) }

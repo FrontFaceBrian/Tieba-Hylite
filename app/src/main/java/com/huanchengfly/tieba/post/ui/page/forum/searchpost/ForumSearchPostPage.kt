@@ -74,7 +74,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.ui.draw.shadow
 import com.huanchengfly.tieba.post.ui.widgets.compose.miuixRecipeGlass
 import androidx.compose.animation.core.Animatable
@@ -505,7 +505,9 @@ private fun ForumSearchPostContent(
         drawBackdropBase(searchPageBackground, wallpaperSource)
     }
     ProvideTeakMorphBackdrop(searchMiuixBackdrop)
-    val searchTopClearance = WindowInsets.statusBars.asPaddingValues()
+    // Phase 720: systemBars, not statusBars (701/713/
+    // 715 missed search) -- see SearchGlassOverlay.
+    val searchTopClearance = WindowInsets.systemBars.asPaddingValues()
         .calculateTopPadding() + 52.dp
     val performanceMode = rememberGlassPerformanceMode()
 

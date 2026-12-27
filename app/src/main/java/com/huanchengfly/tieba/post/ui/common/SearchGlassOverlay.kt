@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -216,7 +218,14 @@ fun SearchGlassOverlay(
             } else {
                 Modifier.background(colors.surfaceContainerHigh, CircleShape)
             }
-            val topInsets = WindowInsets.statusBars
+            // Phase 720: systemBars top (incl. freeform
+            // caption bar), not statusBars -- statusBars
+            // is 0 in a small window, so the pill sat
+            // under the caption bar. Top only: full
+            // systemBars would also pad the bottom.
+            // Fullscreen top == status bar, unchanged.
+            val topInsets = WindowInsets.systemBars
+                .only(WindowInsetsSides.Top)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

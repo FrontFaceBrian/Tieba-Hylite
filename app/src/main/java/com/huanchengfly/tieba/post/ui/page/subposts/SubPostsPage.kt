@@ -12,7 +12,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -401,7 +401,10 @@ internal fun SubPostsContent(
     // sheetHeaderPadding, so initial content clears it
     // and then scrolls under the progressive blur band.
     val topClearance = if (isSheet) sheetHeaderPadding
-        .calculateTopPadding() else WindowInsets.statusBars
+        // Phase 720: systemBars, not statusBars, in
+        // full-page mode (sheet keeps its measured
+        // header padding) -- small-window caption bar.
+        .calculateTopPadding() else WindowInsets.systemBars
         .asPaddingValues()
         .calculateTopPadding() + 64.dp
     val showReplyBar = account != null && !context.appPreferences.hideReply

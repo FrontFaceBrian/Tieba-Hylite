@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -68,9 +70,20 @@ fun Modifier.glassRecord(dual: DualGlassBackdrops): Modifier =
     this
         .miuixLayerBackdrop(dual.miuix)
 
+// Phase 720: systemBars, not statusBars. The stock
+// GlassTopAppBar these pages sit under pads by
+// systemBars (incl. the freeform caption bar), but
+// statusBars is 0 in a small window, so every page
+// using this clearance slid its first content under
+// the bar there. Fullscreen systemBars top ==
+// status bar, geometry unchanged. Covers forum
+// detail/rule, topic detail/list, login, settings
+// (SettingsKit/about/block/font size), edit profile,
+// fans/follow lists, webview, private chat,
+// chatroom and the photo picker.
 @Composable
 fun glassTopClearance(): Dp =
-    WindowInsets.statusBars
+    WindowInsets.systemBars
         .asPaddingValues()
         .calculateTopPadding() + 56.dp
 
@@ -200,7 +213,9 @@ fun HyperGlassTitleBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .statusBarsPadding()
+            .windowInsetsPadding(
+                WindowInsets.systemBars.only(WindowInsetsSides.Top)
+            )
             .padding(start = 12.dp, end = 12.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

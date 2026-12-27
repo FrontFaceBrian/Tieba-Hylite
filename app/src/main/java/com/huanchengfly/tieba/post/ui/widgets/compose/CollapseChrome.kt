@@ -47,8 +47,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import kotlin.math.min
@@ -622,7 +624,9 @@ fun CollapsingTopBar(
     val revealedState = remember(scrollState) {
         derivedStateOf { scrollState.revealed }
     }
-    val statusBarTop = WindowInsets.statusBars
+    // Phase 720: systemBars top (incl. freeform
+    // caption bar), not statusBars -- see GlassChrome.
+    val statusBarTop = WindowInsets.systemBars
         .asPaddingValues()
         .calculateTopPadding()
     val barZoneHeight = statusBarTop + CollapseChromeDefaults.TopBarHeight
@@ -751,7 +755,9 @@ fun CollapsingTopBar(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .statusBarsPadding()
+                    .windowInsetsPadding(
+                        WindowInsets.systemBars.only(WindowInsetsSides.Top)
+                    )
                     .height(CollapseChromeDefaults.TopBarHeight)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
