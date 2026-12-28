@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import com.github.panpf.sketch.compose.rememberAsyncImageState
 import com.github.panpf.sketch.request.LoadState
 import com.github.panpf.zoomimage.SketchZoomAsyncImage
-import com.stoyanvuchev.systemuibarstweaker.SystemUIBarsTweaker
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.BaseComposeActivityWithParcelable
 import com.huanchengfly.tieba.post.models.PhotoViewData
@@ -299,10 +298,14 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
         }
     }
 
-    override fun onCreateContent(systemUIBarsTweaker: SystemUIBarsTweaker) {
-        systemUIBarsTweaker.tweakStatusBarVisibility(false)
-        systemUIBarsTweaker.tweakNavigationBarVisibility(false)
-    }
+    // Phase 721: status bar and navigation bar stay
+    // visible (user: neither needs hiding). The old
+    // onCreateContent hid both with no restore, so the
+    // three-button bar / gesture pill vanished and the
+    // first bottom swipe was eaten by the system just
+    // to reveal the bar -- exiting took two swipes.
+    // BaseComposeActivity only styles the bars
+    // transparent, so dropping the override is enough.
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         return try {
