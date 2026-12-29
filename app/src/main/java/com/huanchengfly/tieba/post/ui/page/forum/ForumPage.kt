@@ -998,8 +998,11 @@ private fun ForumPageContent(
 
     // Phase 727: scroll chrome for the forum page --
     // swiping up retracts the top bar with its
-    // progressive band and the pinned tab plate (they
-    // live in the same bar), one swipe down recalls.
+    // progressive band, one swipe down recalls. The
+    // tab plate lives in the same bar but placement
+    // decouples it (741, like the thread nav plate
+    // in 737): still in flow it slides with the
+    // page, pinned deep it rides this chrome.
     // Gated on the current tab list being away from
     // the top; back at the top chrome always shows,
     // so the plate under the header is never stranded.
@@ -2451,16 +2454,76 @@ private fun ForumPageContent(
                                             )?.toFloat()
                                                 ?: headerHeldMoved)
                                                 .coerceIn(0f, awayPx)
-                                        val targetYPx = maxOf(
+                                        // Phase 741: plate
+                                        // retracts like the
+                                        // thread nav plate
+                                        // (737). It rides in
+                                        // the top bar, whose
+                                        // outer Box carries
+                                        // the chrome offset,
+                                        // so placement
+                                        // compensates that
+                                        // offset and aims
+                                        // the plate at
+                                        // max(natural Y,
+                                        // pin slot + chrome
+                                        // offset) on screen.
+                                        // Chrome shown this
+                                        // is the old pin;
+                                        // chrome already
+                                        // hidden while the
+                                        // plate is still in
+                                        // flow under the
+                                        // header, it stays
+                                        // at its natural Y
+                                        // and slides away
+                                        // with the page at
+                                        // scroll speed
+                                        // instead of being
+                                        // yanked up with
+                                        // the bar. Pinned
+                                        // deep, hiding rides
+                                        // the chrome
+                                        // animation and
+                                        // showing carries it
+                                        // back to the slot;
+                                        // both directions
+                                        // stay continuous.
+                                        // movedPx caps at
+                                        // awayPx, so the
+                                        // natural Y floors
+                                        // at -clearance +
+                                        // gap -- the 44dp
+                                        // plate fully off
+                                        // the top (clearance
+                                        // is system top +
+                                        // 56dp), no anchor
+                                        // bookkeeping like
+                                        // 737 needed.
+                                        val naturalYPx =
                                             with(forumDensity) {
                                                 headerTopInset.toPx()
                                             } + headerHeight -
-                                                movedPx,
-                                            clearancePx,
-                                        ) + gapPx + refreshPushPx
+                                                movedPx + gapPx +
+                                                refreshPushPx
+                                        val slotYPx =
+                                            clearancePx + gapPx +
+                                                refreshPushPx
+                                        val chromeOffsetPx =
+                                            with(forumDensity) {
+                                                forumChromeTopOffset
+                                                    .toPx()
+                                            }
+                                        val desiredYPx = maxOf(
+                                            naturalYPx,
+                                            slotYPx +
+                                                chromeOffsetPx,
+                                        )
                                         IntOffset(
                                             x = 0,
-                                            y = (targetYPx - clearancePx)
+                                            y = (desiredYPx -
+                                                clearancePx -
+                                                chromeOffsetPx)
                                                 .roundToInt(),
                                         )
                                     }
