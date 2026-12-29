@@ -12,13 +12,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,7 +25,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -55,14 +53,14 @@ import com.huanchengfly.tieba.post.utils.download
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassActionBar
 import top.yukonga.miuix.kmp.glass.GlassCard
-import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
 import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.material.GlassColorBlendMode
 import top.yukonga.miuix.kmp.material.GlassColorLayer
 import top.yukonga.miuix.kmp.material.GlassMaterial
@@ -175,6 +173,15 @@ private fun ViewPhoto(
  * white content readable over white images; performance
  * mode passes backdrop = null with the same dark fill,
  * matching the thread-page capsule pattern.
+ *
+ * Phase 746: bottom capsule is the stock rc07
+ * GlassActionBar (查看原图/分享/下载 as labelled items,
+ * stock visible fade/slide, stock bottom insets); the
+ * page index is not an action, so it stays a small dark
+ * GlassCard pill above the bar. PhotoGlassMaterial is
+ * kept for white-image legibility; performance mode has
+ * no fill parameter to darken, so content falls back to
+ * the theme onBackground over the stock surface fill.
  */
 class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
     private val viewModel: PhotoViewViewModel by viewModels()
@@ -307,125 +314,184 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                         )
                     }
                 }
-                AnimatedVisibility(
-                    visible = chromeVisible,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                // Phase 746: stock rc07 GlassActionBar
+                // replaces the 723 GlassFloatingToolbar
+                // capsule. 查看原图/分享/下载 are labelled
+                // items (equal slots, stock press capsule,
+                // stock visible fade/slide/blur and bottom
+                // insets); the page index is not an action,
+                // so it stays a small dark pill above.
+                // Sibling outside the recorded pager, same
+                // sampling contract as 723. Tap-to-toggle
+                // still drives chromeVisible; the bar's
+                // own press guard swallows taps on its
+                // footprint while hidden, so re-showing
+                // needs a tap outside the capsule area.
+                Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(bottom = 20.dp),
+                        .fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val index = pagerState.currentPage
-                    GlassFloatingToolbar(
-                        backdrop = chromeBackdrop,
-                        material = PhotoGlassMaterial,
-                        fill = Color.Black.copy(alpha = 0.45f),
-                        outSidePadding = PaddingValues(0.dp),
+                    val currentItem = items[index]
+                    // Phase 724: 查看原图 entry, only
+                    // when a distinct big image is
+                    // showing; after the tap the item
+                    // label becomes 原图 and tapping it
+                    // again is a no-op. No distinct big
+                    // image means already on the
+                    // original, so no entry at all.
+                    // Share/download always use the
+                    // original already.
+                    val currentBigUrl = currentItem.url?.takeIf {
+                        it.isNotBlank() && it != currentItem.originUrl
+                    }
+                    val currentKey =
+                        "${currentItem.picId}_${currentItem.postId}"
+                    val originLoaded = currentBigUrl != null &&
+                        currentKey in originLoadedKeys
+                    AnimatedVisibility(
+                        visible = chromeVisible && totalAmount > 1,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
                     ) {
-                    Row(
-                        modifier = Modifier
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (totalAmount > 1) {
-                            val picIndex = items[index].overallIndex
-                            Text(
-                                text = "$picIndex / $totalAmount",
-                                color = Color.White,
-                                style = MiuixTheme.textStyles.body2,
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                        }
-                        // Phase 724: 查看原图 entry, only
-                        // when a distinct big image is
-                        // showing; after the tap it becomes
-                        // a muted 原图 label. Share/download
-                        // always use the original already.
-                        val currentItem = items[index]
-                        val currentBigUrl = currentItem.url?.takeIf {
-                            it.isNotBlank() && it != currentItem.originUrl
-                        }
-                        if (currentBigUrl != null) {
-                            val currentKey =
-                                "${currentItem.picId}_${currentItem.postId}"
-                            if (currentKey in originLoadedKeys) {
+                        Column(
+                            horizontalAlignment =
+                                Alignment.CenterHorizontally,
+                        ) {
+                            GlassCard(
+                                cornerRadius = 20.dp,
+                                insideMargin = PaddingValues(
+                                    horizontal = 12.dp,
+                                    vertical = 6.dp,
+                                ),
+                                colors = CardDefaults.defaultColors(
+                                    color = Color.Black
+                                        .copy(alpha = 0.45f),
+                                ),
+                            ) {
                                 Text(
-                                    text = stringResource(
-                                        id = R.string.origin_image
-                                    ),
-                                    color = Color.White.copy(alpha = 0.6f),
-                                    style = MiuixTheme.textStyles.body2,
-                                    modifier = Modifier.padding(
-                                        horizontal = 12.dp,
-                                        vertical = 8.dp,
-                                    ),
-                                )
-                            } else {
-                                Text(
-                                    text = stringResource(
-                                        id = R.string.view_origin_image
-                                    ),
+                                    text = "${currentItem.overallIndex}" +
+                                        " / $totalAmount",
                                     color = Color.White,
-                                    style = MiuixTheme.textStyles.body2,
-                                    modifier = Modifier
-                                        .clickable {
-                                            originLoadedKeys =
-                                                originLoadedKeys + currentKey
-                                        }
-                                        .padding(
-                                            horizontal = 12.dp,
-                                            vertical = 8.dp,
-                                        ),
+                                    style = MiuixTheme
+                                        .textStyles.body2,
                                 )
                             }
+                            Spacer(modifier = Modifier.size(8.dp))
                         }
-                        IconButton(onClick = {
-                            ImageUtil.download(
-                                this@PhotoViewActivity,
-                                items[index].originUrl,
-                                true
-                            ) { uri: Uri ->
-                                val chooser = Intent(Intent.ACTION_SEND).apply {
-                                    type = Intent.normalizeMimeType("image/jpeg")
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    } else {
-                                        putExtra(Intent.EXTRA_STREAM, uri)
+                    }
+                    val shareLabel = stringResource(
+                        id = R.string.title_share_pic
+                    )
+                    val downloadLabel = stringResource(
+                        id = R.string.desc_download_pic
+                    )
+                    val originLabel = stringResource(
+                        id = if (originLoaded) {
+                            R.string.origin_image
+                        } else {
+                            R.string.view_origin_image
+                        }
+                    )
+                    val actionItems = buildList {
+                        if (currentBigUrl != null) {
+                            add(
+                                GlassNavigationItem(
+                                    icon = AppIcons.ImageIcon,
+                                    label = originLabel,
+                                    contentDescription = originLabel,
+                                )
+                            )
+                        }
+                        add(
+                            GlassNavigationItem(
+                                icon = AppIcons.ShareIcon,
+                                label = shareLabel,
+                                contentDescription = shareLabel,
+                            )
+                        )
+                        add(
+                            GlassNavigationItem(
+                                icon = AppIcons.DownloadIcon,
+                                label = downloadLabel,
+                                contentDescription = downloadLabel,
+                            )
+                        )
+                    }
+                    GlassActionBar(
+                        items = actionItems,
+                        onAction = { actionIndex ->
+                            val offset =
+                                if (currentBigUrl != null) 1 else 0
+                            when (actionIndex - offset) {
+                                -1 -> if (!originLoaded) {
+                                    originLoadedKeys =
+                                        originLoadedKeys + currentKey
+                                }
+                                0 -> ImageUtil.download(
+                                    this@PhotoViewActivity,
+                                    items[index].originUrl,
+                                    true
+                                ) { uri: Uri ->
+                                    val chooser = Intent(
+                                        Intent.ACTION_SEND
+                                    ).apply {
+                                        type = Intent
+                                            .normalizeMimeType(
+                                                "image/jpeg"
+                                            )
+                                        if (Build.VERSION.SDK_INT >=
+                                            Build.VERSION_CODES.N
+                                        ) {
+                                            putExtra(
+                                                Intent.EXTRA_STREAM,
+                                                uri
+                                            )
+                                            addFlags(
+                                                Intent
+                                                    .FLAG_GRANT_READ_URI_PERMISSION
+                                            )
+                                        } else {
+                                            putExtra(
+                                                Intent.EXTRA_STREAM,
+                                                uri
+                                            )
+                                        }
+                                    }.let {
+                                        Intent.createChooser(
+                                            it,
+                                            getString(
+                                                R.string.title_share_pic
+                                            )
+                                        )
                                     }
-                                }.let {
-                                    Intent.createChooser(
-                                        it,
-                                        getString(R.string.title_share_pic)
-                                    )
+                                    runCatching {
+                                        startActivity(chooser)
+                                    }
                                 }
-                                runCatching {
-                                    startActivity(chooser)
-                                }
+                                1 -> ImageUtil.download(
+                                    this@PhotoViewActivity,
+                                    items[index].originUrl
+                                )
                             }
-                        }) {
-                            Icon(
-                                imageVector = AppIcons.ShareIcon,
-                                contentDescription = stringResource(id = R.string.title_share_pic),
-                                tint = Color.White,
-                            )
-                        }
-                        IconButton(onClick = {
-                            ImageUtil.download(
-                                this@PhotoViewActivity,
-                                items[index].originUrl
-                            )
-                        }) {
-                            Icon(
-                                imageVector = AppIcons.DownloadIcon,
-                                contentDescription = stringResource(id = R.string.desc_download_pic),
-                                tint = Color.White,
-                            )
-                        }
-                    }
-                    }
+                        },
+                        backdrop = chromeBackdrop,
+                        visible = chromeVisible,
+                        material = PhotoGlassMaterial,
+                        // Performance mode: backdrop is null
+                        // and the bar has no fill parameter,
+                        // so it falls back to the stock
+                        // surfaceContainer fill; white
+                        // content would wash out on the
+                        // light theme, use onBackground.
+                        contentColor = if (performanceMode) {
+                            MiuixTheme.colorScheme.onBackground
+                        } else {
+                            Color.White
+                        },
+                    )
                 }
             }
         }
