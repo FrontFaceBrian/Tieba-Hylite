@@ -50,12 +50,20 @@ interface NewTiebaApi {
     // replyme, so prematurely captured credentials passed
     // it while the messages page rejected them. Same
     // business fields as replyMeFlow below.
+    // Phase 736: explicit candidate z_id too. Without it
+    // the common-param interceptor filled z_id from the
+    // CURRENT account -- empty in a fresh app clone, or
+    // the previous account's -- so the probe sent a
+    // credential set that never exists after saving and
+    // could fail a finished login, stranding the user
+    // on the captcha page.
     @POST("/c/u/feed/replyme")
     @FormUrlEncoded
     fun replyMeProbeFlow(
         @HeaderParam(Header.CLIENT_USER_TOKEN) uid: String,
         @Field("BDUSS") bduss: String,
         @Field("stoken") sToken: String,
+        @Field("z_id") zId: String?,
         @Field("pn") page: Int = 1,
         @Field("uid") uidField: String = uid,
         @Field("time") time: String = "0",

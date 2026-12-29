@@ -118,6 +118,8 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -979,7 +981,7 @@ private fun ThreadPageContent(
     // immersive reading (566). Swiping up (reading on)
     // retracts every floating control together with both
     // progressive-blur bands -- top bar, pinned nav plate
-    // (weighted by pinnedProgress below), bottom reply
+    // (737: slides with the page, see below), bottom reply
     // bar and its bottom edge; one swipe down brings them
     // back. This is always on, not a menu toggle, and it
     // no longer drags see-LZ along: immersive mode is now
@@ -1002,8 +1004,49 @@ private fun ThreadPageContent(
                 }
             }
     }
-    val chromeScrollConnection =
-        chromeState.nestedScrollConnection
+    // Phase 737: cumulative consumed scroll travel
+    // plus the nav plate's anchor (its natural Y minus
+    // travel, refreshed while the boundary spacer is
+    // visible below). Once the spacer scrolls out of
+    // the visible set its natural Y is no longer
+    // observable from layoutInfo, but anchor + travel
+    // reconstructs it exactly, so the plate can keep
+    // sliding with the page past the pin slot instead
+    // of vanishing. Read only in the plate's layout
+    // offset; written by the scroll observer, the
+    // plate's own drag forwarding, and the anchor
+    // collector.
+    val navPlateScrollTravelPx = remember {
+        mutableFloatStateOf(0f)
+    }
+    val navPlateAnchorPx = remember {
+        mutableStateOf<Float?>(null)
+    }
+    val chromeScrollConnection = remember(chromeState) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset =
+                chromeState.nestedScrollConnection
+                    .onPreScroll(available, source)
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                navPlateScrollTravelPx.floatValue +=
+                    consumed.y
+                return chromeState.nestedScrollConnection
+                    .onPostScroll(
+                        consumed,
+                        available,
+                        source,
+                    )
+            }
+        }
+    }
     val topChromeOffset by chromeState.animateTopOffset()
     val bottomChromeOffset by
         chromeState.animateBottomOffset()
@@ -1812,12 +1855,55 @@ private fun ThreadPageContent(
                 LocalWindowInfo.current.containerSize.height
                     .toFloat()
             val threadDensity = LocalDensity.current
+            // Phase 737: refresh the nav plate anchor
+            // while its boundary spacer is visible, so
+            // anchor + travel keeps reconstructing the
+            // plate's natural Y after the spacer leaves
+            // the visible set. A mode switch reloads the
+            // list under a new generation, so the stale
+            // anchor is dropped until the spacer is seen
+            // again (plate then stays pinned/hidden by
+            // the chrome offset alone, as before 737).
+            LaunchedEffect(
+                lazyListState,
+                commentModeGeneration,
+            ) {
+                navPlateAnchorPx.value = null
+                snapshotFlow {
+                    lazyListState.layoutInfo
+                        .visibleItemsInfo
+                        .firstOrNull {
+                            it.key == "ThreadNavTabs"
+                        }?.offset
+                }.collect { spacerOffset ->
+                    if (spacerOffset != null) {
+                        navPlateAnchorPx.value =
+                            with(threadDensity) {
+                                threadTopClearance.toPx()
+                            } + spacerOffset -
+                            navPlateScrollTravelPx
+                                .floatValue
+                    }
+                }
+            }
             // Phase 600: vertical drags on the pinned nav
             // plate scroll the list (473 forum scheme);
             // taps select, and phase 604 blocks the
             // tracks' horizontal indicator drag.
+            // Phase 737: plate drags bypass nested scroll
+            // (raw delta straight into the list), so feed
+            // their consumed travel into the same
+            // accumulator -- sign flipped, raw delta is
+            // positive scrolling forward where nested
+            // consumed.y is negative.
             val threadNavPlateScrollable = remember {
-                ThreadListForwardingScrollable { lazyListState }
+                ThreadListForwardingScrollable(
+                    target = { lazyListState },
+                    onRawDeltaConsumed = { consumed ->
+                        navPlateScrollTravelPx.floatValue -=
+                            consumed
+                    },
+                )
             }
             Box(
                 modifier = Modifier.fillMaxSize()
@@ -2388,11 +2474,11 @@ private fun ThreadPageContent(
                     // The pull push is mirrored (445)
                     // so a pull at the top carries the
                     // plate with the content. The
-                    // scroll-hide slide-out (726) is
-                    // weighted by how pinned the plate
-                    // is: pinned it leaves with the
-                    // bar, still at the boundary it
-                    // stays in flow.
+                    // scroll-hide slide-out (726,
+                    // reworked 737): pinned deep it
+                    // leaves with the bar, still at
+                    // the boundary it stays in flow
+                    // and slides away with the page.
                     bottomContent = {
                         Box(
                             modifier = Modifier
@@ -2494,6 +2580,10 @@ private fun ThreadPageContent(
                                         // at the boundary it
                                         // rebounds with the
                                         // content.
+                                        val plateHeightPx =
+                                            with(threadDensity) {
+                                                46.dp.toPx()
+                                            }
                                         val naturalYPx = when {
                                             spacerInfo != null ->
                                                 clearancePx +
@@ -2502,41 +2592,109 @@ private fun ThreadPageContent(
                                                     threadOverscrollOffsetPx
                                                         .floatValue
                                             lazyListState
-                                                .firstVisibleItemIndex > 1 ->
-                                                Float.NEGATIVE_INFINITY
+                                                .firstVisibleItemIndex > 1 -> {
+                                                // Phase 737:
+                                                // spacer past
+                                                // the visible
+                                                // set; rebuild
+                                                // its natural Y
+                                                // from the
+                                                // anchor plus
+                                                // consumed
+                                                // travel, so
+                                                // the plate
+                                                // keeps sliding
+                                                // with the page
+                                                // instead of
+                                                // jumping to
+                                                // fully hidden
+                                                // the moment
+                                                // the spacer
+                                                // leaves.
+                                                // Capped at the
+                                                // spacer-exit
+                                                // point: a
+                                                // stale anchor
+                                                // (content
+                                                // changed under
+                                                // it) can then
+                                                // only leave a
+                                                // sliver at the
+                                                // top, never
+                                                // drop the plate
+                                                // into the
+                                                // content.
+                                                val anchorPx =
+                                                    navPlateAnchorPx
+                                                        .value
+                                                if (anchorPx !=
+                                                    null
+                                                ) {
+                                                    (anchorPx +
+                                                        navPlateScrollTravelPx
+                                                            .floatValue)
+                                                        .coerceAtMost(
+                                                            slotYPx -
+                                                                plateHeightPx
+                                                        )
+                                                } else {
+                                                    Float.NEGATIVE_INFINITY
+                                                }
+                                            }
                                             else ->
                                                 Float.POSITIVE_INFINITY
                                         }
-                                        val plateHeightPx =
-                                            with(threadDensity) {
-                                                46.dp.toPx()
-                                            }
-                                        val pinnedProgress =
-                                            when (naturalYPx) {
-                                                Float.NEGATIVE_INFINITY ->
-                                                    1f
-                                                Float.POSITIVE_INFINITY ->
-                                                    0f
-                                                else -> 1f -
-                                                    ((naturalYPx -
-                                                        slotYPx) /
-                                                        plateHeightPx)
-                                                        .coerceIn(
-                                                            0f,
-                                                            1f
-                                                        )
-                                            }
                                         val chromeOffsetPx =
                                             with(threadDensity) {
                                                 topChromeOffset
                                                     .toPx()
                                             }
+                                        // Phase 737: the
+                                        // plate pins at the
+                                        // slot shifted by
+                                        // the chrome offset,
+                                        // but never above
+                                        // its natural
+                                        // in-flow position.
+                                        // Chrome shown
+                                        // (offset 0) this is
+                                        // the old pin;
+                                        // chrome already
+                                        // hidden, the plate
+                                        // arriving at the
+                                        // boundary simply
+                                        // keeps sliding up
+                                        // with the page at
+                                        // scroll speed and
+                                        // exits the top,
+                                        // instead of the
+                                        // old pinnedProgress
+                                        // weighting, which
+                                        // folded the whole
+                                        // -160dp chrome
+                                        // travel into the
+                                        // last 46dp of
+                                        // approach and
+                                        // yanked the plate
+                                        // away at over 4x
+                                        // scroll speed.
+                                        // Hiding while
+                                        // pinned deep still
+                                        // rides the chrome
+                                        // animation, and
+                                        // showing again
+                                        // carries the plate
+                                        // back down to the
+                                        // slot; both stay
+                                        // continuous in
+                                        // natural Y and in
+                                        // the chrome offset.
                                         val desiredYPx =
                                             maxOf(
                                                 naturalYPx,
-                                                slotYPx
-                                            ) + chromeOffsetPx *
-                                                pinnedProgress
+                                                slotYPx +
+                                                    chromeOffsetPx
+                                            )
                                         val pushPx = (
                                             desiredYPx - slotYPx -
                                                 chromeOffsetPx
@@ -4157,6 +4315,7 @@ private data class SubPostsSheetTarget(
  */
 private class ThreadListForwardingScrollable(
     private val target: () -> LazyListState,
+    private val onRawDeltaConsumed: (Float) -> Unit = {},
 ) : ScrollableState {
     override suspend fun scroll(
         scrollPriority: MutatePriority,
@@ -4165,8 +4324,11 @@ private class ThreadListForwardingScrollable(
         target().scroll(scrollPriority, block)
     }
 
-    override fun dispatchRawDelta(delta: Float): Float =
-        target().dispatchRawDelta(delta)
+    override fun dispatchRawDelta(delta: Float): Float {
+        val consumed = target().dispatchRawDelta(delta)
+        onRawDeltaConsumed(consumed)
+        return consumed
+    }
 
     override val isScrollInProgress: Boolean
         get() = target().isScrollInProgress

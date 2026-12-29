@@ -511,7 +511,12 @@ class LoginWebViewClient(
                                 ), duration = SnackbarDuration.Short
                             )
                         }
-                        navigator.loadUrl(LOGIN_URL)
+                        // Phase 736: do not reload LOGIN_URL
+                        // on failure -- it threw away the
+                        // page the user was on (e.g. a
+                        // finished captcha) and restarted
+                        // the whole flow. Stay put; the
+                        // toast above says what failed.
                         isLoadingAccount = false
                     }
                     .onCompletion { isLoadingAccount = false }
@@ -554,6 +559,13 @@ class LoginWebViewClient(
                                         uid = account.uid,
                                         bduss = bduss,
                                         sToken = sToken,
+                                        // Phase 736: candidate's own
+                                        // z_id (fetched with the
+                                        // account), not whatever
+                                        // the interceptor would
+                                        // take from the current
+                                        // account.
+                                        zId = account.zid,
                                         scrDip = App.ScreenInfo.DENSITY.toString(),
                                         scrH = getScreenHeight().toString(),
                                         scrW = getScreenWidth().toString()
@@ -571,14 +583,19 @@ class LoginWebViewClient(
                             isLoadingAccount = false
                             coroutineScope.launch {
                                 AppToast.dismissCurrent()
-                                if (manual) {
-                                    AppToast.showSnackbar(
-                                        context.getString(
-                                            R.string.text_login_failed,
-                                            failure.getErrorMessage()
-                                        ), duration = SnackbarDuration.Short
-                                    )
-                                }
+                                // Phase 736: always surface
+                                // the probe failure, not only
+                                // on manual completion. The
+                                // silent auto path left users
+                                // staring at a finished
+                                // captcha page with no idea
+                                // login had been rejected.
+                                AppToast.showSnackbar(
+                                    context.getString(
+                                        R.string.text_login_failed,
+                                        failure.getErrorMessage()
+                                    ), duration = SnackbarDuration.Short
+                                )
                             }
                             return@collect
                         }
@@ -605,7 +622,9 @@ class LoginWebViewClient(
                                         duration = SnackbarDuration.Short
                                     )
                                 }
-                                view?.loadUrl(LOGIN_URL) ?: navigator.loadUrl(LOGIN_URL)
+                                // Phase 736: stay on the page
+                                // instead of reloading LOGIN_URL
+                                // (see fetch failure above).
                             }
                         }
                     }
