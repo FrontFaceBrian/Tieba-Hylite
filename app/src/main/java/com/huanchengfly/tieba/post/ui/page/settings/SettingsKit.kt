@@ -39,12 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import com.huanchengfly.tieba.post.dataStore
-import com.huanchengfly.tieba.post.ui.common.animateTopOffset
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
-import com.huanchengfly.tieba.post.ui.common.rememberScrollChromeState
-import androidx.compose.foundation.layout.offset
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.LocalPaneEmbedded
 import com.huanchengfly.tieba.post.ui.common.prefs.LocalPrefsDataStore
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassCollapsingTopBar
@@ -93,18 +88,12 @@ fun SettingsScaffold(
     // Phase 373: stock GlassTopAppBar scroll behavior,
     // fed to the bar and the scroll column alike.
     val topBarScrollBehavior = rememberGlassTopBarScrollBehavior()
-    // Phase 727: scroll chrome for the settings suite --
-    // swiping up retracts the top bar with its
-    // progressive band, one swipe down recalls; back
-    // at the top it always shows.
-    val chromeState = rememberScrollChromeState(
-        canHide = { scrollState.value > 0 },
-    )
-    LaunchedEffect(scrollState) {
-        snapshotFlow { scrollState.value }
-            .collect { if (it == 0) chromeState.show() }
-    }
-    val chromeTopOffset by chromeState.animateTopOffset()
+    // Phase 738: settings pages (theme page included,
+    // it shares this scaffold) keep their chrome put
+    // while scrolling -- 727's retract-on-scroll-up
+    // is removed here at the user's request. The
+    // collapsing large title still shrinks via
+    // topBarScrollBehavior.
     // GlassDropdownPreference rows read the store through
     // this local (same contract PrefsScreen provided).
     LocalPrefsDataStore = staticCompositionLocalOf { context.dataStore }
@@ -138,9 +127,6 @@ fun SettingsScaffold(
                             onBack
                         },
                         isContentScrolled = scrollState.value > 0,
-                        modifier = Modifier.offset(
-                            y = chromeTopOffset
-                        ),
                     )
                 },
             ) { _ ->
@@ -150,9 +136,6 @@ fun SettingsScaffold(
                         .glassRecord(dualBackdrops)
                         .nestedScroll(
                             topBarScrollBehavior.nestedScrollConnection,
-                        )
-                        .nestedScroll(
-                            chromeState.nestedScrollConnection,
                         )
                         .verticalScroll(scrollState)
                         .heightIn(min = viewportH + 96.dp)
