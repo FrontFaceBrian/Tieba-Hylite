@@ -996,21 +996,58 @@ private fun ForumPageContent(
         }
     }
 
-    // Phase 727/742: scroll chrome for the forum
-    // page -- swiping up retracts the tab plate
-    // (741, like the thread nav plate in 737:
-    // still in flow it slides with the page,
-    // pinned deep it rides this chrome) and the
-    // bottom-end button (740); one swipe down
-    // recalls both. The top bar itself no longer
-    // retracts (742): it stays pinned with its
-    // progressive band, and only the plate in its
-    // bottomContent moves. Gated on the current
-    // tab list being away from the top; back at
-    // the top chrome always shows, so the plate
-    // under the header is never stranded.
+    val density = LocalDensity.current
+    var headerHeight by rememberSaveable {
+        mutableFloatStateOf(
+            with(density) {
+                (Sizes.Large + 16.dp * 2).toPx()
+            }
+        )
+    }
+    val forumClearancePx = with(density) {
+        (WindowInsets.systemBars.asPaddingValues()
+            .calculateTopPadding() + 56.dp).toPx()
+    }
+
+    // Phase 727/744: scroll chrome for the forum
+    // page -- the top bar retracts again (742's
+    // always-pinned bar is gone), but only once
+    // the tab plate has risen to touch it: while
+    // the plate is still in flow under the header
+    // the bar stays put and the plate slides with
+    // the page (741); the moment the plate reaches
+    // its pin slot under the bar, bar and plate
+    // retract together as one chrome (the plate
+    // rides the bar's bottomContent, placement
+    // compensates so it is not offset twice), and
+    // the bottom-end button (740) goes with them.
+    // One swipe down recalls all of it. The gate
+    // is canHide: hiding is only allowed once the
+    // plate is pinned (moved >= headerHeight -
+    // clearance, i.e. natural Y <= slot Y). The
+    // shared accumulator is not reset while the
+    // gate is closed, so a continuous swipe up
+    // from the top retracts bar+plate right at
+    // the touch moment; a swipe that starts deep
+    // still needs the usual 72dp. Back at the top
+    // chrome always shows, so the plate under the
+    // header is never stranded.
     val forumChromeState = rememberScrollChromeState(
-        canHide = { currentListState.canScrollBackward },
+        canHide = {
+            val scrolledPx = currentListState.layoutInfo
+                .visibleItemsInfo
+                .firstOrNull { it.index == 0 }
+                ?.let { -it.offset }
+                ?: if (currentListState
+                        .firstVisibleItemIndex > 0
+                ) {
+                    Int.MAX_VALUE
+                } else {
+                    0
+                }
+            scrolledPx >=
+                headerHeight - forumClearancePx
+        },
     )
     LaunchedEffect(Unit) {
         snapshotFlow { currentListState.canScrollBackward }
@@ -1025,9 +1062,10 @@ private fun ForumPageContent(
     // Phase 740: the bottom-end glass button
     // (post / refresh / back-to-top) retracts with
     // the same chrome state as the tab plate, so
-    // swiping up clears it (the top bar stays,
-    // 742) and one swipe down (or returning to
-    // the top) brings it back with the plate.
+    // it clears together with bar and plate once
+    // the plate touches the bar (744), and one
+    // swipe down (or returning to the top) brings
+    // it back with them.
     val forumChromeBottomOffset by
         forumChromeState.animateBottomOffset()
     // Phase 473: dragging the shared header or the tab
@@ -1050,8 +1088,6 @@ private fun ForumPageContent(
 
     val coroutineScope = rememberCoroutineScope()
 
-    val density = LocalDensity.current
-
     // Phase 217: NOT rememberSaveable. heightOffset is
     // derived from the current list's scroll position;
     // restoring a stale collapsed value across entries
@@ -1060,13 +1096,6 @@ private fun ForumPageContent(
     // collector below re-derives it from the real list
     // within the first frames.
     var heightOffset by remember { mutableFloatStateOf(0f) }
-    var headerHeight by rememberSaveable {
-        mutableFloatStateOf(
-            with(density) {
-                (Sizes.Large + 16.dp * 2).toPx()
-            }
-        )
-    }
 
     // Phase 454: card style runs the same shared-overlay
     // logic as flat (447) -- item-0 geometry, held value,
@@ -1103,10 +1132,6 @@ private fun ForumPageContent(
     // while no list reports, and every other tab's list is
     // kept in line with it.
     var headerHeldMoved by remember { mutableFloatStateOf(0f) }
-    val forumClearancePx = with(density) {
-        (WindowInsets.systemBars.asPaddingValues()
-            .calculateTopPadding() + 56.dp).toPx()
-    }
 
     // Puts a tab list where it belongs under the shared
     // header: as far down as the header has moved while any
@@ -2243,17 +2268,23 @@ private fun ForumPageContent(
                     // background from before the seed
                     // override, at the stock scrim
                     // alpha, like the seed-off page.
-                    // Phase 742: no chrome offset on
-                    // this outer Box any more -- the
+                    // Phase 744: the chrome offset is
+                    // back on this outer Box -- the
                     // top bar (buttons, title,
-                    // progressive band) stays pinned
-                    // while scrolling. Only the tab
-                    // plate inside bottomContent
-                    // still rides the chrome (741,
-                    // see its placement below).
+                    // progressive band) retracts with
+                    // the tab plate in its
+                    // bottomContent, but the chrome
+                    // gate (canHide above) only lets
+                    // it hide once the plate has risen
+                    // to touch the bar, so before that
+                    // the bar stays pinned while the
+                    // plate slides up with the page.
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
+                            .offset(
+                                y = forumChromeTopOffset
+                            )
                     ) {
                     GlassCollapsingTopBar(
                         backdrop = forumTopMiuixBackdrop,
@@ -2462,20 +2493,23 @@ private fun ForumPageContent(
                                             )?.toFloat()
                                                 ?: headerHeldMoved)
                                                 .coerceIn(0f, awayPx)
-                                        // Phase 741/742:
+                                        // Phase 741/744:
                                         // plate retracts
                                         // like the thread
-                                        // nav plate (737)
-                                        // while the top
-                                        // bar around it
-                                        // stays pinned
-                                        // (742: the outer
-                                        // Box no longer
-                                        // carries the
-                                        // chrome offset, so
-                                        // placement needs
-                                        // no compensation
-                                        // for it). The
+                                        // nav plate (737),
+                                        // together with
+                                        // the top bar once
+                                        // it touches it
+                                        // (744: the outer
+                                        // Box carries the
+                                        // chrome offset
+                                        // again, so
+                                        // placement
+                                        // compensates for
+                                        // it below -- the
+                                        // plate must not
+                                        // be offset twice).
+                                        // The
                                         // plate is aimed at
                                         // max(natural Y,
                                         // pin slot + chrome
@@ -2534,7 +2568,8 @@ private fun ForumPageContent(
                                         IntOffset(
                                             x = 0,
                                             y = (desiredYPx -
-                                                clearancePx)
+                                                clearancePx -
+                                                chromeOffsetPx)
                                                 .roundToInt(),
                                         )
                                     }

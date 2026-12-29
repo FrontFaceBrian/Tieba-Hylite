@@ -41,7 +41,8 @@ import kotlinx.coroutines.flow.drop
 // as before 726; flipping it off while chrome is
 // retracted recalls it at once. The gate lives here
 // so the shell, thread, forum (plate + bottom-end
-// button; its top bar stays put per 742 either way)
+// button; its top bar retracts with the plate
+// once the plate touches it, 744)
 // and sub-posts capsule all follow one switch. This
 // is not the thread page's immersive-reading style
 // (566, card-less content), which is untouched.
