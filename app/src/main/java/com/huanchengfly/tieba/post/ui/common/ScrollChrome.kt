@@ -16,9 +16,13 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import com.huanchengfly.tieba.post.collectPreferenceAsState
+import com.huanchengfly.tieba.post.dataStore
 import kotlin.math.abs
 import kotlinx.coroutines.flow.drop
 
@@ -27,14 +31,28 @@ import kotlinx.coroutines.flow.drop
 // behaves the same: swiping up (reading on) retracts
 // the floating controls together with their
 // progressive-blur bands, one swipe down brings them
-// back. Always on, not a menu toggle. Chrome stays
-// composed (backdrop sampling untouched); only offsets
-// animate, and list clearances stay constant so the
-// list never jumps under the finger.
+// back. Chrome stays composed (backdrop sampling
+// untouched); only offsets animate, and list
+// clearances stay constant so the list never jumps
+// under the finger.
+// Phase 743: gated by the immersive-mode switch in
+// habit settings (default on, preserving the 726-742
+// behaviour). Off keeps every control put, exactly
+// as before 726; flipping it off while chrome is
+// retracted recalls it at once. The gate lives here
+// so the shell, thread, forum (plate + bottom-end
+// button; its top bar stays put per 742 either way)
+// and sub-posts capsule all follow one switch. This
+// is not the thread page's immersive-reading style
+// (566, card-less content), which is untouched.
+const val IMMERSIVE_SCROLL_CHROME_KEY =
+    "immersiveScrollChrome"
+
 class ScrollChromeState internal constructor(
     private val hideThresholdPx: Float,
     private val showThresholdPx: Float,
     private val canHide: () -> Boolean,
+    private val enabled: () -> Boolean = { true },
 ) {
     var visible by mutableStateOf(true)
         private set
@@ -69,6 +87,10 @@ class ScrollChromeState internal constructor(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
+                if (!enabled()) {
+                    accumulatedPx = 0f
+                    return Offset.Zero
+                }
                 if (!visible &&
                     abs(available.y) >= abs(available.x)
                 ) {
@@ -92,6 +114,10 @@ class ScrollChromeState internal constructor(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
+                if (!enabled()) {
+                    accumulatedPx = 0f
+                    return Offset.Zero
+                }
                 if (visible &&
                     abs(consumed.y) >= abs(consumed.x)
                 ) {
@@ -118,13 +144,32 @@ fun rememberScrollChromeState(
 ): ScrollChromeState {
     val density = LocalDensity.current
     val currentCanHide by rememberUpdatedState(canHide)
-    return remember(density) {
+    val immersiveEnabled by LocalContext.current.dataStore
+        .collectPreferenceAsState(
+            key = booleanPreferencesKey(
+                IMMERSIVE_SCROLL_CHROME_KEY
+            ),
+            defaultValue = true,
+        )
+    val currentImmersiveEnabled by
+        rememberUpdatedState(immersiveEnabled)
+    val state = remember(density) {
         ScrollChromeState(
             hideThresholdPx = with(density) { 72.dp.toPx() },
             showThresholdPx = with(density) { 24.dp.toPx() },
             canHide = { currentCanHide() },
+            enabled = { currentImmersiveEnabled },
         )
     }
+    // Turning the switch off recalls any retracted
+    // chrome immediately instead of leaving it hidden
+    // until the next downward swipe.
+    LaunchedEffect(immersiveEnabled, state) {
+        if (!immersiveEnabled) {
+            state.show()
+        }
+    }
+    return state
 }
 
 // The main shell owns one state for the bottom bar and

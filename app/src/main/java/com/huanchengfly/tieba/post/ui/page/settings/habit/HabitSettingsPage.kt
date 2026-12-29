@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.ui.common.IMMERSIVE_SCROLL_CHROME_KEY
 import com.huanchengfly.tieba.post.ui.common.prefs.widgets.GlassDropDownPref
 import com.huanchengfly.tieba.post.ui.common.prefs.widgets.GlassDropDownPrefInt
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
@@ -64,6 +65,21 @@ fun HabitSettingsPage(
                 key = "predictiveBackAnimation",
                 title = stringResource(id = R.string.settings_predictive_back_animation),
                 defaultChecked = false,
+            )
+            // Phase 743: immersive mode -- on retracts
+            // floating controls while scrolling up
+            // (726-742 behaviour, hence default on),
+            // off keeps them put as before. The gate
+            // lives in ScrollChrome.kt.
+            SettingsSwitchRow(
+                key = IMMERSIVE_SCROLL_CHROME_KEY,
+                title = stringResource(id = R.string.settings_immersive_mode),
+                summary = {
+                    context.getString(
+                        R.string.settings_immersive_mode_summary
+                    )
+                },
+                defaultChecked = true,
             )
         }
         SettingsGroup {
