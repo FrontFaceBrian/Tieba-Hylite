@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlinx.coroutines.flow.drop
 
 // Phase 727: shared scroll-direction chrome, extracted
 // from the thread page (726) so every scrolling page
@@ -155,20 +156,27 @@ fun ScrollChromeState.animateBottomOffset(
 // shell chrome too. The nested-scroll connection only
 // hears vertical travel, so swiping sideways between
 // explore / notification sub-pages left the top pill
-// and bottom bar retracted on the new page. Recall
-// as soon as the pager starts scrolling (drag,
-// fling, or a tab tap's animated switch -- all are
-// page switches the chrome should greet), not after
-// it settles. No-op outside the main shell.
+// and bottom bar retracted on the new page.
+// Phase 735: recall only on a true page switch.
+// 733 keyed on isScrollInProgress, which also fires
+// for a slight sideways drift during vertical
+// reading and for a small drag that rebounds to the
+// same page -- the chrome then popped back the
+// moment scrolling stopped, though no page switch
+// happened. settledPage changes only when the pager
+// actually lands on a different page (swipe, fling,
+// or a tab tap's animated switch), so a rebound
+// never recalls. The initial emission is dropped so
+// entering the tab does not recall by itself.
+// No-op outside the main shell.
 @Composable
 fun RecallLocalChromeOnPagerScroll(pagerState: PagerState) {
     val chromeState = LocalScrollChromeState.current
         ?: return
     LaunchedEffect(pagerState, chromeState) {
-        snapshotFlow { pagerState.isScrollInProgress }
-            .collect { scrolling ->
-                if (scrolling) chromeState.show()
-            }
+        snapshotFlow { pagerState.settledPage }
+            .drop(1)
+            .collect { chromeState.show() }
     }
 }
 

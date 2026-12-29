@@ -117,8 +117,9 @@ fun NotificationsPage(
     val pagerState = rememberPagerState(
         initialPage = (pendingTab ?: initialTab).coerceIn(0, pages.lastIndex),
     ) { pages.size }
-    // Phase 733: sideways sub-page swipes recall the
-    // shell chrome (top pill + bottom bar) at once.
+    // Phase 733/735: a true sideways sub-page switch
+    // recalls the shell chrome (top pill + bottom
+    // bar); a small drag that rebounds does not.
     RecallLocalChromeOnPagerScroll(pagerState)
     val coroutineScope = rememberCoroutineScope()
     // Phase 663: a notification tap while this tab already

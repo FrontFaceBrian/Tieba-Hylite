@@ -34,10 +34,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.api.getScreenHeight
+import com.huanchengfly.tieba.post.api.getScreenWidth
 import com.huanchengfly.tieba.post.api.retrofit.RetrofitTiebaApi
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
-import com.huanchengfly.tieba.post.api.retrofit.exception.isSignedOut
 import com.huanchengfly.tieba.post.ui.page.webview.MyWebChromeClient
 import com.huanchengfly.tieba.post.ui.page.webview.MyWebViewClient
 import com.huanchengfly.tieba.post.ui.page.webview.isInternalHost
@@ -322,13 +324,27 @@ class LoginWebViewClient(
     // returns to the login form in this same page,
     // and re-login must be able to retry.
     private val attemptCounts = mutableMapOf<String, Int>()
+    // Phase 734: pending delayed landing recheck.
+    private var landingJob: Job? = null
+    private var landingUrl: String? = null
 
     override fun injectCookies(url: String) {}
 
-    override fun onPageFinished(view: WebView, url: String?) {
-        super.onPageFinished(view, url)
+    // Phase 730: a Tieba host alone is not "landed".
+    // 702 accepted any Tieba page because Baidu stopped
+    // landing on /index/tbwise/mine, but that also
+    // fires on interstitials (captcha/verify/passport
+    // paths) mid-login. Only auto-capture on pages a
+    // finished login actually lands on: the web home,
+    // tbwise, a forum or a thread. Anything else waits
+    // for the real landing (or the manual menu entry).
+    // Phase 734: /f tightened to the exact forum path --
+    // startsWith("/f") also matched interstitial paths
+    // beginning with f. A forum landing is /f?kw=...,
+    // a thread landing is /p/<tid>.
+    private fun isLandedUrl(url: String?): Boolean {
         if (url == null) {
-            return
+            return false
         }
         val uri = url.toUri()
         val host = uri.host.orEmpty().lowercase()
@@ -336,25 +352,50 @@ class LoginWebViewClient(
             host.endsWith(".tieba.baidu.com") ||
             host == "tiebac.baidu.com"
         if (!isTiebaHost) {
-            return
+            return false
         }
-        // Phase 730: a Tieba host alone is not "landed".
-        // 702 accepted any Tieba page because Baidu stopped
-        // landing on /index/tbwise/mine, but that also
-        // fires on interstitials (captcha/verify/passport
-        // paths) mid-login. Only auto-capture on pages a
-        // finished login actually lands on: the web home,
-        // tbwise, a forum or a thread. Anything else waits
-        // for the real landing (or the manual menu entry).
         val path = uri.path.orEmpty().lowercase()
-        val landed = path.isEmpty() || path == "/" ||
+        return path.isEmpty() || path == "/" ||
             path.startsWith("/index/tbwise") ||
-            path.startsWith("/f") ||
-            path.startsWith("/p/")
-        if (!landed) {
+            path == "/f" ||
+            (path.startsWith("/p/") &&
+                path.removePrefix("/p/").firstOrNull()?.isDigit() == true)
+    }
+
+    override fun onPageFinished(view: WebView, url: String?) {
+        super.onPageFinished(view, url)
+        if (!isLandedUrl(url)) {
+            // Navigated away from a landing page (e.g. the
+            // redirect chain flashed home, then the captcha
+            // took over -- reported in an app clone, where
+            // 730 still jumped back mid-captcha). Cancel
+            // any pending capture.
+            landingJob?.cancel()
+            landingJob = null
+            landingUrl = null
             return
         }
-        completeLogin(url, manual = false, view = view)
+        if (landingUrl == url && landingJob?.isActive == true) {
+            return
+        }
+        // Phase 734: delayed recheck. A landed URL in the
+        // redirect chain is not proof the login finished:
+        // Baidu may still bounce to captcha/verify a
+        // moment later, and capturing on the flash grabs
+        // credentials issued before verification. Wait,
+        // then capture only if the WebView is still on a
+        // landed page.
+        landingJob?.cancel()
+        landingUrl = url
+        landingJob = coroutineScope.launch {
+            delay(1200L)
+            landingJob = null
+            landingUrl = null
+            val currentUrl = view.url
+            if (isLandedUrl(currentUrl)) {
+                completeLogin(currentUrl, manual = false, view = view)
+            }
+        }
     }
 
     // Phase 705/707: manual completion from the overflow menu.
@@ -362,6 +403,9 @@ class LoginWebViewClient(
     // per-BDUSS attempt cap -- the user tapping it
     // is the signal that login finished.
     fun manualComplete(currentUrl: String?) {
+        landingJob?.cancel()
+        landingJob = null
+        landingUrl = null
         // Phase 706: never silently swallow the tap. If an
         // auto attempt is stuck (fetch hung / completed
         // empty), cancel it and retry manually.
@@ -481,21 +525,48 @@ class LoginWebViewClient(
                         // pass while messages reject them --
                         // saving those is what left users
                         // "logged in" with a dead messages
-                        // page. A signed-out rejection means
-                        // do not persist, do not jump back:
-                        // stay on the page (the user may still
-                        // be mid-captcha) and let the real
-                        // landing capture again, so the attempt
-                        // count is rolled back too. Other probe
-                        // failures (network) do not block a
-                        // login the old stack already verified.
-                        val probeFailure = runCatching {
-                            RetrofitTiebaApi.MESSAGE_TIEBA_API
-                                .msgProbeFlow(account.uid, bduss, sToken)
-                                .first()
-                        }.exceptionOrNull()
-                        if (probeFailure?.isSignedOut() == true) {
-                            AppLog.e("LoginPage", probeFailure)
+                        // page.
+                        // Phase 734: probe with replyme, the
+                        // exact request the messages page
+                        // makes (the old /c/s/msg probe was
+                        // lenient enough to pass credentials
+                        // captured mid-captcha in an app
+                        // clone), and fail closed: ANY probe
+                        // failure -- signed-out, server error
+                        // or network -- means do not persist,
+                        // do not jump back. Stay on the page
+                        // (the user may still be mid-captcha)
+                        // and let the real landing capture
+                        // again, so the attempt count is
+                        // rolled back too. One retry after a
+                        // short delay keeps a transient network
+                        // blip from stranding a finished login;
+                        // the manual menu entry remains as the
+                        // explicit retry.
+                        var probeFailure: Throwable? = null
+                        for (probeAttempt in 0..1) {
+                            if (probeAttempt > 0) {
+                                delay(1000L)
+                            }
+                            probeFailure = runCatching {
+                                RetrofitTiebaApi.MESSAGE_TIEBA_API
+                                    .replyMeProbeFlow(
+                                        uid = account.uid,
+                                        bduss = bduss,
+                                        sToken = sToken,
+                                        scrDip = App.ScreenInfo.DENSITY.toString(),
+                                        scrH = getScreenHeight().toString(),
+                                        scrW = getScreenWidth().toString()
+                                    )
+                                    .first()
+                            }.exceptionOrNull()
+                            if (probeFailure == null) {
+                                break
+                            }
+                        }
+                        val failure = probeFailure
+                        if (failure != null) {
+                            AppLog.e("LoginPage", failure)
                             attemptCounts.remove(bduss)
                             isLoadingAccount = false
                             coroutineScope.launch {
@@ -504,7 +575,7 @@ class LoginWebViewClient(
                                     AppToast.showSnackbar(
                                         context.getString(
                                             R.string.text_login_failed,
-                                            probeFailure.getErrorMessage()
+                                            failure.getErrorMessage()
                                         ), duration = SnackbarDuration.Short
                                     )
                                 }

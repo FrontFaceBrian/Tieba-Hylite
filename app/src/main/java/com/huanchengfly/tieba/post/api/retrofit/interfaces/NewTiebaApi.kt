@@ -34,22 +34,38 @@ interface NewTiebaApi {
     fun msgFlow(): Flow<MsgBean>
 
     // Phase 730: pre-save probe for a candidate login. The
-    // regular msgFlow reads credentials from the current
-    // account via interceptors, so it cannot vet a login
+    // regular calls read credentials from the current
+    // account via interceptors, so they cannot vet a login
     // that has not been saved yet; explicit fields win over
     // the common-param interceptor (it skips names already
     // in the form body) and an explicit client_user_token
     // header wins over the common-header interceptor. No
     // FORCE_LOGIN: the candidate is not the current account
-    // yet, and being rejected as signed out is exactly the
-    // signal the caller wants.
-    @POST("/c/s/msg")
+    // yet, and being rejected is exactly the signal the
+    // caller wants.
+    // Phase 734: probe with replyme, the exact request the
+    // messages page makes, not /c/s/msg. In an app clone
+    // the captcha page still jumped back as "logged in"
+    // after 730 -- the msg probe is more lenient than
+    // replyme, so prematurely captured credentials passed
+    // it while the messages page rejected them. Same
+    // business fields as replyMeFlow below.
+    @POST("/c/u/feed/replyme")
     @FormUrlEncoded
-    fun msgProbeFlow(
+    fun replyMeProbeFlow(
         @HeaderParam(Header.CLIENT_USER_TOKEN) uid: String,
         @Field("BDUSS") bduss: String,
-        @Field("stoken") sToken: String
-    ): Flow<MsgBean>
+        @Field("stoken") sToken: String,
+        @Field("pn") page: Int = 1,
+        @Field("uid") uidField: String = uid,
+        @Field("time") time: String = "0",
+        @Field("tid") tid: String = "0",
+        @Field("is_first") isFirst: String = "0",
+        @Field("call_from") callFrom: String = "",
+        @Field("scr_dip") scrDip: String,
+        @Field("scr_h") scrH: String,
+        @Field("scr_w") scrW: String
+    ): Flow<MessageListBean>
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/f/post/threadstore")
