@@ -12,6 +12,15 @@ fun Throwable.getErrorCode(): Int {
     }
 }
 
+/**
+ * Phase 728: the server rejected the stored credentials as
+ * signed out (its message carries 未登录, e.g. the messages
+ * page's "用户未登录或登录失败，请更换账号或重试"). Same
+ * test Oolong uses to offer re-login instead of a raw toast.
+ */
+fun Throwable.isSignedOut(): Boolean =
+    this is TiebaApiException && message?.contains("未登录") == true
+
 fun Throwable.getErrorMessage(): String {
     return if (message.isNullOrEmpty()) {
         App.INSTANCE.getString(R.string.error_unknown)

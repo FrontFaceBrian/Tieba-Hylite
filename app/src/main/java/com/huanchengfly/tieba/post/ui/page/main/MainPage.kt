@@ -77,7 +77,13 @@ import com.huanchengfly.tieba.post.arch.emitGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.collectPreferenceAsState
 import com.huanchengfly.tieba.post.dataStore
+import com.huanchengfly.tieba.post.ui.common.LocalScrollChromeState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
+import com.huanchengfly.tieba.post.ui.common.animateBottomOffset
+import com.huanchengfly.tieba.post.ui.common.rememberScrollChromeState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowHeightSizeClass
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
@@ -524,6 +530,21 @@ fun MainPage(
     val miuixBackdrop = rememberMiuixLayerBackdrop {
         drawBackdropBase(pageBackground, wallpaperSource)
     }
+    // Phase 727: one scroll-chrome state for the whole
+    // shell -- swiping up in any tab retracts the bottom
+    // bar, its progressive-blur edge and (via
+    // LocalScrollChromeState) that tab's top bar together;
+    // one swipe down brings them back. Tab switches
+    // recall it so a hidden bar never strands navigation.
+    val scrollChromeState = rememberScrollChromeState()
+    LaunchedEffect(pagerState.currentPage) {
+        scrollChromeState.show()
+    }
+    val bottomChromeOffset by
+        scrollChromeState.animateBottomOffset()
+    CompositionLocalProvider(
+        LocalScrollChromeState provides scrollChromeState,
+    ) {
     ProvideNavigator(navigator = navigator) {
         NavigationWrapper(
             currentPosition = pagerState.currentPage,
@@ -554,7 +575,13 @@ fun MainPage(
             // scheme); panel drawn by the root host outside the
             // recording. HomePage overrides with its own.
             ProvideDialogBackdrop(miuixBackdrop) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier.fillMaxSize()
+                    .nestedScroll(
+                        scrollChromeState
+                            .nestedScrollConnection
+                    ),
+            ) {
                 MyScaffold(
                     backgroundColor = Color.Transparent,
                     modifier = Modifier.fillMaxSize(),
@@ -580,13 +607,17 @@ fun MainPage(
                     backdrop = miuixBackdrop,
                     isTop = false,
                     height = 124.dp,
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .offset(y = bottomChromeOffset),
                 )
                 AnimatedVisibility(
                     visible = navigationType == MainNavigationType.BOTTOM_NAVIGATION,
                     enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
                     exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
-                    modifier = Modifier.align(Alignment.BottomCenter)
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .offset(y = bottomChromeOffset)
                 ) {
                     // Phase 10: bar + standalone glass search circle, the
                     // layout from the user's reference screenshot. The
@@ -643,6 +674,7 @@ fun MainPage(
             }
             }
         }
+    }
     }
     BackHandler(enabled = pagerState.currentPage != 0) {
         coroutineScope.launch {

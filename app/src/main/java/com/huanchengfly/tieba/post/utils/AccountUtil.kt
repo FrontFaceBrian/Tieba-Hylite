@@ -64,14 +64,36 @@ object AccountUtil {
     val allAccounts: List<Account>
         get() = mutableAllAccountsState.value
 
+    // Phase 722: an account row only counts as logged in when it
+    // carries the full credential triple. A missing row or a row
+    // with blank uid/bduss/sToken (deleted account, partial write,
+    // old migration) used to pass as logged in, so requests went
+    // out with empty credentials and the server answered with its
+    // own "not logged in" toast instead of the app showing a
+    // clear logged-out state with a re-login entry.
+    private fun Account?.hasValidCredentials(): Boolean =
+        this != null && uid.isNotBlank() && bduss.isNotBlank() && sToken.isNotBlank()
+
     fun init(context: Context) {
+        val preferences = context.getSharedPreferences("accountData", Context.MODE_PRIVATE)
+        var clearNow = false
         val account = runCatching {
-            val loginUser =
-                context.getSharedPreferences("accountData", Context.MODE_PRIVATE).getInt("now", -1)
+            val loginUser = preferences.getInt("now", -1)
             if (loginUser == -1) {
                 null
-            } else getAccountInfo(loginUser)
+            } else {
+                // Definitive miss or incomplete credentials: drop the
+                // stale pointer so the next launch does not retry it.
+                // A thrown error (transient DB failure) keeps "now"
+                // untouched and only logs out for this session.
+                getAccountInfo(loginUser).also {
+                    if (!it.hasValidCredentials()) clearNow = true
+                }?.takeIf { it.hasValidCredentials() }
+            }
         }.getOrNull()
+        if (clearNow) {
+            preferences.edit().remove("now").commit()
+        }
         mutableCurrentAccountState.value = account
         mutableAllAccountsState.value = runBlocking(Dispatchers.IO) { DatabaseUtil.getAllAccounts() }
     }
@@ -94,8 +116,11 @@ object AccountUtil {
         }
     }
 
-    private fun getAccountInfo(accountId: Int): Account {
-        return runBlocking(Dispatchers.IO) { DatabaseUtil.getAccountById(accountId) } ?: Account()
+    private fun getAccountInfo(accountId: Int): Account? {
+        // Phase 722: no empty-Account fallback. A missing row is
+        // null, so init can clear the stale "now" pointer and
+        // switchAccount's existing null check actually fires.
+        return runBlocking(Dispatchers.IO) { DatabaseUtil.getAccountById(accountId) }
     }
 
     @JvmStatic
@@ -110,7 +135,7 @@ object AccountUtil {
 
     @JvmStatic
     fun isLoggedIn(): Boolean {
-        return getLoginInfo() != null
+        return getLoginInfo().hasValidCredentials()
     }
 
     @JvmStatic

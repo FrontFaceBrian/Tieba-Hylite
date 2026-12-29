@@ -180,6 +180,8 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
 import com.huanchengfly.tieba.post.ui.widgets.compose.MenuScope
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
+import com.huanchengfly.tieba.post.ui.common.animateTopOffset
+import com.huanchengfly.tieba.post.ui.common.rememberScrollChromeState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.key
@@ -993,6 +995,26 @@ private fun ForumPageContent(
         }
     }
 
+    // Phase 727: scroll chrome for the forum page --
+    // swiping up retracts the top bar with its
+    // progressive band and the pinned tab plate (they
+    // live in the same bar), one swipe down recalls.
+    // Gated on the current tab list being away from
+    // the top; back at the top chrome always shows,
+    // so the plate under the header is never stranded.
+    val forumChromeState = rememberScrollChromeState(
+        canHide = { currentListState.canScrollBackward },
+    )
+    LaunchedEffect(Unit) {
+        snapshotFlow { currentListState.canScrollBackward }
+            .collect { canScrollBackward ->
+                if (!canScrollBackward) {
+                    forumChromeState.show()
+                }
+            }
+    }
+    val forumChromeTopOffset by
+        forumChromeState.animateTopOffset()
     // Phase 473: dragging the shared header or the tab
     // plate scrolls the current tab's list, Oolong's
     // scrollsPageContent arrangement (a forwarding
@@ -1769,6 +1791,10 @@ private fun ForumPageContent(
                                         forumTopBarScrollBehavior
                                             .nestedScrollConnection
                                     )
+                                    .nestedScroll(
+                                        forumChromeState
+                                            .nestedScrollConnection
+                                    )
                                     .miuixLayerBackdrop(forumMiuixBackdrop),
                                     key = { it },
                                     verticalAlignment = Alignment.Top,
@@ -2196,6 +2222,9 @@ private fun ForumPageContent(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
+                            .offset(
+                                y = forumChromeTopOffset
+                            )
                     ) {
                     GlassCollapsingTopBar(
                         backdrop = forumTopMiuixBackdrop,

@@ -1085,15 +1085,24 @@ private fun ParentFloorRow(
             val showReply = account != null && !context.appPreferences.hideReply
             val showReport = account != null
             val showDelete = canDelete(post) && onMenuDeleteClick != null
-            val replyIndex = if (showCopy) 1 else 0
+            val replyIndex = if (showCopy) 2 else 0
             val reportIndex = replyIndex + if (showReply) 1 else 0
             val deleteIndex = reportIndex + if (showReport) 1 else 0
             val menuItemCount = deleteIndex + if (showDelete) 1 else 0
             if (showCopy) {
+                // Phase 725: copy-all direct, free copy dialog.
+                val copyText = contentRenders.joinToString("\n") { it.toString() }
                 MorphMenuItem(
-                    text = stringResource(id = R.string.menu_copy),
+                    text = stringResource(id = R.string.btn_copy_all),
                     onClick = {
-                        onMenuCopyClick?.invoke(contentRenders.joinToString("\n") { it.toString() })
+                        TiebaUtil.copyText(context, copyText)
+                        menuState.expanded = false
+                    }
+                )
+                MorphMenuItem(
+                    text = stringResource(id = R.string.menu_copy_free),
+                    onClick = {
+                        onMenuCopyClick?.invoke(copyText)
                         menuState.expanded = false
                     }
                 )
@@ -1242,15 +1251,24 @@ private fun SubPostItem(
                 val showReply = account != null && !context.appPreferences.hideReply
                 val showReport = account != null
                 val showDelete = canDelete(subPost.get()) && onMenuDeleteClick != null
-                val replyIndex = if (showCopy) 1 else 0
+                val replyIndex = if (showCopy) 2 else 0
                 val reportIndex = replyIndex + if (showReply) 1 else 0
                 val deleteIndex = reportIndex + if (showReport) 1 else 0
                 val menuItemCount = deleteIndex + if (showDelete) 1 else 0
                 if (showCopy) {
+                    // Phase 725: copy-all direct, free copy dialog.
+                    val copyText = contentRenders.joinToString("\n") { it.toString() }
                     MorphMenuItem(
-                        text = stringResource(id = R.string.menu_copy),
+                        text = stringResource(id = R.string.btn_copy_all),
                         onClick = {
-                            onMenuCopyClick?.invoke(contentRenders.joinToString("\n") { it.toString() })
+                            TiebaUtil.copyText(context, copyText)
+                            menuState.expanded = false
+                        }
+                    )
+                    MorphMenuItem(
+                        text = stringResource(id = R.string.menu_copy_free),
+                        onClick = {
+                            onMenuCopyClick?.invoke(copyText)
                             menuState.expanded = false
                         }
                     )

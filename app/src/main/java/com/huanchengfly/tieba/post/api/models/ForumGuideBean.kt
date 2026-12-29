@@ -1,6 +1,8 @@
 package com.huanchengfly.tieba.post.api.models
 
+import com.google.gson.annotations.JsonAdapter
 import com.google.gson.annotations.SerializedName
+import com.huanchengfly.tieba.post.api.adapters.FlexibleBooleanAdapter
 import com.huanchengfly.tieba.post.models.BaseBean
 
 data class ForumGuideBean(
@@ -9,6 +11,7 @@ data class ForumGuideBean(
     @SerializedName("msign_level") var msignLevel: Int = 0,
     @SerializedName("max_top_forum_num") var maxTopForumNum: Int = 0,
     @SerializedName("fold_display_num") var foldDisplayNum: Int = 0,
+    @JsonAdapter(FlexibleBooleanAdapter::class)
     @SerializedName("like_forum_has_more") var likeForumHasMore: Boolean = false,
     @SerializedName("is_login") var isLogin: Int = 0,
     @SerializedName("msign_valid") var msignValid: Int = 0,

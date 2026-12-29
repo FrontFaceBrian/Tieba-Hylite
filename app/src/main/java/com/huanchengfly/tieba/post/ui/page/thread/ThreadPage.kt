@@ -10,7 +10,6 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -118,6 +117,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlurGatedBackdrop
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -163,6 +163,9 @@ import com.huanchengfly.tieba.post.toJson
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.PbContentRender
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
+import com.huanchengfly.tieba.post.ui.common.animateBottomOffset
+import com.huanchengfly.tieba.post.ui.common.animateTopOffset
+import com.huanchengfly.tieba.post.ui.common.rememberScrollChromeState
 import com.huanchengfly.tieba.post.ui.common.PicContentRender
 import com.huanchengfly.tieba.post.ui.common.PbContentText
 import com.huanchengfly.tieba.post.ui.common.PicWaterfallContentRender
@@ -972,47 +975,38 @@ private fun ThreadPageContent(
     }
 
     val lazyListState = rememberLazyListState()
-    // Phase 566: immersive reading redo (scheme 1) -- the
-    // top bar, sort capsule and bottom reply bar slide
-    // out of the way, a tap on the content brings them
-    // back, and scrolling hides them again. The old
-    // content-side behaviour (see-LZ, hidden sub-posts)
-    // is unchanged. Chrome stays composed (backdrop
-    // sampling untouched); only its offset animates, and
-    // the list's top/bottom clearances shrink with the
-    // same fraction so the reading area actually grows.
-    var immersiveChromeVisible by rememberSaveable {
-        mutableStateOf(true)
-    }
-    LaunchedEffect(isImmersiveMode) {
-        immersiveChromeVisible = !isImmersiveMode
-    }
-    LaunchedEffect(isImmersiveMode, immersiveChromeVisible) {
-        if (isImmersiveMode && immersiveChromeVisible) {
-            snapshotFlow { lazyListState.isScrollInProgress }
-                .collect { scrolling ->
-                    if (scrolling) {
-                        immersiveChromeVisible = false
-                    }
+    // Phase 726: scroll-direction chrome, decoupled from
+    // immersive reading (566). Swiping up (reading on)
+    // retracts every floating control together with both
+    // progressive-blur bands -- top bar, pinned nav plate
+    // (weighted by pinnedProgress below), bottom reply
+    // bar and its bottom edge; one swipe down brings them
+    // back. This is always on, not a menu toggle, and it
+    // no longer drags see-LZ along: immersive mode is now
+    // only the card-less pure-read content style. Chrome
+    // stays composed (backdrop sampling untouched); only
+    // offsets animate. List clearances stay constant --
+    // shrinking them on every toggle (566) would shift
+    // the whole list under the finger.
+    // Phase 727: shared scroll chrome (ui/common/
+    // ScrollChrome.kt); hiding gated on being away
+    // from the top, back at the top chrome always shows.
+    val chromeState = rememberScrollChromeState(
+        canHide = { lazyListState.canScrollBackward },
+    )
+    LaunchedEffect(lazyListState) {
+        snapshotFlow { lazyListState.canScrollBackward }
+            .collect { canScrollBackward ->
+                if (!canScrollBackward) {
+                    chromeState.show()
                 }
-        }
+            }
     }
-    val chromeVisible = !isImmersiveMode || immersiveChromeVisible
-    val chromeFraction by animateFloatAsState(
-        targetValue = if (chromeVisible) 1f else 0f,
-        animationSpec = tween(300),
-        label = "immersiveChromeFraction",
-    )
-    val topChromeOffset by animateDpAsState(
-        targetValue = if (chromeVisible) 0.dp else (-160).dp,
-        animationSpec = tween(300),
-        label = "immersiveTopChromeOffset",
-    )
-    val bottomChromeOffset by animateDpAsState(
-        targetValue = if (chromeVisible) 0.dp else 180.dp,
-        animationSpec = tween(300),
-        label = "immersiveBottomChromeOffset",
-    )
+    val chromeScrollConnection =
+        chromeState.nestedScrollConnection
+    val topChromeOffset by chromeState.animateTopOffset()
+    val bottomChromeOffset by
+        chromeState.animateBottomOffset()
     // Phase 403: stock GlassTopAppBar scroll driving.
     val threadTopBarScrollBehavior = rememberGlassTopBarScrollBehavior()
     // Material purge: the "more" menu sheet is a Miuix
@@ -1778,8 +1772,12 @@ private fun ThreadPageContent(
             val threadSystemBarTop = WindowInsets.systemBars
                 .asPaddingValues()
                 .calculateTopPadding()
+            // Phase 726: constant clearance (see chrome
+            // state above) -- the bar overlays this room
+            // when shown and the content shows through
+            // when it retracts, with no list shift.
             val threadTopClearance = threadSystemBarTop +
-                56.dp * chromeFraction
+                56.dp
             // Phase 600: hoisted pull state so the pinned
             // nav plate can mirror the stock header push
             // (445/446 forum scheme); window height feeds
@@ -1822,46 +1820,7 @@ private fun ThreadPageContent(
                 ThreadListForwardingScrollable { lazyListState }
             }
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    // Phase 566: tap-to-recall observer. It
-                    // watches in the Initial pass without
-                    // consuming, so scrolls, links and
-                    // buttons keep working; only a short,
-                    // still tap while the chrome is hidden
-                    // (and no sheet is up) brings it back.
-                    .pointerInput(
-                        isImmersiveMode,
-                        immersiveChromeVisible,
-                        threadMenuSheetSession,
-                        subPostsSheetTarget,
-                    ) {
-                        if (!isImmersiveMode ||
-                            immersiveChromeVisible ||
-                            threadMenuSheetSession ||
-                            subPostsSheetTarget != null
-                        ) {
-                            return@pointerInput
-                        }
-                        awaitEachGesture {
-                            val down = awaitFirstDown(
-                                requireUnconsumed = false,
-                                pass = PointerEventPass.Initial,
-                            )
-                            val up = waitForUpOrCancellation(
-                                pass = PointerEventPass.Initial,
-                            )
-                            if (up != null &&
-                                (up.position - down.position)
-                                    .getDistance() <=
-                                    viewConfiguration.touchSlop &&
-                                up.uptimeMillis -
-                                    down.uptimeMillis <= 300
-                            ) {
-                                immersiveChromeVisible = true
-                            }
-                        }
-                    }
+                modifier = Modifier.fillMaxSize()
             ) {
             MyScaffold(
                 scaffoldState = scaffoldState,
@@ -1893,6 +1852,11 @@ private fun ThreadPageContent(
                         .nestedScroll(
                             threadTopBarScrollBehavior
                                 .nestedScrollConnection
+                        )
+                        // Phase 726: direction observer for
+                        // the scroll-hide chrome.
+                        .nestedScroll(
+                            chromeScrollConnection
                         )
                         .miuixLayerBackdrop(threadMiuixBackdrop)
                         .padding(paddingValues),
@@ -2267,7 +2231,7 @@ private fun ThreadPageContent(
                                 item(key = "FloatingBarSpacer") {
                                     Spacer(
                                         modifier = Modifier.height(
-                                            24.dp + 96.dp * chromeFraction
+                                            24.dp + 96.dp
                                         )
                                     )
                                 }
@@ -2424,7 +2388,7 @@ private fun ThreadPageContent(
                     // The pull push is mirrored (445)
                     // so a pull at the top carries the
                     // plate with the content. The
-                    // immersive slide-out (566) is
+                    // scroll-hide slide-out (726) is
                     // weighted by how pinned the plate
                     // is: pinned it leaves with the
                     // bar, still at the boundary it
@@ -3026,16 +2990,11 @@ private fun ThreadPageContent(
                     },
                     onImmersiveModeClick = {
                         if (!threadMenuSheetShow) return@ThreadMenu
-                        if (!isImmersiveMode && !navSeeLz) {
-                            viewModel.send(
-                                ThreadUiIntent.LoadFirstPage(
-                                    threadId,
-                                    forumId,
-                                    true,
-                                    navSortType
-                                )
-                            )
-                        }
+                        // Phase 726: decoupled -- immersive
+                        // reading no longer forces see-LZ;
+                        // it only switches the pure-read
+                        // content style. Scroll-hide chrome
+                        // is always on either way.
                         viewModel.send(ThreadUiIntent.ToggleImmersiveMode(!isImmersiveMode))
                         closeBottomSheet()
                     },
@@ -3507,17 +3466,29 @@ fun PostCard(
                     val showDelete = account != null &&
                         (canDelete(post) || threadAuthorId == account.uid.toLong()) &&
                         onMenuDeleteClick != null
-                    val replyIndex = if (showCopy) 1 else 0
+                    // Phase 725: copy splits into two items.
+                    val replyIndex = if (showCopy) 2 else 0
                     val reportIndex = replyIndex + if (showReply) 1 else 0
                     val favoriteIndex = reportIndex + if (showReport) 1 else 0
                     val deleteIndex = favoriteIndex + if (showFavorite) 1 else 0
                     val menuItemCount = deleteIndex + if (showDelete) 1 else 0
                     if (showCopy) {
+                        // Phase 725: copy-all goes straight to the
+                        // clipboard (toast via TiebaUtil.copyText);
+                        // free copy opens the selection dialog.
+                        // First floor keeps the title, as before.
+                        val copyText =
+                            if (post.floor == 1) post.title + "\n" + post.content.plainText else post.content.plainText
                         MorphMenuItem(
-                            text = stringResource(id = R.string.menu_copy),
+                            text = stringResource(id = R.string.btn_copy_all),
                             onClick = {
-                                val copyText =
-                                    if (post.floor == 1) post.title + "\n" + post.content.plainText else post.content.plainText
+                                TiebaUtil.copyText(context, copyText)
+                                menuState.expanded = false
+                            }
+                        )
+                        MorphMenuItem(
+                            text = stringResource(id = R.string.menu_copy_free),
+                            onClick = {
                                 onMenuCopyClick?.invoke(copyText)
                                 menuState.expanded = false
                             }
@@ -3797,14 +3768,25 @@ private fun SubPostItem(
             val showCopy = onMenuCopyClick != null
             val showReply = LocalAccount.current != null && !context.appPreferences.hideReply
             val showReport = LocalAccount.current != null
-            // copy? + view-sub-posts (always) + reply? + report?
-            val viewIndex = if (showCopy) 1 else 0
+            // copy-all + free-copy + view-sub-posts (always) + reply? + report?
+            val viewIndex = if (showCopy) 2 else 0
             val replyIndex = viewIndex + 1
             val reportIndex = replyIndex + if (showReply) 1 else 0
             val menuItemCount = reportIndex + if (showReport) 1 else 0
             if (showCopy) {
+                // Phase 725: copy-all direct, free copy dialog.
                 MorphMenuItem(
-                    text = stringResource(id = R.string.menu_copy),
+                    text = stringResource(id = R.string.btn_copy_all),
+                    onClick = {
+                        TiebaUtil.copyText(
+                            context,
+                            subPostList.get().content.plainText
+                        )
+                        menuState.expanded = false
+                    }
+                )
+                MorphMenuItem(
+                    text = stringResource(id = R.string.menu_copy_free),
                     onClick = {
                         onMenuCopyClick?.invoke(subPostList.get())
                         menuState.expanded = false

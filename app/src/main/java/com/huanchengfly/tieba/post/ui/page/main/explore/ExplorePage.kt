@@ -86,6 +86,7 @@ import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
+import com.huanchengfly.tieba.post.ui.common.localChromeTopOffset
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 
 
@@ -482,7 +483,10 @@ fun ExplorePage() {
             onBack = null,
             expandable = false,
             alwaysShowMaterial = true,
-            modifier = Modifier.align(Alignment.TopCenter),
+            // Phase 727: retract with the shell chrome
+            // (top bar + progressive band together).
+            modifier = Modifier.align(Alignment.TopCenter)
+                .offset(y = localChromeTopOffset()),
             leading = {
                 Box(
                     modifier = Modifier

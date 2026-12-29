@@ -2036,7 +2036,9 @@ object MixedTiebaApiImpl : ITiebaApi {
         resNum: Int,
         topForumNum: Int?,
     ): Flow<ForumGuideBean> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.forumGuideFlow(
+        // Phase 728: V22 form stack, same host/version as the
+        // message stack (see NewTiebaApi.forumGuideFlow).
+        RetrofitTiebaApi.FORM_TIEBA_API.forumGuideFlow(
             sortType,
             callFrom,
             pageNo,
@@ -2069,8 +2071,13 @@ object MixedTiebaApiImpl : ITiebaApi {
             if (finalBean == null) {
                 finalBean = response
             }
-            response.likeForum.let { allLikeForums.addAll(it) }
-            hasMore = response.likeForumHasMore == true
+            // Phase 728: like_forum may arrive null on the V22
+            // stack despite the non-null bean type; an empty
+            // page also ends paging so a stuck has_more=true
+            // cannot loop forever.
+            val pageForums = response.likeForum.orEmpty()
+            allLikeForums.addAll(pageForums)
+            hasMore = response.likeForumHasMore == true && pageForums.isNotEmpty()
             currentPage++
         }
 

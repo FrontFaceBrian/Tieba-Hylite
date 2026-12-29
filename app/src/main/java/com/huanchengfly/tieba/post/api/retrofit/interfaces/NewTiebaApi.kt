@@ -2,10 +2,12 @@ package com.huanchengfly.tieba.post.api.retrofit.interfaces
 
 import com.huanchengfly.tieba.post.api.Header
 import com.huanchengfly.tieba.post.api.models.CommonResponse
+import com.huanchengfly.tieba.post.api.models.ForumGuideBean
 import com.huanchengfly.tieba.post.api.models.MessageListBean
 import com.huanchengfly.tieba.post.api.models.MsgBean
 import com.huanchengfly.tieba.post.api.models.ThreadStoreBean
 import com.huanchengfly.tieba.post.api.retrofit.ApiResult
+import com.huanchengfly.tieba.post.utils.AccountUtil
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
 import retrofit2.Call
@@ -89,6 +91,30 @@ interface NewTiebaApi {
     fun addStoreFlow(
         @Field("data") data: String
     ): Flow<CommonResponse>
+
+    // Phase 728: forumGuide (the home followed-forums list)
+    // moved from the V12 OFFICIAL_TIEBA_API stack
+    // (http://c.tieba.baidu.com) to the V22 FORM_TIEBA_API
+    // stack (https://tiebac.baidu.com), the same host and
+    // client version as the message stack, as in Oolong.
+    // Half-expired credentials used to pass the lenient old
+    // stack while the strict message stack rejected them, so
+    // only the messages page reported "not logged in". Same
+    // business fields as the old declaration; stoken/z_id
+    // also arrive via the form common params (deduped by
+    // name in CommonParamInterceptor).
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/f/forum/forumGuide")
+    @FormUrlEncoded
+    fun forumGuideFlow(
+        @Field("sort_type") sortType: Int? = 3,
+        @Field("call_from") callFrom: Int? = 4,
+        @Field("page_no") pageNo: Int = 0,
+        @Field("res_num") resNum: Int = 50,
+        @Field("top_forum_num") topForumNum: Int? = 0,
+        @Field("tbs") tbs: String? = AccountUtil.getLoginInfo()?.tbs,
+        @Field("stoken") stoken: String = AccountUtil.getSToken().orEmpty()
+    ): Flow<ForumGuideBean>
 
     // Phase 620: reply-me carries the same business fields Oolong
     // sends (uid/time/tid/is_first/call_from/screen), on the V22

@@ -1,0 +1,164 @@
+package com.huanchengfly.tieba.post.ui.common
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+
+// Phase 727: shared scroll-direction chrome, extracted
+// from the thread page (726) so every scrolling page
+// behaves the same: swiping up (reading on) retracts
+// the floating controls together with their
+// progressive-blur bands, one swipe down brings them
+// back. Always on, not a menu toggle. Chrome stays
+// composed (backdrop sampling untouched); only offsets
+// animate, and list clearances stay constant so the
+// list never jumps under the finger.
+class ScrollChromeState internal constructor(
+    private val hideThresholdPx: Float,
+    private val showThresholdPx: Float,
+    private val canHide: () -> Boolean,
+) {
+    var visible by mutableStateOf(true)
+        private set
+
+    fun show() {
+        visible = true
+        accumulatedPx = 0f
+    }
+
+    // Direction accumulator: only the direction that
+    // changes the current state counts, the opposite
+    // direction resets it, so a short swipe down after
+    // a long scroll up still recalls the chrome at once
+    // instead of first cancelling the accumulated
+    // travel. Hide needs a deliberate 72dp of upward
+    // travel, show only 24dp down.
+    private var accumulatedPx = 0f
+
+    // Observes only, consumes nothing. Hiding counts
+    // actually-consumed upward travel (onPostScroll),
+    // so a short page that cannot scroll never loses
+    // its chrome to a futile swipe, and canHide can
+    // additionally gate on being away from the top.
+    // Showing counts the raw downward swipe
+    // (onPreScroll) so it recalls even at the point
+    // where the list itself can no longer move.
+    // Fling deltas count too: a flick up hides, a
+    // flick down shows.
+    val nestedScrollConnection: NestedScrollConnection =
+        object : NestedScrollConnection {
+            override fun onPreScroll(
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (!visible &&
+                    abs(available.y) >= abs(available.x)
+                ) {
+                    if (available.y > 0f) {
+                        accumulatedPx += available.y
+                        if (accumulatedPx >=
+                            showThresholdPx
+                        ) {
+                            visible = true
+                            accumulatedPx = 0f
+                        }
+                    } else if (available.y < 0f) {
+                        accumulatedPx = 0f
+                    }
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (visible &&
+                    abs(consumed.y) >= abs(consumed.x)
+                ) {
+                    if (consumed.y < 0f) {
+                        accumulatedPx += -consumed.y
+                        if (accumulatedPx >=
+                            hideThresholdPx && canHide()
+                        ) {
+                            visible = false
+                            accumulatedPx = 0f
+                        }
+                    } else if (consumed.y > 0f) {
+                        accumulatedPx = 0f
+                    }
+                }
+                return Offset.Zero
+            }
+        }
+}
+
+@Composable
+fun rememberScrollChromeState(
+    canHide: () -> Boolean = { true },
+): ScrollChromeState {
+    val density = LocalDensity.current
+    val currentCanHide by rememberUpdatedState(canHide)
+    return remember(density) {
+        ScrollChromeState(
+            hideThresholdPx = with(density) { 72.dp.toPx() },
+            showThresholdPx = with(density) { 24.dp.toPx() },
+            canHide = { currentCanHide() },
+        )
+    }
+}
+
+// The main shell owns one state for the bottom bar and
+// publishes it so each tab page retracts its own top
+// bar / progressive band in step; null outside the
+// shell (pages then keep their chrome put).
+val LocalScrollChromeState =
+    staticCompositionLocalOf<ScrollChromeState?> { null }
+
+@Composable
+fun ScrollChromeState.animateTopOffset(
+    hiddenOffset: Dp = (-160).dp,
+): State<Dp> = animateDpAsState(
+    targetValue = if (visible) 0.dp else hiddenOffset,
+    animationSpec = tween(300),
+    label = "scrollChromeTopOffset",
+)
+
+@Composable
+fun ScrollChromeState.animateBottomOffset(
+    hiddenOffset: Dp = 180.dp,
+): State<Dp> = animateDpAsState(
+    targetValue = if (visible) 0.dp else hiddenOffset,
+    animationSpec = tween(300),
+    label = "scrollChromeBottomOffset",
+)
+
+// Tab pages inside the main shell: always-called
+// animation keyed on the shell state's visibility
+// (visible when no shell state is provided).
+@Composable
+fun localChromeTopOffset(): Dp {
+    val visible = LocalScrollChromeState.current?.visible
+        ?: true
+    val offset by animateDpAsState(
+        targetValue = if (visible) 0.dp else (-160).dp,
+        animationSpec = tween(300),
+        label = "localChromeTopOffset",
+    )
+    return offset
+}

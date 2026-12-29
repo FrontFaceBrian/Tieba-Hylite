@@ -48,6 +48,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -68,7 +70,8 @@ import androidx.window.layout.WindowInfoTracker
 import com.github.panpf.sketch.compose.AsyncImage
 import com.github.panpf.sketch.fetch.newFileUri
 import com.stoyanvuchev.systemuibarstweaker.SystemUIBarsTweaker
-import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
+import com.huanchengfly.tieba.post.api.TiebaApi
+import com.huanchengfly.tieba.post.api.retrofit.exception.isSignedOut
 import com.huanchengfly.tieba.post.arch.BaseComposeActivity
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
@@ -88,6 +91,7 @@ import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDesti
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.FullScreenVideoPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.utils.DevicePosture
 import com.huanchengfly.tieba.post.ui.utils.isBookPosture
 import com.huanchengfly.tieba.post.ui.utils.isSeparating
@@ -135,6 +139,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -200,6 +205,11 @@ class MainActivityV2 : BaseComposeActivity() {
                 initialValue = DevicePosture.NormalPosture
             )
     }
+
+    // Phase 728: startup credential check found the stored
+    // login signed out on the server; Content shows the
+    // re-login dialog while this is true.
+    private var loginExpired by mutableStateOf(false)
 
     private var direction: Direction? = null
     private var pendingDeepLinkIntent: Intent? = null
@@ -314,10 +324,45 @@ class MainActivityV2 : BaseComposeActivity() {
                 AccountUtil.fetchAccountFlow()
                     .flowOn(Dispatchers.IO)
                     .catch { e ->
-                        toastShort(e.getErrorMessage())
                         AppLog.e("MainActivityV2", e)
+                        // Phase 728: only a signed-out login is
+                        // the user's to mend, and a raw server
+                        // toast gives them nowhere to go (the
+                        // messages-page report). Offer re-login;
+                        // anything else (network, server hiccup)
+                        // is made good by the next launch and
+                        // stays silent, as in Oolong.
+                        if (e.isSignedOut()) {
+                            loginExpired = true
+                        }
                     }
                     .collect()
+            }
+        }
+        probeLoginOnMessageStack()
+    }
+
+    /**
+     * Phase 728: fetchAccountFlow verifies on the old login
+     * stack, which half-expired credentials can still pass
+     * while the V22 message stack rejects them (the reported
+     * case). Probe the message reminder once at startup so
+     * that state surfaces here with a re-login offer instead
+     * of only on the messages page. The account uid is
+     * captured first so a mid-probe account switch cannot
+     * blame the new account for the old one's expiry.
+     */
+    private fun probeLoginOnMessageStack() {
+        val uid = AccountUtil.getUid() ?: return
+        if (!AccountUtil.isLoggedIn()) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                TiebaApi.getInstance().msgFlow().first()
+            }.onFailure { e ->
+                AppLog.e("MainActivityV2", e)
+                if (e.isSignedOut() && AccountUtil.getUid() == uid) {
+                    launch(Dispatchers.Main) { loginExpired = true }
+                }
             }
         }
     }
@@ -622,6 +667,34 @@ class MainActivityV2 : BaseComposeActivity() {
         // silent unless a newer release exists.
         AutoUpdateCheckOnLaunch()
         ClipBoardDetectDialog()
+        // Phase 728: stored credentials rejected as signed
+        // out at startup -- explain and offer re-login
+        // instead of leaving the messages page to report it.
+        val loginExpiredDialogState = rememberDialogState()
+        LaunchedEffect(loginExpired) {
+            if (loginExpired) {
+                loginExpiredDialogState.show()
+            }
+        }
+        AlertDialog(
+            dialogState = loginExpiredDialogState,
+            onDismiss = { loginExpired = false },
+            title = { Text(text = stringResource(id = R.string.title_dialog_login_expired), style = LocalTextStyle.current) },
+            content = { Text(text = stringResource(id = R.string.message_dialog_login_expired), style = LocalTextStyle.current) },
+            buttons = {
+                DialogPositiveButton(
+                    text = stringResource(id = R.string.button_log_in_again),
+                    onClick = {
+                        loginExpired = false
+                        navigate(LoginPageDestination)
+                    }
+                )
+                DialogNegativeButton(
+                    text = stringResource(id = R.string.button_cancel),
+                    onClick = { loginExpired = false }
+                )
+            },
+        )
         AlertDialog(
             dialogState = okSignAlertDialogState,
             title = { Text(text = stringResource(id = R.string.title_dialog_oksign_battery_optimization), style = LocalTextStyle.current) },
