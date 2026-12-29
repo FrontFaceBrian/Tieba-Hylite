@@ -180,6 +180,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoadHorizontalPager
 import com.huanchengfly.tieba.post.ui.widgets.compose.MenuScope
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
+import com.huanchengfly.tieba.post.ui.common.animateBottomOffset
 import com.huanchengfly.tieba.post.ui.common.animateTopOffset
 import com.huanchengfly.tieba.post.ui.common.rememberScrollChromeState
 import androidx.compose.animation.animateColorAsState
@@ -1015,6 +1016,14 @@ private fun ForumPageContent(
     }
     val forumChromeTopOffset by
         forumChromeState.animateTopOffset()
+    // Phase 740: the bottom-end glass button
+    // (post / refresh / back-to-top) retracts with
+    // the same chrome state as the top bar, so
+    // swiping up clears both ends of the page and
+    // one swipe down (or returning to the top)
+    // brings both back together.
+    val forumChromeBottomOffset by
+        forumChromeState.animateBottomOffset()
     // Phase 473: dragging the shared header or the tab
     // plate scrolls the current tab's list, Oolong's
     // scrollsPageContent arrangement (a forwarding
@@ -1395,7 +1404,16 @@ private fun ForumPageContent(
                                     }
                                 }
                             },
-                            modifier = Modifier.navigationBarsPadding()
+                            // Phase 740: scroll-hide offset
+                            // (see forumChromeBottomOffset);
+                            // the button stays composed for
+                            // backdrop sampling, only its
+                            // position animates off-screen.
+                            modifier = Modifier
+                                .offset(
+                                    y = forumChromeBottomOffset
+                                )
+                                .navigationBarsPadding()
                         ) {
                             Icon(
                                 imageVector = when (context.appPreferences.forumFabFunction) {

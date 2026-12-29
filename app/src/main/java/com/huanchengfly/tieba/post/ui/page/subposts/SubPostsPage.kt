@@ -40,6 +40,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.runtime.snapshotFlow
+import com.huanchengfly.tieba.post.ui.common.animateBottomOffset
+import com.huanchengfly.tieba.post.ui.common.rememberScrollChromeState
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -409,6 +414,27 @@ internal fun SubPostsContent(
         .calculateTopPadding() + 64.dp
     val showReplyBar = account != null && !context.appPreferences.hideReply
     val bottomClearance = if (showReplyBar) 88.dp else 24.dp
+    // Phase 739: the reply capsule retracts with
+    // upward scrolling like the thread page chrome
+    // (726/727 shared ScrollChrome): swipe up hides
+    // it below the sheet edge, one swipe down or
+    // returning to the top brings it back. Only the
+    // capsule moves; the sheet header stays put and
+    // the list bottom clearance stays constant so
+    // the list never jumps.
+    val chromeState = rememberScrollChromeState(
+        canHide = { lazyListState.canScrollBackward },
+    )
+    LaunchedEffect(lazyListState) {
+        snapshotFlow { lazyListState.canScrollBackward }
+            .collect { canScrollBackward ->
+                if (!canScrollBackward) {
+                    chromeState.show()
+                }
+            }
+    }
+    val bottomChromeOffset by
+        chromeState.animateBottomOffset()
     val glassBlurPx = with(LocalDensity.current) { 20.dp.toPx() }
     val glassLensHeightPx = with(LocalDensity.current) { 16.dp.toPx() }
     val glassLensAmountPx = with(LocalDensity.current) { 28.dp.toPx() }
@@ -471,6 +497,11 @@ internal fun SubPostsContent(
                 },
                 modifier = Modifier
                     .fillMaxSize()
+                    // Phase 739: direction observer for
+                    // the reply capsule scroll-hide.
+                    .nestedScroll(
+                        chromeState.nestedScrollConnection
+                    )
                     .miuixLayerBackdrop(pageMiuixBackdrop),
                 topPadding = topClearance,
             ) {
@@ -716,6 +747,7 @@ internal fun SubPostsContent(
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .offset(y = bottomChromeOffset)
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(horizontal = 12.dp, vertical = 8.dp)
