@@ -12,6 +12,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
 import retrofit2.Call
 import retrofit2.http.Field
+import retrofit2.http.Header as HeaderParam
 import retrofit2.http.FormUrlEncoded
 import retrofit2.http.Headers
 import retrofit2.http.POST
@@ -31,6 +32,24 @@ interface NewTiebaApi {
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/s/msg")
     fun msgFlow(): Flow<MsgBean>
+
+    // Phase 730: pre-save probe for a candidate login. The
+    // regular msgFlow reads credentials from the current
+    // account via interceptors, so it cannot vet a login
+    // that has not been saved yet; explicit fields win over
+    // the common-param interceptor (it skips names already
+    // in the form body) and an explicit client_user_token
+    // header wins over the common-header interceptor. No
+    // FORCE_LOGIN: the candidate is not the current account
+    // yet, and being rejected as signed out is exactly the
+    // signal the caller wants.
+    @POST("/c/s/msg")
+    @FormUrlEncoded
+    fun msgProbeFlow(
+        @HeaderParam(Header.CLIENT_USER_TOKEN) uid: String,
+        @Field("BDUSS") bduss: String,
+        @Field("stoken") sToken: String
+    ): Flow<MsgBean>
 
     @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
     @POST("/c/f/post/threadstore")

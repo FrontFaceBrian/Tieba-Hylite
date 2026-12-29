@@ -35,7 +35,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.api.retrofit.RetrofitTiebaApi
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
+import com.huanchengfly.tieba.post.api.retrofit.exception.isSignedOut
 import com.huanchengfly.tieba.post.ui.page.webview.MyWebChromeClient
 import com.huanchengfly.tieba.post.ui.page.webview.MyWebViewClient
 import com.huanchengfly.tieba.post.ui.page.webview.isInternalHost
@@ -55,6 +57,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberSaveableWebViewState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberWebViewNavigator
 import com.huanchengfly.tieba.post.utils.AccountUtil
+import com.huanchengfly.tieba.post.utils.AppLog
 import com.huanchengfly.tieba.post.utils.AccountUtil.parseCookie
 import com.huanchengfly.tieba.post.utils.ClientUtils
 import com.ramcosta.composedestinations.annotation.Destination
@@ -66,6 +69,7 @@ import kotlinx.coroutines.flow.cancellable
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.Job
@@ -121,6 +125,24 @@ fun LoginPage(
         onDispose {
             job.cancel()
         }
+    }
+
+    // Phase 730: wipe stale auth cookies before the login
+    // page loads. Residual BDUSS/STOKEN from a previous
+    // account (exit's removeAllCookies is async, and web
+    // pages re-inject the current account's BDUSS) used to
+    // satisfy the capture check while the user was still
+    // on the captcha page, so the app grabbed the old
+    // half-expired pair, jumped back as "logged in", and
+    // the message stack then rejected it. After the wipe,
+    // any BDUSS/STOKEN that appears was issued by this
+    // login flow. Guarded by !loaded so a recreation
+    // (rotation) mid-captcha does not wipe the in-flight
+    // login's own cookies. The app account DB is
+    // untouched; web pages re-inject BDUSS on demand.
+    remember {
+        if (!loaded) clearStaleAuthCookies()
+        true
     }
 
     LazyLoad(loaded = loaded) {
@@ -308,11 +330,28 @@ class LoginWebViewClient(
         if (url == null) {
             return
         }
-        val host = url.toUri().host.orEmpty().lowercase()
+        val uri = url.toUri()
+        val host = uri.host.orEmpty().lowercase()
         val isTiebaHost = host == "tieba.baidu.com" ||
             host.endsWith(".tieba.baidu.com") ||
             host == "tiebac.baidu.com"
         if (!isTiebaHost) {
+            return
+        }
+        // Phase 730: a Tieba host alone is not "landed".
+        // 702 accepted any Tieba page because Baidu stopped
+        // landing on /index/tbwise/mine, but that also
+        // fires on interstitials (captcha/verify/passport
+        // paths) mid-login. Only auto-capture on pages a
+        // finished login actually lands on: the web home,
+        // tbwise, a forum or a thread. Anything else waits
+        // for the real landing (or the manual menu entry).
+        val path = uri.path.orEmpty().lowercase()
+        val landed = path.isEmpty() || path == "/" ||
+            path.startsWith("/index/tbwise") ||
+            path.startsWith("/f") ||
+            path.startsWith("/p/")
+        if (!landed) {
             return
         }
         completeLogin(url, manual = false, view = view)
@@ -349,33 +388,41 @@ class LoginWebViewClient(
         if (isLoadingAccount) {
             return false
         }
-        // Merge cookies across hosts: BDUSS/STOKEN are
-        // .baidu.com cookies but which host's jar returns
-        // them varies with the landing page.
         val cookieManager = CookieManager.getInstance()
         cookieManager.flush()
-        // Phase 706: several jars can carry the same name
-        // (e.g. STOKEN on .baidu.com and tieba.baidu.com),
-        // and an empty/deleted value in the first jar used
-        // to shadow the real one via distinctBy. Keep the
-        // first non-empty value per name.
-        val cookieParts = listOfNotNull(
+        // Phase 730: BDUSS+STOKEN must come from the same
+        // jar as a pair. The old merge took the first
+        // non-empty value per name across five jars, which
+        // can pair one session's BDUSS with another's
+        // STOKEN (residual vs freshly issued) -- a pair the
+        // old login stack may accept while the V22 message
+        // stack rejects it. Pick the first jar (landing
+        // page first) that carries both; BAIDUID rides
+        // along from that jar, falling back to any jar.
+        val jars = listOfNotNull(
             url?.let { cookieManager.getCookie(it) },
             cookieManager.getCookie("https://tieba.baidu.com/"),
             cookieManager.getCookie("https://www.baidu.com/"),
             cookieManager.getCookie("https://passport.baidu.com/"),
             cookieManager.getCookie("https://wappass.baidu.com/"),
-        ).flatMap { it.split(";") }.map { it.trim() }
-            .filter { it.contains("=") && it.substringAfter("=").isNotEmpty() }
-            .distinctBy { it.substringBefore("=").uppercase() }
-        if (cookieParts.isEmpty()) {
-            return false
-        }
-        val cookieStr = cookieParts.joinToString("; ")
-        val cookies = parseCookie(cookieStr).mapKeys { it.key.uppercase() }
+        ).map { jar ->
+            jar.split(";").map { it.trim() }
+                .filter { it.contains("=") && it.substringAfter("=").isNotEmpty() }
+                .distinctBy { it.substringBefore("=").uppercase() }
+        }.filter { it.isNotEmpty() }
+        val pairedJar = jars.firstOrNull { parts ->
+            val names = parts.map { it.substringBefore("=").uppercase() }
+            "BDUSS" in names && "STOKEN" in names
+        } ?: return false
+        val cookies = parseCookie(pairedJar.joinToString("; "))
+            .mapKeys { it.key.uppercase() }
+        val cookieStr = pairedJar.joinToString("; ")
         val bduss = cookies["BDUSS"]
         val sToken = cookies["STOKEN"]
-        val baiduId = cookies["BAIDUID"]
+        val baiduId = cookies["BAIDUID"] ?: jars.firstNotNullOfOrNull { parts ->
+            parseCookie(parts.joinToString("; "))
+                .mapKeys { it.key.uppercase() }["BAIDUID"]
+        }
         if (bduss.isNullOrEmpty() || sToken.isNullOrEmpty()) {
             return false
         }
@@ -387,7 +434,17 @@ class LoginWebViewClient(
             attemptCounts[bduss] = attempts
         }
         isLoadingAccount = true
-        if (!baiduId.isNullOrEmpty() && ClientUtils.baiduId.isNullOrEmpty()) {
+        if (!baiduId.isNullOrEmpty()) {
+            // Phase 729: always overwrite BAIDUID on login.
+            // It used to be saved only when empty, so after
+            // exit + re-login the requests kept carrying the
+            // previous session's BAIDUID next to the new
+            // BDUSS/STOKEN -- a mismatched pair the message
+            // stack rejects as not logged in, which is why
+            // re-login stopped fixing the messages page.
+            // Set the in-memory value synchronously so the
+            // fetch below already sends the fresh id.
+            ClientUtils.baiduId = baiduId
             coroutineScope.launch {
                 ClientUtils.saveBaiduId(context, baiduId)
             }
@@ -399,7 +456,7 @@ class LoginWebViewClient(
                 )
             }
             fetchJob = coroutineScope.launch {
-                AccountUtil.fetchAccountFlow(bduss, sToken, cookieStr)
+                AccountUtil.fetchAccountFlow(bduss, sToken, cookieStr, persist = false)
                     .catch {
                         coroutineScope.launch {
                             AppToast.dismissCurrent()
@@ -416,6 +473,44 @@ class LoginWebViewClient(
                     .onCompletion { isLoadingAccount = false }
                     .flowOn(Dispatchers.Main)
                     .collect { account ->
+                        // Phase 730: vet the candidate on the
+                        // V22 message stack before saving.
+                        // fetchAccountFlow verifies on the old
+                        // login stack, which half-expired or
+                        // prematurely captured credentials can
+                        // pass while messages reject them --
+                        // saving those is what left users
+                        // "logged in" with a dead messages
+                        // page. A signed-out rejection means
+                        // do not persist, do not jump back:
+                        // stay on the page (the user may still
+                        // be mid-captcha) and let the real
+                        // landing capture again, so the attempt
+                        // count is rolled back too. Other probe
+                        // failures (network) do not block a
+                        // login the old stack already verified.
+                        val probeFailure = runCatching {
+                            RetrofitTiebaApi.MESSAGE_TIEBA_API
+                                .msgProbeFlow(account.uid, bduss, sToken)
+                                .first()
+                        }.exceptionOrNull()
+                        if (probeFailure?.isSignedOut() == true) {
+                            AppLog.e("LoginPage", probeFailure)
+                            attemptCounts.remove(bduss)
+                            isLoadingAccount = false
+                            coroutineScope.launch {
+                                AppToast.dismissCurrent()
+                                if (manual) {
+                                    AppToast.showSnackbar(
+                                        context.getString(
+                                            R.string.text_login_failed,
+                                            probeFailure.getErrorMessage()
+                                        ), duration = SnackbarDuration.Short
+                                    )
+                                }
+                            }
+                            return@collect
+                        }
                         isLoadingAccount = false
                         AccountUtil.newAccount(account.uid, account) {
                             if (it >= 0) {
@@ -446,4 +541,34 @@ class LoginWebViewClient(
             }
         return true
     }
+}
+
+/**
+ * Phase 730: expire the auth cookies a previous session may
+ * have left in the WebView jars, so the login page only ever
+ * captures credentials issued by its own flow. Both the
+ * .baidu.com domain cookies and host-only variants are
+ * expired; BAIDUID is left alone (it is a device/session id,
+ * overwritten on login since 729, not a credential).
+ */
+private fun clearStaleAuthCookies() {
+    val cookieManager = CookieManager.getInstance()
+    val hosts = listOf(
+        "https://tieba.baidu.com/",
+        "https://tiebac.baidu.com/",
+        "https://www.baidu.com/",
+        "https://passport.baidu.com/",
+        "https://wappass.baidu.com/",
+    )
+    val names = listOf("BDUSS", "STOKEN", "PTOKEN", "BDUSS_BFESS", "STOKEN_BFESS")
+    for (host in hosts) {
+        for (name in names) {
+            cookieManager.setCookie(
+                host,
+                "$name=; Path=/; Max-Age=0; Domain=.baidu.com"
+            )
+            cookieManager.setCookie(host, "$name=; Path=/; Max-Age=0")
+        }
+    }
+    cookieManager.flush()
 }

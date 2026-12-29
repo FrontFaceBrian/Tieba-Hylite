@@ -7,12 +7,15 @@ import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.models.MessageListBean
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.arch.BaseViewModel
+import com.huanchengfly.tieba.post.arch.GlobalEvent
+import com.huanchengfly.tieba.post.arch.GlobalEventFlow
 import com.huanchengfly.tieba.post.arch.CommonUiEvent
 import com.huanchengfly.tieba.post.arch.PartialChange
 import com.huanchengfly.tieba.post.arch.PartialChangeProducer
 import com.huanchengfly.tieba.post.arch.UiEvent
 import com.huanchengfly.tieba.post.arch.UiIntent
 import com.huanchengfly.tieba.post.arch.UiState
+import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.BlockManager.shouldBlock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
@@ -25,7 +28,11 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapConcat
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.retry
 import javax.inject.Inject
 
 abstract class NotificationsListViewModel :
@@ -74,6 +81,25 @@ private class NotificationsListPartialChangeProducer(private val type: Notificat
         merge(
             intentFlow.filterIsInstance<NotificationsListUiIntent.Refresh>().flatMapConcat { produceRefreshPartialChange() },
             intentFlow.filterIsInstance<NotificationsListUiIntent.LoadMore>().flatMapConcat { it.produceLoadMorePartialChange() },
+            // Phase 729: these ViewModels outlive an account
+            // switch (exit + re-login included), and the page
+            // only sends Refresh once via LazyLoad/initialized.
+            // Without this, a list that failed under the old
+            // (expired) account stayed failed forever after
+            // re-login -- pull-to-refresh was the only way out
+            // and even that raced the stale state. Clear the
+            // old account's rows first, then reload under the
+            // new account; logged out just clears, no request
+            // and no server "not logged in" toast.
+            GlobalEventFlow.filterIsInstance<GlobalEvent.AccountSwitched>()
+                .flatMapConcat {
+                    flow<NotificationsListPartialChange> {
+                        emit(NotificationsListPartialChange.AccountChanged)
+                        if (AccountUtil.isLoggedIn()) {
+                            emitAll(produceRefreshPartialChange())
+                        }
+                    }
+                },
         )
 
     private fun produceRefreshPartialChange(): Flow<NotificationsListPartialChange.Refresh> =
@@ -111,6 +137,16 @@ private class NotificationsListPartialChangeProducer(private val type: Notificat
             )
         }
             .onStart { emit(NotificationsListPartialChange.Refresh.Start) }
+            // Phase 729: one automatic retry. Right after a
+            // re-login the first request can still race the
+            // credential/cookie swap and fail once; retrying
+            // after a short pause recovers without the user
+            // having to pull-refresh, and only the final
+            // failure toasts.
+            .retry(1) {
+                delay(1000)
+                AccountUtil.isLoggedIn()
+            }
             .catch { emit(NotificationsListPartialChange.Refresh.Failure(it)) }
 
     private fun NotificationsListUiIntent.LoadMore.produceLoadMorePartialChange() =
@@ -148,6 +184,19 @@ sealed interface NotificationsListUiIntent : UiIntent {
 }
 
 sealed interface NotificationsListPartialChange : PartialChange<NotificationsListUiState> {
+    // Phase 729: account switched/logged out -- drop the
+    // previous account's rows and paging before reloading.
+    data object AccountChanged : NotificationsListPartialChange {
+        override fun reduce(oldState: NotificationsListUiState): NotificationsListUiState =
+            oldState.copy(
+                isRefreshing = false,
+                isLoadingMore = false,
+                currentPage = 1,
+                hasMore = true,
+                data = persistentListOf(),
+            )
+    }
+
     sealed class Refresh private constructor(): NotificationsListPartialChange {
         override fun reduce(oldState: NotificationsListUiState): NotificationsListUiState =
             when (this) {

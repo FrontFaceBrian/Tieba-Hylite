@@ -105,6 +105,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.horizontalFadingEdge
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.TiebaUtil
@@ -372,7 +373,13 @@ fun HomePage(
         prop1 = HomeUiState::hasLoaded,
         initial = false
     )
-    val isLoggedIn = remember(account) { account != null }
+    // Phase 731: use the 722 credential-triple verdict,
+    // not mere account-object presence. A residual or
+    // incomplete account row read as logged in here, so
+    // the page kept sending FORCE_LOGIN refreshes (and
+    // showing the logged-in empty text) instead of the
+    // logged-out home with its login entry.
+    val isLoggedIn = remember(account) { AccountUtil.isLoggedIn() }
     val isEmpty by remember { derivedStateOf { forums.isEmpty() } }
     // Phase 495: include isLoading -- without it the
     // first load (empty, not yet hasLoaded) read as
@@ -407,7 +414,10 @@ fun HomePage(
         // once the scroll settles (already at the top it
         // returns immediately).
         homeGridState.animateScrollToItem(0)
-        if (isLoggedIn) viewModel.send(HomeUiIntent.Refresh)
+        // Phase 731: send unconditionally -- the producer
+        // turns a logged-out refresh into the cleared
+        // logged-out home instead of a request.
+        viewModel.send(HomeUiIntent.Refresh)
     }
 
     // Phase 16: the phase-7 large-title bar and its scroll behaviour
@@ -479,7 +489,16 @@ fun HomePage(
                 // blank (496, no skeleton, no spinner);
                 // the pull spinner is for manual refresh.
                 isRefreshing = isLoading && !isEmpty,
-                onRefresh = { if (isLoggedIn) viewModel.send(HomeUiIntent.Refresh) },
+                // Phase 731: no pull-refresh while logged
+                // out. The box enters an optimistic
+                // refreshing state the moment the pull
+                // fires; with nothing to request, the
+                // header sat in "刷新中" until its 5s
+                // watchdog instead of resting on the
+                // logged-out home. Disabled renders the
+                // content plainly, no header at all.
+                enabled = isLoggedIn,
+                onRefresh = { viewModel.send(HomeUiIntent.Refresh) },
                 modifier = Modifier.padding(bottom = contentPaddings.calculateBottomPadding()),
                 topPadding = topClearance
             ) {
@@ -500,7 +519,10 @@ fun HomePage(
                         .fillMaxSize()
                         .weight(1f),
                     onReload = {
-                        if (isLoggedIn) viewModel.send(HomeUiIntent.Refresh)
+                        // Phase 731: unconditional, as above;
+                        // logged out this clears the error
+                        // into the logged-out home.
+                        viewModel.send(HomeUiIntent.Refresh)
                     },
                     emptyScreen = {
                         EmptyScreen(

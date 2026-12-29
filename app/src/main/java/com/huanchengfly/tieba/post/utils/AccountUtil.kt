@@ -182,7 +182,13 @@ object AccountUtil {
     fun fetchAccountFlow(
         bduss: String,
         sToken: String,
-        cookie: String? = null
+        cookie: String? = null,
+        // Phase 730: the login page vets the candidate on
+        // the V22 message stack before saving, so it needs
+        // the fetched account without the upsert below
+        // persisting it first. Other callers keep the
+        // persist-on-fetch behaviour.
+        persist: Boolean = true
     ): Flow<Account> {
         return TiebaApi.getInstance()
             .loginFlow(bduss, sToken)
@@ -220,8 +226,10 @@ object AccountUtil {
                     }
             }
             .onEach { account ->
-                DatabaseUtil.upsertAccountByUid(account)
-                mutableAllAccountsState.value = DatabaseUtil.getAllAccounts()
+                if (persist) {
+                    DatabaseUtil.upsertAccountByUid(account)
+                    mutableAllAccountsState.value = DatabaseUtil.getAllAccounts()
+                }
             }
             .flowOn(Dispatchers.IO)
     }
@@ -255,22 +263,38 @@ object AccountUtil {
     }
 
     fun exit(context: Context) {
-        var accounts = allAccounts
-        var account = getLoginInfo() ?: return
+        val account = getLoginInfo() ?: return
         runBlocking(Dispatchers.IO) { DatabaseUtil.deleteAccount(account) }
         CookieManager.getInstance().removeAllCookies(null)
-        if (accounts.size > 1) {
-            accounts = allAccounts
-            account = accounts[0]
-            switchAccount(context, account.id)
-            context.toastShort("退出登录成功，已切换至账号 " + account.nameShow)
+        // Phase 729: refresh allAccounts from the DB after the
+        // delete before choosing who to switch to. The old
+        // code re-read the stale in-memory list (deleted row
+        // still in it) and switched to accounts[0] -- when the
+        // exited account was first, switchAccount found no
+        // row, returned false, and currentAccount stayed on
+        // the deleted account, so every later request (and
+        // the re-login that followed) ran against a ghost.
+        val remaining = runBlocking(Dispatchers.IO) { DatabaseUtil.getAllAccounts() }
+            .filter { it.id != account.id }
+        mutableAllAccountsState.value = remaining
+        val next = remaining.firstOrNull()
+        if (next != null) {
+            switchAccount(context, next.id)
+            context.toastShort("退出登录成功，已切换至账号 " + next.nameShow)
             return
         }
         mutableCurrentAccountState.value = null
         // Phase 483: logged out -- no badge, no IM pushes
         // from the departed account (see switchAccount).
         MessageBadgeStore.onAccountSwitched()
-        AppScope.launch { ImSession.invalidate() }
+        AppScope.launch {
+            ImSession.invalidate()
+            // Phase 729: notify listeners (home/notifications)
+            // so they clear the departed account's data; the
+            // switch-to-remaining path already emits via
+            // switchAccount.
+            emitGlobalEvent(GlobalEvent.AccountSwitched)
+        }
         context.getSharedPreferences("accountData", Context.MODE_PRIVATE).edit().clear().commit()
         context.toastShort(R.string.toast_exit_account_success)
     }

@@ -17,6 +17,7 @@ import com.huanchengfly.tieba.post.arch.UiIntent
 import com.huanchengfly.tieba.post.arch.UiState
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.repository.FrsPageRepository
+import com.huanchengfly.tieba.post.utils.AppLog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -88,7 +89,12 @@ class ForumViewModel @Inject constructor() :
                 produceFrsPartialChange(),
                 // Phase 411: forum head image from frsBottom_pc,
                 // in parallel with FrsPage. Failure or no image
-                // stays silent and the header is unchanged.
+                // leaves the header unchanged; phase 732 logs
+                // the failure instead of swallowing it whole,
+                // so a blank header is diagnosable after the
+                // fact (clear-data re-login shipped an
+                // incomplete web cookie and every head image
+                // silently vanished).
                 TiebaApi.getInstance().forumHeadFlow(forumName)
                     .map {
                         ForumPartialChange.HeadImage(
@@ -97,6 +103,7 @@ class ForumViewModel @Inject constructor() :
                         )
                     }
                     .catch {
+                        AppLog.e("ForumViewModel", it)
                         emit(
                             ForumPartialChange.HeadImage(null, null)
                         )

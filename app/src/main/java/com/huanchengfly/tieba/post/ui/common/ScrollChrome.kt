@@ -2,7 +2,10 @@ package com.huanchengfly.tieba.post.ui.common
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -147,6 +150,27 @@ fun ScrollChromeState.animateBottomOffset(
     animationSpec = tween(300),
     label = "scrollChromeBottomOffset",
 )
+
+// Phase 733: horizontal sub-page swipes recall the
+// shell chrome too. The nested-scroll connection only
+// hears vertical travel, so swiping sideways between
+// explore / notification sub-pages left the top pill
+// and bottom bar retracted on the new page. Recall
+// as soon as the pager starts scrolling (drag,
+// fling, or a tab tap's animated switch -- all are
+// page switches the chrome should greet), not after
+// it settles. No-op outside the main shell.
+@Composable
+fun RecallLocalChromeOnPagerScroll(pagerState: PagerState) {
+    val chromeState = LocalScrollChromeState.current
+        ?: return
+    LaunchedEffect(pagerState, chromeState) {
+        snapshotFlow { pagerState.isScrollInProgress }
+            .collect { scrolling ->
+                if (scrolling) chromeState.show()
+            }
+    }
+}
 
 // Tab pages inside the main shell: always-called
 // animation keyed on the shell state's visibility

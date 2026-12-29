@@ -65,6 +65,7 @@ import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
+import com.huanchengfly.tieba.post.ui.common.RecallLocalChromeOnPagerScroll
 import com.huanchengfly.tieba.post.ui.common.localChromeTopOffset
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 
@@ -116,6 +117,9 @@ fun NotificationsPage(
     val pagerState = rememberPagerState(
         initialPage = (pendingTab ?: initialTab).coerceIn(0, pages.lastIndex),
     ) { pages.size }
+    // Phase 733: sideways sub-page swipes recall the
+    // shell chrome (top pill + bottom bar) at once.
+    RecallLocalChromeOnPagerScroll(pagerState)
     val coroutineScope = rememberCoroutineScope()
     // Phase 663: a notification tap while this tab already
     // exists scrolls the pager to the requested sub-tab.

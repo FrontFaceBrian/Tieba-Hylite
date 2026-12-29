@@ -6,6 +6,8 @@ import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.models.CommonResponse
 import com.huanchengfly.tieba.post.api.retrofit.exception.getErrorMessage
 import com.huanchengfly.tieba.post.arch.BaseViewModel
+import com.huanchengfly.tieba.post.arch.GlobalEvent
+import com.huanchengfly.tieba.post.arch.GlobalEventFlow
 import com.huanchengfly.tieba.post.arch.CommonUiEvent
 import com.huanchengfly.tieba.post.arch.PartialChange
 import com.huanchengfly.tieba.post.arch.PartialChangeProducer
@@ -23,7 +25,9 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapConcat
 import kotlinx.coroutines.flow.flow
@@ -32,6 +36,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.zip
 
 @Stable
@@ -64,13 +69,48 @@ class HomeViewModel : BaseViewModel<HomeUiIntent, HomePartialChange, HomeUiState
                 intentFlow.filterIsInstance<HomeUiIntent.Unfollow>()
                     .flatMapConcat { it.toPartialChangeFlow() },
                 intentFlow.filterIsInstance<HomeUiIntent.ToggleHistory>()
-                    .flatMapConcat { it.toPartialChangeFlow() }
+                    .flatMapConcat { it.toPartialChangeFlow() },
+                // Phase 729: same account-switch reload as the
+                // notifications lists. HomeViewModel survives
+                // exit + re-login and the page's LaunchedEffect
+                // only refreshes once (initialized), so the
+                // followed-forum grid kept the old account's
+                // failure/data. Clear first, reload if logged
+                // in, stay cleared (login entry) if logged out.
+                GlobalEventFlow.filterIsInstance<GlobalEvent.AccountSwitched>()
+                    .flatMapConcat {
+                        flow<HomePartialChange> {
+                            emit(HomePartialChange.AccountChanged)
+                            if (AccountUtil.isLoggedIn()) {
+                                emitAll(produceRefreshPartialChangeFlow())
+                            }
+                        }
+                    }
             )
         }
 
         @Suppress("USELESS_CAST")
-        private fun produceRefreshPartialChangeFlow(): Flow<HomePartialChange.Refresh> =
-            HistoryUtil.getFlow(HistoryUtil.TYPE_FORUM, 0).zip(
+        private fun produceRefreshPartialChangeFlow(): Flow<HomePartialChange.Refresh> {
+            // Phase 731: a refresh while logged out must land
+            // on the logged-out home (empty + login entry),
+            // not spin. The page used to swallow the pull
+            // (onRefresh guarded by isLoggedIn) while the
+            // pull-refresh box had already entered its
+            // optimistic refreshing state, so the header sat
+            // in "刷新中" until the 5s watchdog and the stale
+            // forums never cleared. Emit the cleared state
+            // directly -- no Start, no request (forumGuide is
+            // FORCE_LOGIN and would only fail), no error.
+            if (!AccountUtil.isLoggedIn()) {
+                return flowOf(
+                    HomePartialChange.Refresh.Success(
+                        emptyList(),
+                        emptyList(),
+                        emptyList()
+                    )
+                )
+            }
+            return HistoryUtil.getFlow(HistoryUtil.TYPE_FORUM, 0).zip(
                 TiebaApi.getInstance().allForumGuideFlow()
             ) { historyForums, forumGuideBean ->
                 val allLikeForums = forumGuideBean.likeForum
@@ -99,7 +139,32 @@ class HomeViewModel : BaseViewModel<HomeUiIntent, HomePartialChange, HomeUiState
                 ) as HomePartialChange.Refresh
             }
                 .onStart { emit(HomePartialChange.Refresh.Start) }
-                .catch { emit(HomePartialChange.Refresh.Failure(it)) }
+                // Phase 729: one automatic retry, same
+                // re-login race as notifications.
+                .retry(1) {
+                    delay(1000)
+                    AccountUtil.isLoggedIn()
+                }
+                .catch {
+                    // Phase 731: a refresh that was in flight
+                    // across exit fails after AccountChanged
+                    // already cleared the page; surfacing it
+                    // as Failure would replace the logged-out
+                    // home with an error screen. Logged out
+                    // by now means the cleared state wins.
+                    if (AccountUtil.isLoggedIn()) {
+                        emit(HomePartialChange.Refresh.Failure(it))
+                    } else {
+                        emit(
+                            HomePartialChange.Refresh.Success(
+                                emptyList(),
+                                emptyList(),
+                                emptyList()
+                            )
+                        )
+                    }
+                }
+        }
 
         @Suppress("USELESS_CAST")
         private fun produceRefreshHistoryPartialChangeFlow(): Flow<HomePartialChange.RefreshHistory> =
@@ -162,6 +227,20 @@ sealed interface HomeUiIntent : UiIntent {
 }
 
 sealed interface HomePartialChange : PartialChange<HomeUiState> {
+    // Phase 729: account switched/logged out -- drop the
+    // previous account's forums/history/error before reload.
+    data object AccountChanged : HomePartialChange {
+        override fun reduce(oldState: HomeUiState): HomeUiState =
+            oldState.copy(
+                isLoading = false,
+                hasLoaded = false,
+                forums = persistentListOf(),
+                topForums = persistentListOf(),
+                historyForums = persistentListOf(),
+                error = null,
+            )
+    }
+
     sealed class Unfollow : HomePartialChange {
         override fun reduce(oldState: HomeUiState): HomeUiState =
             when (this) {

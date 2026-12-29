@@ -86,6 +86,7 @@ import com.huanchengfly.tieba.post.ui.common.glassTintColor
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.G2Capsule
 import com.huanchengfly.tieba.post.ui.common.drawBackdropBase
+import com.huanchengfly.tieba.post.ui.common.RecallLocalChromeOnPagerScroll
 import com.huanchengfly.tieba.post.ui.common.localChromeTopOffset
 import com.huanchengfly.tieba.post.ui.common.rememberWallpaperBackdropSource
 
@@ -387,6 +388,9 @@ fun ExplorePage() {
         .takeIf { it >= 0 }
         ?: pages.indexOfFirst { it.id == "personalized" }.coerceAtLeast(0)
     val pagerState = rememberPagerState(initialPage = selectedIndex) { pages.size }
+    // Phase 733: sideways sub-page swipes recall the
+    // shell chrome (top pill + bottom bar) at once.
+    RecallLocalChromeOnPagerScroll(pagerState)
     // Phase 662: correction must not be one-shot. On return
     // the pager can still report a scroll in progress (nav
     // transition / state restore); the old LaunchedEffect
