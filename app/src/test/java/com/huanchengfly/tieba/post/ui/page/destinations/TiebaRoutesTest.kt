@@ -48,7 +48,7 @@ class TiebaRoutesTest {
         // 16 data routes
         ForumPageDestination(forumName = "test", expandSource = "home-main"),
         ForumDetailPageDestination(forumId = 1L),
-        ForumRuleDetailPageDestination(forumId = 2L),
+        ForumRuleDetailPageDestination(forumId = 2L, expandSource = "forum-rule"),
         ForumSearchPostPageDestination(
             forumName = "test",
             forumId = 3L,
@@ -56,7 +56,7 @@ class TiebaRoutesTest {
         ),
         ChatroomListPageDestination(forumId = 5L, forumName = "test"),
         ChatroomPageDestination(roomId = 6L, roomName = "room", forumId = 7L),
-        TopicDetailPageDestination(topicId = 8L, topicName = "topic"),
+        TopicDetailPageDestination(topicId = 8L, topicName = "topic", expandSource = "hot-topic"),
         PrivateChatPageDestination(
             userId = 9L,
             userName = "user",

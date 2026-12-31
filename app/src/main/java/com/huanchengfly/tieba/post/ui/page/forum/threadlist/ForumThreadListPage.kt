@@ -131,6 +131,12 @@ private fun ThreadList(
     onItemClicked: (ThreadInfo) -> Unit,
     onItemReplyClicked: (ThreadInfo) -> Unit,
     onAgree: (ThreadInfo) -> Unit,
+    // Phase 784: pinned rows push their own expandSource
+    // marker, distinct from regular cards, so the bound
+    // source never collides with a regular card of the
+    // same thread.
+    onPinnedItemClicked: (ThreadInfo) -> Unit = onItemClicked,
+    forumId: Long = 0L,
     forumRuleTitle: String? = null,
     onOpenForumRule: (() -> Unit)? = null,
     onOriginThreadClicked: (OriginThreadInfo) -> Unit = {},
@@ -147,13 +153,22 @@ private fun ThreadList(
     // Phase 463: forum-rule and pinned entries fold into
     // one collapsed-by-default section above the regular
     // threads; regular order is unchanged.
+    val forumSeedArgb = LocalForumSeedColorArgb.current
     val topEntries = buildList {
         if (!forumRuleTitle.isNullOrEmpty()) {
             add(
                 TopThreadEntry(
                     title = forumRuleTitle,
                     type = stringResource(id = R.string.desc_forum_rule),
-                    onClick = { onOpenForumRule?.invoke() }
+                    onClick = { onOpenForumRule?.invoke() },
+                    // Phase 784: rule row expands into the
+                    // rule page (a real route, not an
+                    // in-page fold).
+                    sourceRoute = ForumRuleDetailPageDestination(
+                        forumId,
+                        expandSource = "forum-rule",
+                    ),
+                    sourceKey = "forum-rule-$forumId",
                 )
             )
         }
@@ -164,7 +179,17 @@ private fun ThreadList(
                     title = item.title.takeUnless { it.isBlank() } ?: item.abstractText,
                     type = stringResource(id = R.string.content_top),
                     blocked = data.blocked,
-                    onClick = { onItemClicked(item) }
+                    onClick = { onPinnedItemClicked(item) },
+                    sourceRoute = ThreadPageDestination(
+                        threadId = item.threadId,
+                        forumId = item.forumId,
+                        forumSeedColor = forumSeedArgb,
+                        expandSource = "forum-top",
+                    ),
+                    sourceKey = "thread-forum-top-${item.threadId}",
+                    onPressPrefetch = {
+                        PbPageRepository.prefetch(item.threadId, item.forumId)
+                    },
                 )
             )
         }
@@ -528,9 +553,26 @@ fun ForumThreadListPage(
                                     )
                                 )
                             },
+                            onPinnedItemClicked = {
+                                navigator.navigate(
+                                    ThreadPageDestination(
+                                        it.threadId,
+                                        forumId = it.forumId,
+                                        threadInfo = it,
+                                        forumSeedColor = forumSeedArgb,
+                                        expandSource = "forum-top"
+                                    )
+                                )
+                            },
+                            forumId = forumId,
                             forumRuleTitle = forumRuleTitle,
                             onOpenForumRule = {
-                                navigator.navigate(ForumRuleDetailPageDestination(forumId))
+                                navigator.navigate(
+                                    ForumRuleDetailPageDestination(
+                                        forumId,
+                                        expandSource = "forum-rule"
+                                    )
+                                )
                             },
                             onOriginThreadClicked = {
                                 navigator.navigate(

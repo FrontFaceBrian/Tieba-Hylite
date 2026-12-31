@@ -134,8 +134,9 @@ private val SearchFadeTransition: NavTransition = navGraphicsTransition { scope 
  * overlay crossfade and the fullscreen video page
  * hard-cuts (717), both per-entry overrides.
  *
- * Phase 765: expansion is scoped to the two routes with
- * bound source cards (thread page, forum page) as a
+ * Phase 765: expansion is scoped to the routes with
+ * bound source cards (thread page, forum page; topic
+ * detail joined in 783 for the hot page) as a
  * per-entry override; the global transition is the
  * MiuixDefault slide. With expansion global, every
  * non-card page entered looking like a shrunk container
@@ -216,7 +217,8 @@ fun TiebaNavHost(
         entryOf(ForumDetailPageDestination::class) { route ->
             ForumDetailPage(forumId = route.forumId, navigator = navigator)
         }
-        entryOf(ForumRuleDetailPageDestination::class) { route ->
+        // Phase 784: forum-rule row binds an expansion source.
+        entryOf(ForumRuleDetailPageDestination::class, transition = expansionTransition) { route ->
             ForumRuleDetailPage(forumId = route.forumId, navigator = navigator)
         }
         entryOf(ForumSearchPostPageDestination::class, transition = SearchFadeTransition) { route ->
@@ -242,7 +244,8 @@ fun TiebaNavHost(
                 navigator = navigator,
             )
         }
-        entryOf(TopicDetailPageDestination::class) { route ->
+        // Phase 783: hot-page topic rows bind expansion sources.
+        entryOf(TopicDetailPageDestination::class, transition = expansionTransition) { route ->
             TopicDetailPage(
                 topicId = route.topicId,
                 topicName = route.topicName,

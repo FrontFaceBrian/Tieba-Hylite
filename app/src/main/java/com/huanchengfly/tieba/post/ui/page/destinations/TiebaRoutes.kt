@@ -137,6 +137,10 @@ data class ForumDetailPageDestination(
 @Serializable
 data class ForumRuleDetailPageDestination(
     val forumId: Long,
+    // Phase 784: see ForumPageDestination.expandSource.
+    // The forum-rule row in the pinned section binds
+    // "forum-rule"; no other entry exists yet.
+    val expandSource: String = "",
     override val instanceId: Long = 0L,
 ) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
@@ -175,6 +179,10 @@ data class ChatroomPageDestination(
 data class TopicDetailPageDestination(
     val topicId: Long,
     val topicName: String,
+    // Phase 783: see ForumPageDestination.expandSource.
+    // Hot-page topic rows bind "hot-topic"; the topic
+    // list page entry stays unmarked and slides in.
+    val expandSource: String = "",
     override val instanceId: Long = 0L,
 ) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)

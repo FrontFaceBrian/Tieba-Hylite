@@ -1,6 +1,11 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore.hot
 
 import com.huanchengfly.tieba.post.ui.common.AppIcons
+import com.huanchengfly.tieba.post.repository.FrsPageRepository
+import com.huanchengfly.tieba.post.repository.PbPageRepository
+import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
+import com.huanchengfly.tieba.post.ui.page.forum.getSortType
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 import android.graphics.Typeface
 import androidx.compose.foundation.background
@@ -136,6 +141,7 @@ fun HotPage(
         viewModel.send(HotUiIntent.Load)
     }
     val navigator = LocalNavigator.current
+    val context = LocalContext.current
     val isLoading by viewModel.uiState.collectPartialAsState(
         prop1 = HotUiState::isRefreshing,
         // Phase 244: match the VM's initial true, else the
@@ -325,11 +331,28 @@ fun HotPage(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        // Phase 783: each topic row is
+                                        // the expansion source (the
+                                        // section is one card of rows;
+                                        // binding the whole card once
+                                        // per topic would record it
+                                        // seven times).
+                                        .navTransitionSource(
+                                            route = TopicDetailPageDestination(
+                                                item.get { topicId },
+                                                item.get { topicName },
+                                                expandSource = "hot-topic",
+                                            ),
+                                            cornerRadius = 12.dp,
+                                            containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                                            sourceKey = "topic-hot-${item.get { topicId }}",
+                                        )
                                         .debounceClickable(onClick = {
                                             navigator.navigate(
                                                 TopicDetailPageDestination(
                                                     item.get { topicId },
                                                     item.get { topicName },
+                                                    expandSource = "hot-topic",
                                                 )
                                             )
                                         })
@@ -534,12 +557,37 @@ fun HotPage(
                     Container {
                         MiuixCard(
                             pressFeedbackType = rememberCardPressFeedbackType(),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                // Phase 783: press-prefetch +
+                                // expansion source, same recipe
+                                // as the home forum cards (766/778).
+                                .onPressPrefetch {
+                                    if (forumName.isNotEmpty()) {
+                                        FrsPageRepository.prefetch(
+                                            forumName,
+                                            getSortType(context, forumName),
+                                        )
+                                    }
+                                }
+                                .navTransitionSource(
+                                    route = ForumPageDestination(
+                                        forumName,
+                                        expandSource = "hot-forum",
+                                    ),
+                                    cornerRadius = 16.dp,
+                                    containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                                    sourceKey = "forum-hot-${item.get { forumId } ?: forumName}",
+                                ),
                             insideMargin = PaddingValues(16.dp),
                             colors = hyperCardColors(),
                             onClick = {
                                 if (forumName.isNotEmpty()) {
-                                    navigator.navigate(ForumPageDestination(forumName))
+                                    navigator.navigate(
+                                        ForumPageDestination(
+                                            forumName,
+                                            expandSource = "hot-forum",
+                                        )
+                                    )
                                 }
                             },
                         ) {
@@ -710,7 +758,38 @@ fun HotPage(
                             modifier = Modifier.padding(
                                 horizontal = 12.dp,
                                 vertical = 5.dp,
-                            ),
+                            )
+                                // Phase 783: press-prefetch +
+                                // expansion source, same recipe
+                                // as the feed thread cards (766/778).
+                                // Binding route only exists when
+                                // the thread id parsed; otherwise
+                                // the card is inert as before.
+                                .onPressPrefetch {
+                                    if (threadId != null) {
+                                        PbPageRepository.prefetch(
+                                            threadId,
+                                            item.get { fid }?.toLongOrNull(),
+                                        )
+                                    }
+                                }
+                                .then(
+                                    if (threadId != null) {
+                                        Modifier.navTransitionSource(
+                                            route = ThreadPageDestination(
+                                                threadId = threadId,
+                                                forumId = item.get { fid }
+                                                    ?.toLongOrNull(),
+                                                expandSource = "hot-thread",
+                                            ),
+                                            cornerRadius = 16.dp,
+                                            containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                                            sourceKey = "thread-hot-$threadId",
+                                        )
+                                    } else {
+                                        Modifier
+                                    }
+                                ),
                             insideMargin = PaddingValues(16.dp),
                             colors = hyperCardColors(),
                             onClick = {
@@ -720,6 +799,7 @@ fun HotPage(
                                             threadId = threadId,
                                             forumId = item.get { fid }
                                                 ?.toLongOrNull(),
+                                            expandSource = "hot-thread",
                                         )
                                     )
                                 }

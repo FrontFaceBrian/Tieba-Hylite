@@ -288,6 +288,17 @@ fun GeneralTabListPage(
                             },
                             onUserClicked = {
                                 navigator.navigate(UserProfilePageDestination(it.id))
+                            },
+                            onPinnedItemClicked = {
+                                navigator.navigate(
+                                    ThreadPageDestination(
+                                        it.threadId,
+                                        forumId = it.forumId,
+                                        threadInfo = it,
+                                        forumSeedColor = forumSeedArgb,
+                                        expandSource = "generaltab-top"
+                                    )
+                                )
                             }
                         )
             }
@@ -306,6 +317,8 @@ private fun ThreadList(
     onItemReplyClicked: (ThreadInfo) -> Unit,
     onAgree: (ThreadInfo) -> Unit,
     onUserClicked: (User) -> Unit,
+    // Phase 784: see ForumThreadListPage pinned rows.
+    onPinnedItemClicked: (ThreadInfo) -> Unit = onItemClicked,
 ) {
     val windowSizeClass = LocalWindowSizeClass.current
     // Phase 695: Expanded two-column rows, same as
@@ -315,13 +328,24 @@ private fun ThreadList(
     // Phase 463: pinned entries fold into one
     // collapsed-by-default section (see
     // ForumThreadListPage); regular order is unchanged.
+    val forumSeedArgb = LocalForumSeedColorArgb.current
     val topEntries = items.filter { it.thread.get { isTop } == 1 }.map { data ->
         val item = data.thread.get()
         TopThreadEntry(
             title = item.title.takeUnless { it.isBlank() } ?: item.abstractText,
             type = stringResource(id = R.string.content_top),
             blocked = data.blocked,
-            onClick = { onItemClicked(item) }
+            onClick = { onPinnedItemClicked(item) },
+            sourceRoute = ThreadPageDestination(
+                threadId = item.threadId,
+                forumId = item.forumId,
+                forumSeedColor = forumSeedArgb,
+                expandSource = "generaltab-top",
+            ),
+            sourceKey = "thread-generaltab-top-${item.threadId}",
+            onPressPrefetch = {
+                PbPageRepository.prefetch(item.threadId, item.forumId)
+            },
         )
     }
     val regularItems = items.filter { it.thread.get { isTop } != 1 }

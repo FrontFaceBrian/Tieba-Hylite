@@ -23,10 +23,13 @@ import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
+import com.huanchengfly.tieba.post.ui.page.destinations.TiebaRoute
 import com.huanchengfly.tieba.post.utils.appPreferences
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // Phase 463: one forum-rule / pinned-thread entry in the
@@ -36,6 +39,15 @@ data class TopThreadEntry(
     val type: String,
     val blocked: Boolean = false,
     val onClick: () -> Unit,
+    // Phase 784: component-expansion source for this row
+    // (the section is one card of rows, like the hot-page
+    // topic rows in 783: each row binds its own source
+    // instead of recording the whole card per entry).
+    // sourceRoute must equal the route onClick pushes,
+    // expandSource marker included; null = no expansion.
+    val sourceRoute: TiebaRoute? = null,
+    val sourceKey: String? = null,
+    val onPressPrefetch: (() -> Unit)? = null,
 )
 
 @Composable
@@ -44,9 +56,31 @@ private fun TopThreadItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     type: String,
+    sourceRoute: TiebaRoute? = null,
+    sourceKey: String? = null,
+    onPressPrefetch: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
+            .then(
+                if (onPressPrefetch != null) {
+                    Modifier.onPressPrefetch(onPressPrefetch)
+                } else {
+                    Modifier
+                }
+            )
+            .then(
+                if (sourceRoute != null && sourceKey != null) {
+                    Modifier.navTransitionSource(
+                        route = sourceRoute,
+                        cornerRadius = 12.dp,
+                        containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                        sourceKey = sourceKey,
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .debounceClickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -178,7 +212,10 @@ fun CollapsibleTopThreadSection(
                             title = entry.title,
                             onClick = entry.onClick,
                             modifier = Modifier.fillMaxWidth(),
-                            type = entry.type
+                            type = entry.type,
+                            sourceRoute = entry.sourceRoute,
+                            sourceKey = entry.sourceKey,
+                            onPressPrefetch = entry.onPressPrefetch
                         )
                     }
                 }
