@@ -73,6 +73,7 @@ import com.huanchengfly.tieba.post.ui.page.destinations.MainPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.FullScreenVideoPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.PhotoViewPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
 import com.huanchengfly.tieba.post.ui.page.TiebaNavHost
 import com.huanchengfly.tieba.post.ui.page.destinations.HistoryPageDestination
@@ -770,7 +771,15 @@ class MainActivityV2 : BaseComposeActivity() {
                                     // cover the whole
                                     // display, not sit in
                                     // an 840dp column.
-                                    if (currentRoute is FullScreenVideoPageDestination) {
+                                    // Phase 773: the photo
+                                    // viewer is exempt too --
+                                    // a black page in an
+                                    // 840dp column on a
+                                    // tablet is not a viewer.
+                                    if (
+                                        currentRoute is FullScreenVideoPageDestination ||
+                                        currentRoute is PhotoViewPageDestination
+                                    ) {
                                         Modifier
                                     } else {
                                         Modifier.widthIn(

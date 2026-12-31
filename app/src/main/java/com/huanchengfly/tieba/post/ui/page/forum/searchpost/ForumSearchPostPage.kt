@@ -26,6 +26,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -50,6 +51,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.util.fastForEach
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
@@ -346,6 +350,30 @@ private fun ForumSearchPostContent(
     // overlay via overlayResetKey below.
     var overlayExpanded by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
+
+    // Phase 772: rapid exit + re-enter can resurrect this
+    // same entry (object route, still leaving) with
+    // closing=true / overlayExpanded=false, which renders
+    // a blank page. If the entry becomes RESUMED again
+    // while closing, it is back on top: reset to the
+    // expanded state. Idempotent -- a normal first entry
+    // has closing=false and this is a no-op.
+    val closingForResume = rememberUpdatedState(closing)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME &&
+                closingForResume.value
+            ) {
+                closing = false
+                overlayExpanded = true
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
     // Phase 528: expand after a 250ms delay, back to
     // phase 500. The collapsed overlay composes
     // nothing at all (rc06 returns early while

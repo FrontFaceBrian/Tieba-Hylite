@@ -37,14 +37,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.github.panpf.sketch.compose.AsyncImage
 import com.github.panpf.sketch.compose.rememberAsyncImageState
+import com.github.panpf.sketch.request.DisplayRequest
+import com.github.panpf.sketch.request.DisplayResult
+import com.github.panpf.sketch.stateimage.ThumbnailMemoryCacheStateImage
 import com.github.panpf.sketch.request.LoadState
 import com.github.panpf.zoomimage.SketchZoomAsyncImage
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.findActivity
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import com.huanchengfly.tieba.post.arch.BaseComposeActivityWithParcelable
 import com.huanchengfly.tieba.post.models.PhotoViewData
 import com.huanchengfly.tieba.post.ui.widgets.compose.LazyLoad
@@ -96,6 +105,7 @@ private val PhotoGlassMaterial = GlassMaterial(
 private fun ViewPhoto(
     imageUri: String,
     modifier: Modifier = Modifier,
+    placeholderUri: String? = null,
     onTap: (offset: Offset) -> Unit = {},
 ) {
     Box(
@@ -113,6 +123,32 @@ private fun ViewPhoto(
             derivedStateOf {
                 state.loadState is LoadState.Started
             }
+        }
+        // Phase 774: thumbnail placeholder under the zoom
+        // image while the big/original tier loads, so the
+        // expansion reveal does not drop to black once the
+        // source snapshot is covered. Same memory-cache
+        // thumbnail the long-press preview uses
+        // (PreviewImage); hidden once the real image lands.
+        val imageLoaded by remember {
+            derivedStateOf { state.result is DisplayResult.Success }
+        }
+        if (!placeholderUri.isNullOrBlank() && !imageLoaded) {
+            val context = LocalContext.current
+            val placeholderRequest = remember(placeholderUri) {
+                DisplayRequest(context, placeholderUri) {
+                    placeholder(
+                        ThumbnailMemoryCacheStateImage(placeholderUri)
+                    )
+                    crossfade(fadeStart = false)
+                }
+            }
+            AsyncImage(
+                request = placeholderRequest,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+            )
         }
         SketchZoomAsyncImage(
             imageUri = imageUri,
@@ -188,9 +224,80 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
 
     override val dataExtraKey: String = EXTRA_PHOTO_VIEW_DATA
 
-    @OptIn(ExperimentalFoundationApi::class)
     @Composable
     override fun Content(data: PhotoViewData) {
+        PhotoViewContent(
+            data = data,
+            viewModel = viewModel,
+            placeholderUrl =
+                data.picItems.getOrNull(data.index)?.url ?: "",
+            onClose = { finish() },
+        )
+    }
+
+    // Phase 721: status bar and navigation bar stay
+    // visible (user: neither needs hiding). The old
+    // onCreateContent hid both with no restore, so the
+    // three-button bar / gesture pill vanished and the
+    // first bottom swipe was eaten by the system just
+    // to reveal the bar -- exiting took two swipes.
+    // BaseComposeActivity only styles the bars
+    // transparent, so dropping the override is enough.
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        return try {
+            super.dispatchTouchEvent(ev)
+        } catch (e: RuntimeException) {
+            AppLog.e("PhotoViewActivity", e)
+            true
+        }
+    }
+
+    companion object {
+        const val EXTRA_PHOTO_VIEW_DATA = "photo_view_data"
+    }
+}
+
+/**
+ * Phase 773: photo viewer as a miuix-nav destination, so
+ * post/comment images can component-expand into it (774
+ * binds the source). The Activity above stays as the
+ * rollback / non-post entry (avatar, private chat,
+ * feed-card placeholder keep the old behaviour). The
+ * entry provides its own ViewModelStore, so the plain
+ * no-arg [PhotoViewViewModel] resolves via the default
+ * factory, same as `by viewModels()` in the Activity.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun PhotoViewPage(
+    data: PhotoViewData,
+    placeholderUrl: String,
+    navigator: DestinationsNavigator,
+    viewModel: PhotoViewViewModel = viewModel(),
+) {
+    PhotoViewContent(
+        data = data,
+        viewModel = viewModel,
+        placeholderUrl = placeholderUrl,
+        onClose = { navigator.navigateUp() },
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PhotoViewContent(
+    data: PhotoViewData,
+    viewModel: PhotoViewViewModel,
+    placeholderUrl: String,
+    onClose: () -> Unit,
+) {
+        val context = LocalContext.current
+        val activity = remember(context) { context.findActivity() }
+        val placeholderPicId = remember(data) {
+            data.data?.picId
+                ?: data.picItems.getOrNull(data.index)?.picId
+        }
         LazyLoad(loaded = viewModel.initialized) {
             viewModel.send(PhotoViewUiIntent.Init(data))
             viewModel.initialized = true
@@ -277,6 +384,13 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                     val showOrigin = bigUrl == null ||
                         "${item.picId}_${item.postId}" in originLoadedKeys
                     ViewPhoto(
+                        placeholderUri = if (
+                            item.picId == placeholderPicId
+                        ) {
+                            placeholderUrl
+                        } else {
+                            null
+                        },
                         imageUri = if (showOrigin) {
                             item.originUrl
                         } else {
@@ -302,7 +416,7 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                         .padding(16.dp),
                 ) {
                     GlassIconButton(
-                        onClick = { finish() },
+                        onClick = onClose,
                         backdrop = chromeBackdrop,
                         material = PhotoGlassMaterial,
                         fill = Color.Black.copy(alpha = 0.45f),
@@ -431,7 +545,7 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                                         originLoadedKeys + currentKey
                                 }
                                 0 -> ImageUtil.download(
-                                    this@PhotoViewActivity,
+                                    activity ?: context,
                                     items[index].originUrl,
                                     true
                                 ) { uri: Uri ->
@@ -462,17 +576,17 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                                     }.let {
                                         Intent.createChooser(
                                             it,
-                                            getString(
+                                            context.getString(
                                                 R.string.title_share_pic
                                             )
                                         )
                                     }
                                     runCatching {
-                                        startActivity(chooser)
+                                        (activity ?: context).startActivity(chooser)
                                     }
                                 }
                                 1 -> ImageUtil.download(
-                                    this@PhotoViewActivity,
+                                    activity ?: context,
                                     items[index].originUrl
                                 )
                             }
@@ -495,27 +609,4 @@ class PhotoViewActivity : BaseComposeActivityWithParcelable<PhotoViewData>() {
                 }
             }
         }
-    }
-
-    // Phase 721: status bar and navigation bar stay
-    // visible (user: neither needs hiding). The old
-    // onCreateContent hid both with no restore, so the
-    // three-button bar / gesture pill vanished and the
-    // first bottom swipe was eaten by the system just
-    // to reveal the bar -- exiting took two swipes.
-    // BaseComposeActivity only styles the bars
-    // transparent, so dropping the override is enough.
-
-    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        return try {
-            super.dispatchTouchEvent(ev)
-        } catch (e: RuntimeException) {
-            AppLog.e("PhotoViewActivity", e)
-            true
-        }
-    }
-
-    companion object {
-        const val EXTRA_PHOTO_VIEW_DATA = "photo_view_data"
-    }
 }

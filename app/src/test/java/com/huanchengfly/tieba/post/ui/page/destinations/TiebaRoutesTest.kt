@@ -1,5 +1,8 @@
 package com.huanchengfly.tieba.post.ui.page.destinations
 
+import com.huanchengfly.tieba.post.models.LoadPicPageData
+import com.huanchengfly.tieba.post.models.PhotoViewData
+import com.huanchengfly.tieba.post.models.PicItem
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageFromStoreExtra
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
@@ -15,7 +18,8 @@ import org.junit.Test
  * never registered as sealed subclasses, and encoding
  * threw SerializationException when backgrounding from
  * a forum/thread page (cold start to home on return).
- * This test pins all 36 routes (20 object + 16 data)
+ * This test pins all routes (20 object + 17 data, 773
+ * added the photo viewer)
  * so a future route cannot silently miss registration.
  */
 class TiebaRoutesTest {
@@ -45,7 +49,7 @@ class TiebaRoutesTest {
         OKSignSettingsPageDestination,
         AppThemePageDestination,
         EditProfilePageDestination,
-        // 16 data routes
+        // 17 data routes
         ForumPageDestination(forumName = "test", expandSource = "home-main"),
         ForumDetailPageDestination(forumId = 1L),
         ForumRuleDetailPageDestination(forumId = 2L),
@@ -99,11 +103,43 @@ class TiebaRoutesTest {
             expandSource = "concern",
             instanceId = 25L,
         ),
+        // Phase 773: photo viewer route carries the whole
+        // PhotoViewData payload through the saver.
+        PhotoViewPageDestination(
+            data = PhotoViewData(
+                data = LoadPicPageData(
+                    forumId = 26L,
+                    forumName = "test",
+                    seeLz = true,
+                    objType = "pb",
+                    picId = "pic1",
+                    picIndex = 1,
+                    threadId = 27L,
+                    postId = 28L,
+                    originUrl = "https://example.com/origin.jpg",
+                ),
+                picItems = listOf(
+                    PicItem(
+                        picId = "pic1",
+                        picIndex = 1,
+                        url = "https://example.com/pic.jpg",
+                        originUrl = "https://example.com/origin.jpg",
+                        showOriginBtn = true,
+                        originSize = 29,
+                        postId = 28L,
+                    )
+                ),
+                index = 0,
+            ),
+            expandSource = "pic-pic1-28",
+            placeholderUrl = "https://example.com/pic.jpg",
+            instanceId = 30L,
+        ),
     )
 
     @Test
-    fun all36RoutesRoundTrip() {
-        assertEquals(36, allRoutes.size)
+    fun allRoutesRoundTrip() {
+        assertEquals(37, allRoutes.size)
         val encoded = json.encodeToString(listSerializer, allRoutes)
         val decoded = json.decodeFromString(listSerializer, encoded)
         assertEquals(allRoutes, decoded)
