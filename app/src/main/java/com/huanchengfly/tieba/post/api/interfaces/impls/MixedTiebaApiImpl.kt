@@ -1890,7 +1890,25 @@ object MixedTiebaApiImpl : ITiebaApi {
     }
 
     override fun userPostFlow(uid: Long, page: Int, isThread: Boolean): Flow<UserPostResponse> {
-        return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API.userPostFlow(
+        // Phase 750: own profile on the V22 stack, others stay
+        // on V12. Phase 749 diagnostics proved the V12 stack
+        // never sends the per-post profile-hidden flag
+        // (hide_post=0 for hidden and public posts alike), so
+        // the 747 label can never show; Oolong runs this same
+        // endpoint on V22. The flag only matters on one's own
+        // profile, and newer client versions are known to
+        // force whole-list hiding for other users' reply
+        // history, so other profiles keep the exact V12
+        // request they have today -- no new risk there.
+        val isSelf = AccountUtil.getUid()?.toLongOrNull() == uid
+        val clientVersion =
+            if (isSelf) ClientVersion.TIEBA_V22 else ClientVersion.TIEBA_V12
+        val api = if (isSelf) {
+            RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V22_API
+        } else {
+            RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API
+        }
+        return api.userPostFlow(
             buildProtobufRequestBody(
                 UserPostRequest(
                     UserPostRequestData(
@@ -1899,7 +1917,7 @@ object MixedTiebaApiImpl : ITiebaApi {
                         is_thread = if (isThread) 1 else 0,
                         need_content = 1,
                         pn = page,
-                        common = buildCommonRequest(clientVersion = ClientVersion.TIEBA_V12),
+                        common = buildCommonRequest(clientVersion = clientVersion),
                         scr_w = getScreenWidth(),
                         scr_h = getScreenHeight(),
                         scr_dip = App.ScreenInfo.DENSITY.toDouble(),
@@ -1908,7 +1926,7 @@ object MixedTiebaApiImpl : ITiebaApi {
                         subtype = 0.takeUnless { isThread },
                     )
                 ),
-                clientVersion = ClientVersion.TIEBA_V12,
+                clientVersion = clientVersion,
                 needSToken = true
             )
         )
