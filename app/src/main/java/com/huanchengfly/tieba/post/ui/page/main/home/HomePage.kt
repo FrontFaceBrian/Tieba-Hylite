@@ -300,6 +300,11 @@ private fun ForumItem(
     onAddTopForum: (HomeUiState.Forum) -> Unit,
     onDeleteTopForum: (HomeUiState.Forum) -> Unit,
     isTopForum: Boolean = false,
+    // Phase 766: top-list and main-list cards for the same
+    // forum must bind distinct destination values, or the
+    // expansion source lookup finds two candidates and
+    // gives up (centered shrink). Tag distinguishes them.
+    expandSource: String = "home-main",
 ) {
     val context = LocalContext.current
     val menuState = rememberMenuState()
@@ -329,10 +334,10 @@ private fun ForumItem(
         MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp)
                 .navTransitionSource(
-                    route = ForumPageDestination(item.forumName),
+                    route = ForumPageDestination(item.forumName, expandSource = expandSource),
                     cornerRadius = 16.dp,
                     containerColor = MiuixTheme.colorScheme.surfaceContainer,
-                    sourceKey = "forum-${item.forumId}",
+                    sourceKey = "forum-$expandSource-${item.forumId}",
                 ),
             insideMargin = PaddingValues(0.dp),
             colors = hyperCardColors(),
@@ -630,11 +635,26 @@ fun HomePage(
                                                         .debounceClickable(onClick = {
                                                             navigator.navigate(
                                                                 ForumPageDestination(
-                                                                    it.data
+                                                                    it.data,
+                                                                    expandSource = "home-history"
                                                                 )
                                                             )
                                                         })
-                                                        .padding(vertical = 4.dp),
+                                                        .padding(vertical = 4.dp)
+                                                        // Phase 766: bind the
+                                                        // history item itself;
+                                                        // without this it
+                                                        // borrowed the followed
+                                                        // forum card below.
+                                                        .navTransitionSource(
+                                                            route = ForumPageDestination(
+                                                                it.data,
+                                                                expandSource = "home-history"
+                                                            ),
+                                                            cornerRadius = 16.dp,
+                                                            containerColor = MiuixTheme.colorScheme.background,
+                                                            sourceKey = "forum-home-history-${it.data}",
+                                                        ),
                                                     horizontalAlignment = Alignment.CenterHorizontally,
                                                 ) {
                                                     Avatar(
@@ -676,7 +696,12 @@ fun HomePage(
                                     item,
                                     listSingle,
                                     onClick = {
-                                        navigator.navigate(ForumPageDestination(it.forumName))
+                                        navigator.navigate(
+                                            ForumPageDestination(
+                                                it.forumName,
+                                                expandSource = "home-top"
+                                            )
+                                        )
                                     },
                                     onUnfollow = {
                                         unfollowForum = it
@@ -688,7 +713,8 @@ fun HomePage(
                                     onDeleteTopForum = {
                                         viewModel.send(HomeUiIntent.TopForums.Delete(it.forumId))
                                     },
-                                    isTopForum = true
+                                    isTopForum = true,
+                                    expandSource = "home-top"
                                 )
                             }
                         }
@@ -707,7 +733,12 @@ fun HomePage(
                                 item,
                                 listSingle,
                                 onClick = {
-                                    navigator.navigate(ForumPageDestination(it.forumName))
+                                    navigator.navigate(
+                                        ForumPageDestination(
+                                            it.forumName,
+                                            expandSource = "home-main"
+                                        )
+                                    )
                                 },
                                 onUnfollow = {
                                     unfollowForum = it

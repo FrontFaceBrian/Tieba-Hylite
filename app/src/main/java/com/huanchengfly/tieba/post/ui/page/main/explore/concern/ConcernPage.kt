@@ -254,6 +254,7 @@ private fun ConcernCardItem(
                 route = ThreadPageDestination(
                     threadId = threadList.threadId,
                     forumId = threadList.forumId,
+                    expandSource = "concern",
                 ),
                 cornerRadius = 16.dp,
                 containerColor = MiuixTheme.colorScheme.surfaceContainer,
@@ -269,7 +270,8 @@ private fun ConcernCardItem(
                     ThreadPageDestination(
                         it.threadId,
                         it.forumId,
-                        threadInfo = it
+                        threadInfo = it,
+                        expandSource = "concern"
                     )
                 )
             },

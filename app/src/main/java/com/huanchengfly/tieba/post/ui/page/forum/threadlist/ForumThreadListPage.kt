@@ -282,6 +282,7 @@ private fun ThreadCardItem(
                         threadId = holder.get { threadId },
                         forumId = holder.get { forumId },
                         forumSeedColor = LocalForumSeedColorArgb.current,
+                        expandSource = "forum-threadlist",
                     ),
                     cornerRadius = 16.dp,
                     containerColor = MiuixTheme.colorScheme.surfaceContainer,
@@ -489,7 +490,8 @@ fun ForumThreadListPage(
                                         it.threadId,
                                         forumId = it.forumId,
                                         threadInfo = it,
-                                        forumSeedColor = forumSeedArgb
+                                        forumSeedColor = forumSeedArgb,
+                                        expandSource = "forum-threadlist"
                                     )
                                 )
                             },

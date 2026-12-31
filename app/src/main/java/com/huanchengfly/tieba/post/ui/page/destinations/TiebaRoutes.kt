@@ -98,6 +98,12 @@ data object EditProfilePageDestination : TiebaRoute
 @Serializable
 data class ForumPageDestination(
     val forumName: String,
+    // Phase 766: which bound source card this entry expands
+    // from ("" = none, slide in). Part of route equality so
+    // a no-source entry never borrows another card's source
+    // and duplicate cards (top vs main list, history avatar)
+    // each bind a distinct destination value.
+    val expandSource: String = "",
     override val instanceId: Long = 0L,
 ) : TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
@@ -246,6 +252,8 @@ data class ThreadPageDestination(
     val extra: ThreadPageExtra? = null,
     val scrollToReply: Boolean = false,
     val forumSeedColor: Long = 0L,
+    // Phase 766: see ForumPageDestination.expandSource.
+    val expandSource: String = "",
     override val instanceId: Long = 0L,
 ) : TiebaRoute.InstanceRoute {
     /**
@@ -264,10 +272,12 @@ data class ThreadPageDestination(
         forumId: Long? = null,
         threadInfo: ThreadInfo?,
         forumSeedColor: Long = 0L,
+        expandSource: String = "",
     ) : this(
         threadId = threadId,
         forumId = forumId,
         forumSeedColor = forumSeedColor,
+        expandSource = expandSource,
     ) {
         this.threadInfo = threadInfo
     }

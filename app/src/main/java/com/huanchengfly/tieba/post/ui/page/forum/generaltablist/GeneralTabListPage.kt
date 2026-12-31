@@ -259,7 +259,8 @@ fun GeneralTabListPage(
                                         it.threadId,
                                         forumId = it.forumId,
                                         threadInfo = it,
-                                        forumSeedColor = forumSeedArgb
+                                        forumSeedColor = forumSeedArgb,
+                                        expandSource = "forum-generaltab"
                                     )
                                 )
                             },
@@ -456,6 +457,7 @@ private fun ThreadCardItem(
                         threadId = holder.get { threadId },
                         forumId = holder.get { forumId },
                         forumSeedColor = LocalForumSeedColorArgb.current,
+                        expandSource = "forum-generaltab",
                     ),
                     cornerRadius = 16.dp,
                     containerColor = MiuixTheme.colorScheme.surfaceContainer,

@@ -270,7 +270,8 @@ fun PersonalizedPage(
                             ThreadPageDestination(
                                 it.id,
                                 it.forumId,
-                                threadInfo = it
+                                threadInfo = it,
+                                expandSource = "personalized"
                             )
                         )
                     },
@@ -517,6 +518,7 @@ private fun FeedCardItem(
                                 route = ThreadPageDestination(
                                     threadId = item.get { id },
                                     forumId = item.get { forumId },
+                                    expandSource = "personalized",
                                 ),
                                 cornerRadius = 16.dp,
                                 containerColor = MiuixTheme.colorScheme.surfaceContainer,

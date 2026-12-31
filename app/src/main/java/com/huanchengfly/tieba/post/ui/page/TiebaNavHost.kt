@@ -1,9 +1,21 @@
 package com.huanchengfly.tieba.post.ui.page
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.github.panpf.sketch.compose.AsyncImage
+import com.github.panpf.sketch.fetch.newFileUri
+import com.huanchengfly.tieba.post.rememberPreferenceAsMutableState
+import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.huanchengfly.tieba.post.ui.page.chatroom.ChatroomListPage
 import com.huanchengfly.tieba.post.ui.page.chatroom.ChatroomPage
 import com.huanchengfly.tieba.post.ui.page.destinations.AboutPageDestination
@@ -92,7 +104,6 @@ import kotlin.reflect.KClass
 import top.yukonga.miuix.kmp.nav.transition.NavTransition
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.nav.transition.navGraphicsTransition
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Phase 466/474: search (and forum search, 470) is the
@@ -108,18 +119,23 @@ private val SearchFadeTransition: NavTransition = navGraphicsTransition { scope 
 /**
  * Phase 759: miuix-nav host replacing DestinationsNavHost.
  *
- * The global transition is the stock component expansion:
- * entries whose source card bound itself via
+ * Entries whose source card bound itself via
  * `navTransitionSource` (thread cards, forum cards) expand
- * from the card and shrink back to it; everything else
- * falls back to MiuixDefault slide inside the preset.
- * Search keeps its overlay crossfade and the fullscreen
- * video page hard-cuts (717), both per-entry overrides.
+ * from the card and shrink back to it. Search keeps its
+ * overlay crossfade and the fullscreen video page
+ * hard-cuts (717), both per-entry overrides.
  *
- * Each entry gets its own LifecycleOwner/ViewModelStore
- * from the runtime, matching the old per-destination
- * NavBackStackEntry scoping; covered entries stay STARTED
- * with ViewModels retained until popped.
+ * Phase 765: expansion is scoped to the two routes with
+ * bound source cards (thread page, forum page) as a
+ * per-entry override; the global transition is the
+ * MiuixDefault slide. With expansion global, every
+ * non-card page entered looking like a shrunk container
+ * stacked over the previous page on device (764), so no
+ * other entry inherits it.
+ *
+ * Phase 767: every entry paints its own opaque background
+ * (see [EntryBackground]); miuix-nav keeps the entry below
+ * composed at rest, so transparent pages showed it through.
  */
 @Composable
 fun TiebaNavHost(
@@ -130,13 +146,15 @@ fun TiebaNavHost(
     val navigator = remember(backStack) { TiebaNavigator(backStack) }
     LaunchedEffect(navigator) { onNavigatorReady(navigator) }
 
+    val background = ExtendedTheme.colors.background
+    val expansionTransition = remember(background) {
+        NavTransitions.expansion(containerColor = background)
+    }
     NavDisplay(
         backStack = backStack,
         modifier = modifier,
         onBack = { navigator.navigateUp() },
-        transition = NavTransitions.expansion(
-            containerColor = MiuixTheme.colorScheme.background,
-        ),
+        transition = NavTransitions.MiuixDefault,
     ) {
         entryOf(MainPageDestination::class) { MainPage(navigator = navigator) }
         entryOf(MonetTestPageDestination::class) { MonetTestPage() }
@@ -161,7 +179,7 @@ fun TiebaNavHost(
         entryOf(AppThemePageDestination::class) { AppThemePage(navigator = navigator) }
         entryOf(EditProfilePageDestination::class) { EditProfilePage(navigator = navigator) }
 
-        entryOf(ForumPageDestination::class) { route ->
+        entryOf(ForumPageDestination::class, transition = expansionTransition) { route ->
             ForumPage(forumName = route.forumName, navigator = navigator)
         }
         entryOf(ForumDetailPageDestination::class) { route ->
@@ -253,7 +271,7 @@ fun TiebaNavHost(
                 navigator = navigator,
             )
         }
-        entryOf(ThreadPageDestination::class) { route ->
+        entryOf(ThreadPageDestination::class, transition = expansionTransition) { route ->
             ThreadPage(
                 threadId = route.threadId,
                 navigator = navigator,
@@ -342,8 +360,59 @@ private fun <T : TiebaRoute> NavEntryBuilder.entryOf(
     } else {
         emptyMap()
     }
+    val wrappedContent: @Composable (NavKey) -> Unit = { key ->
+        @Suppress("UNCHECKED_CAST")
+        EntryBackground { content(key as T) }
+    }
     val factory: (NavKey) -> Any = { key ->
-        navEntryConstructor.newInstance(key, key, metadata, content)
+        navEntryConstructor.newInstance(key, key, metadata, wrappedContent)
     }
     navRegisterMethod.invoke(this, clazz, transition, factory)
+}
+
+/**
+ * Phase 767: opaque per-entry background, the host-side
+ * equivalent of the Miuix example app's per-page Scaffold
+ * default containerColor. miuix-nav keeps the entry below
+ * the top one composed and drawn at rest (opaqueDepth 1),
+ * and most of our pages are transparent by design (they
+ * relied on the root Surface in MainActivityV2), so the
+ * page below showed through. Painting the same token the
+ * root Surface uses -- ExtendedTheme.colors.background,
+ * also the expansion containerColor -- occludes the lower
+ * entry with no colour change, pure-black included.
+ *
+ * Translucent theme: the root draws the user's background
+ * image over that Surface; replicate the same image here
+ * so the entry occludes the page below without covering
+ * the wallpaper. The layer sits under the page content
+ * and outside every glass backdrop recording subtree, so
+ * sampling is unaffected; the wide-window cap applies to
+ * the NavDisplay modifier, so this fills the capped column
+ * and the root Surface (same colour) shows outside it.
+ */
+@Composable
+private fun EntryBackground(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ExtendedTheme.colors.background),
+    ) {
+        if (ThemeUtil.isTranslucentTheme(ExtendedTheme.colors.theme)) {
+            val backgroundPath by rememberPreferenceAsMutableState(
+                key = stringPreferencesKey("translucent_theme_background_path"),
+                defaultValue = "",
+            )
+            val backgroundUri by remember {
+                derivedStateOf { newFileUri(backgroundPath) }
+            }
+            AsyncImage(
+                imageUri = backgroundUri,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        }
+        content()
+    }
 }
