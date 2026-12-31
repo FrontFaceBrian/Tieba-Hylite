@@ -19,6 +19,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -105,6 +106,33 @@ fun NotificationsListPage(
         initial = 1
     )
     val lazyListState = rememberLazyListState()
+    // Phase 748: pull-to-refresh lands new messages at
+    // the head of the list, but the keyed LazyColumn
+    // anchors the previously first visible item, so the
+    // new rows end up above the viewport and the user
+    // has to scroll up by hand to see them. Arm a
+    // scroll-to-top on the pull itself (recording the
+    // head key at that moment) and fire it only when
+    // the refreshed data actually has a different head:
+    // a refresh with nothing new, a failed refresh,
+    // LoadMore appends, tab switches and the first load
+    // never move the list. scrollToItem (instant)
+    // rather than animate: the new head is already in
+    // place while the refresh header retracts, instead
+    // of a long animated sweep fighting the retract.
+    var pullRefreshArmed by remember { mutableStateOf(false) }
+    var pullRefreshHeadKey by remember { mutableStateOf<String?>(null) }
+    fun headKey(): String? = data.firstOrNull()?.let {
+        "${it.info.postId}_${it.info.replyer?.id}_${it.info.time}"
+    }
+    LaunchedEffect(data) {
+        if (pullRefreshArmed && data.isNotEmpty() &&
+            headKey() != pullRefreshHeadKey
+        ) {
+            pullRefreshArmed = false
+            lazyListState.scrollToItem(0)
+        }
+    }
     val skeletonVisible = data.isEmpty() && isRefreshing
     // Phase 695: notification list-detail two-pane. The
     // list lives inside the main page's 760dp content cap
@@ -152,7 +180,13 @@ fun NotificationsListPage(
     ) {
         HyperPullRefreshBox(
             isRefreshing = isRefreshing && data.isNotEmpty(),
-            onRefresh = { viewModel.send(NotificationsListUiIntent.Refresh) },
+            onRefresh = {
+                // Phase 748: record the head before the
+                // refresh replaces the list (see above).
+                pullRefreshHeadKey = headKey()
+                pullRefreshArmed = true
+                viewModel.send(NotificationsListUiIntent.Refresh)
+            },
             topPadding = topPadding
         ) {
             Box(modifier = Modifier.fillMaxSize()) {

@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -68,7 +70,10 @@ import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.HorizontalDivider as MiuixHorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.huanchengfly.tieba.post.ui.common.AppIcons
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
@@ -344,6 +349,34 @@ fun UserPostItem(
     onClickOriginThread: (threadId: Long) -> Unit = {},
 ) {
     val item = post.data
+    Column {
+    // Phase 747: official profile cards label threads
+    // hidden from the profile (PostInfoList.hide_post=1)
+    // with a row above the author header. The server
+    // only returns hidden threads to the owner, so the
+    // field alone decides; replies carry it too.
+    if (item.get { hide_post } == 1) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            Icon(
+                imageVector = AppIcons.ProfileHiddenIcon,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = stringResource(id = R.string.text_profile_hidden_post),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(start = 6.dp),
+            )
+        }
+        MiuixHorizontalDivider(
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+    }
     if (post.isThread) {
         FeedCard(
             item = item,
@@ -448,6 +481,7 @@ fun UserPostItem(
             modifier = modifier,
             contentPadding = PaddingValues(0.dp),
         )
+    }
     }
 }
 /**

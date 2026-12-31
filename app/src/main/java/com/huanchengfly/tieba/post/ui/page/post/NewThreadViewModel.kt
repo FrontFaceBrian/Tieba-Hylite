@@ -111,9 +111,12 @@ class NewThreadViewModel @Inject constructor() : ViewModel() {
     /**
      * Uploads attached images first (when any), appends
      * the #(pic,...) markup to the body, then sends the
-     * thread. is_hide stays at the pre-533 hardcoded
-     * value 1: the 533 visibility switch had no effect
-     * on device and was removed in 541.
+     * thread. Phase 747: is_hide=0 (visible on the
+     * profile). The pre-533 hardcoded 1 meant hidden
+     * from profile -- every Hylite thread carried the
+     * official "主页不可见" label. Oolong sends "0"
+     * unless hiddenFromProfile, aiotieba setPrivacy
+     * is_hide=True hides / False publishes.
      */
     fun send(
         forumId: Long,
@@ -156,7 +159,7 @@ class NewThreadViewModel @Inject constructor() : ViewModel() {
                     forumId = forumId,
                     forumName = forumName,
                     title = title,
-                    isHide = 1,
+                    isHide = 0,
                     isTitle = if (title.isBlank()) 1 else 0,
                     topicId = topicId,
                 ).first()

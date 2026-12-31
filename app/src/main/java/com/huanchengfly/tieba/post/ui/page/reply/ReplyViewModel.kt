@@ -116,9 +116,8 @@ class ReplyViewModel @Inject constructor() :
                         forumId,
                         forumName,
                         title = threadTitle,
-                        // Phase 533: from the visibility
-                        // switch; default 1 = the value
-                        // hardcoded here before.
+                        // Phase 747: default 0 = visible
+                        // on profile (1 hid every thread).
                         isHide = isHide,
                         isTitle = if (threadTitle.isBlank()) 1 else 0,
                         topicId = topicId,
@@ -238,9 +237,9 @@ sealed interface ReplyUiIntent : UiIntent {
         val subPostId: Long? = null,
         val replyUserId: Long? = null,
         val topicId: Long? = null,
-        // Phase 533: AddThread is_hide (field 29);
-        // 1 keeps the pre-533 hardcoded value.
-        val isHide: Int = 1,
+        // Phase 747: AddThread is_hide (field 29);
+        // 0 = visible on profile, 1 = hidden.
+        val isHide: Int = 0,
     ) : ReplyUiIntent
 
 

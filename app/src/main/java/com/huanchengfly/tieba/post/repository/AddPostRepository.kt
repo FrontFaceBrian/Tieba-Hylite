@@ -16,7 +16,7 @@ object AddPostRepository {
         forumId: Long,
         forumName: String,
         title: String? = "",
-        isHide: Int? = 1,
+        isHide: Int? = 0,
         isTitle: Int? = 1,
         topicId: Long? = null
     ): Flow<AddThreadResponse> =
