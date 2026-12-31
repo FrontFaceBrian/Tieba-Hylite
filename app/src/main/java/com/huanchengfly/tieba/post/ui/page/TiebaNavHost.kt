@@ -1,5 +1,8 @@
 package com.huanchengfly.tieba.post.ui.page
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,6 +13,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.github.panpf.sketch.compose.AsyncImage
 import com.github.panpf.sketch.fetch.newFileUri
@@ -92,6 +98,8 @@ import com.huanchengfly.tieba.post.ui.page.user.followlist.FollowListPage
 import com.huanchengfly.tieba.post.ui.page.video.FullScreenVideoPage
 import com.huanchengfly.tieba.post.ui.page.webview.WebViewPage
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -137,6 +145,17 @@ private val SearchFadeTransition: NavTransition = navGraphicsTransition { scope 
  * Phase 767: every entry paints its own opaque background
  * (see [EntryBackground]); miuix-nav keeps the entry below
  * composed at rest, so transparent pages showed it through.
+ *
+ * Phase 771: pass the device screen corner radius as the
+ * effects cornerClipRadius, as the Miuix example app does.
+ * It is also the expansion transition's target corner
+ * radius (NavExpansionPreset reads effects.cornerClipRadius);
+ * left at the 0.dp default, an expanding card's corners
+ * shrank to square as it reached full screen. Multi-window
+ * has no outer screen corner, so 0.dp there. Side effect:
+ * the slide transition's leading-edge corner clip, inert
+ * at radius 0, now rounds the entering page's leading
+ * corners to the screen radius while it crosses.
  */
 @Composable
 fun TiebaNavHost(
@@ -151,11 +170,22 @@ fun TiebaNavHost(
     val expansionTransition = remember(background) {
         NavTransitions.expansion(containerColor = background)
     }
+    // Phase 771: screen corner radius for the effects clip
+    // (and the expansion target radius); 0.dp in
+    // multi-window, mirroring the example app. The radius
+    // is read unconditionally so toggling multi-window
+    // does not shift composition slots.
+    val systemCornerRadius = rememberNavSystemCornerRadius()
+    val navCornerRadius = if (isInMultiWindowMode()) 0.dp else systemCornerRadius
+    val effects = remember(navCornerRadius) {
+        NavDisplayEffects(cornerClipRadius = navCornerRadius)
+    }
     NavDisplay(
         backStack = backStack,
         modifier = modifier,
         onBack = { navigator.navigateUp() },
         transition = NavTransitions.MiuixDefault,
+        effects = effects,
     ) {
         entryOf(MainPageDestination::class) { MainPage(navigator = navigator) }
         entryOf(MonetTestPageDestination::class) { MonetTestPage() }
@@ -470,4 +500,25 @@ private fun EntryBackground(content: @Composable () -> Unit) {
         }
         content()
     }
+}
+
+/**
+ * Phase 771: multi-window check for the screen-corner
+ * radius, mirroring the Miuix example app's
+ * isInMultiWindowMode. Reading [LocalConfiguration]
+ * recomposes the host when the window mode changes, so
+ * entering/leaving multi-window re-evaluates the radius.
+ * Activity.isInMultiWindowMode is API 24+; minSdk is
+ * above that, so no version guard is needed.
+ */
+@Composable
+private fun isInMultiWindowMode(): Boolean {
+    LocalConfiguration.current
+    return LocalContext.current.findActivity()?.isInMultiWindowMode == true
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
