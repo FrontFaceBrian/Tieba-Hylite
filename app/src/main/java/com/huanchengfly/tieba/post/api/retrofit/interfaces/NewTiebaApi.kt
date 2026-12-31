@@ -1,7 +1,16 @@
 package com.huanchengfly.tieba.post.api.retrofit.interfaces
 
+import com.huanchengfly.tieba.post.App.ScreenInfo
 import com.huanchengfly.tieba.post.api.Header
+import com.huanchengfly.tieba.post.api.getScreenHeight
+import com.huanchengfly.tieba.post.api.getScreenWidth
 import com.huanchengfly.tieba.post.api.Param
+import com.huanchengfly.tieba.post.api.models.AgreeBean
+import com.huanchengfly.tieba.post.api.models.ForumPageBean
+import com.huanchengfly.tieba.post.api.models.LikeForumResultBean
+import com.huanchengfly.tieba.post.api.models.LoginBean
+import com.huanchengfly.tieba.post.api.models.PicPageBean
+import com.huanchengfly.tieba.post.api.models.Sync
 import com.huanchengfly.tieba.post.api.models.CheckReportBean
 import com.huanchengfly.tieba.post.api.models.CommonResponse
 import com.huanchengfly.tieba.post.api.models.FansListBean
@@ -22,6 +31,7 @@ import com.huanchengfly.tieba.post.api.retrofit.ApiResult
 import com.huanchengfly.tieba.post.api.retrofit.body.MyMultipartBody
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.ClientUtils
+import com.huanchengfly.tieba.post.utils.CuidUtils
 import kotlinx.coroutines.Deferred
 import okhttp3.RequestBody
 import kotlinx.coroutines.flow.Flow
@@ -556,4 +566,127 @@ interface NewTiebaApi {
         @Field("perm_list") permList: String,
         @Field("stoken") stoken: String = AccountUtil.getSToken().orEmpty()
     ): Flow<CommonResponse>
+
+    // Phase 754: login moved from the V12 OFFICIAL stack
+    // (http://c.tieba.baidu.com) to this V22 FORM stack,
+    // last batch of the old-stack migration. Business
+    // fields verbatim from OfficialTiebaApi.loginFlow
+    // minus the pinned V11 _client_version/UA (stack
+    // supplies 22.10.1.0 + V22 UA); aiotieba sends only
+    // _client_version + bdstoken to the same https
+    // tiebac /c/s/login, so the extra legacy fields
+    // (stoken/user_id/channel_*/authsid) are a superset.
+    // Candidate-credential vetting (fetchAccountFlow
+    // with persist=false, 730/736): NO_COMMON_PARAMS
+    // keeps the CURRENT account's BDUSS/stoken/z_id out
+    // of the form (explicit stoken field is the
+    // candidate's; bdstoken carries the candidate
+    // BDUSS), and DROP_HEADERS removes the current
+    // account's client_user_token header the FORM stack
+    // would otherwise add -- the old stack never sent
+    // it. No FORCE_LOGIN: the candidate is not the
+    // current account yet.
+    @Headers(
+        "${Header.COOKIE}: ka=open",
+        "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE},${Header.CLIENT_USER_TOKEN}",
+        "${Header.NO_COMMON_PARAMS}: BDUSS,stoken,z_id"
+    )
+    @POST("/c/s/login")
+    @FormUrlEncoded
+    fun loginFlow(
+        @Field("bdusstoken") bdusstoken: String = "${AccountUtil.getBduss().orEmpty()}|null",
+        @Field("stoken") sToken: String = AccountUtil.getSToken().orEmpty(),
+        @Field("user_id") userId: String? = AccountUtil.getUid(),
+        @Field("channel_id") channelId: String = "",
+        @Field("channel_uid") channelUid: String = "",
+        @Field("authsid") authsid: String = "null",
+    ): Flow<LoginBean>
+
+    // Phase 754: sync endpoint replaced. The old
+    // /c/s/sync (device-fingerprint form) is gone from
+    // aiotieba; it now calls /c/s/realtimeSync with
+    // BDUSS + _client_version + cuid and reads the same
+    // client.client_id / wl_config.sample_id response
+    // our Sync model already parses. Our only caller
+    // (ClientUtils.sync at startup) uses exactly those
+    // two values, so the call stays, on the new
+    // endpoint/stack; _client_id stays explicit so a
+    // stored id is offered back (common params dedupe
+    // by name, null falls through to the common value).
+    // No FORCE_LOGIN: ClientUtils syncs at startup,
+    // possibly logged out, as the old /c/s/sync allowed.
+    @POST("/c/s/realtimeSync")
+    @FormUrlEncoded
+    fun sync(
+        @Field("_client_id") clientId: String? = null,
+        @Field("BDUSS") bduss: String? = AccountUtil.getBduss(),
+        @Field("cuid") cuid: String = CuidUtils.getNewCuid(),
+    ): Flow<Sync>
+
+    // Phase 755: live MINI-stack (7.2.0.0, http) calls
+    // moved to this V22 FORM stack; dead MINI variants
+    // deleted outright. Business fields verbatim from
+    // MiniTiebaApi; pinned 8.0.8.0 _client_version/UA
+    // and explicit client_user_token headers dropped
+    // (stack supplies V22 identity + uid header).
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/c/agree/opAgree")
+    @FormUrlEncoded
+    fun opAgreeFlow(
+        @Field("thread_id") threadId: String,
+        @Field("post_id") postId: String,
+        @Field("agree_type") agreeType: Int = 2,
+        @Field("obj_type") objType: Int = 3,
+        @Field("op_type") opType: Int = 0,
+        @Field("cuid_gid") cuidGid: String = "",
+        @Field("tbs") tbs: String? = AccountUtil.getLoginInfo()?.tbs,
+        @Field("stoken") stoken: String? = AccountUtil.getSToken(),
+    ): Flow<AgreeBean>
+
+    // QuickPreviewUtil clipboard forum preview; the
+    // full forum page already runs on protobuf frs.
+    @POST("/c/f/frs/page")
+    @FormUrlEncoded
+    fun forumPage(
+        @Field("kw") forumName: String,
+        @Field("pn") page: Int = 1,
+        @Field("sort_type") sort_type: Int,
+        @Field("cid") goodClassifyId: String? = null,
+        @Field("is_good") is_good: String? = if (goodClassifyId.isNullOrEmpty()) null else "1",
+        @Field("q_type") q_type: String = "2",
+        @Field("st_type") st_type: String = "tb_forumlist",
+        @Field("with_group") with_group: String = "0",
+        @Field("rn") rn: String = "20",
+        @Field("scr_dip") scr_dip: String = ScreenInfo.DENSITY.toString(),
+        @Field("scr_h") scr_h: String = getScreenHeight().toString(),
+        @Field("scr_w") scr_w: String = getScreenWidth().toString()
+    ): Call<ForumPageBean>
+
+    @POST("/c/f/pb/picpage")
+    @FormUrlEncoded
+    fun picPageFlow(
+        @Field("forum_id") forumId: String,
+        @Field("kw") forumName: String,
+        @Field("tid") threadId: String,
+        @Field("pic_id") picId: String,
+        @Field("pic_index") picIndex: String,
+        @Field("obj_type") objType: String,
+        @Field("page_name") page_name: String = "PB",
+        @Field("next") next: Int = 10,
+        @Field("user_id") myUid: String? = AccountUtil.getUid(),
+        @Field("scr_h") scr_h: String = getScreenHeight().toString(),
+        @Field("scr_w") scr_w: String = getScreenWidth().toString(),
+        @Field("q_type") q_type: Int = 2,
+        @Field("prev") prev: Int,
+        @Field("not_see_lz") not_see_lz: Int
+    ): Flow<PicPageBean>
+
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/c/forum/like")
+    @FormUrlEncoded
+    fun likeForumFlow(
+        @Field("fid") forumId: String,
+        @Field("kw") forumName: String,
+        @Field("tbs") tbs: String? = AccountUtil.getLoginInfo()?.tbs
+    ): Flow<LikeForumResultBean>
 }

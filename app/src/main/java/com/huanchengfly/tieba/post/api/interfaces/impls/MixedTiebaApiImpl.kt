@@ -6,7 +6,6 @@ import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.toMD5
 import com.huanchengfly.tieba.post.api.ClientVersion
 import com.huanchengfly.tieba.post.api.ForumSortType
-import com.huanchengfly.tieba.post.api.Param
 import com.huanchengfly.tieba.post.api.SearchThreadFilter
 import com.huanchengfly.tieba.post.api.SearchThreadOrder
 import com.huanchengfly.tieba.post.api.booleanToString
@@ -26,7 +25,6 @@ import com.huanchengfly.tieba.post.api.models.FollowBean
 import com.huanchengfly.tieba.post.api.models.FansListBean
 import com.huanchengfly.tieba.post.api.models.FollowListBean
 import com.huanchengfly.tieba.post.api.models.ForumPageBean
-import com.huanchengfly.tieba.post.api.models.ForumRecommend
 import com.huanchengfly.tieba.post.api.models.GetForumListBean
 import com.huanchengfly.tieba.post.api.models.GetUserBlackInfoBean
 import com.huanchengfly.tieba.post.api.models.InitNickNameBean
@@ -37,22 +35,17 @@ import com.huanchengfly.tieba.post.api.models.MessageListBean
 import com.huanchengfly.tieba.post.api.models.MsgBean
 import com.huanchengfly.tieba.post.api.models.NewCollectDataBean
 import com.huanchengfly.tieba.post.api.models.PermissionListBean
-import com.huanchengfly.tieba.post.api.models.PersonalizedBean
 import com.huanchengfly.tieba.post.api.models.PicPageBean
 import com.huanchengfly.tieba.post.api.models.Profile
-import com.huanchengfly.tieba.post.api.models.ProfileBean
 import com.huanchengfly.tieba.post.api.models.SearchForumBean
-import com.huanchengfly.tieba.post.api.models.SearchPostBean
 import com.huanchengfly.tieba.post.api.models.SearchThreadBean
 import com.huanchengfly.tieba.post.api.models.SearchUserBean
 import com.huanchengfly.tieba.post.api.models.SignResultBean
-import com.huanchengfly.tieba.post.api.models.SubFloorListBean
 import com.huanchengfly.tieba.post.api.models.Sync
 import com.huanchengfly.tieba.post.api.models.ThreadContentBean
 import com.huanchengfly.tieba.post.api.models.ThreadStoreBean
 import com.huanchengfly.tieba.post.api.models.TopicDetailBean
 import com.huanchengfly.tieba.post.api.models.UserLikeForumBean
-import com.huanchengfly.tieba.post.api.models.UserPostBean
 import com.huanchengfly.tieba.post.api.models.WebReplyResultBean
 import com.huanchengfly.tieba.post.api.models.WebUploadPicBean
 import com.huanchengfly.tieba.post.api.models.web.ForumHead
@@ -71,9 +64,6 @@ import com.huanchengfly.tieba.post.api.models.protos.addPollPost.AddPollPostRequ
 import com.huanchengfly.tieba.post.api.models.protos.addThread.AddThreadRequest
 import com.huanchengfly.tieba.post.api.models.protos.addThread.AddThreadRequestData
 import com.huanchengfly.tieba.post.api.models.protos.addThread.AddThreadResponse
-import com.huanchengfly.tieba.post.api.models.protos.forumGuide.ForumGuideRequest
-import com.huanchengfly.tieba.post.api.models.protos.forumGuide.ForumGuideRequestData
-import com.huanchengfly.tieba.post.api.models.protos.forumGuide.ForumGuideResponse
 import com.huanchengfly.tieba.post.api.models.protos.forumRecommend.ForumRecommendRequest
 import com.huanchengfly.tieba.post.api.models.protos.forumRecommend.ForumRecommendRequestData
 import com.huanchengfly.tieba.post.api.models.protos.forumRecommend.ForumRecommendResponse
@@ -179,19 +169,6 @@ import com.huanchengfly.tieba.post.utils.AppLog
 
 object MixedTiebaApiImpl : ITiebaApi {
 
-    override fun personalized(loadType: Int, page: Int): Call<PersonalizedBean> =
-        RetrofitTiebaApi.MINI_TIEBA_API.personalized(loadType, page)
-
-    override fun personalizedAsync(
-        loadType: Int,
-        page: Int
-    ): Deferred<ApiResult<PersonalizedBean>> =
-        RetrofitTiebaApi.MINI_TIEBA_API.personalizedAsync(loadType, page)
-
-    override fun personalizedFlow(loadType: Int, page: Int): Flow<PersonalizedBean> {
-        return RetrofitTiebaApi.OFFICIAL_TIEBA_API.personalizedFlow(loadType, page)
-    }
-
     override fun personalizedProtoFlow(loadType: Int, page: Int): Flow<PersonalizedResponse> {
         return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API.personalizedFlow(
             buildProtobufRequestBody(
@@ -225,20 +202,6 @@ object MixedTiebaApiImpl : ITiebaApi {
     override fun myProfileAsync(): Deferred<ApiResult<com.huanchengfly.tieba.post.api.models.web.Profile>> =
         RetrofitTiebaApi.WEB_TIEBA_API.myProfileAsync("json", "", "")
 
-    override fun opAgree(
-        threadId: String,
-        postId: String,
-        opType: Int
-    ): Call<AgreeBean> =
-        RetrofitTiebaApi.MINI_TIEBA_API.agree(postId, threadId, op_type = opType)
-
-    override fun disagree(
-        threadId: String,
-        postId: String,
-        opType: Int
-    ): Call<AgreeBean> =
-        RetrofitTiebaApi.MINI_TIEBA_API.disagree(postId, threadId, op_type = opType)
-
     override fun opAgreeFlow(
         threadId: String,
         postId: String,
@@ -246,7 +209,7 @@ object MixedTiebaApiImpl : ITiebaApi {
         objType: Int,
         agreeType: Int,
     ): Flow<AgreeBean> =
-        RetrofitTiebaApi.MINI_TIEBA_API.opAgreeFlow(
+        RetrofitTiebaApi.FORM_TIEBA_API.opAgreeFlow(
             threadId,
             postId,
             opType = opType,
@@ -254,44 +217,10 @@ object MixedTiebaApiImpl : ITiebaApi {
             agreeType = agreeType
         )
 
-    override fun disagreeFlow(
-        threadId: String,
-        postId: String,
-        opType: Int
-    ): Flow<AgreeBean> =
-        RetrofitTiebaApi.MINI_TIEBA_API.disagreeFlow(postId, threadId, op_type = opType)
-
-    override fun forumRecommend(): Call<ForumRecommend> =
-        RetrofitTiebaApi.MINI_TIEBA_API.forumRecommend()
-
-    override fun forumRecommendAsync(): Deferred<ApiResult<ForumRecommend>> =
-        RetrofitTiebaApi.MINI_TIEBA_API.forumRecommendAsync()
-
-    override fun forumRecommendFlow(): Flow<ForumRecommend> =
-        RetrofitTiebaApi.MINI_TIEBA_API.forumRecommendFlow()
-
     override fun forumPage(
         forumName: String, page: Int, sortType: ForumSortType, goodClassifyId: String?
     ): Call<ForumPageBean> =
-        RetrofitTiebaApi.MINI_TIEBA_API.forumPage(forumName, page, sortType.value, goodClassifyId)
-
-    override fun forumPageAsync(
-        forumName: String,
-        page: Int,
-        sortType: ForumSortType,
-        goodClassifyId: String?
-    ): Deferred<ApiResult<ForumPageBean>> =
-        RetrofitTiebaApi.MINI_TIEBA_API.forumPageAsync(
-            forumName,
-            page,
-            sortType.value,
-            goodClassifyId
-        )
-
-    override fun floor(
-        threadId: String, page: Int, postId: String?, subPostId: String?
-    ): Call<SubFloorListBean> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.floor(threadId, page, postId, subPostId)
+        RetrofitTiebaApi.FORM_TIEBA_API.forumPage(forumName, page, sortType.value, goodClassifyId)
 
     override fun forumHomeAsync(sortType: Int, page: Int): Deferred<ApiResult<ForumHome>> {
         return RetrofitTiebaApi.WEB_TIEBA_API.getForumHomeAsync(
@@ -303,45 +232,6 @@ object MixedTiebaApiImpl : ITiebaApi {
         )
     }
 
-    override fun userLikeForum(
-        uid: String, page: Int
-    ): Call<UserLikeForumBean> {
-        val myUid = AccountUtil.getUid()
-        return RetrofitTiebaApi.MINI_TIEBA_API.userLikeForum(
-            page = page,
-            uid = myUid,
-            friendUid = if (!TextUtils.equals(uid, myUid)) uid else null,
-            is_guest = if (!TextUtils.equals(uid, myUid)) "1" else null
-
-        )
-    }
-
-    override fun userPost(
-        uid: String, page: Int, isThread: Boolean
-    ): Call<UserPostBean> =
-        RetrofitTiebaApi.MINI_TIEBA_API.userPost(uid, page, if (isThread) 1 else 0)
-
-    override fun picPage(
-        forumId: String,
-        forumName: String,
-        threadId: String,
-        seeLz: Boolean,
-        picId: String,
-        picIndex: String,
-        objType: String,
-        prev: Boolean
-    ): Call<PicPageBean> = RetrofitTiebaApi.MINI_TIEBA_API.picPage(
-        forumId,
-        forumName,
-        threadId,
-        picId,
-        picIndex,
-        objType,
-        prev = if (prev) 10 else 0,
-        next = if (prev) 0 else 10,
-        not_see_lz = if (seeLz) 0 else 1
-    )
-
     override fun picPageFlow(
         forumId: String,
         forumName: String,
@@ -351,7 +241,7 @@ object MixedTiebaApiImpl : ITiebaApi {
         picIndex: String,
         objType: String,
         prev: Boolean
-    ): Flow<PicPageBean> = RetrofitTiebaApi.MINI_TIEBA_API.picPageFlow(
+    ): Flow<PicPageBean> = RetrofitTiebaApi.FORM_TIEBA_API.picPageFlow(
         forumId,
         forumName,
         threadId,
@@ -363,18 +253,6 @@ object MixedTiebaApiImpl : ITiebaApi {
         not_see_lz = if (seeLz) 0 else 1
     )
 
-    override fun profile(uid: String): Call<ProfileBean> =
-        RetrofitTiebaApi.MINI_TIEBA_API.profile(uid)
-
-    override fun profileFlow(uid: String): Flow<Profile> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.profileFlow(uid)
-
-    override fun unlikeForum(
-        forumId: String,
-        forumName: String,
-        tbs: String
-    ): Call<CommonResponse> = RetrofitTiebaApi.MINI_TIEBA_API.unlikeForum(forumId, forumName, tbs)
-
     override fun unlikeForumFlow(
         forumId: String,
         forumName: String,
@@ -382,31 +260,15 @@ object MixedTiebaApiImpl : ITiebaApi {
     ): Flow<CommonResponse> =
         RetrofitTiebaApi.FORM_TIEBA_API.unfavolike(forumId, forumName, tbs)
 
-    override fun likeForum(
-        forumId: String, forumName: String, tbs: String
-    ): Call<LikeForumResultBean> =
-        RetrofitTiebaApi.MINI_TIEBA_API.likeForum(forumId, forumName, tbs)
-
     override fun likeForumFlow(
         forumId: String,
         forumName: String,
         tbs: String
     ): Flow<LikeForumResultBean> =
-        RetrofitTiebaApi.MINI_TIEBA_API.likeForumFlow(forumId, forumName, tbs)
-
-    override fun signAsync(forumName: String, tbs: String): Deferred<ApiResult<SignResultBean>> =
-        RetrofitTiebaApi.MINI_TIEBA_API.signAsync(forumName, tbs)
+        RetrofitTiebaApi.FORM_TIEBA_API.likeForumFlow(forumId, forumName, tbs)
 
     override fun signFlow(forumId: String, forumName: String, tbs: String): Flow<SignResultBean> =
         RetrofitTiebaApi.FORM_TIEBA_API.signFlow(forumId, forumName, tbs)
-
-    override fun delThread(
-        forumId: String,
-        forumName: String,
-        threadId: String,
-        tbs: String
-    ): Call<CommonResponse> =
-        RetrofitTiebaApi.MINI_TIEBA_API.delThread(forumId, forumName, threadId, tbs)
 
     override fun delThreadFlow(
         forumId: Long,
@@ -425,27 +287,6 @@ object MixedTiebaApiImpl : ITiebaApi {
                 deleteMyThread = if (delMyThread) 1 else 0,
                 isFrsMask = if (isHide) 1 else 0
             )
-
-    override fun delPost(
-        forumId: String,
-        forumName: String,
-        threadId: String,
-        postId: String,
-        tbs: String,
-        isFloor: Boolean,
-        delMyPost: Boolean
-    ): Call<CommonResponse> =
-        RetrofitTiebaApi.MINI_TIEBA_API.delPost(
-            forumId,
-            forumName,
-            threadId,
-            postId,
-            tbs,
-            is_floor = if (isFloor) 1 else 0,
-            src = if (isFloor) 3 else 1,
-            is_vip_del = if (delMyPost) 0 else 1,
-            delete_my_post = if (delMyPost) 1 else 0
-        )
 
     override fun delPostFlow(
         forumId: Long,
@@ -468,41 +309,6 @@ object MixedTiebaApiImpl : ITiebaApi {
                 deleteMyPost = if (delMyPost) 1 else 0,
                 tbs = tbs
             )
-
-    override fun searchPost(
-        keyword: String,
-        forumName: String,
-        onlyThread: Boolean,
-        sortMode: Int,
-        page: Int,
-        pageSize: Int
-    ): Call<SearchPostBean> = RetrofitTiebaApi.MINI_TIEBA_API.searchPost(
-        keyword,
-        forumName,
-        page,
-        pageSize,
-        only_thread = if (onlyThread) 1 else 0,
-        sortMode = sortMode
-    )
-
-    override fun searchPostAsync(
-        keyword: String,
-        forumName: String,
-        onlyThread: Boolean,
-        sortMode: Int,
-        page: Int,
-        pageSize: Int
-    ): Deferred<ApiResult<SearchPostBean>> = RetrofitTiebaApi.MINI_TIEBA_API.searchPostAsync(
-        keyword,
-        forumName,
-        page,
-        pageSize,
-        only_thread = if (onlyThread) 1 else 0,
-        sortMode = sortMode
-    )
-
-    override fun searchUser(keyword: String): Call<SearchUserBean> =
-        RetrofitTiebaApi.MINI_TIEBA_API.searchUser(keyword)
 
     override fun searchUserFlow(keyword: String): Flow<SearchUserBean> =
         RetrofitTiebaApi.HYBRID_TIEBA_API.searchUserFlow(keyword)
@@ -832,43 +638,6 @@ object MixedTiebaApiImpl : ITiebaApi {
         r = if (reverse) "1" else null,
         lz = if (seeLz) 1 else 0
     )
-
-    override fun threadContentAsync(
-        threadId: String,
-        page: Int,
-        seeLz: Boolean,
-        reverse: Boolean
-    ): Deferred<ApiResult<ThreadContentBean>> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.threadContentAsync(
-            threadId,
-            page,
-            last = if (reverse) "1" else null,
-            r = if (reverse) "1" else null,
-            lz = if (seeLz) 1 else 0
-        )
-
-    override fun threadContentAsync(
-        threadId: String,
-        postId: String?,
-        seeLz: Boolean,
-        reverse: Boolean
-    ): Deferred<ApiResult<ThreadContentBean>> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.threadContentAsync(
-            threadId,
-            postId,
-            last = if (reverse) "1" else null,
-            r = if (reverse) "1" else null,
-            lz = if (seeLz) 1 else 0
-        )
-
-    override fun submitDislike(
-        dislikeBean: DislikeBean,
-        stoken: String
-    ): Call<CommonResponse> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.submitDislike(
-            listOf(dislikeBean).toJson(),
-            stoken = stoken
-        )
 
     override fun submitDislikeFlow(dislikeBean: DislikeBean): Flow<CommonResponse> =
         RetrofitTiebaApi.FORM_TIEBA_API.submitDislikeFlow(listOf(dislikeBean).toJson())
@@ -1246,10 +1015,10 @@ object MixedTiebaApiImpl : ITiebaApi {
         RetrofitTiebaApi.FORM_TIEBA_API.initNickNameFlow(bduss, sToken)
 
     override fun loginFlow(): Flow<LoginBean> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.loginFlow()
+        RetrofitTiebaApi.FORM_TIEBA_API.loginFlow()
 
     override fun loginFlow(bduss: String, sToken: String): Flow<LoginBean> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.loginFlow("$bduss|", sToken, null)
+        RetrofitTiebaApi.FORM_TIEBA_API.loginFlow("$bduss|", sToken, null)
 
     override fun profileModifyFlow(
         birthdayShowStatus: Boolean,
@@ -1287,12 +1056,24 @@ object MixedTiebaApiImpl : ITiebaApi {
     ): Flow<MSignBean> =
         RetrofitTiebaApi.FORM_TIEBA_API.mSignFlow(forumIds, tbs)
 
+    // Phase 756: the last V11 protobuf calls (userLike,
+    // hotThreadList, topicList, forumRecommend) moved to
+    // the V12 protobuf stack, common/body version aligned
+    // to V12 (userLike/hot already sent V12 common since
+    // 640 but rode the V11 stack identity; topicList/
+    // forumRecommend still sent V11 common). V12 over
+    // V22: aiotieba has no equivalent endpoints to copy a
+    // version from, V12 is the proven identity for
+    // frs/pb/personalized here, and newer identities have
+    // field gates (749-750). forumGuideNewFlow was dead
+    // (home forumGuide is FORM V22 since 728) and is
+    // deleted with the V11 stack definition.
     override fun userLikeFlow(
         pageTag: String,
         lastRequestUnix: Long,
         loadType: Int
     ): Flow<UserLikeResponse> {
-        return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_API.userLikeFlow(
+        return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API.userLikeFlow(
             buildProtobufRequestBody(
                 UserLikeRequest(
                     UserLikeRequestData(
@@ -1304,13 +1085,14 @@ object MixedTiebaApiImpl : ITiebaApi {
                         followType = 1,
                         loadType = loadType
                     )
-                )
+                ),
+                clientVersion = ClientVersion.TIEBA_V12
             )
         )
     }
 
     override fun hotThreadListFlow(tabCode: String): Flow<HotThreadListResponse> {
-        return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_API.hotThreadListFlow(
+        return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API.hotThreadListFlow(
             buildProtobufRequestBody(
                 HotThreadListRequest(
                     HotThreadListRequestData(
@@ -1320,7 +1102,8 @@ object MixedTiebaApiImpl : ITiebaApi {
                         tabCode = tabCode,
                         tabId = "1"
                     )
-                )
+                ),
+                clientVersion = ClientVersion.TIEBA_V12
             )
         )
     }
@@ -1399,17 +1182,18 @@ object MixedTiebaApiImpl : ITiebaApi {
     }
 
     override fun topicListFlow(): Flow<TopicListResponse> {
-        return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_API.topicListFlow(
+        return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API.topicListFlow(
             buildProtobufRequestBody(
                 TopicListRequest(
                     TopicListRequestData(
-                        common = buildCommonRequest(),
+                        common = buildCommonRequest(clientVersion = ClientVersion.TIEBA_V12),
                         call_from = "newbang",
                         list_type = "all",
                         need_tab_list = "0",
                         fid = 0L
                     )
-                )
+                ),
+                clientVersion = ClientVersion.TIEBA_V12
             )
         )
     }
@@ -1417,34 +1201,19 @@ object MixedTiebaApiImpl : ITiebaApi {
     override fun forumRecommendNewFlow(
         sortType: Int
     ): Flow<ForumRecommendResponse> {
-        return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_API.forumRecommendFlow(
+        return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API.forumRecommendFlow(
             buildProtobufRequestBody(
                 ForumRecommendRequest(
                     ForumRecommendRequestData(
-                        common = buildCommonRequest(),
+                        common = buildCommonRequest(clientVersion = ClientVersion.TIEBA_V12),
                         like_forum = 1,
                         recommend = 1,
                         sort_type = sortType,
                         topic = 0
                     )
-                )
-            )
-        )
-    }
-
-    override fun forumGuideNewFlow(
-        sortType: Int,
-    ): Flow<ForumGuideResponse> {
-        return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_API.forumGuideFlow(
-            buildProtobufRequestBody(
-                ForumGuideRequest(
-                    ForumGuideRequestData(
-                        sort_type = sortType,
-                        call_from = 0
-                    )
                 ),
                 clientVersion = ClientVersion.TIEBA_V12
-            ),
+            )
         )
     }
 
@@ -1606,7 +1375,7 @@ object MixedTiebaApiImpl : ITiebaApi {
     }
 
     override fun syncFlow(clientId: String?): Flow<Sync> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.sync(clientId)
+        RetrofitTiebaApi.FORM_TIEBA_API.sync(clientId)
 
     override fun addPostFlow(
         content: String,

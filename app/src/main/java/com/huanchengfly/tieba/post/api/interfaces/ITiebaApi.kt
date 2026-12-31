@@ -8,7 +8,6 @@ import com.huanchengfly.tieba.post.api.models.protos.GeneralTabList.GeneralTabLi
 import com.huanchengfly.tieba.post.api.models.protos.addPost.AddPostResponse
 import com.huanchengfly.tieba.post.api.models.protos.addPollPost.AddPollPostReponse
 import com.huanchengfly.tieba.post.api.models.protos.addThread.AddThreadResponse
-import com.huanchengfly.tieba.post.api.models.protos.forumGuide.ForumGuideResponse
 import com.huanchengfly.tieba.post.api.models.protos.forumRecommend.ForumRecommendResponse
 import com.huanchengfly.tieba.post.api.models.protos.forumRuleDetail.ForumRuleDetailResponse
 import com.huanchengfly.tieba.post.api.models.protos.frsPage.FrsPageResponse
@@ -50,58 +49,10 @@ interface ITiebaApi {
      * @param loadType 加载类型（1 - 下拉刷新 2 - 加载更多）
      * @param page 分页页码
      */
-    fun personalized(
-        loadType: Int,
-        page: Int = 1
-    ): Call<PersonalizedBean>
-
-    /**
-     * 个性推荐（每页 15 贴）
-     *
-     * @param loadType 加载类型（1 - 下拉刷新 2 - 加载更多）
-     * @param page 分页页码
-     */
-    fun personalizedAsync(
-        loadType: Int,
-        page: Int = 1
-    ): Deferred<ApiResult<PersonalizedBean>>
-
-    /**
-     * 个性推荐（每页 15 贴）
-     *
-     * @param loadType 加载类型（1 - 下拉刷新 2 - 加载更多）
-     * @param page 分页页码
-     */
-    fun personalizedFlow(
-        loadType: Int,
-        page: Int = 1
-    ): Flow<PersonalizedBean>
-
-    /**
-     * 个性推荐（每页 15 贴）
-     *
-     * @param loadType 加载类型（1 - 下拉刷新 2 - 加载更多）
-     * @param page 分页页码
-     */
     fun personalizedProtoFlow(
         loadType: Int,
         page: Int = 1
     ): Flow<PersonalizedResponse>
-
-    /**
-     * 给贴子/回复点赞
-     *
-     * **需登录**
-     *
-     * @param threadId 贴子 ID
-     * @param postId 回复 ID
-     * @param opType 操作 0 = 点赞 1 = 取消点赞
-     */
-    fun opAgree(
-        threadId: String,
-        postId: String,
-        opType: Int
-    ): Call<AgreeBean>
 
     /**
      * 给贴子/回复点赞/取消点赞
@@ -121,63 +72,6 @@ interface ITiebaApi {
     ): Flow<AgreeBean>
 
     /**
-     * 给贴子/回复点踩
-     *
-     * **需登录**
-     *
-     * @param threadId 贴子 ID
-     * @param postId 回复 ID
-     * @param opType 操作 0 = 点踩 1 = 取消点踩
-     */
-    fun disagree(
-        threadId: String,
-        postId: String,
-        opType: Int
-    ): Call<AgreeBean>
-
-    /**
-     * 给贴子/回复点踩
-     *
-     * **需登录**
-     *
-     * @param threadId 贴子 ID
-     * @param postId 回复 ID
-     * @param opType 操作 0 = 点踩 1 = 取消点踩
-     */
-    fun disagreeFlow(
-        threadId: String,
-        postId: String,
-        opType: Int
-    ): Flow<AgreeBean>
-
-    /**
-     * 关注吧列表
-     *
-     * **需登录**
-     *
-     * **返回列表限制200个吧**
-     */
-    fun forumRecommend(): Call<ForumRecommend>
-
-    /**
-     * 关注吧列表
-     *
-     * **需登录**
-     *
-     * **返回列表限制200个吧**
-     */
-    fun forumRecommendAsync(): Deferred<ApiResult<ForumRecommend>>
-
-    /**
-     * 关注吧列表
-     *
-     * **需登录**
-     *
-     * **返回列表限制200个吧**
-     */
-    fun forumRecommendFlow(): Flow<ForumRecommend>
-
-    /**
      * 吧页面
      *
      * @param forumName 吧名
@@ -193,36 +87,6 @@ interface ITiebaApi {
     ): Call<ForumPageBean>
 
     /**
-     * 吧页面（异步）
-     *
-     * @param forumName 吧名
-     * @param page 分页页码（从 1 开始）
-     * @param sortType 排序类型 [com.huanchengfly.tieba.api.ForumSortType]
-     * @param goodClassifyId 精品贴分类 ID
-     */
-    fun forumPageAsync(
-        forumName: String,
-        page: Int = 1,
-        sortType: ForumSortType = ForumSortType.REPLY_TIME,
-        goodClassifyId: String? = null
-    ): Deferred<ApiResult<ForumPageBean>>
-
-    /**
-     * 楼中楼页面
-     *
-     * @param threadId 贴 ID
-     * @param page 分页页码
-     * @param postId 回复 ID
-     * @param subPostId 楼中楼回复 ID
-     */
-    fun floor(
-        threadId: String,
-        page: Int = 1,
-        postId: String?,
-        subPostId: String?
-    ): Call<SubFloorListBean>
-
-    /**
      * 获取首页关注吧列表（网页版接口）
      *
      * @param sortType 排序方式（0 = 等级排序，1 = 关注顺序）
@@ -232,53 +96,6 @@ interface ITiebaApi {
         sortType: Int,
         page: Int = 0
     ): Deferred<ApiResult<ForumHome>>
-
-    /**
-     * 查看用户关注的吧列表
-     *
-     * @param uid 用户 ID
-     * @param page 分页页码（从 1 开始）
-     */
-    fun userLikeForum(
-        uid: String,
-        page: Int = 1
-    ): Call<UserLikeForumBean>
-
-    /**
-     * 查看用户的所有主题贴/回复
-     *
-     * @param uid 用户 ID
-     * @param page 分页页码（从 1 开始）
-     * @param isThread 是否查看主题贴
-     */
-    fun userPost(
-        uid: String,
-        page: Int = 1,
-        isThread: Boolean = true
-    ): Call<UserPostBean>
-
-    /**
-     * 查看图片
-     *
-     * @param forumId 吧 ID
-     * @param forumName 吧名
-     * @param threadId 贴 ID
-     * @param seeLz 是否只看楼主
-     * @param picId 图片 ID
-     * @param picIndex 图片索引
-     * @param objType 原页面类型（pb - 贴页面 frs - 吧页面 index - 首页推荐）
-     * @param prev 是否向前加载
-     */
-    fun picPage(
-        forumId: String,
-        forumName: String,
-        threadId: String,
-        seeLz: Boolean,
-        picId: String,
-        picIndex: String,
-        objType: String,
-        prev: Boolean
-    ): Call<PicPageBean>
 
     /**
      * 查看图片
@@ -304,42 +121,9 @@ interface ITiebaApi {
     ): Flow<PicPageBean>
 
     /**
-     * 用户信息
-     *
-     * @param uid 用户 ID
-     */
-    fun profile(
-        uid: String
-    ): Call<ProfileBean>
-
-    /**
-     * 用户信息（Flow）
-     *
-     * @param uid 用户 ID
-     */
-    fun profileFlow(
-        uid: String
-    ): Flow<Profile>
-
-    /**
      * 用户信息（异步）
      */
     fun myProfileAsync(): Deferred<ApiResult<com.huanchengfly.tieba.post.api.models.web.Profile>>
-
-    /**
-     * 取关一个吧
-     *
-     * **需登录**
-     *
-     * @param forumId 吧 ID
-     * @param forumName 吧名
-     * @param tbs tbs（长）
-     */
-    fun unlikeForum(
-        forumId: String,
-        forumName: String,
-        tbs: String
-    ): Call<CommonResponse>
 
     /**
      * 取关一个吧
@@ -365,39 +149,11 @@ interface ITiebaApi {
      * @param forumName 吧名
      * @param tbs tbs（长）
      */
-    fun likeForum(
-        forumId: String,
-        forumName: String,
-        tbs: String
-    ): Call<LikeForumResultBean>
-
-    /**
-     * 关注一个吧
-     *
-     * **需登录**
-     *
-     * @param forumId 吧 ID
-     * @param forumName 吧名
-     * @param tbs tbs（长）
-     */
     fun likeForumFlow(
         forumId: String,
         forumName: String,
         tbs: String
     ): Flow<LikeForumResultBean>
-
-    /**
-     * 吧签到
-     *
-     * **需登录**
-     *
-     * @param forumName 吧名
-     * @param tbs tbs
-     */
-    fun signAsync(
-        forumName: String,
-        tbs: String
-    ): Deferred<ApiResult<SignResultBean>>
 
     /**
      * 吧签到
@@ -413,22 +169,6 @@ interface ITiebaApi {
         forumName: String,
         tbs: String
     ): Flow<SignResultBean>
-
-    /**
-     * 删除自己的贴子
-     *
-     * **需登录**
-     *
-     * @param forumId 吧 ID
-     * @param forumName 吧名
-     * @param threadId 贴子 ID
-     */
-    fun delThread(
-        forumId: String,
-        forumName: String,
-        threadId: String,
-        tbs: String
-    ): Call<CommonResponse>
 
     /**
      * 删除/隐藏贴子
@@ -463,28 +203,6 @@ interface ITiebaApi {
      * @param isFloor 是否为楼中楼回复
      * @param delMyPost 是否为当前登录用户回复
      */
-    fun delPost(
-        forumId: String,
-        forumName: String,
-        threadId: String,
-        postId: String,
-        tbs: String,
-        isFloor: Boolean,
-        delMyPost: Boolean
-    ): Call<CommonResponse>
-
-    /**
-     * 删除贴子中的回复
-     *
-     * **需登录**
-     *
-     * @param forumId 吧 ID
-     * @param forumName 吧名
-     * @param threadId 贴子 ID
-     * @param postId 回复 ID
-     * @param isFloor 是否为楼中楼回复
-     * @param delMyPost 是否为当前登录用户回复
-     */
     fun delPostFlow(
         forumId: Long,
         forumName: String,
@@ -494,53 +212,6 @@ interface ITiebaApi {
         isFloor: Boolean = false,
         delMyPost: Boolean = true
     ): Flow<CommonResponse>
-
-    /**
-     * 吧内搜索
-     *
-     * @param keyword 搜索关键词
-     * @param forumName 搜索吧名
-     * @param onlyThread 是否仅搜索主题贴
-     * @param sortMode 排序模式（1 = 时间倒序，2 = 相关性排序）
-     * @param page 分页页码（从 1 开始）
-     * @param pageSize 每页贴数（默认 30）
-     */
-    fun searchPost(
-        keyword: String,
-        forumName: String,
-        onlyThread: Boolean = false,
-        sortMode: Int = 1,
-        page: Int = 1,
-        pageSize: Int = 30
-    ): Call<SearchPostBean>
-
-    /**
-     * 吧内搜索（异步）
-     *
-     * @param keyword 搜索关键词
-     * @param forumName 搜索吧名
-     * @param onlyThread 是否仅搜索主题贴
-     * @param sortMode 排序模式（1 = 时间倒序，2 = 相关性排序）
-     * @param page 分页页码（从 1 开始）
-     * @param pageSize 每页贴数（默认 30）
-     */
-    fun searchPostAsync(
-        keyword: String,
-        forumName: String,
-        onlyThread: Boolean = false,
-        sortMode: Int = 1,
-        page: Int = 1,
-        pageSize: Int = 30
-    ): Deferred<ApiResult<SearchPostBean>>
-
-    /**
-     * 搜索用户
-     *
-     * @param keyword 搜索关键词
-     */
-    fun searchUser(
-        keyword: String,
-    ): Call<SearchUserBean>
 
     /**
      * 搜索用户
@@ -801,49 +472,6 @@ interface ITiebaApi {
         seeLz: Boolean = false,
         reverse: Boolean = false
     ): Call<ThreadContentBean>
-
-    /**
-     * 贴页面
-     *
-     * @param threadId 贴 ID
-     * @param page 分页页码（从 1 开始）
-     * @param seeLz 是否只看楼主
-     * @param reverse 是否逆序
-     */
-    fun threadContentAsync(
-        threadId: String,
-        page: Int = 1,
-        seeLz: Boolean = false,
-        reverse: Boolean = false
-    ): Deferred<ApiResult<ThreadContentBean>>
-
-    /**
-     * 贴页面
-     *
-     * @param threadId 贴 ID
-     * @param postId 回复 ID
-     * @param seeLz 是否只看楼主
-     * @param reverse 是否逆序
-     */
-    fun threadContentAsync(
-        threadId: String,
-        postId: String?,
-        seeLz: Boolean = false,
-        reverse: Boolean = false
-    ): Deferred<ApiResult<ThreadContentBean>>
-
-    /**
-     * 推荐“不感兴趣”
-     *
-     * **需登录**
-     *
-     * @param dislikeBean “不感兴趣”信息 [com.huanchengfly.tieba.post.models.DislikeBean]
-     * @param stoken stoken
-     */
-    fun submitDislike(
-        dislikeBean: DislikeBean,
-        stoken: String
-    ): Call<CommonResponse>
 
     /**
      * 推荐“不感兴趣”
@@ -1433,19 +1061,6 @@ interface ITiebaApi {
     fun forumRecommendNewFlow(
         sortType: Int = 1
     ): Flow<ForumRecommendResponse>
-
-    /**
-     * 关注吧列表_V12版本
-     *
-     * **需登录**
-     *
-     * **返回列表限制200个吧**
-     *
-     * @param sortType 排序（0=更新排序 1=等级排序）
-     */
-    fun forumGuideNewFlow(
-        sortType: Int = 2
-    ): Flow<ForumGuideResponse>
 
 
     /**
