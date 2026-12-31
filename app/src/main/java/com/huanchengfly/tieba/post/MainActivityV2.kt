@@ -94,6 +94,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.LocalTextStyle
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
 import com.huanchengfly.tieba.post.utils.AccountUtil
+import com.huanchengfly.tieba.post.utils.AppLog
 import com.huanchengfly.tieba.post.utils.ClientUtils
 import com.huanchengfly.tieba.post.utils.JobServiceUtil
 import com.huanchengfly.tieba.post.utils.PermissionUtils
@@ -383,6 +384,15 @@ class MainActivityV2 : BaseComposeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Phase 768: pair with NavStackRestore saver logs
+        // to tell process-death restore apart from a
+        // system-cleared task (null bundle = cold start).
+        AppLog.w(
+            "NavStackRestore",
+            "onCreate savedInstanceState=" +
+                if (savedInstanceState != null) "present" else "null",
+            null,
+        )
         window.decorView.setBackgroundColor(0)
         window.setBackgroundDrawable(ColorDrawable(0))
         launch {

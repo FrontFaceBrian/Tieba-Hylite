@@ -15,6 +15,7 @@ import com.github.panpf.sketch.compose.AsyncImage
 import com.github.panpf.sketch.fetch.newFileUri
 import com.huanchengfly.tieba.post.rememberPreferenceAsMutableState
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.utils.AppLog
 import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.huanchengfly.tieba.post.ui.page.chatroom.ChatroomListPage
 import com.huanchengfly.tieba.post.ui.page.chatroom.ChatroomPage
@@ -316,20 +317,74 @@ private fun rememberTiebaBackStack(): NavBackStack {
     val saver = remember {
         val json = Json { ignoreUnknownKeys = true }
         val listSerializer = serializer<List<TiebaRoute>>()
+        // Phase 768: explicit saveable key (below) plus
+        // fault-tolerant saver with NavStackRestore logs.
+        // Backgrounding for ~1 min on MIUI kills the
+        // process; on return the stack silently reset to
+        // home. The auto-generated rememberSaveable key
+        // depends on composition position, and conditional
+        // branches above this host (translucent background,
+        // morph overlay) can shift it between save and
+        // restore, dropping the saved stack. Encode/decode
+        // failures likewise must not crash onSaveInstanceState.
         Saver<NavBackStack, String>(
             save = { stack ->
-                json.encodeToString(
-                    listSerializer,
-                    stack.filterIsInstance<TiebaRoute>(),
-                )
+                val routes = stack.filterIsInstance<TiebaRoute>()
+                try {
+                    json.encodeToString(listSerializer, routes)
+                        .also {
+                            AppLog.w(
+                                "NavStackRestore",
+                                "save size=${routes.size} " +
+                                    "routes=${routes.map { r -> r::class.simpleName }}",
+                                null,
+                            )
+                        }
+                } catch (e: Exception) {
+                    AppLog.e(
+                        "NavStackRestore",
+                        "save failed size=${routes.size} " +
+                            "routes=${routes.map { r -> r::class.simpleName }}",
+                        e,
+                    )
+                    json.encodeToString(
+                        listSerializer,
+                        listOf<TiebaRoute>(MainPageDestination),
+                    )
+                }
             },
             restore = { encoded ->
-                json.decodeFromString(listSerializer, encoded)
-                    .toMutableStateList()
+                try {
+                    json.decodeFromString(listSerializer, encoded)
+                        .also { routes ->
+                            AppLog.w(
+                                "NavStackRestore",
+                                "restore size=${routes.size} " +
+                                    "routes=${routes.map { r -> r::class.simpleName }}",
+                                null,
+                            )
+                        }
+                        .toMutableStateList()
+                } catch (e: Exception) {
+                    AppLog.e(
+                        "NavStackRestore",
+                        "restore failed, fallback to root",
+                        e,
+                    )
+                    mutableStateListOf<NavKey>(MainPageDestination)
+                }
             },
         )
     }
-    return rememberSaveable(saver = saver) {
+    return rememberSaveable(
+        key = "tieba-nav-back-stack",
+        saver = saver,
+    ) {
+        AppLog.w(
+            "NavStackRestore",
+            "init root (no saved stack restored)",
+            null,
+        )
         mutableStateListOf<NavKey>(MainPageDestination)
     }
 }

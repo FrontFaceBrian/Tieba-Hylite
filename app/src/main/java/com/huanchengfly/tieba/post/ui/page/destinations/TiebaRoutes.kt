@@ -28,7 +28,24 @@ import top.yukonga.miuix.kmp.nav.core.NavKey
  */
 @Serializable
 sealed interface TiebaRoute : NavKey {
-    /** A route that can live in the stack more than once. */
+    /**
+     * A route that can live in the stack more than once.
+     *
+     * Phase 769: implementers must ALSO directly implement
+     * [TiebaRoute] (`: TiebaRoute, TiebaRoute.InstanceRoute`).
+     * This plain (non-sealed, non-@Serializable) marker is
+     * not registered in the sealed hierarchy, so a route
+     * implementing only InstanceRoute is invisible to the
+     * closed-polymorphism serializer: encoding the back
+     * stack threw SerializationException in
+     * onSaveInstanceState, crashing the app in the
+     * background and cold-starting to home on return
+     * (object routes, direct implementers, were fine --
+     * which is why only expansion pages, the data routes,
+     * showed it). Direct implementation registers each
+     * data route as a sealed subclass without relying on
+     * nested-sealed recursive registration.
+     */
     interface InstanceRoute : TiebaRoute {
         val instanceId: Long
         fun withInstanceId(id: Long): TiebaRoute
@@ -105,7 +122,7 @@ data class ForumPageDestination(
     // each bind a distinct destination value.
     val expandSource: String = "",
     override val instanceId: Long = 0L,
-) : TiebaRoute.InstanceRoute {
+) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
 }
 
@@ -113,7 +130,7 @@ data class ForumPageDestination(
 data class ForumDetailPageDestination(
     val forumId: Long,
     override val instanceId: Long = 0L,
-) : TiebaRoute.InstanceRoute {
+) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
 }
 
@@ -121,7 +138,7 @@ data class ForumDetailPageDestination(
 data class ForumRuleDetailPageDestination(
     val forumId: Long,
     override val instanceId: Long = 0L,
-) : TiebaRoute.InstanceRoute {
+) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
 }
 
@@ -131,7 +148,7 @@ data class ForumSearchPostPageDestination(
     val forumId: Long,
     val forumSeedColor: Long = 0L,
     override val instanceId: Long = 0L,
-) : TiebaRoute.InstanceRoute {
+) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
 }
 
@@ -140,7 +157,7 @@ data class ChatroomListPageDestination(
     val forumId: Long,
     val forumName: String,
     override val instanceId: Long = 0L,
-) : TiebaRoute.InstanceRoute {
+) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
 }
 
@@ -150,7 +167,7 @@ data class ChatroomPageDestination(
     val roomName: String,
     val forumId: Long,
     override val instanceId: Long = 0L,
-) : TiebaRoute.InstanceRoute {
+) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
 }
 
@@ -159,7 +176,7 @@ data class TopicDetailPageDestination(
     val topicId: Long,
     val topicName: String,
     override val instanceId: Long = 0L,
-) : TiebaRoute.InstanceRoute {
+) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
 }
 
@@ -169,7 +186,7 @@ data class PrivateChatPageDestination(
     val userName: String,
     val portrait: String,
     override val instanceId: Long = 0L,
-) : TiebaRoute.InstanceRoute {
+) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
 }
 
@@ -179,7 +196,7 @@ data class NewThreadPageDestination(
     val forumName: String,
     val forumSeedColor: Long = 0L,
     override val instanceId: Long = 0L,
-) : TiebaRoute.InstanceRoute {
+) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
 }
 
@@ -191,7 +208,7 @@ data class SubPostsPageDestination(
     val subPostId: Long = 0L,
     val loadFromSubPost: Boolean = false,
     override val instanceId: Long = 0L,
-) : TiebaRoute.InstanceRoute {
+) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
 }
 
@@ -200,7 +217,7 @@ data class UserProfilePageDestination(
     val uid: Long,
     val initialTab: Int = 0,
     override val instanceId: Long = 0L,
-) : TiebaRoute.InstanceRoute {
+) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
 }
 
@@ -208,7 +225,7 @@ data class UserProfilePageDestination(
 data class FansListPageDestination(
     val uid: Long = 0L,
     override val instanceId: Long = 0L,
-) : TiebaRoute.InstanceRoute {
+) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
 }
 
@@ -216,7 +233,7 @@ data class FansListPageDestination(
 data class FollowListPageDestination(
     val uid: Long = 0L,
     override val instanceId: Long = 0L,
-) : TiebaRoute.InstanceRoute {
+) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
 }
 
@@ -224,7 +241,7 @@ data class FollowListPageDestination(
 data class WebViewPageDestination(
     val initialUrl: String,
     override val instanceId: Long = 0L,
-) : TiebaRoute.InstanceRoute {
+) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
 }
 
@@ -237,7 +254,7 @@ data class FullScreenVideoPageDestination(
     val videoWidth: Float,
     val videoHeight: Float,
     override val instanceId: Long = 0L,
-) : TiebaRoute.InstanceRoute {
+) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
 }
 
@@ -255,7 +272,7 @@ data class ThreadPageDestination(
     // Phase 766: see ForumPageDestination.expandSource.
     val expandSource: String = "",
     override val instanceId: Long = 0L,
-) : TiebaRoute.InstanceRoute {
+) : TiebaRoute, TiebaRoute.InstanceRoute {
     /**
      * Preview thread info handed over by list pages so the
      * thread page can render its header before the first
