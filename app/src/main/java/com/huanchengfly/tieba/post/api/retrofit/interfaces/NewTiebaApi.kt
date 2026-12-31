@@ -1,17 +1,25 @@
 package com.huanchengfly.tieba.post.api.retrofit.interfaces
 
 import com.huanchengfly.tieba.post.api.Header
+import com.huanchengfly.tieba.post.api.models.CheckReportBean
 import com.huanchengfly.tieba.post.api.models.CommonResponse
+import com.huanchengfly.tieba.post.api.models.FansListBean
+import com.huanchengfly.tieba.post.api.models.FollowListBean
 import com.huanchengfly.tieba.post.api.models.ForumGuideBean
+import com.huanchengfly.tieba.post.api.models.GetForumListBean
+import com.huanchengfly.tieba.post.api.models.GetUserBlackInfoBean
+import com.huanchengfly.tieba.post.api.models.InitNickNameBean
 import com.huanchengfly.tieba.post.api.models.MessageListBean
 import com.huanchengfly.tieba.post.api.models.MsgBean
 import com.huanchengfly.tieba.post.api.models.ThreadStoreBean
+import com.huanchengfly.tieba.post.api.models.UserLikeForumBean
 import com.huanchengfly.tieba.post.api.retrofit.ApiResult
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
 import retrofit2.Call
 import retrofit2.http.Field
+import retrofit2.http.FieldMap
 import retrofit2.http.Header as HeaderParam
 import retrofit2.http.FormUrlEncoded
 import retrofit2.http.Headers
@@ -255,4 +263,105 @@ interface NewTiebaApi {
         @Field("scr_h") scrH: String,
         @Field("scr_w") scrW: String
     ): Flow<MessageListBean>
+
+    // Phase 752: read-only calls moved from the V12
+    // OFFICIAL_TIEBA_API stack (http://c.tieba.baidu.com,
+    // 12.52.1.0) to this V22 FORM stack, batch 1 of the
+    // old-stack migration (728 forumGuide was the pilot).
+    // Business fields are verbatim from the old
+    // OfficialTiebaApi declarations; the old declarations
+    // stay for rollback, as in 728. Differences the stack
+    // itself brings: https tiebac host, _client_version
+    // 22.10.1.0, and stoken/z_id in the form common params
+    // (deduped by name against explicit fields). The two
+    // declarations that pinned _client_version/UA to V11
+    // (getForumListFlow, initNickNameFlow) drop those
+    // explicit fields so the V22 identity actually
+    // applies; initNickNameFlow also excludes z_id from
+    // the common params because it vets candidate
+    // credentials before saving (736 lesson: a z_id from
+    // the current account must not ride along).
+    // aiotieba reaches followList/fans/forum-like/
+    // initNickname on the same https tiebac host with the
+    // same business fields (pn/uid, friend_uid/page_no/
+    // page_size, none), albeit PC-signed; the app-signed
+    // form stack is the 728-proven route here.
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/u/follow/followList")
+    @FormUrlEncoded
+    fun followListFlow(
+        @Field("pn") page: Int = 1,
+        @Field("uid") uid: Long? = null,
+    ): Flow<FollowListBean>
+
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/u/fans/page")
+    @FormUrlEncoded
+    fun fansListFlow(
+        @Field("pn") page: Int = 1,
+        @Field("uid") uid: Long? = null,
+    ): Flow<FansListBean>
+
+    @Headers(
+        "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}",
+        "${Header.NO_COMMON_PARAMS}: BDUSS"
+    )
+    @POST("/c/f/forum/getforumlist")
+    @FormUrlEncoded
+    fun getForumListFlow(
+        @Field("BDUSS") bduss: String = AccountUtil.getBduss().orEmpty(),
+        @Field("stoken") stoken: String = AccountUtil.getSToken().orEmpty(),
+        @Field("user_id") userId: String = AccountUtil.getUid().orEmpty(),
+    ): Flow<GetForumListBean>
+
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/f/forum/like")
+    @FormUrlEncoded
+    fun userLikeForumFlow(
+        @Field("page_no") page: Int = 1,
+        @Field("page_size") pageSize: Int = 50,
+        @Field("uid") uid: String?,
+        @Field("friend_uid") friendUid: String?,
+        @Field("is_guest") is_guest: String?,
+    ): Flow<UserLikeForumBean>
+
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/u/user/getUserBlackInfo")
+    @FormUrlEncoded
+    fun getUserBlackFlow(
+        @Field("black_uid") blackUid: Long = -1,
+        @Field("stoken") stoken: String = AccountUtil.getSToken().orEmpty()
+    ): Flow<GetUserBlackInfoBean>
+
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/f/ueg/checkjubao")
+    @FormUrlEncoded
+    fun checkReport(
+        @Field("category") category: String,
+        @FieldMap reportParam: Map<String, String>,
+        @Field("stoken") stoken: String? = AccountUtil.getLoginInfo()
+            ?.sToken,
+    ): Call<CheckReportBean>
+
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/f/ueg/checkjubao")
+    @FormUrlEncoded
+    fun checkReportAsync(
+        @Field("category") category: String,
+        @FieldMap reportParam: Map<String, String>,
+        @Field("stoken") stoken: String? = AccountUtil.getLoginInfo()
+            ?.sToken,
+    ): Deferred<ApiResult<CheckReportBean>>
+
+    @Headers(
+        "${Header.COOKIE}: ka=open",
+        "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
+        "${Header.NO_COMMON_PARAMS}: BDUSS,z_id"
+    )
+    @POST("/c/s/initNickname")
+    @FormUrlEncoded
+    fun initNickNameFlow(
+        @Field("BDUSS") bduss: String = AccountUtil.getBduss().orEmpty(),
+        @Field("stoken") sToken: String = AccountUtil.getSToken().orEmpty(),
+    ): Flow<InitNickNameBean>
 }

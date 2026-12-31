@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,15 +64,11 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
-import com.huanchengfly.tieba.post.utils.AppLog
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.basic.HorizontalDivider as MiuixHorizontalDivider
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import com.huanchengfly.tieba.post.ui.common.AppIcons
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
@@ -350,57 +344,6 @@ fun UserPostItem(
     onClickOriginThread: (threadId: Long) -> Unit = {},
 ) {
     val item = post.data
-    Column {
-    // Phase 747: official profile cards label threads
-    // hidden from the profile (PostInfoList.hide_post=1)
-    // with a row above the author header. The server
-    // only returns hidden threads to the owner, so the
-    // field alone decides; replies carry it too.
-    if (item.get { hide_post } == 1) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-        ) {
-            Icon(
-                imageVector = AppIcons.ProfileHiddenIcon,
-                contentDescription = null,
-                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = stringResource(id = R.string.text_profile_hidden_post),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(start = 6.dp),
-            )
-        }
-        MiuixHorizontalDivider(
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-    }
-    // Phase 749 DIAGNOSTIC (temporary, remove after the
-    // profile-hidden field is identified): 747's hide_post
-    // label never showed on device, so dump every candidate
-    // field per card. Screenshot this line on a thread the
-    // official client marks 主页不可见 and on a public one.
-    val diag749 = remember(item) {
-        item.get {
-            val unknown = unknownFieldNumbers749(unknownFields.toByteArray())
-            val priv = priv_sets.joinToString("/") {
-                "like=${it.like},group=${it.group},post=${it.post},live=${it.live}"
-            }
-            "诊断749 tid=$thread_id hide_post=$hide_post " +
-                "perm=${user_post_perm?.not_show_hide_thread} " +
-                "priv=[$priv] author_view=$is_author_view " +
-                "unknown=$unknown"
-        }.also { AppLog.w("Phase749Diag", it, null) }
-    }
-    Text(
-        text = diag749,
-        style = MiuixTheme.textStyles.footnote1,
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-    )
     if (post.isThread) {
         FeedCard(
             item = item,
@@ -506,7 +449,6 @@ fun UserPostItem(
             contentPadding = PaddingValues(0.dp),
         )
     }
-    }
 }
 /**
 * Phase 623: colour @mentions in the plain reply-target quote
@@ -529,39 +471,4 @@ match.range.last + 1,
 )
 }
 }
-}
-
-/**
- * Phase 749 DIAGNOSTIC (temporary): field numbers present
- * in a Wire message's unknownFields, so a server field we
- * have not declared still shows up in the dump.
- */
-private fun unknownFieldNumbers749(bytes: ByteArray): List<Int> {
-    val fields = mutableListOf<Int>()
-    var pos = 0
-    fun varint(): Long {
-        var result = 0L
-        var shift = 0
-        while (pos < bytes.size) {
-            val b = bytes[pos++].toInt() and 0xFF
-            result = result or ((b and 0x7F).toLong() shl shift)
-            if (b and 0x80 == 0) break
-            shift += 7
-        }
-        return result
-    }
-    while (pos < bytes.size) {
-        val tag = varint()
-        val field = (tag ushr 3).toInt()
-        if (field <= 0) break
-        fields += field
-        when ((tag and 0x7).toInt()) {
-            0 -> varint()
-            1 -> pos += 8
-            2 -> pos += varint().toInt()
-            5 -> pos += 4
-            else -> return fields
-        }
-    }
-    return fields
 }

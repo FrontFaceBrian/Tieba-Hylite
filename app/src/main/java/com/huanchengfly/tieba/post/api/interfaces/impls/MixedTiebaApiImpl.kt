@@ -907,10 +907,10 @@ object MixedTiebaApiImpl : ITiebaApi {
     ): Flow<CommonResponse> = RetrofitTiebaApi.OFFICIAL_TIEBA_API.unfollowFlow(portrait, tbs)
 
     override fun followListFlow(page: Int, uid: Long?): Flow<FollowListBean> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.followListFlow(page, uid)
+        RetrofitTiebaApi.FORM_TIEBA_API.followListFlow(page, uid)
 
     override fun fansListFlow(page: Int, uid: Long?): Flow<FansListBean> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.fansListFlow(page, uid)
+        RetrofitTiebaApi.FORM_TIEBA_API.fansListFlow(page, uid)
 
     override fun getAllFollowFlow(uid: Long?): Flow<FollowListBean> = flow {
         var currentPage = 1
@@ -1224,7 +1224,7 @@ object MixedTiebaApiImpl : ITiebaApi {
         )
 
     override fun checkReportPost(postId: String): Call<CheckReportBean> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.checkReport(
+        RetrofitTiebaApi.FORM_TIEBA_API.checkReport(
             category = "1",
             reportParam = mapOf(
                 "pid" to postId
@@ -1232,7 +1232,7 @@ object MixedTiebaApiImpl : ITiebaApi {
         )
 
     override fun checkReportPostAsync(postId: String): Deferred<ApiResult<CheckReportBean>> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.checkReportAsync(
+        RetrofitTiebaApi.FORM_TIEBA_API.checkReportAsync(
             category = "1",
             reportParam = mapOf(
                 "pid" to postId
@@ -1240,10 +1240,10 @@ object MixedTiebaApiImpl : ITiebaApi {
         )
 
     override fun initNickNameFlow(): Flow<InitNickNameBean> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.initNickNameFlow()
+        RetrofitTiebaApi.FORM_TIEBA_API.initNickNameFlow()
 
     override fun initNickNameFlow(bduss: String, sToken: String): Flow<InitNickNameBean> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.initNickNameFlow(bduss, sToken)
+        RetrofitTiebaApi.FORM_TIEBA_API.initNickNameFlow(bduss, sToken)
 
     override fun loginFlow(): Flow<LoginBean> =
         RetrofitTiebaApi.OFFICIAL_TIEBA_API.loginFlow()
@@ -1277,7 +1277,7 @@ object MixedTiebaApiImpl : ITiebaApi {
     }
 
     override fun getForumListFlow(): Flow<GetForumListBean> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.getForumListFlow()
+        RetrofitTiebaApi.FORM_TIEBA_API.getForumListFlow()
 
     override fun mSign(
         forumIds: String,
@@ -1890,25 +1890,7 @@ object MixedTiebaApiImpl : ITiebaApi {
     }
 
     override fun userPostFlow(uid: Long, page: Int, isThread: Boolean): Flow<UserPostResponse> {
-        // Phase 750: own profile on the V22 stack, others stay
-        // on V12. Phase 749 diagnostics proved the V12 stack
-        // never sends the per-post profile-hidden flag
-        // (hide_post=0 for hidden and public posts alike), so
-        // the 747 label can never show; Oolong runs this same
-        // endpoint on V22. The flag only matters on one's own
-        // profile, and newer client versions are known to
-        // force whole-list hiding for other users' reply
-        // history, so other profiles keep the exact V12
-        // request they have today -- no new risk there.
-        val isSelf = AccountUtil.getUid()?.toLongOrNull() == uid
-        val clientVersion =
-            if (isSelf) ClientVersion.TIEBA_V22 else ClientVersion.TIEBA_V12
-        val api = if (isSelf) {
-            RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V22_API
-        } else {
-            RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API
-        }
-        return api.userPostFlow(
+        return RetrofitTiebaApi.OFFICIAL_PROTOBUF_TIEBA_V12_API.userPostFlow(
             buildProtobufRequestBody(
                 UserPostRequest(
                     UserPostRequestData(
@@ -1917,7 +1899,7 @@ object MixedTiebaApiImpl : ITiebaApi {
                         is_thread = if (isThread) 1 else 0,
                         need_content = 1,
                         pn = page,
-                        common = buildCommonRequest(clientVersion = clientVersion),
+                        common = buildCommonRequest(clientVersion = ClientVersion.TIEBA_V12),
                         scr_w = getScreenWidth(),
                         scr_h = getScreenHeight(),
                         scr_dip = App.ScreenInfo.DENSITY.toDouble(),
@@ -1926,7 +1908,7 @@ object MixedTiebaApiImpl : ITiebaApi {
                         subtype = 0.takeUnless { isThread },
                     )
                 ),
-                clientVersion = clientVersion,
+                clientVersion = ClientVersion.TIEBA_V12,
                 needSToken = true
             )
         )
@@ -1934,7 +1916,7 @@ object MixedTiebaApiImpl : ITiebaApi {
 
     override fun userLikeForumFlow(uid: String, page: Int): Flow<UserLikeForumBean> {
         val myUid = AccountUtil.getUid()
-        return RetrofitTiebaApi.OFFICIAL_TIEBA_API.userLikeForumFlow(
+        return RetrofitTiebaApi.FORM_TIEBA_API.userLikeForumFlow(
             page = page,
             uid = myUid,
             friendUid = if (!TextUtils.equals(uid, myUid)) uid else null,
@@ -2043,7 +2025,7 @@ object MixedTiebaApiImpl : ITiebaApi {
     override fun getUserBlackInfoFlow(
         blackUid: Long
     ): Flow<GetUserBlackInfoBean> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.getUserBlackFlow(
+        RetrofitTiebaApi.FORM_TIEBA_API.getUserBlackFlow(
             blackUid
         )
 

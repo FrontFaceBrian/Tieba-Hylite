@@ -160,7 +160,6 @@ object AppIcons {
     val FullscreenExitIcon: ImageVector by lazy { MiuixIcons.Symbol.ZoomOut.toImageVector() }
     val FullscreenIcon: ImageVector by lazy { MiuixIcons.Symbol.ScreenSize.toImageVector() }
     val HideSourceIcon: ImageVector by lazy { MiuixIcons.Symbol.Hide.toImageVector() }
-    val ProfileHiddenIcon: ImageVector by lazy { MiuixIcons.Symbol.Hide.toImageVector() }
     val HomeIcon: ImageVector by lazy { MiuixIcons.Symbol.HomeScreen.toImageVector() }
     val ImageIcon: ImageVector by lazy { MiuixIcons.Symbol.Image.toImageVector() }
     val ImageSearchIcon: ImageVector by lazy { MiuixIcons.Symbol.GoogleLens.toImageVector() }
