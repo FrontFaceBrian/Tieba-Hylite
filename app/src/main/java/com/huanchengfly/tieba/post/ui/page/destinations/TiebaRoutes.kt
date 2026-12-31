@@ -1,7 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.destinations
 
 import com.huanchengfly.tieba.post.api.models.protos.ThreadInfo
-import com.huanchengfly.tieba.post.models.PhotoViewData
 import com.huanchengfly.tieba.post.ui.page.thread.ThreadPageExtra
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -304,18 +303,3 @@ data class ThreadPageDestination(
         copy(instanceId = id).also { it.threadInfo = threadInfo }
 }
 
-@Serializable
-data class PhotoViewPageDestination(
-    val data: PhotoViewData,
-    // Phase 773/774: see ForumPageDestination.expandSource.
-    // Only post/comment images bind a source and carry the
-    // "pic-{picId}-{postId}" marker; the placeholder is the
-    // already-loaded thumbnail URL shown while the big /
-    // original image loads, so the expansion reveal does
-    // not drop to black (724 two-tier loading).
-    val expandSource: String = "",
-    val placeholderUrl: String = "",
-    override val instanceId: Long = 0L,
-) : TiebaRoute, TiebaRoute.InstanceRoute {
-    override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
-}

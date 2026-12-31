@@ -37,7 +37,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -54,14 +53,11 @@ import com.huanchengfly.tieba.post.goToActivity
 import com.huanchengfly.tieba.post.models.PhotoViewData
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
-import com.huanchengfly.tieba.post.ui.page.LocalNavigator
-import com.huanchengfly.tieba.post.ui.page.destinations.PhotoViewPageDestination
 import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
 import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity.Companion.EXTRA_PHOTO_VIEW_DATA
 import com.huanchengfly.tieba.post.utils.ImageUtil
 import com.huanchengfly.tieba.post.utils.NetworkUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
-import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 fun shouldLoadImage(context: Context, skipNetworkCheck: Boolean): Boolean {
     val imageLoadSettings =
@@ -246,31 +242,8 @@ fun NetworkImage(
     contentScale: ContentScale = ContentScale.Fit,
     skipNetworkCheck: Boolean = false,
     enablePreview: Boolean = false,
-    // Phase 773/774: non-null only for post/comment
-    // images -- binds this image as the component-
-    // expansion source and routes the tap into the nav
-    // photo viewer. Null (avatar, private chat, feed
-    // card media, ...) keeps the PhotoViewActivity path.
-    photoExpandSource: String? = null,
-    photoCornerRadius: Dp = 0.dp,
 ) {
     val context = LocalContext.current
-    val navigator =
-        if (photoExpandSource != null) LocalNavigator.current else null
-    // Bound route and pushed route are this one value, so
-    // they are equal by construction (766 lesson).
-    val photoRoute = remember(photoViewData, photoExpandSource, imageUri) {
-        if (photoViewData != null && photoExpandSource != null) {
-            PhotoViewPageDestination(
-                data = photoViewData,
-                expandSource = photoExpandSource,
-                placeholderUrl = imageUri,
-            )
-        } else {
-            null
-        }
-    }
-
     var shouldLoad by remember { mutableStateOf(shouldLoadImage(context, skipNetworkCheck)) }
     val enableClick = remember(photoViewData, shouldLoad) { photoViewData != null || !shouldLoad }
 
@@ -334,8 +307,6 @@ fun NetworkImage(
                         onTap = {
                             if (!shouldLoad) {
                                 shouldLoad = true
-                            } else if (photoRoute != null && navigator != null) {
-                                navigator.navigate(photoRoute)
                             } else if (photoViewData != null) {
                                 context.goToActivity<PhotoViewActivity> {
                                     putExtra(
@@ -354,19 +325,6 @@ fun NetworkImage(
                 }
             }
             .then(modifier)
-            .then(
-                if (photoRoute != null && photoExpandSource != null) {
-                    Modifier.navTransitionSource(
-                        route = photoRoute,
-                        cornerRadius = photoCornerRadius,
-                        containerColor =
-                            androidx.compose.ui.graphics.Color.Black,
-                        sourceKey = photoExpandSource,
-                    )
-                } else {
-                    Modifier
-                }
-            )
     ) {
         AsyncImage(
             request = request,
@@ -394,8 +352,6 @@ fun NetworkImage(
     contentScale: ContentScale = ContentScale.Fit,
     skipNetworkCheck: Boolean = false,
     enablePreview: Boolean = false,
-    photoExpandSource: String? = null,
-    photoCornerRadius: Dp = 0.dp,
 ) {
     val imageUri by rememberUpdatedState(newValue = imageUriProvider())
     val photoViewData by rememberUpdatedState(newValue = photoViewDataProvider?.invoke())
@@ -408,7 +364,5 @@ fun NetworkImage(
         contentScale = contentScale,
         skipNetworkCheck = skipNetworkCheck,
         enablePreview = enablePreview,
-        photoExpandSource = photoExpandSource,
-        photoCornerRadius = photoCornerRadius
     )
 }

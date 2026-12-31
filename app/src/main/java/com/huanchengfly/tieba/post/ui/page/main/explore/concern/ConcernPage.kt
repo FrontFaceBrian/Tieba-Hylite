@@ -1,6 +1,8 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore.concern
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
+import com.huanchengfly.tieba.post.repository.PbPageRepository
+import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -250,6 +252,10 @@ private fun ConcernCardItem(
     val threadList = item.threadList ?: return
     MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
+            // Phase 778: press-prefetch the thread page.
+            .onPressPrefetch {
+                PbPageRepository.prefetch(threadList.threadId, threadList.forumId)
+            }
             .navTransitionSource(
                 route = ThreadPageDestination(
                     threadId = threadList.threadId,

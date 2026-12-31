@@ -47,6 +47,7 @@ import com.huanchengfly.tieba.post.utils.AppIconUtil
 import com.huanchengfly.tieba.post.utils.BlockManager
 import com.huanchengfly.tieba.post.utils.ClientUtils
 import com.huanchengfly.tieba.post.utils.EmoticonManager
+import com.huanchengfly.tieba.post.utils.HttpClients
 import com.huanchengfly.tieba.post.utils.ImageCacheUtil
 import com.huanchengfly.tieba.post.utils.SharedPreferencesUtil
 import com.huanchengfly.tieba.post.utils.ThemeUtil
@@ -814,9 +815,30 @@ class App : Application(), SketchFactory {
                 .maxSize(IMAGE_RESULT_CACHE_MAX_BYTES)
                 .build()
         )
-        httpStack(OkHttpStack.Builder().apply {
-            userAgent(System.getProperty("http.agent"))
-        }.build())
+        // Phase 777: Sketch used to build its own
+        // OkHttpClient (OkHttpStack.Builder has no client
+        // setter in 3.3.x), paying separate DNS/TLS
+        // handshakes and a second dispatcher. Derive from
+        // the shared base client instead -- same connection
+        // pool and dispatcher as the API clients (681) --
+        // keeping Sketch's old 7s connect/read timeouts
+        // (HttpStack.DEFAULT_TIMEOUT) and its user-agent
+        // interceptor, so only the pooling changes.
+        httpStack(
+            OkHttpStack(
+                HttpClients.shared.newBuilder()
+                    .connectTimeout(7, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(7, java.util.concurrent.TimeUnit.SECONDS)
+                    .addInterceptor(
+                        OkHttpStack.MyInterceptor(
+                            System.getProperty("http.agent"),
+                            null,
+                            null,
+                        )
+                    )
+                    .build()
+            )
+        )
         components {
             addDrawableDecodeInterceptor(PauseLoadWhenScrollingDrawableDecodeInterceptor())
 

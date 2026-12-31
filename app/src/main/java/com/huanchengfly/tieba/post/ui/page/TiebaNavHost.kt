@@ -12,7 +12,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -54,7 +53,6 @@ import com.huanchengfly.tieba.post.ui.page.destinations.MonetTestPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.MoreSettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.NewThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.OKSignSettingsPageDestination
-import com.huanchengfly.tieba.post.ui.page.destinations.PhotoViewPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.PrivateChatPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SettingsPageDestination
@@ -77,7 +75,6 @@ import com.huanchengfly.tieba.post.ui.page.login.LoginPage
 import com.huanchengfly.tieba.post.ui.page.main.MainPage
 import com.huanchengfly.tieba.post.ui.page.main.explore.hot.HotPage
 import com.huanchengfly.tieba.post.ui.page.message.PrivateChatPage
-import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewPage
 import com.huanchengfly.tieba.post.ui.page.post.NewThreadPage
 import com.huanchengfly.tieba.post.ui.page.search.SearchPage
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsPage
@@ -172,12 +169,6 @@ fun TiebaNavHost(
     val background = ExtendedTheme.colors.background
     val expansionTransition = remember(background) {
         NavTransitions.expansion(containerColor = background)
-    }
-    // Phase 773: photo viewer expands on black -- source
-    // binding declares black too, so the veil is black to
-    // black with no colour flash at settle.
-    val photoExpansionTransition = remember {
-        NavTransitions.expansion(containerColor = Color.Black)
     }
     // Phase 771: screen corner radius for the effects clip
     // (and the expansion target radius); 0.dp in
@@ -308,16 +299,6 @@ fun TiebaNavHost(
                 playWhenReady = route.playWhenReady,
                 videoWidth = route.videoWidth,
                 videoHeight = route.videoHeight,
-                navigator = navigator,
-            )
-        }
-        entryOf(
-            PhotoViewPageDestination::class,
-            transition = photoExpansionTransition,
-        ) { route ->
-            PhotoViewPage(
-                data = route.data,
-                placeholderUrl = route.placeholderUrl,
                 navigator = navigator,
             )
         }

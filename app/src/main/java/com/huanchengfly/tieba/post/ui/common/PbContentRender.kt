@@ -156,19 +156,6 @@ data class PicContentRender(
             ),
         )
 
-    // Phase 774: stable semantic source key for the
-    // photo expansion -- picId + owning postId, so the
-    // same picture quoted in another post binds a
-    // distinct source (766 duplicate-binding lesson).
-    // Sub-post renders carry no photoViewData/postId and
-    // fall back to 0; the same picture twice in one
-    // sub-post list would collide, accepted for now.
-    val photoExpandSource: String
-        get() = "pic-$picId-" +
-            (photoViewData?.data?.postId
-                ?: photoViewData?.picItems
-                    ?.firstOrNull { it.picId == picId }?.postId
-                ?: 0L)
 
     @Composable
     override fun Render() {
@@ -186,8 +173,6 @@ data class PicContentRender(
                 .aspectRatio(width * 1f / height),
             photoViewData = effectivePhotoViewData,
             contentScale = ContentScale.Crop,
-            photoExpandSource = photoExpandSource,
-            photoCornerRadius = context.appPreferences.radius.dp
         )
     }
 
@@ -207,8 +192,6 @@ data class PicContentRender(
                 ),
             photoViewData = effectivePhotoViewData,
             contentScale = ContentScale.Crop,
-            photoExpandSource = photoExpandSource,
-            photoCornerRadius = context.appPreferences.radius.dp
         )
     }
 

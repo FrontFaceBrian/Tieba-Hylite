@@ -1,5 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.forum.generaltablist
 import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
+import com.huanchengfly.tieba.post.repository.PbPageRepository
+import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import com.huanchengfly.tieba.post.ui.widgets.compose.horizontalFadingEdge
@@ -452,6 +454,13 @@ private fun ThreadCardItem(
     ) {
         MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
+                // Phase 778: press-prefetch the thread page.
+                .onPressPrefetch {
+                    PbPageRepository.prefetch(
+                        holder.get { threadId },
+                        holder.get { forumId },
+                    )
+                }
                 .navTransitionSource(
                     route = ThreadPageDestination(
                         threadId = holder.get { threadId },

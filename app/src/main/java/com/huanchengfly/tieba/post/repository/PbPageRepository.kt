@@ -20,6 +20,19 @@ object PbPageRepository {
     const val ST_TYPE_STORE_THREAD = "store_thread"
     private val ST_TYPES = persistentListOf(ST_TYPE_MENTION, ST_TYPE_STORE_THREAD)
 
+    // Phase 778: in-flight merging for every pbPage call
+    // (press-prefetch + the thread page's Load share one
+    // request), plus a 30s completed cache for the plain
+    // first-screen shape only (page 0, unanchored) so a
+    // prefetch that lands before the page composes is
+    // still eaten. Refresh-shaped callers pass forceNew
+    // to skip the completed cache; they still join an
+    // identical in-flight request.
+    private val requests = InFlightRequests<PbPageResponse>(
+        capacity = 4,
+        ttlMillis = 30_000L,
+    )
+
     fun pbPage(
         threadId: Long,
         page: Int = 1,
@@ -30,6 +43,42 @@ object PbPageRepository {
         back: Boolean = false,
         from: String = "",
         lastPostId: Long? = null,
+        forceNew: Boolean = false,
+    ): Flow<PbPageResponse> {
+        val key = "${threadId}_${page}_${postId}_${forumId}_${seeLz}_" +
+            "${sortType}_${back}_${from}_${lastPostId}"
+        val cacheCompleted = page == 0 && postId == 0L && !back && lastPostId == null
+        return requests.request(key, forceNew, cacheCompleted) {
+            pbPageRemote(
+                threadId, page, postId, forumId, seeLz, sortType,
+                back, from, lastPostId,
+            )
+        }
+    }
+
+    /**
+     * Phase 778: press-prefetch for thread cards. Starts
+     * the exact first-screen request the thread page
+     * issues on entry (page 0, unanchored, default
+     * seeLz/sortType -- the card routes carry those
+     * defaults); the page's Load joins it in flight or
+     * eats the completed cache. A mis-tap costs one
+     * request, deduplicated by key and stale after 30s.
+     */
+    fun prefetch(threadId: Long, forumId: Long?) {
+        pbPage(threadId, page = 0, postId = 0, forumId = forumId)
+    }
+
+    private fun pbPageRemote(
+        threadId: Long,
+        page: Int,
+        postId: Long,
+        forumId: Long?,
+        seeLz: Boolean,
+        sortType: Int,
+        back: Boolean,
+        from: String,
+        lastPostId: Long?,
     ): Flow<PbPageResponse> =
         TiebaApi.getInstance()
             .pbPageFlow(

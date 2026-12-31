@@ -260,7 +260,7 @@ class ThreadViewModel @Inject constructor() :
 
         fun ThreadUiIntent.LoadFirstPage.producePartialChange(): Flow<ThreadPartialChange.LoadFirstPage> =
             PbPageRepository
-                .pbPage(threadId, 0, 0, forumId, seeLz, sortType)
+                .pbPage(threadId, 0, 0, forumId, seeLz, sortType, forceNew = true)
                 .map<PbPageResponse, ThreadPartialChange.LoadFirstPage> { response ->
                     if (response.data_?.page == null
                         || response.data_.thread?.author == null
@@ -404,7 +404,7 @@ class ThreadViewModel @Inject constructor() :
 
         fun ThreadUiIntent.LoadMyLatestReply.producePartialChange(): Flow<ThreadPartialChange.LoadMyLatestReply> =
             PbPageRepository
-                .pbPage(threadId, page = 0, postId = postId, forumId = forumId)
+                .pbPage(threadId, page = 0, postId = postId, forumId = forumId, forceNew = true)
                 .map<PbPageResponse, ThreadPartialChange.LoadMyLatestReply> { response ->
                     if (response.data_?.page == null
                         || response.data_.thread?.author == null
