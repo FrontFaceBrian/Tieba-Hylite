@@ -1102,7 +1102,7 @@ private fun UserProfileContentNormal(
                                 return@UserProfileDetail
                             }
                             if (isSelf) {
-                                navigator.navigate(EditProfilePageDestination())
+                                navigator.navigate(EditProfilePageDestination)
                             } else if (user.get { has_concerned } == 0) {
                                 onFollow()
                             } else {
@@ -1452,7 +1452,7 @@ private fun UserProfileContentExpanded(
                                 return@UserProfileDetail
                             }
                             if (isSelf) {
-                                navigator.navigate(EditProfilePageDestination())
+                                navigator.navigate(EditProfilePageDestination)
                             } else if (user.get { has_concerned } == 0) {
                                 onFollow()
                             } else {

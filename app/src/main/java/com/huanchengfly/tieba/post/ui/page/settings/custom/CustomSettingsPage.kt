@@ -64,7 +64,7 @@ fun CustomSettingsPage(
         SettingsGroup {
             SettingsArrowRow(
                 title = stringResource(id = R.string.title_custom_font_size),
-                onClick = { navigator.navigate(FontSizePageDestination()) },
+                onClick = { navigator.navigate(FontSizePageDestination) },
             )
             // Phase 275/276: launcher icon picker with
             // previews, plus the dynamic-colour (themed

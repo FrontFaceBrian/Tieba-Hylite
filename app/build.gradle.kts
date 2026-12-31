@@ -212,8 +212,11 @@ dependencies {
     implementation(libs.miuix.preference.android)
     implementation(libs.miuix.icons.android)
     // Phase 758: miuix-nav navigation runtime (component
-    // expansion transitions), same rc07 train.
-    implementation(libs.miuix.nav)
+    // expansion transitions), same rc07 train. Phase 763:
+    // Android artifact, not the KMP root coordinate -- the
+    // root resolved the JVM 21 desktop variant here, whose
+    // inline bytecode cannot inline into JVM 17 targets.
+    implementation(libs.miuix.nav.android)
     // Kyant Backdrop 1.0.6 (Jetpack Compose line; the 2.x line targets
     // Compose Multiplatform and cannot mix with this app). Real frosted
     // glass for the floating bars via platform RenderEffect blur — NOT
