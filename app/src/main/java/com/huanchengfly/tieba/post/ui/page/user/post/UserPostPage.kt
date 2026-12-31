@@ -66,6 +66,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyLazyColumn
 import com.huanchengfly.tieba.post.ui.widgets.compose.TipScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
+import com.huanchengfly.tieba.post.utils.AppLog
 import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -377,6 +378,29 @@ fun UserPostItem(
             modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
+    // Phase 749 DIAGNOSTIC (temporary, remove after the
+    // profile-hidden field is identified): 747's hide_post
+    // label never showed on device, so dump every candidate
+    // field per card. Screenshot this line on a thread the
+    // official client marks 主页不可见 and on a public one.
+    val diag749 = remember(item) {
+        item.get {
+            val unknown = unknownFieldNumbers749(unknownFields.toByteArray())
+            val priv = priv_sets.joinToString("/") {
+                "like=${it.like},group=${it.group},post=${it.post},live=${it.live}"
+            }
+            "诊断749 tid=$thread_id hide_post=$hide_post " +
+                "perm=${user_post_perm?.not_show_hide_thread} " +
+                "priv=[$priv] author_view=$is_author_view " +
+                "unknown=$unknown"
+        }.also { AppLog.w("Phase749Diag", it, null) }
+    }
+    Text(
+        text = diag749,
+        style = MiuixTheme.textStyles.footnote1,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
     if (post.isThread) {
         FeedCard(
             item = item,
@@ -505,4 +529,39 @@ match.range.last + 1,
 )
 }
 }
+}
+
+/**
+ * Phase 749 DIAGNOSTIC (temporary): field numbers present
+ * in a Wire message's unknownFields, so a server field we
+ * have not declared still shows up in the dump.
+ */
+private fun unknownFieldNumbers749(bytes: ByteArray): List<Int> {
+    val fields = mutableListOf<Int>()
+    var pos = 0
+    fun varint(): Long {
+        var result = 0L
+        var shift = 0
+        while (pos < bytes.size) {
+            val b = bytes[pos++].toInt() and 0xFF
+            result = result or ((b and 0x7F).toLong() shl shift)
+            if (b and 0x80 == 0) break
+            shift += 7
+        }
+        return result
+    }
+    while (pos < bytes.size) {
+        val tag = varint()
+        val field = (tag ushr 3).toInt()
+        if (field <= 0) break
+        fields += field
+        when ((tag and 0x7).toInt()) {
+            0 -> varint()
+            1 -> pos += 8
+            2 -> pos += varint().toInt()
+            5 -> pos += 4
+            else -> return fields
+        }
+    }
+    return fields
 }
