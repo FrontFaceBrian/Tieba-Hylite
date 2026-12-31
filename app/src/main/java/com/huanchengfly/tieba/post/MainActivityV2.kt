@@ -537,7 +537,9 @@ class MainActivityV2 : BaseComposeActivity() {
     private fun openClipBoardLink(link: ClipBoardLink) {
         when (link) {
             is ClipBoardThreadLink -> {
-                navigate(ThreadPageDestination(link.threadId))
+                link.threadId.toLongOrNull()?.let { threadId ->
+                    navigate(ThreadPageDestination(threadId))
+                }
             }
 
             is ClipBoardForumLink -> {

@@ -79,7 +79,16 @@ import com.huanchengfly.tieba.post.ui.page.user.followlist.FollowListPage
 import com.huanchengfly.tieba.post.ui.page.video.FullScreenVideoPage
 import com.huanchengfly.tieba.post.ui.page.webview.WebViewPage
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
-import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.toMutableStateList
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.serializer
+import top.yukonga.miuix.kmp.nav.core.NavBackStack
+import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
+import top.yukonga.miuix.kmp.nav.core.NavKey
+import kotlin.reflect.KClass
 import top.yukonga.miuix.kmp.nav.transition.NavTransition
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.nav.transition.navGraphicsTransition
@@ -117,7 +126,7 @@ fun TiebaNavHost(
     modifier: Modifier = Modifier,
     onNavigatorReady: (TiebaNavigator) -> Unit = {},
 ) {
-    val backStack = rememberNavBackStack<TiebaRoute>(MainPageDestination)
+    val backStack = rememberTiebaBackStack()
     val navigator = remember(backStack) { TiebaNavigator(backStack) }
     LaunchedEffect(navigator) { onNavigatorReady(navigator) }
 
@@ -129,39 +138,39 @@ fun TiebaNavHost(
             containerColor = MiuixTheme.colorScheme.background,
         ),
     ) {
-        entry<MainPageDestination> { MainPage(navigator = navigator) }
-        entry<MonetTestPageDestination> { MonetTestPage() }
-        entry<HotPageDestination> { HotPage() }
-        entry<LoginPageDestination> { LoginPage(navigator = navigator) }
-        entry<SearchPageDestination>(transition = SearchFadeTransition) {
+        entryOf(MainPageDestination::class) { MainPage(navigator = navigator) }
+        entryOf(MonetTestPageDestination::class) { MonetTestPage() }
+        entryOf(HotPageDestination::class) { HotPage() }
+        entryOf(LoginPageDestination::class) { LoginPage(navigator = navigator) }
+        entryOf(SearchPageDestination::class, transition = SearchFadeTransition) {
             SearchPage(navigator = navigator)
         }
-        entry<HistoryPageDestination> { HistoryPage(navigator = navigator) }
-        entry<ThreadStorePageDestination> { ThreadStorePage(navigator = navigator) }
-        entry<HotTopicListPageDestination> { HotTopicListPage(navigator = navigator) }
-        entry<SettingsPageDestination> { SettingsPage(navigator = navigator) }
-        entry<AboutPageDestination> { AboutPage(navigator = navigator) }
-        entry<AccountManagePageDestination> { AccountManagePage(navigator = navigator) }
-        entry<BlockSettingsPageDestination> { BlockSettingsPage(navigator = navigator) }
-        entry<BlockListPageDestination> { BlockListPage(navigator = navigator) }
-        entry<CustomSettingsPageDestination> { CustomSettingsPage(navigator = navigator) }
-        entry<FontSizePageDestination> { FontSizePage(navigator = navigator) }
-        entry<HabitSettingsPageDestination> { HabitSettingsPage(navigator = navigator) }
-        entry<MoreSettingsPageDestination> { MoreSettingsPage(navigator = navigator) }
-        entry<OKSignSettingsPageDestination> { OKSignSettingsPage(navigator = navigator) }
-        entry<AppThemePageDestination> { AppThemePage(navigator = navigator) }
-        entry<EditProfilePageDestination> { EditProfilePage(navigator = navigator) }
+        entryOf(HistoryPageDestination::class) { HistoryPage(navigator = navigator) }
+        entryOf(ThreadStorePageDestination::class) { ThreadStorePage(navigator = navigator) }
+        entryOf(HotTopicListPageDestination::class) { HotTopicListPage(navigator = navigator) }
+        entryOf(SettingsPageDestination::class) { SettingsPage(navigator = navigator) }
+        entryOf(AboutPageDestination::class) { AboutPage(navigator = navigator) }
+        entryOf(AccountManagePageDestination::class) { AccountManagePage(navigator = navigator) }
+        entryOf(BlockSettingsPageDestination::class) { BlockSettingsPage(navigator = navigator) }
+        entryOf(BlockListPageDestination::class) { BlockListPage(navigator = navigator) }
+        entryOf(CustomSettingsPageDestination::class) { CustomSettingsPage(navigator = navigator) }
+        entryOf(FontSizePageDestination::class) { FontSizePage(navigator = navigator) }
+        entryOf(HabitSettingsPageDestination::class) { HabitSettingsPage(navigator = navigator) }
+        entryOf(MoreSettingsPageDestination::class) { MoreSettingsPage(navigator = navigator) }
+        entryOf(OKSignSettingsPageDestination::class) { OKSignSettingsPage(navigator = navigator) }
+        entryOf(AppThemePageDestination::class) { AppThemePage(navigator = navigator) }
+        entryOf(EditProfilePageDestination::class) { EditProfilePage(navigator = navigator) }
 
-        entry<ForumPageDestination> { route ->
+        entryOf(ForumPageDestination::class) { route ->
             ForumPage(forumName = route.forumName, navigator = navigator)
         }
-        entry<ForumDetailPageDestination> { route ->
+        entryOf(ForumDetailPageDestination::class) { route ->
             ForumDetailPage(forumId = route.forumId, navigator = navigator)
         }
-        entry<ForumRuleDetailPageDestination> { route ->
+        entryOf(ForumRuleDetailPageDestination::class) { route ->
             ForumRuleDetailPage(forumId = route.forumId, navigator = navigator)
         }
-        entry<ForumSearchPostPageDestination>(transition = SearchFadeTransition) { route ->
+        entryOf(ForumSearchPostPageDestination::class, transition = SearchFadeTransition) { route ->
             ForumSearchPostPage(
                 forumName = route.forumName,
                 forumId = route.forumId,
@@ -169,14 +178,14 @@ fun TiebaNavHost(
                 forumSeedColor = route.forumSeedColor,
             )
         }
-        entry<ChatroomListPageDestination> { route ->
+        entryOf(ChatroomListPageDestination::class) { route ->
             ChatroomListPage(
                 forumId = route.forumId,
                 forumName = route.forumName,
                 navigator = navigator,
             )
         }
-        entry<ChatroomPageDestination> { route ->
+        entryOf(ChatroomPageDestination::class) { route ->
             ChatroomPage(
                 roomId = route.roomId,
                 roomName = route.roomName,
@@ -184,14 +193,14 @@ fun TiebaNavHost(
                 navigator = navigator,
             )
         }
-        entry<TopicDetailPageDestination> { route ->
+        entryOf(TopicDetailPageDestination::class) { route ->
             TopicDetailPage(
                 topicId = route.topicId,
                 topicName = route.topicName,
                 navigator = navigator,
             )
         }
-        entry<PrivateChatPageDestination> { route ->
+        entryOf(PrivateChatPageDestination::class) { route ->
             PrivateChatPage(
                 userId = route.userId,
                 userName = route.userName,
@@ -199,7 +208,7 @@ fun TiebaNavHost(
                 navigator = navigator,
             )
         }
-        entry<NewThreadPageDestination> { route ->
+        entryOf(NewThreadPageDestination::class) { route ->
             NewThreadPage(
                 navigator = navigator,
                 forumId = route.forumId,
@@ -207,7 +216,7 @@ fun TiebaNavHost(
                 forumSeedColor = route.forumSeedColor,
             )
         }
-        entry<SubPostsPageDestination> { route ->
+        entryOf(SubPostsPageDestination::class) { route ->
             SubPostsPage(
                 navigator = navigator,
                 threadId = route.threadId,
@@ -217,23 +226,23 @@ fun TiebaNavHost(
                 loadFromSubPost = route.loadFromSubPost,
             )
         }
-        entry<UserProfilePageDestination> { route ->
+        entryOf(UserProfilePageDestination::class) { route ->
             UserProfilePage(
                 uid = route.uid,
                 initialTab = route.initialTab,
                 navigator = navigator,
             )
         }
-        entry<FansListPageDestination> { route ->
+        entryOf(FansListPageDestination::class) { route ->
             FansListPage(uid = route.uid, navigator = navigator)
         }
-        entry<FollowListPageDestination> { route ->
+        entryOf(FollowListPageDestination::class) { route ->
             FollowListPage(uid = route.uid, navigator = navigator)
         }
-        entry<WebViewPageDestination> { route ->
+        entryOf(WebViewPageDestination::class) { route ->
             WebViewPage(initialUrl = route.initialUrl, navigator = navigator)
         }
-        entry<FullScreenVideoPageDestination>(transition = NavTransitions.None) { route ->
+        entryOf(FullScreenVideoPageDestination::class, transition = NavTransitions.None) { route ->
             FullScreenVideoPage(
                 videoUrl = route.videoUrl,
                 thumbnailUrl = route.thumbnailUrl,
@@ -244,7 +253,7 @@ fun TiebaNavHost(
                 navigator = navigator,
             )
         }
-        entry<ThreadPageDestination> { route ->
+        entryOf(ThreadPageDestination::class) { route ->
             ThreadPage(
                 threadId = route.threadId,
                 navigator = navigator,
@@ -260,4 +269,81 @@ fun TiebaNavHost(
             )
         }
     }
+}
+
+/**
+ * Phase 764: miuix-nav is compiled with a JDK 21 toolchain
+ * (BuildConfig.JDK_VERSION = 21 in the miuix repo), so its
+ * two public inline functions -- `rememberNavBackStack`
+ * and `NavEntryBuilder.entry` -- cannot inline into this
+ * JVM 17 module ("Cannot inline bytecode built with JVM
+ * target 21 into bytecode that is being built with JVM
+ * target 17"), and CI runs JDK 17 so raising jvmTarget
+ * is not an option. Both are re-implemented here without
+ * inlining, replicating the rc07 source semantics:
+ *
+ * - [rememberTiebaBackStack] mirrors rememberNavBackStack:
+ *   rememberSaveable with a Json saver over the sealed
+ *   [TiebaRoute] hierarchy (ignoreUnknownKeys, same as
+ *   the library's NavBackStackJson).
+ * - [entryOf] mirrors NavEntryBuilder.entry with default
+ *   contentKey (the route value itself) and no swipe
+ *   dismiss override. The low-level `register` hook and
+ *   the `NavEntry` constructor are @PublishedApi internal,
+ *   so they are reached reflectively; proguard-rules.pro
+ *   keeps both classes unrenamed for this lookup.
+ */
+@Composable
+private fun rememberTiebaBackStack(): NavBackStack {
+    val saver = remember {
+        val json = Json { ignoreUnknownKeys = true }
+        val listSerializer = serializer<List<TiebaRoute>>()
+        Saver<NavBackStack, String>(
+            save = { stack ->
+                json.encodeToString(
+                    listSerializer,
+                    stack.filterIsInstance<TiebaRoute>(),
+                )
+            },
+            restore = { encoded ->
+                json.decodeFromString(listSerializer, encoded)
+                    .toMutableStateList()
+            },
+        )
+    }
+    return rememberSaveable(saver = saver) {
+        mutableStateListOf<NavKey>(MainPageDestination)
+    }
+}
+
+private val navEntryConstructor by lazy {
+    Class.forName("top.yukonga.miuix.kmp.nav.core.NavEntry")
+        .declaredConstructors
+        .single { it.parameterCount == 4 }
+        .apply { isAccessible = true }
+}
+
+private val navRegisterMethod by lazy {
+    NavEntryBuilder::class.java.declaredMethods
+        .single {
+            it.parameterCount == 3 &&
+                it.parameterTypes[0] == KClass::class.java
+        }
+        .apply { isAccessible = true }
+}
+
+private fun <T : TiebaRoute> NavEntryBuilder.entryOf(
+    clazz: KClass<T>,
+    transition: NavTransition? = null,
+    content: @Composable (T) -> Unit,
+) {
+    val metadata: Map<String, Any> = if (transition != null) {
+        mapOf("top.yukonga.miuix.kmp.nav.transition" to transition)
+    } else {
+        emptyMap()
+    }
+    val factory: (NavKey) -> Any = { key ->
+        navEntryConstructor.newInstance(key, key, metadata, content)
+    }
+    navRegisterMethod.invoke(this, clazz, transition, factory)
 }

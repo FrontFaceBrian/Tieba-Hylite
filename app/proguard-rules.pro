@@ -284,3 +284,10 @@
 -keepclassmembers,allowobfuscation class * {
  @com.google.gson.annotations.SerializedName <fields>;
 }
+
+# Phase 764: TiebaNavHost reaches miuix-nav's @PublishedApi
+# internal NavEntry constructor / NavEntryBuilder.register
+# reflectively (the inline entry DSL cannot inline into
+# this JVM 17 module); keep both classes unrenamed.
+-keep class top.yukonga.miuix.kmp.nav.core.NavEntry { *; }
+-keep class top.yukonga.miuix.kmp.nav.core.NavEntryBuilder { *; }
