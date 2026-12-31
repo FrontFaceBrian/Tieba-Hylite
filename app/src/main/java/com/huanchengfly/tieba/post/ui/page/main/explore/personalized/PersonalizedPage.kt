@@ -1,4 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore.personalized
+import com.huanchengfly.tieba.post.ui.common.stableItemKeys
 import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import com.huanchengfly.tieba.post.repository.PbPageRepository
 import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
@@ -377,6 +378,10 @@ private fun FeedList(
     val twoColumn = with(LocalDensity.current) {
         LocalWindowInfo.current.containerSize.width.toDp()
     } >= 1000.dp
+    // Phase 781: stable keys (no index prefix).
+    val dataKeys = remember(data) {
+        stableItemKeys(data.map { it.thread.get { id } })
+    }
     val visibleRows = if (twoColumn) {
         data.withIndex()
             .filterNot { (_, itemData) ->
@@ -398,8 +403,8 @@ private fun FeedList(
         if (twoColumn) {
             itemsIndexed(
                 items = visibleRows,
-                key = { index, row ->
-                    "${index}_${row[0].value.thread.get { id }}_" +
+                key = { _, row ->
+                    "${row[0].value.thread.get { id }}_" +
                         "${row.getOrNull(1)?.value?.thread?.get { id } ?: 0}"
                 },
                 contentType = { _, _ -> "FeedRowPair" }
@@ -441,7 +446,7 @@ private fun FeedList(
         } else {
             itemsIndexed(
                 items = data,
-                key = { _, (item) -> "${item.get { id }}" },
+                key = { index, _ -> dataKeys[index] },
                 contentType = { _, (item) ->
                     when {
                         item.get { videoInfo } != null -> "Video"

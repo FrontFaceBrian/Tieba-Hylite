@@ -185,55 +185,43 @@ class ThreadViewModel @Inject constructor() :
         fun ThreadUiIntent.Load.producePartialChange(): Flow<ThreadPartialChange.Load> =
             flow {
                 emit(ThreadPartialChange.Load.Start)
-                val response = PbPageRepository
-                    .pbPage(
-                        threadId, page, postId, forumId, seeLz, sortType,
-                        from = from.takeIf { it == ThreadPageFrom.FROM_STORE }.orEmpty()
-                    )
-                    .first()
-                if (response.data_?.page == null
-                    || response.data_.thread?.author == null
-                    || response.data_.forum == null
-                    || response.data_.anti == null
-                ) throw TiebaUnknownException
-                val postList = response.data_.post_list
-                var firstPost = response.data_.first_floor_post
-                // Phase 636: an anchored load (history /
-                // store / mention resume at a saved pid)
-                // returns a post_list that starts past
-                // floor 1, so the repository falls back to
-                // first_floor_post -- a stub whose video
-                // segment carries a placeholder cover and
-                // an unplayable link (the video only worked
-                // after a pull refresh reloaded page 1,
-                // whose post_list holds the full floor 1).
-                // Complete the first floor with one
-                // unanchored page-1 request and merge only
-                // it; the anchored comments, hasPrevious
-                // and the resume position are untouched. A
-                // failed completion keeps the stub instead
-                // of failing the whole load.
-                if (postId != 0L && postList.none { it.floor == 1 }) {
-                    // Plain ascending page 1 always holds
-                    // the full floor 1, whatever mode the
-                    // anchored load itself is in.
-                    try {
-                        PbPageRepository
-                            .pbPage(threadId, 0, 0, forumId)
-                            .first()
-                            .data_?.first_floor_post?.let {
-                                firstPost = it
-                            }
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        // Keep the stub; the anchored load
-                        // itself already succeeded.
+                // Phase 779: an anchored load may need the
+                // unanchored page-1 request to complete
+                // floor 1 (phase 636). Start it now --
+                // repository requests start eagerly -- so
+                // it runs in parallel with the anchored
+                // request instead of serially after it.
+                // Unused when the anchored page already
+                // holds floor 1; the result is cached.
+                val firstFloorCompletion =
+                    if (postId != 0L) PbPageRepository.pbPage(threadId, 0, 0, forumId)
+                    else null
+
+                suspend fun toSuccess(
+                    response: PbPageResponse,
+                ): ThreadPartialChange.Load.Success {
+                    if (response.data_?.page == null
+                        || response.data_.thread?.author == null
+                        || response.data_.forum == null
+                        || response.data_.anti == null
+                    ) throw TiebaUnknownException
+                    val postList = response.data_.post_list
+                    var firstPost = response.data_.first_floor_post
+                    if (postId != 0L && postList.none { it.floor == 1 }) {
+                        try {
+                            firstFloorCompletion?.first()
+                                ?.data_?.first_floor_post?.let {
+                                    firstPost = it
+                                }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // Keep the stub; the anchored
+                            // load itself already succeeded.
+                        }
                     }
-                }
-                val notFirstPosts = postList.filterNot { it.floor == 1 }
-                emit(
-                    ThreadPartialChange.Load.Success(
+                    val notFirstPosts = postList.filterNot { it.floor == 1 }
+                    return ThreadPartialChange.Load.Success(
                         response.data_.thread.title,
                         response.data_.thread.author,
                         response.data_.user ?: User(),
@@ -255,7 +243,50 @@ class ThreadViewModel @Inject constructor() :
                         seeLz,
                         sortType,
                     )
-                )
+                }
+
+                // Phase 779: stale-while-revalidate for
+                // plain first-screen entry. A cached copy
+                // older than the eat-cache window shows
+                // instantly on re-entry, then a forced
+                // refresh replaces it; a fresh copy (just
+                // prefetched) is eaten as before with no
+                // second request. A failed refresh keeps
+                // the cached copy on screen.
+                val stale = if (page == 0 && postId == 0L && from.isEmpty()) {
+                    PbPageRepository.cachedFirstScreen(
+                        threadId, forumId, seeLz, sortType,
+                    )?.takeIf {
+                        System.currentTimeMillis() - it.first > 30_000L
+                    }
+                } else null
+                if (stale != null) {
+                    emit(toSuccess(stale.second))
+                    try {
+                        val fresh = PbPageRepository
+                            .pbPage(
+                                threadId, page, postId, forumId,
+                                seeLz, sortType, forceNew = true,
+                            )
+                            .first()
+                        emit(toSuccess(fresh))
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Cached copy stays; pull-refresh
+                        // remains available.
+                    }
+                } else {
+                    val response = PbPageRepository
+                        .pbPage(
+                            threadId, page, postId, forumId, seeLz, sortType,
+                            from = from.takeIf {
+                                it == ThreadPageFrom.FROM_STORE
+                            }.orEmpty()
+                        )
+                        .first()
+                    emit(toSuccess(response))
+                }
             }.catch { emit(ThreadPartialChange.Load.Failure(it)) }
 
         fun ThreadUiIntent.LoadFirstPage.producePartialChange(): Flow<ThreadPartialChange.LoadFirstPage> =

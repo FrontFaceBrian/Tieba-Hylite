@@ -1,4 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.forum.threadlist
+import com.huanchengfly.tieba.post.ui.common.stableItemKeys
 import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import com.huanchengfly.tieba.post.repository.PbPageRepository
 import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
@@ -170,6 +171,16 @@ private fun ThreadList(
     }
     val regularItems = items.filter { it.thread.get { isTop } != 1 }
     val regularRows = if (twoColumn) regularItems.chunked(2) else emptyList()
+    // Phase 781: stable keys (no index prefix).
+    val regularKeys = remember(regularItems) {
+        stableItemKeys(regularItems.map { it.thread.get { id } })
+    }
+    val rowKeys = remember(regularRows) {
+        stableItemKeys(regularRows.map { row ->
+            "${row[0].thread.get { id }}_" +
+                "${row.getOrNull(1)?.thread?.get { id } ?: 0}"
+        })
+    }
     MyLazyColumn(
         state = state,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -193,10 +204,7 @@ private fun ThreadList(
         if (twoColumn) {
             itemsIndexed(
                 items = regularRows,
-                key = { index, row ->
-                    "${index}_${row[0].thread.get { id }}_" +
-                        "${row.getOrNull(1)?.thread?.get { id } ?: 0}"
-                },
+                key = { index, _ -> rowKeys[index] },
                 contentType = { _, _ -> "ThreadRowPair" }
             ) { _, row ->
                 Row(
@@ -223,10 +231,7 @@ private fun ThreadList(
         } else {
             itemsIndexed(
                 items = regularItems,
-                key = { index, (holder) ->
-                    val (item) = holder
-                    "${index}_${item.id}"
-                },
+                key = { index, _ -> regularKeys[index] },
                 contentType = { _, (holder) ->
                     val (item) = holder
                     if (item.media.isNotEmpty())

@@ -65,6 +65,22 @@ object PbPageRepository {
      * eats the completed cache. A mis-tap costs one
      * request, deduplicated by key and stale after 30s.
      */
+    /**
+     * Phase 779: stale first-screen copy for instant
+     * re-entry (stale-while-revalidate in the thread
+     * ViewModel). Wider window than the 30s eat-cache:
+     * the caller always refreshes behind a stale hit.
+     */
+    fun cachedFirstScreen(
+        threadId: Long,
+        forumId: Long?,
+        seeLz: Boolean,
+        sortType: Int,
+    ): Pair<Long, PbPageResponse>? {
+        val key = "${threadId}_0_0_${forumId}_${seeLz}_${sortType}_false__null"
+        return requests.peekCompleted(key, 5 * 60_000L)
+    }
+
     fun prefetch(threadId: Long, forumId: Long?) {
         pbPage(threadId, page = 0, postId = 0, forumId = forumId)
     }

@@ -1,4 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore.concern
+import com.huanchengfly.tieba.post.ui.common.stableItemKeys
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import com.huanchengfly.tieba.post.repository.PbPageRepository
@@ -131,6 +132,10 @@ fun ConcernPage(
     val twoColumn = with(LocalDensity.current) {
         LocalWindowInfo.current.containerSize.width.toDp()
     } >= 1000.dp
+    // Phase 781: stable keys (no index prefix).
+    val dataKeys = remember(data) {
+        stableItemKeys(data.map { "${it.recommendType}_${it.threadList?.id}" })
+    }
     val visibleRows = if (twoColumn) {
         data.filter {
             it.recommendType == 1 && it.threadList != null
@@ -184,8 +189,8 @@ fun ConcernPage(
                     if (twoColumn) {
                         itemsIndexed(
                             items = visibleRows,
-                            key = { index, row ->
-                                "${index}_${row[0].threadList?.id}_" +
+                            key = { _, row ->
+                                "${row[0].threadList?.id}_" +
                                     "${row.getOrNull(1)?.threadList?.id}"
                             },
                             contentType = { _, _ -> "FeedRowPair" }
@@ -213,7 +218,7 @@ fun ConcernPage(
                     } else {
                         itemsIndexed(
                             items = data,
-                            key = { _, item -> "${item.recommendType}_${item.threadList?.id}" },
+                            key = { index, _ -> dataKeys[index] },
                             contentType = { _, item -> item.recommendType }
                         ) { _, item ->
                             Container {

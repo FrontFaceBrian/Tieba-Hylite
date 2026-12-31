@@ -55,6 +55,22 @@ internal class InFlightRequests<T>(
             ): Boolean = size > capacity
         }
 
+    /**
+     * Phase 779: peek a completed result without
+     * starting a request, for stale-while-revalidate
+     * callers that show the cached copy instantly and
+     * refresh behind it. Returns (completedAt, result)
+     * when present and no older than [maxAgeMillis].
+     */
+    fun peekCompleted(key: String, maxAgeMillis: Long): Pair<Long, T>? =
+        synchronized(lock) {
+            val hit = completed[key] ?: return null
+            if (System.currentTimeMillis() - hit.first > maxAgeMillis) {
+                completed.remove(key)
+                null
+            } else hit
+        }
+
     fun request(
         key: String,
         forceNew: Boolean,

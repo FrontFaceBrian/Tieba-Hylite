@@ -27,3 +27,30 @@ Lcom/huanchengfly/tieba/post/ui/widgets/compose/FeedCardKt;
 Lcom/huanchengfly/tieba/post/ui/widgets/compose/ImagesKt;
 Lcom/huanchengfly/tieba/post/ui/widgets/compose/LazyListsKt;
 Lcom/huanchengfly/tieba/post/ui/widgets/compose/AvatarsKt;
+# Phase 780: hot-path rules for startup -> home ->
+# forum -> thread, hand-curated (no device capture
+# available in this environment; a Macrobenchmark
+# BaselineProfileRule run on a real device should
+# replace/extend these with measured method rules).
+# Every class verified against the source tree;
+# method rules only where the JVM signature is plain
+# (non-Composable, non-internal). HSPL = hot +
+# startup + post-startup.
+HSPLcom/huanchengfly/tieba/post/ui/page/TiebaNavHostKt;
+HSPLcom/huanchengfly/tieba/post/ui/page/destinations/TiebaRoutesKt;
+HSPLcom/huanchengfly/tieba/post/ui/page/main/home/HomeViewModel;
+HSPLcom/huanchengfly/tieba/post/ui/page/forum/ForumViewModel;
+HSPLcom/huanchengfly/tieba/post/ui/page/thread/ThreadViewModel;
+HSPLcom/huanchengfly/tieba/post/ui/page/forum/threadlist/ForumThreadListPageKt;
+HSPLcom/huanchengfly/tieba/post/ui/page/forum/generaltablist/GeneralTabListPageKt;
+HSPLcom/huanchengfly/tieba/post/ui/page/main/explore/concern/ConcernPageKt;
+HSPLcom/huanchengfly/tieba/post/ui/page/main/explore/personalized/PersonalizedPageKt;
+HSPLcom/huanchengfly/tieba/post/ui/common/PbContentRenderKt;
+HSPLcom/huanchengfly/tieba/post/ui/common/PressPrefetchKt;
+HSPLcom/huanchengfly/tieba/post/ui/common/StableKeysKt;
+HSPLcom/huanchengfly/tieba/post/repository/PbPageRepository;
+HSPLcom/huanchengfly/tieba/post/repository/FrsPageRepository;
+HSPLcom/huanchengfly/tieba/post/repository/InFlightRequests;
+HSPLcom/huanchengfly/tieba/post/api/TiebaApi;
+HSPLcom/huanchengfly/tieba/post/repository/PbPageRepository;->prefetch(JLjava/lang/Long;)V
+HSPLcom/huanchengfly/tieba/post/repository/FrsPageRepository;->prefetch(Ljava/lang/String;I)V
