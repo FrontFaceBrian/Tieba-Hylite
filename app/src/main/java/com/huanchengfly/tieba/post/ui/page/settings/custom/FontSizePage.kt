@@ -43,8 +43,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassTopBarScrollB
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDualGlassBackdrops
 import com.huanchengfly.tieba.post.utils.appPreferences
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
@@ -78,7 +77,6 @@ private var fontRestartFired = false
  * written live, and leaving the page with a changed
  * scale restarts the app so it applies everywhere.
  */
-@Destination
 @Composable
 fun FontSizePage(
     navigator: DestinationsNavigator,

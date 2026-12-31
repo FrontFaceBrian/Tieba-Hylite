@@ -63,12 +63,10 @@ import androidx.compose.foundation.layout.Box
 import com.huanchengfly.tieba.post.ui.widgets.compose.Sizes
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 import com.huanchengfly.tieba.post.ui.widgets.compose.ProfileSkeleton
 
-@Destination
 @Composable
 fun ForumDetailPage(
     forumId: Long,

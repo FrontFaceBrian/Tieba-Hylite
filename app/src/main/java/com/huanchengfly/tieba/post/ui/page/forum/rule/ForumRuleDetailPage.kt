@@ -52,12 +52,10 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.UserHeader
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import com.huanchengfly.tieba.post.utils.StringUtil
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import kotlinx.collections.immutable.persistentListOf
 
 
-@Destination
 @Composable
 fun ForumRuleDetailPage(
     forumId: Long,

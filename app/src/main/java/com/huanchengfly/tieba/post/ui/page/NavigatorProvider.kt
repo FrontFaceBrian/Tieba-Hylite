@@ -3,7 +3,7 @@ package com.huanchengfly.tieba.post.ui.page
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 
 val LocalNavigator = staticCompositionLocalOf<DestinationsNavigator> { error("No navigator is available") }
 

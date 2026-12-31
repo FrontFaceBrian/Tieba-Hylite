@@ -1,4 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.forum.threadlist
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import com.huanchengfly.tieba.post.ui.widgets.compose.SkeletonCrossfade
@@ -272,7 +273,20 @@ private fun ThreadCardItem(
             .padding(vertical = 8.dp, horizontal = 16.dp),
     ) {
         MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+            // Phase 761: component-expansion source; the
+            // bound route must equal the pushed route
+            // (threadInfo is transient, not part of equals).
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
+                .navTransitionSource(
+                    route = ThreadPageDestination(
+                        threadId = holder.get { threadId },
+                        forumId = holder.get { forumId },
+                        forumSeedColor = LocalForumSeedColorArgb.current,
+                    ),
+                    cornerRadius = 16.dp,
+                    containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                    sourceKey = "thread-${holder.get { threadId }}",
+                ),
             insideMargin = PaddingValues(0.dp),
             colors = hyperCardColors(),
         ) {

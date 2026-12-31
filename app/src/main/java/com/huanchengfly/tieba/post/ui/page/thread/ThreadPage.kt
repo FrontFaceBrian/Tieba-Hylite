@@ -236,9 +236,7 @@ import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
 import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.Util.getIconColorByLevel
 import com.huanchengfly.tieba.post.utils.appPreferences
-import com.ramcosta.composedestinations.annotation.DeepLink
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.catch
@@ -559,11 +557,6 @@ private fun ThreadLoadMoreIndicator(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@Destination(
-    deepLinks = [
-        DeepLink(uriPattern = "tblite://thread/{threadId}"),
-    ]
-)
 @Composable
 fun ThreadPage(
     threadId: Long,
@@ -1097,7 +1090,7 @@ private fun ThreadPageContent(
 
     MyBackHandler(
         enabled = threadMenuSheetShow,
-        currentScreen = ThreadPageDestination
+        currentScreen = ThreadPageDestination::class
     ) {
         closeBottomSheet()
     }
@@ -1226,7 +1219,7 @@ private fun ThreadPageContent(
     }
     MyBackHandler(
         enabled = isCollected && !threadMenuSheetShow && !updateCollectMarkDialogState.show,
-        currentScreen = ThreadPageDestination
+        currentScreen = ThreadPageDestination::class
     ) {
         readFloorBeforeBack = lastVisibilityPost?.get { floor } ?: 0
         if (readFloorBeforeBack != 0) {

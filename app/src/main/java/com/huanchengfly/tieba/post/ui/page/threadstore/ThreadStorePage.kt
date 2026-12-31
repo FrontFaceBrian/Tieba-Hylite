@@ -87,18 +87,11 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.huanchengfly.tieba.post.utils.StringUtil.getUsernameAnnotatedString
 import com.huanchengfly.tieba.post.utils.appPreferences
-import com.ramcosta.composedestinations.annotation.DeepLink
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 
 @OptIn(ExperimentalTextApi::class)
-@Destination(
-    deepLinks = [
-        DeepLink(uriPattern = "tblite://favorite")
-    ]
-)
 @Composable
 fun ThreadStorePage(
     navigator: DestinationsNavigator,

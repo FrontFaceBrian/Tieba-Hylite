@@ -66,7 +66,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.ProvideContentColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.debounceClickable
 import com.huanchengfly.tieba.post.ui.widgets.compose.items
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
-import com.ramcosta.composedestinations.annotation.Destination
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
@@ -90,7 +89,6 @@ private object HotScrollState {
     var firstVisibleItemScrollOffset = 0
 }
 
-@Destination
 @Composable
 fun HotPage(
     topPadding: Dp = 0.dp,

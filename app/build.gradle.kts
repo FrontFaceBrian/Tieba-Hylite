@@ -172,16 +172,13 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.ui)
 
-    implementation(libs.compose.destinations.core)
-    ksp(libs.compose.destinations.ksp)
-
-    // implementation(libs.androidx.navigation.compose)
 
     api(libs.wire.runtime)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigationevent.compose)
     ksp(libs.androidx.hilt.compiler)
 
@@ -214,6 +211,9 @@ dependencies {
     implementation(libs.miuix.glass.android)
     implementation(libs.miuix.preference.android)
     implementation(libs.miuix.icons.android)
+    // Phase 758: miuix-nav navigation runtime (component
+    // expansion transitions), same rc07 train.
+    implementation(libs.miuix.nav)
     // Kyant Backdrop 1.0.6 (Jetpack Compose line; the 2.x line targets
     // Compose Multiplatform and cannot mix with this app). Real frosted
     // glass for the floating bars via platform RenderEffect blur — NOT

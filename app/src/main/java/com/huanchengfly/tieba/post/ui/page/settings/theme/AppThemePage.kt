@@ -101,14 +101,12 @@ import com.huanchengfly.tieba.post.utils.ThemeUtil
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.utils.extension.toArgbHexString
 import com.huanchengfly.tieba.post.utils.extension.toHexString
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlurGatedBackdrop
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsScaffold
 import com.huanchengfly.tieba.post.ui.page.settings.SettingsGroup
 
-@Destination
 @Composable
 fun AppThemePage(
     navigator: DestinationsNavigator,

@@ -2,7 +2,6 @@ package com.huanchengfly.tieba.post
 
 import com.huanchengfly.tieba.post.api.im.peerIdOf
 import androidx.compose.ui.platform.LocalContext
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.activity.compose.BackHandler
 import android.annotation.SuppressLint
@@ -18,16 +17,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,7 +31,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.compositionLocalOf
@@ -57,14 +45,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.rememberNavController
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import com.github.panpf.sketch.compose.AsyncImage
@@ -83,15 +68,18 @@ import com.huanchengfly.tieba.post.components.ClipBoardThreadLink
 import com.huanchengfly.tieba.post.services.NotifyJobService
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import com.huanchengfly.tieba.post.ui.page.NavGraphs
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.MainPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SettingsPageDestination
-import com.huanchengfly.tieba.post.ui.page.destinations.ForumSearchPostPageDestination
-import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.FullScreenVideoPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.LoginPageDestination
+import com.huanchengfly.tieba.post.ui.page.TiebaNavHost
+import com.huanchengfly.tieba.post.ui.page.destinations.HistoryPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.SearchPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.ThreadStorePageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.TiebaNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.TiebaRoute
 import com.huanchengfly.tieba.post.ui.utils.DevicePosture
 import com.huanchengfly.tieba.post.ui.utils.isBookPosture
 import com.huanchengfly.tieba.post.ui.utils.isSeparating
@@ -121,14 +109,6 @@ import com.huanchengfly.tieba.post.utils.registerPickMediasLauncher
 import com.huanchengfly.tieba.post.utils.requestIgnoreBatteryOptimizations
 import com.huanchengfly.tieba.post.utils.requestPermission
 import com.huanchengfly.tieba.post.utils.shouldUsePhotoPicker
-import com.ramcosta.composedestinations.DestinationsNavHost
-import com.ramcosta.composedestinations.animations.defaults.RootNavGraphDefaultAnimations
-import com.ramcosta.composedestinations.animations.rememberAnimatedNavHostEngine
-import com.ramcosta.composedestinations.spec.DestinationSpec
-import com.ramcosta.composedestinations.spec.Direction
-import com.ramcosta.composedestinations.utils.currentDestinationAsState
-import com.ramcosta.composedestinations.utils.currentDestinationFlow
-import com.ramcosta.composedestinations.utils.toDestinationsNavigator
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
@@ -145,16 +125,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicBoolean
 import com.huanchengfly.tieba.post.utils.AppLog
 
 val LocalNotificationCountFlow =
     staticCompositionLocalOf<Flow<Int>> { throw IllegalStateException("not allowed here!") }
 val LocalDevicePosture =
     staticCompositionLocalOf<State<DevicePosture>> { throw IllegalStateException("not allowed here!") }
-val LocalNavController =
-    staticCompositionLocalOf<NavHostController> { throw IllegalStateException("not allowed here!") }
-val LocalDestination = compositionLocalOf<DestinationSpec<*>?> { null }
+val LocalDestination = compositionLocalOf<TiebaRoute?> { null }
 
 // Material removal batch 3: the reply destination is a plain
 // destination now (see ReplyPage), so material-navigation's
@@ -211,47 +188,28 @@ class MainActivityV2 : BaseComposeActivity() {
     // re-login dialog while this is true.
     private var loginExpired by mutableStateOf(false)
 
-    private var direction: Direction? = null
-    private var pendingDeepLinkIntent: Intent? = null
-    private var waitingNavCollectorToNavigate = AtomicBoolean(false)
-    private var myNavController: NavHostController? = null
-        set(value) {
-            field = value
-            if (value != null && pendingDeepLinkIntent != null) {
-                // Phase 644: cold start from a notification
-                // (explicit tblite intent): NavHost may not
-                // consume the activity intent by itself, so
-                // replay it once the controller exists.
-                val deepLink = pendingDeepLinkIntent
-                pendingDeepLinkIntent = null
-                launch {
-                    value.currentDestinationFlow.take(1).collect {
-                        value.handleDeepLink(deepLink)
-                    }
-                }
-            }
-            if (value != null && waitingNavCollectorToNavigate.get() && direction != null) {
-                launch {
-                    value.currentDestinationFlow
-                        .take(1)
-                        .collect {
-                            val pendingDirection = direction
-                            if (waitingNavCollectorToNavigate.get() && pendingDirection != null) {
-                                value.toDestinationsNavigator().navigate(pendingDirection)
-                                waitingNavCollectorToNavigate.set(false)
-                                direction = null
-                            }
-                        }
-                }
-            }
-        }
+    // Phase 759: miuix-nav replaces NavHostController.
+    // Routes requested before the host composes (cold-start
+    // deep links, login-expired dialog) park here and replay
+    // once the navigator exists.
+    private var pendingRoute: TiebaRoute? = null
+    private var myNavigator: TiebaNavigator? by mutableStateOf(null)
 
-    private fun navigate(direction: Direction) {
-        if (myNavController == null) {
-            waitingNavCollectorToNavigate.set(true)
-            this.direction = direction
+    private fun onNavigatorReady(navigator: TiebaNavigator) {
+        if (myNavigator === navigator) return
+        myNavigator = navigator
+        pendingRoute?.let { route ->
+            pendingRoute = null
+            navigator.navigate(route)
+        }
+    }
+
+    private fun navigate(route: TiebaRoute) {
+        val navigator = myNavigator
+        if (navigator == null) {
+            pendingRoute = route
         } else {
-            myNavController?.toDestinationsNavigator()?.navigate(direction)
+            navigator.navigate(route)
         }
     }
 
@@ -270,11 +228,24 @@ class MainActivityV2 : BaseComposeActivity() {
                 ?.toIntOrNull() ?: 0
             com.huanchengfly.tieba.post.ui.page.main.notifications
                 .NotificationDeepLinkState.request(tab)
-            myNavController?.let { controller ->
-                controller.popBackStack(
-                    controller.graph.startDestinationId,
-                    false,
-                )
+            myNavigator?.popToRoot()
+            return true
+        }
+        // Phase 759: tblite deep links were consumed by
+        // NavHost's generated deep-link patterns; parse
+        // them by hand now (same five patterns).
+        if (intent.data?.scheme == "tblite") {
+            val uri = intent.data ?: return true
+            when (uri.host) {
+                "forum" -> uri.pathSegments.firstOrNull()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { navigate(ForumPageDestination(it)) }
+                "thread" -> uri.pathSegments.firstOrNull()
+                    ?.toLongOrNull()
+                    ?.let { navigate(ThreadPageDestination(it)) }
+                "search" -> navigate(SearchPageDestination)
+                "history" -> navigate(HistoryPageDestination)
+                "favorite" -> navigate(ThreadStorePageDestination)
             }
             return true
         }
@@ -313,9 +284,7 @@ class MainActivityV2 : BaseComposeActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (!checkIntent(intent)) {
-            myNavController?.handleDeepLink(intent)
-        }
+        checkIntent(intent)
     }
 
     private fun fetchAccount() {
@@ -419,11 +388,7 @@ class MainActivityV2 : BaseComposeActivity() {
         launch {
             ClientUtils.setActiveTimestamp()
         }
-        intent?.let {
-            if (!checkIntent(it) && it.data?.scheme == "tblite") {
-                pendingDeepLinkIntent = it
-            }
-        }
+        intent?.let { checkIntent(it) }
         // Phase 204: badge-store totals feed the same flow
         // the broadcast receiver writes to, and IM pushes
         // bump PM unread (plus a system notification while
@@ -572,11 +537,11 @@ class MainActivityV2 : BaseComposeActivity() {
     private fun openClipBoardLink(link: ClipBoardLink) {
         when (link) {
             is ClipBoardThreadLink -> {
-                myNavController?.navigate(Uri.parse("tblite://thread/${link.threadId}"))
+                navigate(ThreadPageDestination(link.threadId))
             }
 
             is ClipBoardForumLink -> {
-                myNavController?.navigate(Uri.parse("tblite://forum/${link.forumName}"))
+                navigate(ForumPageDestination(link.forumName))
             }
 
             else -> {
@@ -762,27 +727,15 @@ class MainActivityV2 : BaseComposeActivity() {
         MiuixTheme(colors = MiuixTheme.colorScheme) {
         TiebaLiteLocalProvider {
             TranslucentThemeBackground {
-                val navController = rememberNavController()
-                val engine = TiebaNavHostDefaults.rememberNavHostEngine()
-                val currentDestination by navController.currentDestinationAsState()
+                // Phase 759: miuix-nav host. The top route
+                // drives the wide-window width cap (693)
+                // and LocalDestination, as the NavHost
+                // current destination used to.
+                val currentRoute = myNavigator?.currentRoute
 
                 CompositionLocalProvider(
-                    LocalNavController provides navController,
-                    LocalDestination provides currentDestination,
+                    LocalDestination provides currentRoute,
                 ) {
-                    // Phase 601: pin the nav host to the
-                    // full window. Wrap-content bounds let
-                    // the AnimatedContent inside animate
-                    // its size between destinations, and
-                    // with the TopStart content alignment
-                    // that growth is anchored at the
-                    // top-left corner -- opening the forum
-                    // page sometimes expanded from there
-                    // instead of sliding in. Every
-                    // destination is a full-screen page,
-                    // so fixed full-size bounds change
-                    // nothing else (dialog destinations
-                    // live in their own window).
                     // Phase 693: wide/landscape windows cap
                     // and centre the routed page instead of
                     // stretching it. The main page gets
@@ -795,9 +748,7 @@ class MainActivityV2 : BaseComposeActivity() {
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.TopCenter,
                     ) {
-                        DestinationsNavHost(
-                            navController = navController,
-                            navGraph = NavGraphs.root,
+                        TiebaNavHost(
                             modifier = Modifier
                                 .then(
                                     // Phase 717: the
@@ -808,10 +759,7 @@ class MainActivityV2 : BaseComposeActivity() {
                                     // cover the whole
                                     // display, not sit in
                                     // an 840dp column.
-                                    if (
-                                        currentDestination?.baseRoute ==
-                                        FullScreenVideoPageDestination.baseRoute
-                                    ) {
+                                    if (currentRoute is FullScreenVideoPageDestination) {
                                         Modifier
                                     } else {
                                         Modifier.widthIn(
@@ -820,37 +768,28 @@ class MainActivityV2 : BaseComposeActivity() {
                                             // Expanded layout is a
                                             // two-pane hub + detail.
                                             max = if (
-                                                currentDestination?.baseRoute ==
-                                                MainPageDestination.baseRoute ||
-                                                currentDestination?.baseRoute ==
-                                                SettingsPageDestination.baseRoute
+                                                currentRoute is MainPageDestination ||
+                                                currentRoute is SettingsPageDestination
                                             ) 1120.dp else 840.dp
                                         )
                                     }
                                 )
                                 .fillMaxSize(),
-                            engine = engine,
+                            onNavigatorReady = ::onNavigatorReady,
                         )
                     }
 
                     // Phase 194: predictive back is opt-in
                     // (habit settings, default off). While
                     // off, this classic handler -- composed
-                    // after the NavHost, so it outranks the
-                    // navigation library's predictive
-                    // callback while each screen's own back
-                    // handlers still outrank it -- pops
-                    // instantly, the classic behaviour.
-                    // While on, nothing is installed here
-                    // and the system predictive back drives
-                    // the navigation preview. Phase 205: the
-                    // manifest opt-in flag is gone again -- it
-                    // cost the root page its system exit
-                    // animation on HyperOS. Android 16 turns
-                    // predictive back on by default for this
-                    // targetSdk anyway; on 14/15 the toggle's
-                    // on state simply has no system support
-                    // left, which the user accepted.
+                    // after the nav host, so it outranks the
+                    // runtime's predictive callback while
+                    // each screen's own back handlers still
+                    // outrank it -- pops instantly, the
+                    // classic behaviour. While on, nothing
+                    // is installed here and miuix-nav's
+                    // built-in predictive back drives the
+                    // same transition geometry (759).
                     val predictiveBackEnabled by
                         LocalContext.current.dataStore
                             .collectPreferenceAsState(
@@ -859,20 +798,14 @@ class MainActivityV2 : BaseComposeActivity() {
                                 ),
                                 defaultValue = false,
                             )
-                    val currentBackStackEntry by
-                        navController.currentBackStackEntryAsState()
                     BackHandler(
                         enabled = !predictiveBackEnabled &&
-                            currentBackStackEntry != null &&
-                            navController.previousBackStackEntry != null,
+                            (myNavigator?.canGoBack == true),
                     ) {
-                        navController.navigateUp()
+                        myNavigator?.navigateUp()
                     }
                 }
 
-                SideEffect {
-                    myNavController = navController
-                }
             }
         }
         }
@@ -933,104 +866,3 @@ class MainActivityV2 : BaseComposeActivity() {
     }
 }
 
-private object TiebaNavHostDefaults {
-    private val AnimationSpec = spring(
-        stiffness = Spring.StiffnessMediumLow,
-        visibilityThreshold = IntOffset.VisibilityThreshold
-    )
-
-    // Phase 466: search is the stock GlassSearchOverlay
-    // (457), whose own 400ms expand/collapse is the whole
-    // transition. The root slide made the old page slide
-    // out from the left under it, so entering search
-    // (enter + the previous page's exit) and popping back
-    // from it (popExit + the previous page's popEnter)
-    // run no nav animation at all. Forward navigation
-    // from search into a thread/forum keeps the slide:
-    // those go through enter/exit with a non-search target.
-    // Phase 470: forum search is the same overlay, so it
-    // gets the same exemption.
-    // Phase 474: pure None on the pop side flashed -- the
-    // overlay collapse easing fades it to ~7% by 200ms, so
-    // the old 420ms wait left a near-blank page and then
-    // the previous page appeared in one frame. Search now
-    // pops at 200ms into a 200ms crossfade (previous page
-    // fades in under the collapse tail), and entering
-    // fades the previous page out under the expansion.
-    private fun isSearchRoute(route: String?): Boolean =
-        route?.substringBefore('/').let {
-            it == SearchPageDestination.baseRoute ||
-                it == ForumSearchPostPageDestination.baseRoute
-        }
-
-    // Phase 717: the fullscreen video page hard-cuts
-    // in and out. A slide would show the page behind
-    // while the display rotates to landscape (the
-    // 714 flash of the landscape list); entering with
-    // no animation covers it with black first, and
-    // the page restores portrait before popping, so
-    // the hard cut back lands on the portrait list.
-    private fun isFullScreenVideoRoute(route: String?): Boolean =
-        route?.substringBefore('/') ==
-            FullScreenVideoPageDestination.baseRoute
-
-    @Composable
-    @OptIn(ExperimentalAnimationApi::class)
-    fun rememberNavHostEngine() = rememberAnimatedNavHostEngine(
-        navHostContentAlignment = Alignment.TopStart,
-        rootDefaultAnimations = RootNavGraphDefaultAnimations(
-            enterTransition = {
-                if (isSearchRoute(targetState.destination.route) ||
-                    isFullScreenVideoRoute(targetState.destination.route)
-                ) {
-                    EnterTransition.None
-                } else {
-                    slideIntoContainer(
-                        AnimatedContentTransitionScope.SlideDirection.Start,
-                        animationSpec = AnimationSpec,
-                        initialOffset = { it }
-                    )
-                }
-            },
-            exitTransition = {
-                if (isFullScreenVideoRoute(targetState.destination.route)) {
-                    ExitTransition.None
-                } else if (isSearchRoute(targetState.destination.route)) {
-                    fadeOut(animationSpec = tween(200))
-                } else {
-                    slideOutOfContainer(
-                        AnimatedContentTransitionScope.SlideDirection.End,
-                        animationSpec = AnimationSpec,
-                        targetOffset = { -it }
-                    )
-                }
-            },
-            popEnterTransition = {
-                if (isFullScreenVideoRoute(initialState.destination.route)) {
-                    EnterTransition.None
-                } else if (isSearchRoute(initialState.destination.route)) {
-                    fadeIn(animationSpec = tween(200))
-                } else {
-                    slideIntoContainer(
-                        AnimatedContentTransitionScope.SlideDirection.Start,
-                        animationSpec = AnimationSpec,
-                        initialOffset = { -it }
-                    )
-                }
-            },
-            popExitTransition = {
-                if (isFullScreenVideoRoute(initialState.destination.route)) {
-                    ExitTransition.None
-                } else if (isSearchRoute(initialState.destination.route)) {
-                    fadeOut(animationSpec = tween(200))
-                } else {
-                    slideOutOfContainer(
-                        AnimatedContentTransitionScope.SlideDirection.End,
-                        animationSpec = AnimationSpec,
-                        targetOffset = { it }
-                    )
-                }
-            },
-        ),
-    )
-}

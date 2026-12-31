@@ -43,8 +43,7 @@ import com.huanchengfly.tieba.post.utils.LauncherIcons
 import com.huanchengfly.tieba.post.ui.widgets.compose.Dialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.DialogNegativeButton
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberDialogState
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -54,7 +53,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * Phase 236: rebuilt on the Miuix settings kit. Every key,
  * default and entry set is carried over unchanged.
  */
-@Destination
 @Composable
 fun CustomSettingsPage(
     navigator: DestinationsNavigator

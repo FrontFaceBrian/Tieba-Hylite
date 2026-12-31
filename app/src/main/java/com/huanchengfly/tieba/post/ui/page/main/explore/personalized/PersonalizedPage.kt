@@ -1,4 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore.personalized
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 import com.huanchengfly.tieba.post.ui.common.AppIcons
 
@@ -511,7 +512,16 @@ private fun FeedCardItem(
                         .fillMaxWidth()
                 ) {
                     MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
+                            .navTransitionSource(
+                                route = ThreadPageDestination(
+                                    threadId = item.get { id },
+                                    forumId = item.get { forumId },
+                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                                sourceKey = "thread-${item.get { id }}",
+                            ),
                         insideMargin = PaddingValues(0.dp),
                         colors = hyperCardColors(),
                     ) {

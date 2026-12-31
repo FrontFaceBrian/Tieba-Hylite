@@ -17,8 +17,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import com.huanchengfly.tieba.post.utils.isIgnoringBatteryOptimizations
 import com.huanchengfly.tieba.post.utils.powerManager
 import com.huanchengfly.tieba.post.utils.requestIgnoreBatteryOptimizations
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import kotlinx.coroutines.launch
 
 /**
@@ -26,7 +25,6 @@ import kotlinx.coroutines.launch
  * defaults, summaries and the auto_sign dependency
  * (including its default-true quirk) are unchanged.
  */
-@Destination
 @Composable
 fun OKSignSettingsPage(
     navigator: DestinationsNavigator,

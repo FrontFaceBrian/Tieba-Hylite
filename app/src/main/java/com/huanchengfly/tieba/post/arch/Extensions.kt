@@ -10,7 +10,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
-import androidx.hilt.navigation.compose.hiltViewModel as androidxHiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel as androidxHiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
@@ -20,7 +20,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavBackStackEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -122,11 +121,12 @@ inline fun <reified VM : ViewModel> hiltViewModel(
     },
     key: String? = null,
 ): VM {
-    return if (viewModelStoreOwner is NavBackStackEntry) {
-        androidxHiltViewModel<VM>(viewModelStoreOwner, key)
-    } else {
-        viewModel(viewModelStoreOwner, key = key)
-    }
+    // Phase 759: miuix-nav entries provide their own
+    // ViewModelStoreOwner (not a NavBackStackEntry), so the
+    // hilt-navigation-compose overload no longer applies;
+    // hiltViewModel(owner) resolves the same Hilt factory
+    // against the entry store.
+    return androidxHiltViewModel<VM>(viewModelStoreOwner, key)
 }
 
 @Composable

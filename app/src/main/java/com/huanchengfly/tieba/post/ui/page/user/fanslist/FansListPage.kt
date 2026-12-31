@@ -55,8 +55,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.states.DefaultEmptyScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import com.huanchengfly.tieba.post.utils.StringUtil
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import kotlinx.collections.immutable.persistentListOf
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.Text
@@ -76,7 +75,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackT
  * follow/unfollow buttons: fans rows are read-only and
  * tap through to the fan's profile.
  */
-@Destination
 @Composable
 fun FansListPage(
     uid: Long = 0,

@@ -1,4 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore.concern
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -24,7 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.api.models.protos.hasAgree
 import com.huanchengfly.tieba.post.api.models.protos.userLike.ConcernData
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import com.huanchengfly.tieba.post.arch.CommonUiEvent.ScrollToTop.bindScrollToTopEvent
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
@@ -247,7 +249,16 @@ private fun ConcernCardItem(
 ) {
     val threadList = item.threadList ?: return
     MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
+            .navTransitionSource(
+                route = ThreadPageDestination(
+                    threadId = threadList.threadId,
+                    forumId = threadList.forumId,
+                ),
+                cornerRadius = 16.dp,
+                containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                sourceKey = "thread-${threadList.threadId}",
+            ),
         insideMargin = PaddingValues(0.dp),
         colors = hyperCardColors(),
     ) {

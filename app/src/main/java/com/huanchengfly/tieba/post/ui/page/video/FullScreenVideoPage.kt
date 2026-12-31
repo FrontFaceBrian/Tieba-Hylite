@@ -20,8 +20,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.video.OnFullScreenModeChan
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.VideoPlayer
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.VideoPlayerSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.video.rememberVideoPlayerController
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import com.stoyanvuchev.systemuibarstweaker.rememberSystemUIBarsTweaker
 
 /**
@@ -51,7 +50,6 @@ import com.stoyanvuchev.systemuibarstweaker.rememberSystemUIBarsTweaker
  * handed back through [FullScreenVideoHandoff] before
  * popping, so the inline player resumes in place.
  */
-@Destination
 @Composable
 fun FullScreenVideoPage(
     videoUrl: String,

@@ -26,8 +26,7 @@ import com.huanchengfly.tieba.post.utils.AccountUtil.AllAccounts
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
 import com.huanchengfly.tieba.post.utils.TiebaUtil
 import com.huanchengfly.tieba.post.utils.launchUrl
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
@@ -37,7 +36,6 @@ import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
  * switching keeps the phase-159 glass dropdown; every
  * action and the little_tail key are unchanged.
  */
-@Destination
 @Composable
 fun AccountManagePage(
     navigator: DestinationsNavigator,

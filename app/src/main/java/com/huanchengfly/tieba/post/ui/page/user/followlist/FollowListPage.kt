@@ -68,8 +68,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.StringUtil
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import kotlinx.collections.immutable.persistentListOf
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
@@ -78,7 +77,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMo
 
 private enum class FollowListFilter { All, Mutual }
 
-@Destination
 @Composable
 fun FollowListPage(
     uid: Long = 0,

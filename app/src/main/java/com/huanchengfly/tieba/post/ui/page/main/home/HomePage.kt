@@ -1,4 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.main.home
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 
 import com.huanchengfly.tieba.post.ui.common.AppIcons
@@ -325,8 +326,14 @@ private fun ForumItem(
         }
     ) {
         // HyperOS 4 shell (phase 13): every forum entry is a Miuix card.
-        MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(), 
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+        MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp)
+                .navTransitionSource(
+                    route = ForumPageDestination(item.forumName),
+                    cornerRadius = 16.dp,
+                    containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                    sourceKey = "forum-${item.forumId}",
+                ),
             insideMargin = PaddingValues(0.dp),
             colors = hyperCardColors(),
         ) {

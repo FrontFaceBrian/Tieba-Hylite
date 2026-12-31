@@ -23,8 +23,7 @@ import com.huanchengfly.tieba.post.ui.page.settings.SettingsSwitchRow
 import com.huanchengfly.tieba.post.ui.page.settings.rememberPrefBoolean
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import com.huanchengfly.tieba.post.utils.ImageCacheUtil
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import kotlinx.coroutines.launch
 import kotlin.concurrent.thread
 
@@ -33,7 +32,6 @@ import kotlin.concurrent.thread
  * defaults, summaries and the use_webview dependency
  * (including its default-false quirk) are unchanged.
  */
-@Destination
 @Composable
 fun MoreSettingsPage(
     navigator: DestinationsNavigator,

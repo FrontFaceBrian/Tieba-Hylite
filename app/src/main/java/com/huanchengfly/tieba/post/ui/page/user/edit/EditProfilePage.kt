@@ -80,8 +80,7 @@ import com.huanchengfly.tieba.post.utils.PickMediasContract
 import com.huanchengfly.tieba.post.utils.PickMediasRequest
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.huanchengfly.tieba.post.utils.shouldUsePhotoPicker
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import com.yalantis.ucrop.UCrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterIsInstance
@@ -107,7 +106,6 @@ import com.huanchengfly.tieba.post.utils.AppLog
  * every other page. The view model, intents and the
  * avatar pick/crop/upload flow are unchanged.
  */
-@Destination
 @Composable
 fun EditProfilePage(
     navigator: DestinationsNavigator,
