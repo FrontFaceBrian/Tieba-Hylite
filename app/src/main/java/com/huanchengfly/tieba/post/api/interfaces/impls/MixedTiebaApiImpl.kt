@@ -380,7 +380,7 @@ object MixedTiebaApiImpl : ITiebaApi {
         forumName: String,
         tbs: String
     ): Flow<CommonResponse> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.unfavolike(forumId, forumName, tbs)
+        RetrofitTiebaApi.FORM_TIEBA_API.unfavolike(forumId, forumName, tbs)
 
     override fun likeForum(
         forumId: String, forumName: String, tbs: String
@@ -398,7 +398,7 @@ object MixedTiebaApiImpl : ITiebaApi {
         RetrofitTiebaApi.MINI_TIEBA_API.signAsync(forumName, tbs)
 
     override fun signFlow(forumId: String, forumName: String, tbs: String): Flow<SignResultBean> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.signFlow(forumId, forumName, tbs)
+        RetrofitTiebaApi.FORM_TIEBA_API.signFlow(forumId, forumName, tbs)
 
     override fun delThread(
         forumId: String,
@@ -416,7 +416,7 @@ object MixedTiebaApiImpl : ITiebaApi {
         delMyThread: Boolean,
         isHide: Boolean,
     ): Flow<CommonResponse> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API
+        RetrofitTiebaApi.FORM_TIEBA_API
             .delThreadFlow(
                 forumId,
                 forumName,
@@ -456,7 +456,7 @@ object MixedTiebaApiImpl : ITiebaApi {
         isFloor: Boolean,
         delMyPost: Boolean
     ): Flow<CommonResponse> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API
+        RetrofitTiebaApi.FORM_TIEBA_API
             .delPostFlow(
                 forumId,
                 forumName,
@@ -871,7 +871,7 @@ object MixedTiebaApiImpl : ITiebaApi {
         )
 
     override fun submitDislikeFlow(dislikeBean: DislikeBean): Flow<CommonResponse> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.submitDislikeFlow(listOf(dislikeBean).toJson())
+        RetrofitTiebaApi.FORM_TIEBA_API.submitDislikeFlow(listOf(dislikeBean).toJson())
 
     override fun follow(
         portrait: String, tbs: String
@@ -899,12 +899,12 @@ object MixedTiebaApiImpl : ITiebaApi {
     override fun followFlow(
         portrait: String,
         tbs: String
-    ): Flow<FollowBean> = RetrofitTiebaApi.OFFICIAL_TIEBA_API.followFlow(portrait, tbs)
+    ): Flow<FollowBean> = RetrofitTiebaApi.FORM_TIEBA_API.followFlow(portrait, tbs)
 
     override fun unfollowFlow(
         portrait: String,
         tbs: String
-    ): Flow<CommonResponse> = RetrofitTiebaApi.OFFICIAL_TIEBA_API.unfollowFlow(portrait, tbs)
+    ): Flow<CommonResponse> = RetrofitTiebaApi.FORM_TIEBA_API.unfollowFlow(portrait, tbs)
 
     override fun followListFlow(page: Int, uid: Long?): Flow<FollowListBean> =
         RetrofitTiebaApi.FORM_TIEBA_API.followListFlow(page, uid)
@@ -1258,7 +1258,7 @@ object MixedTiebaApiImpl : ITiebaApi {
         sex: String,
         nickName: String,
     ): Flow<CommonResponse> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.profileModify(
+        RetrofitTiebaApi.FORM_TIEBA_API.profileModify(
             birthdayShowStatus.booleanToString(),
             birthdayTime,
             intro,
@@ -1267,10 +1267,12 @@ object MixedTiebaApiImpl : ITiebaApi {
         )
 
     override fun imgPortrait(file: File): Flow<CommonResponse> {
-        return RetrofitTiebaApi.OFFICIAL_TIEBA_API.imgPortrait(
+        return RetrofitTiebaApi.FORM_TIEBA_API.imgPortrait(
             MyMultipartBody.Builder("--------7da3d81520810*").apply {
                 setType(MyMultipartBody.FORM)
-                addFormDataPart(Param.CLIENT_VERSION, ClientVersion.TIEBA_V12.version)
+                // Phase 753: no pinned _client_version part;
+                // the FORM stack common-param interceptor
+                // fills the V22 one into the multipart body.
                 addFormDataPart("pic", "file", file.asRequestBody())
             }.build()
         )
@@ -1283,7 +1285,7 @@ object MixedTiebaApiImpl : ITiebaApi {
         forumIds: String,
         tbs: String
     ): Flow<MSignBean> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.mSignFlow(forumIds, tbs)
+        RetrofitTiebaApi.FORM_TIEBA_API.mSignFlow(forumIds, tbs)
 
     override fun userLikeFlow(
         pageTag: String,
@@ -2016,7 +2018,7 @@ object MixedTiebaApiImpl : ITiebaApi {
         tbs: String,
         permList: PermissionListBean
     ): Flow<CommonResponse> =
-        RetrofitTiebaApi.OFFICIAL_TIEBA_API.setUserBlackFlow(
+        RetrofitTiebaApi.FORM_TIEBA_API.setUserBlackFlow(
             blackUid,
             tbs,
             permList.toJson()

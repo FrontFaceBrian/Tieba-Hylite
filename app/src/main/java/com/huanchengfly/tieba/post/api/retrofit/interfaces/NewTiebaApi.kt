@@ -1,23 +1,32 @@
 package com.huanchengfly.tieba.post.api.retrofit.interfaces
 
 import com.huanchengfly.tieba.post.api.Header
+import com.huanchengfly.tieba.post.api.Param
 import com.huanchengfly.tieba.post.api.models.CheckReportBean
 import com.huanchengfly.tieba.post.api.models.CommonResponse
 import com.huanchengfly.tieba.post.api.models.FansListBean
+import com.huanchengfly.tieba.post.api.models.FollowBean
 import com.huanchengfly.tieba.post.api.models.FollowListBean
 import com.huanchengfly.tieba.post.api.models.ForumGuideBean
 import com.huanchengfly.tieba.post.api.models.GetForumListBean
 import com.huanchengfly.tieba.post.api.models.GetUserBlackInfoBean
 import com.huanchengfly.tieba.post.api.models.InitNickNameBean
+import com.huanchengfly.tieba.post.api.models.MSignBean
 import com.huanchengfly.tieba.post.api.models.MessageListBean
 import com.huanchengfly.tieba.post.api.models.MsgBean
+import com.huanchengfly.tieba.post.api.models.SignResultBean
 import com.huanchengfly.tieba.post.api.models.ThreadStoreBean
+import com.huanchengfly.tieba.post.api.models.UploadPictureResultBean
 import com.huanchengfly.tieba.post.api.models.UserLikeForumBean
 import com.huanchengfly.tieba.post.api.retrofit.ApiResult
+import com.huanchengfly.tieba.post.api.retrofit.body.MyMultipartBody
 import com.huanchengfly.tieba.post.utils.AccountUtil
+import com.huanchengfly.tieba.post.utils.ClientUtils
 import kotlinx.coroutines.Deferred
+import okhttp3.RequestBody
 import kotlinx.coroutines.flow.Flow
 import retrofit2.Call
+import retrofit2.http.Body
 import retrofit2.http.Field
 import retrofit2.http.FieldMap
 import retrofit2.http.Header as HeaderParam
@@ -364,4 +373,187 @@ interface NewTiebaApi {
         @Field("BDUSS") bduss: String = AccountUtil.getBduss().orEmpty(),
         @Field("stoken") sToken: String = AccountUtil.getSToken().orEmpty(),
     ): Flow<InitNickNameBean>
+
+    // Phase 753: write calls moved from the V12
+    // OFFICIAL_TIEBA_API stack to this V22 FORM stack,
+    // batch 2 of the old-stack migration (752 moved the
+    // reads, user-verified). Business fields verbatim
+    // from OfficialTiebaApi, old declarations kept for
+    // rollback. Dropped on the way: the pinned V11/V12
+    // _client_version fields and bdtb UA headers (the
+    // stack supplies _client_version 22.10.1.0 and the
+    // V22 UA), and the explicit client_user_token
+    // headers on sign/unfavolike (the FORM stack header
+    // interceptor already sets it from the uid).
+    // tbs stays an explicit business field exactly as
+    // before: callers pass the account tbs, delThread/
+    // delPost default to the login info tbs.
+    // Multipart (imgPortrait, uploadPicture): both
+    // bodies are MyMultipartBody, so CommonParamInterceptor
+    // injects the common params as extra parts (deduped
+    // by name) just as it did on the old stack; the
+    // imgPortrait body no longer carries its own pinned
+    // V12 _client_version part (MixedTiebaApiImpl), the
+    // interceptor fills the V22 one. aiotieba reaches
+    // sign/unfavolike/follow/delthread on the same https
+    // tiebac paths with a subset of these fields,
+    // web-signed; profile/modify is app-signed there
+    // too. setUserBlack is protobuf in aiotieba; the
+    // form endpoint here is the one 752's read sibling
+    // getUserBlackInfo already proved on this stack.
+    // submitDislike Call variant has no live caller and
+    // stays on the old stack (report only, not moved).
+    @Headers(
+        "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}",
+        "${Header.COOKIE}: ka=open",
+        "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
+        "${Header.NO_COMMON_PARAMS}: ${Param.OAID}",
+    )
+    @POST("/c/c/forum/sign")
+    @FormUrlEncoded
+    fun signFlow(
+        @Field("fid") forumId: String,
+        @Field("kw") forumName: String,
+        @Field("tbs") tbs: String,
+    ): Flow<SignResultBean>
+
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/c/forum/msign")
+    @FormUrlEncoded
+    fun mSignFlow(
+        @Field("forum_ids") forumIds: String,
+        @Field("tbs") tbs: String,
+        @Field("authsid") authsid: String = "null",
+        @Field("stoken") stoken: String = AccountUtil.getSToken().orEmpty(),
+        @Field("user_id") userId: String = AccountUtil.getUid().orEmpty()
+    ): Flow<MSignBean>
+
+    @POST("/c/c/forum/unfavolike")
+    @FormUrlEncoded
+    @Headers(
+        "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}",
+        "${Header.COOKIE}: ka=open",
+        "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
+        "${Header.NO_COMMON_PARAMS}: ${Param.OAID}",
+    )
+    fun unfavolike(
+        @Field("fid") forumId: String,
+        @Field("kw") forumName: String,
+        @Field("tbs") tbs: String,
+        @Field("stoken") stoken: String? = AccountUtil.getSToken(),
+    ): Flow<CommonResponse>
+
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/c/user/follow")
+    @FormUrlEncoded
+    fun followFlow(
+        @Field("portrait") portrait: String,
+        @Field("tbs") tbs: String,
+        @Field("authsid") authsid: String = "null",
+        @Field("stoken") stoken: String = AccountUtil.getSToken().orEmpty(),
+        @Field("from_type") fromType: Int = 2,
+        @Field("in_live") inLive: Int = 0
+    ): Flow<FollowBean>
+
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/c/user/unfollow")
+    @FormUrlEncoded
+    fun unfollowFlow(
+        @Field("portrait") portrait: String,
+        @Field("tbs") tbs: String,
+        @Field("authsid") authsid: String = "null",
+        @Field("stoken") stoken: String = AccountUtil.getSToken().orEmpty(),
+        @Field("from_type") fromType: Int = 2,
+        @Field("in_live") inLive: Int = 0,
+        @Field("timestamp") timestamp: Long = System.currentTimeMillis()
+    ): Flow<CommonResponse>
+
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/c/excellent/submitDislike")
+    @FormUrlEncoded
+    fun submitDislikeFlow(
+        @Field("dislike") dislike: String,
+        @Field("dislike_from") dislike_from: String = "homepage",
+        @Field("stoken") stoken: String? = AccountUtil.getSToken()
+    ): Flow<CommonResponse>
+
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/c/bawu/delthread")
+    @FormUrlEncoded
+    fun delThreadFlow(
+        @Field("fid") forumId: Long,
+        @Field("word") forumName: String,
+        @Field("z") threadId: Long,
+        @Field("tbs") tbs: String? = AccountUtil.getLoginInfo()?.tbs,
+        @Field("src") src: Int = 1,
+        @Field("is_vipdel") isVipDel: Int = 0,
+        @Field("delete_my_thread") deleteMyThread: Int = 1,
+        @Field("is_frs_mask") isFrsMask: Int = 0,
+    ): Flow<CommonResponse>
+
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/c/bawu/delpost")
+    @FormUrlEncoded
+    fun delPostFlow(
+        @Field("fid") forumId: Long,
+        @Field("word") forumName: String,
+        @Field("z") threadId: Long,
+        @Field("pid") postId: Long,
+        @Field("isfloor") isFloor: Int,
+        @Field("src") src: Int,
+        @Field("is_vipdel") isVipDel: Int,
+        @Field("delete_my_post") deleteMyPost: Int,
+        @Field("tbs") tbs: String? = AccountUtil.getLoginInfo()?.tbs,
+    ): Flow<CommonResponse>
+
+    @Headers(
+        "${Header.COOKIE}: ka=open",
+        "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
+    )
+    @POST("/c/c/profile/modify")
+    @FormUrlEncoded
+    fun profileModify(
+        @Field("birthday_show_status") birthdayShowStatus: String,
+        @Field("birthday_time") birthdayTime: String,
+        @Field("intro") intro: String,
+        @Field("sex") sex: String,
+        @Field("nick_name") nickName: String,
+        @Field("stoken") sToken: String = AccountUtil.getSToken().orEmpty(),
+        @Field("cam") cam: String = "",
+        @Field("need_cam_decrypt") needCamDecrypt: String = "1",
+        @Field("need_keep_nickname_flag") needKeepNicknameFlag: String = "0",
+    ): Flow<CommonResponse>
+
+    @Headers(
+        "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}",
+        "${Header.COOKIE}: ka=open",
+        "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
+        "${Header.NO_COMMON_PARAMS}: ${Param.OAID}"
+    )
+    @POST("/c/c/img/portrait")
+    fun imgPortrait(
+        @Body body: MyMultipartBody,
+    ): Flow<CommonResponse>
+
+    @Headers(
+        "${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}",
+        "${Header.DROP_HEADERS}: ${Header.CHARSET},${Header.CLIENT_TYPE}",
+        "${Header.NO_COMMON_PARAMS}: ${Param.SWAN_GAME_VER},${Param.SDK_VER}",
+    )
+    @POST("/c/s/uploadPicture")
+    fun uploadPicture(
+        @Body body: RequestBody,
+        @retrofit2.http.Header(Header.COOKIE) cookie: String = "ka=open;BAIDUID=${ClientUtils.baiduId}".takeIf { ClientUtils.baiduId != null }
+            ?: "ka=open",
+    ): Flow<UploadPictureResultBean>
+
+    @Headers("${Header.FORCE_LOGIN}: ${Header.FORCE_LOGIN_TRUE}")
+    @POST("/c/c/user/setUserBlack")
+    @FormUrlEncoded
+    fun setUserBlackFlow(
+        @Field("black_uid") blackUid: Long = -1,
+        @Field("tbs") tbs: String,
+        @Field("perm_list") permList: String,
+        @Field("stoken") stoken: String = AccountUtil.getSToken().orEmpty()
+    ): Flow<CommonResponse>
 }
