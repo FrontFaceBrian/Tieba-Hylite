@@ -22,6 +22,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -65,6 +69,47 @@ fun ProvideDialogBackdrop(
     CompositionLocalProvider(LocalDialogBackdrop provides backdrop) {
         content()
     }
+}
+
+/**
+ * Phase 786: bottom extension for GlassBottomSheet panels.
+ * The sub-posts sheet stopped ~1mm short of the screen
+ * bottom in dark mode, leaving a strip of the page below
+ * visible under the panel (user screenshot 2027-01-01).
+ * The stock layout anchors the panel BottomCenter in a
+ * full-size host with outsideMargin 0, so the shortfall
+ * is in the panel's own bottom-edge drawing / resting
+ * transform, not an inset we control. Extend the panel
+ * layout by 4dp at the bottom and paint that band (plus
+ * a further overhang below the layout bounds, clipped
+ * wherever an ancestor clips) in the panel tint, so the
+ * sheet material reaches the screen edge. The panel
+ * content shifts up by the same 4dp; top corners, drag
+ * handle and gesture-bar clearance are unchanged in
+ * appearance. Pass the sheet's containerColor for
+ * opaque (backdrop = null) sheets; glass sheets tint
+ * surfaceContainer, which is the default here.
+ */
+@Composable
+fun Modifier.sheetBottomExtension(
+    color: Color = MiuixTheme.colorScheme.surfaceContainer,
+): Modifier {
+    val extension = 4.dp
+    return this
+        .drawBehind {
+            val extensionPx = extension.toPx()
+            drawRect(
+                color = color,
+                topLeft = Offset(0f, size.height - extensionPx - 1f),
+                size = Size(size.width, extensionPx + 1f + 8.dp.toPx()),
+            )
+        }
+        .layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, placeable.height + extension.roundToPx()) {
+                placeable.placeRelative(0, 0)
+            }
+        }
 }
 
 @Composable

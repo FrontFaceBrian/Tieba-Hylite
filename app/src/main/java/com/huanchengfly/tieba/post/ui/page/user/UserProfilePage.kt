@@ -34,6 +34,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassBottomSheetDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -150,6 +151,7 @@ import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
+import com.huanchengfly.tieba.post.ui.widgets.compose.sheetBottomExtension
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.material.GlassShadows
@@ -311,6 +313,11 @@ fun PermissionSettingDialogM2(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { _ ->
         GlassBottomSheet(
+            // Phase 786: panel bottom extension (opaque sheet,
+            // so paint the band in its container colour).
+            modifier = Modifier.sheetBottomExtension(
+                GlassBottomSheetDefaults.containerColor()
+            ),
             show = visible,
             renderInRootScaffold = false,
             onDismissRequest = {

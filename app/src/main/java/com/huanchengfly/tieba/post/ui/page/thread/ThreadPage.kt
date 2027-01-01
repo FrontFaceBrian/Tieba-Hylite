@@ -114,6 +114,7 @@ import com.huanchengfly.tieba.post.ui.common.theme.compose.segmentedIndicatorCol
 import androidx.compose.ui.graphics.luminance
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberGlassPerformanceMode
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlurGatedBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.sheetBottomExtension
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop as miuixLayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop as rememberMiuixLayerBackdrop
@@ -3082,6 +3083,8 @@ private fun ThreadPageContent(
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 ) { _ ->
                     GlassBottomSheet(
+                        // Phase 786: panel bottom extension.
+                        modifier = Modifier.sheetBottomExtension(),
                         show = threadMenuSheetShow,
                         renderInRootScaffold = false,
                         onDismissRequest = { threadMenuSheetShow = false },
@@ -3252,6 +3255,8 @@ private fun ThreadPageContent(
                     // falls back to an opaque fill, so
                     // keep the stock container there.
                     GlassBottomSheet(
+                        // Phase 786: panel bottom extension.
+                        modifier = Modifier.sheetBottomExtension(),
                         show = subPostsSheetShow,
                         renderInRootScaffold = false,
                         onDismissRequest = { subPostsSheetShow = false },

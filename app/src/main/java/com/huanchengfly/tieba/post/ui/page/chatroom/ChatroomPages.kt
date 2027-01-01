@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.huanchengfly.tieba.post.ui.widgets.compose.EmoticonText
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberBlurGatedBackdrop
+import com.huanchengfly.tieba.post.ui.widgets.compose.sheetBottomExtension
 import com.huanchengfly.tieba.post.utils.EmoticonManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -885,6 +886,8 @@ fun ChatroomPage(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
             ) { _ ->
                 GlassBottomSheet(
+                    // Phase 786: panel bottom extension.
+                    modifier = Modifier.sheetBottomExtension(),
                     show = sheetShow,
                     renderInRootScaffold = false,
                     onDismissRequest = { sheetShow = false },
