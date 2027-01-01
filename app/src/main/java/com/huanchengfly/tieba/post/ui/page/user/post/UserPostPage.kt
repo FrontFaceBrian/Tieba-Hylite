@@ -70,6 +70,9 @@ import kotlinx.collections.immutable.persistentListOf
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
+import com.huanchengfly.tieba.post.repository.PbPageRepository
+import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 @Composable
@@ -235,15 +238,23 @@ fun UserPostPage(
                     topPadding = topPadding,
                     lazyListState = lazyListState,
                     onClickItem = { threadId, postId, isSubPost ->
+                        // Phase 788: markers match the bound
+                        // sources in UserPostList/UserPostItem.
                         if (postId == null) {
-                            navigator.navigate(ThreadPageDestination(threadId))
+                            navigator.navigate(
+                                ThreadPageDestination(
+                                    threadId,
+                                    expandSource = "profile-thread",
+                                )
+                            )
                         } else {
                             if (isSubPost) {
                                 navigator.navigate(
                                     SubPostsPageDestination(
                                         threadId = threadId,
                                         subPostId = postId,
-                                        loadFromSubPost = true
+                                        loadFromSubPost = true,
+                                        expandSource = "profile-reply-sub",
                                     )
                                 )
                             } else {
@@ -251,7 +262,8 @@ fun UserPostPage(
                                     ThreadPageDestination(
                                         threadId,
                                         postId = postId,
-                                        scrollToReply = true
+                                        scrollToReply = true,
+                                        expandSource = "profile-reply",
                                     )
                                 )
                             }
@@ -284,6 +296,14 @@ fun UserPostPage(
                     onClickOriginThread = {
                         navigator.navigate(ThreadPageDestination(it))
                     },
+                    onClickQuoteThread = {
+                        navigator.navigate(
+                            ThreadPageDestination(
+                                it,
+                                expandSource = "profile-quote",
+                            )
+                        )
+                    },
                 )
             }
 
@@ -303,6 +323,7 @@ private fun UserPostList(
     onClickUser: (id: Long) -> Unit = {},
     onClickForum: (name: String) -> Unit = {},
     onClickOriginThread: (threadId: Long) -> Unit = {},
+    onClickQuoteThread: (threadId: Long) -> Unit = {},
 ) {
     MyLazyColumn(state = lazyListState, contentPadding = PaddingValues(top = topPadding)) {
         items(
@@ -312,8 +333,33 @@ private fun UserPostList(
             }
         ) { itemData ->
             Container(fluid = fluid) {
-                MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(), 
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        .then(
+                            // Phase 788: thread cards expand
+                            // from the whole card; reply cards
+                            // bind per reply region inside
+                            // UserPostItem instead (one card can
+                            // hold several reply targets).
+                            if (itemData.isThread) {
+                                Modifier
+                                    .onPressPrefetch {
+                                        PbPageRepository.prefetch(
+                                            itemData.data.get { thread_id },
+                                            itemData.data.get { forum_id },
+                                        )
+                                    }
+                                    .navTransitionSource(
+                                        route = ThreadPageDestination(
+                                            itemData.data.get { thread_id },
+                                            expandSource = "profile-thread",
+                                        ),
+                                        cornerRadius = 16.dp,
+                                        containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                                        sourceKey = "profile-thread-${itemData.data.get { thread_id }}-${itemData.data.get { post_id }}",
+                                    )
+                            } else Modifier
+                        ),
                     insideMargin = PaddingValues(0.dp),
                     colors = hyperCardColors(),
                 ) {
@@ -325,6 +371,7 @@ private fun UserPostList(
                     onClickUser = onClickUser,
                     onClickForum = onClickForum,
                     onClickOriginThread = onClickOriginThread,
+                    onClickQuoteThread = onClickQuoteThread,
                 )
                 }
             }
@@ -342,6 +389,7 @@ fun UserPostItem(
     onClickUser: (id: Long) -> Unit = {},
     onClickForum: (name: String) -> Unit = {},
     onClickOriginThread: (threadId: Long) -> Unit = {},
+    onClickQuoteThread: (threadId: Long) -> Unit = {},
 ) {
     val item = post.data
     if (post.isThread) {
@@ -375,6 +423,36 @@ fun UserPostItem(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                // Phase 788: each reply region
+                                // is its own expansion source;
+                                // route value equals the pushed
+                                // destination in onClickItem.
+                                .onPressPrefetch {
+                                    PbPageRepository.prefetch(
+                                        item.get { thread_id },
+                                        item.get { forum_id },
+                                    )
+                                }
+                                .navTransitionSource(
+                                    route = if (it.isSubPost) {
+                                        SubPostsPageDestination(
+                                            threadId = item.get { thread_id },
+                                            subPostId = it.postId,
+                                            loadFromSubPost = true,
+                                            expandSource = "profile-reply-sub",
+                                        )
+                                    } else {
+                                        ThreadPageDestination(
+                                            item.get { thread_id },
+                                            postId = it.postId,
+                                            scrollToReply = true,
+                                            expandSource = "profile-reply",
+                                        )
+                                    },
+                                    cornerRadius = 12.dp,
+                                    containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                                    sourceKey = "profile-reply-${item.get { thread_id }}-${it.postId}",
+                                )
                                 .clickable {
                                     onClick(
                                         item.get { thread_id },
@@ -437,8 +515,25 @@ fun UserPostItem(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(6.dp))
                         .background(MiuixTheme.colorScheme.primaryContainer)
+                        // Phase 788: quote box expands into
+                        // the origin thread.
+                        .onPressPrefetch {
+                            PbPageRepository.prefetch(
+                                item.get { thread_id },
+                                item.get { forum_id },
+                            )
+                        }
+                        .navTransitionSource(
+                            route = ThreadPageDestination(
+                                item.get { thread_id },
+                                expandSource = "profile-quote",
+                            ),
+                            cornerRadius = 6.dp,
+                            containerColor = MiuixTheme.colorScheme.primaryContainer,
+                            sourceKey = "profile-quote-${item.get { thread_id }}-${item.get { post_id }}",
+                        )
                         .clickable {
-                            onClickOriginThread(item.get { thread_id })
+                            onClickQuoteThread(item.get { thread_id })
                         }
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     style = MiuixTheme.textStyles.body2,
