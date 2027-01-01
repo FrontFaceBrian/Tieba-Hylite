@@ -252,7 +252,8 @@ fun TiebaNavHost(
                 navigator = navigator,
             )
         }
-        entryOf(PrivateChatPageDestination::class) { route ->
+        // Phase 785: conversation cards bind expansion sources.
+        entryOf(PrivateChatPageDestination::class, transition = expansionTransition) { route ->
             PrivateChatPage(
                 userId = route.userId,
                 userName = route.userName,
@@ -268,7 +269,8 @@ fun TiebaNavHost(
                 forumSeedColor = route.forumSeedColor,
             )
         }
-        entryOf(SubPostsPageDestination::class) { route ->
+        // Phase 785: floor notification cards bind sources.
+        entryOf(SubPostsPageDestination::class, transition = expansionTransition) { route ->
             SubPostsPage(
                 navigator = navigator,
                 threadId = route.threadId,

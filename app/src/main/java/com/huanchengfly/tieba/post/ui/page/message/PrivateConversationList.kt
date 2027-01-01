@@ -64,6 +64,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 private data class ImConversation(
     val peerId: Long,
@@ -267,6 +268,10 @@ fun PrivateConversationList(topPadding: Dp) {
                     items(conversations, key = { it.peerId }) { conv ->
                         ConversationItem(
                             conv = conv,
+                            // Phase 785: two-pane renders the
+                            // chat embedded, so only the
+                            // push layout binds a source.
+                            expandable = !expanded,
                             onClick = {
                                 if (expanded) {
                                     selected = conv
@@ -276,6 +281,7 @@ fun PrivateConversationList(topPadding: Dp) {
                                             userId = conv.peerId,
                                             userName = conv.name,
                                             portrait = conv.portrait,
+                                            expandSource = "msg-private",
                                         )
                                     )
                                 }
@@ -511,6 +517,7 @@ private fun previewOf(context: Context, msg: ImMessage): String =
 @Composable
 private fun ConversationItem(
     conv: ImConversation,
+    expandable: Boolean,
     onClick: () -> Unit,
     onTogglePin: () -> Unit,
     onDelete: () -> Unit,
@@ -551,7 +558,31 @@ private fun ConversationItem(
             insideMargin = PaddingValues(12.dp),
             colors = hyperCardColors(),
             pressFeedbackType = rememberCardPressFeedbackType(),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth()
+                // Phase 785: card is the expansion source
+                // for the pushed chat page; bound value is
+                // field-for-field the pushed route (766).
+                // No press-prefetch: chat history loads
+                // over the shared ImSession/local store,
+                // there is no request to warm.
+                .then(
+                    if (expandable) {
+                        Modifier.navTransitionSource(
+                            route = PrivateChatPageDestination(
+                                userId = conv.peerId,
+                                userName = conv.name,
+                                portrait = conv.portrait,
+                                expandSource = "msg-private",
+                            ),
+                            cornerRadius = 20.dp,
+                            containerColor = MiuixTheme
+                                .colorScheme.surfaceContainer,
+                            sourceKey = "private-${conv.peerId}",
+                        )
+                    } else {
+                        Modifier
+                    }
+                ),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(

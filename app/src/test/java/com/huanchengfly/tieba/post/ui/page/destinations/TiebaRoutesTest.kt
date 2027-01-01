@@ -61,6 +61,7 @@ class TiebaRoutesTest {
             userId = 9L,
             userName = "user",
             portrait = "portrait",
+            expandSource = "msg-private",
         ),
         NewThreadPageDestination(
             forumId = 10L,
@@ -73,6 +74,7 @@ class TiebaRoutesTest {
             postId = 14L,
             subPostId = 15L,
             loadFromSubPost = true,
+            expandSource = "msg-reply",
         ),
         UserProfilePageDestination(uid = 16L, initialTab = 1),
         FansListPageDestination(uid = 17L),

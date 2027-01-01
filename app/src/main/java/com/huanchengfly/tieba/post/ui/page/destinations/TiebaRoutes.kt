@@ -193,6 +193,11 @@ data class PrivateChatPageDestination(
     val userId: Long,
     val userName: String,
     val portrait: String,
+    // Phase 785: see ForumPageDestination.expandSource.
+    // The messages-page conversation card binds
+    // "msg-private"; the profile-page entry stays
+    // unmarked and slides in.
+    val expandSource: String = "",
     override val instanceId: Long = 0L,
 ) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)
@@ -215,6 +220,11 @@ data class SubPostsPageDestination(
     val postId: Long = 0L,
     val subPostId: Long = 0L,
     val loadFromSubPost: Boolean = false,
+    // Phase 785: see ForumPageDestination.expandSource.
+    // Floor notification cards bind "msg-reply"/"msg-at"/
+    // "msg-agree"; thread-page and search entries stay
+    // unmarked and slide in.
+    val expandSource: String = "",
     override val instanceId: Long = 0L,
 ) : TiebaRoute, TiebaRoute.InstanceRoute {
     override fun withInstanceId(id: Long): TiebaRoute = copy(instanceId = id)

@@ -68,6 +68,9 @@ import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlinx.collections.immutable.persistentListOf
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
+import com.huanchengfly.tieba.post.repository.PbPageRepository
+import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 @Composable
 fun NotificationsListPage(
@@ -153,6 +156,15 @@ fun NotificationsListPage(
     // Plain threads switch the detail pane in two-pane
     // mode and push as before otherwise; floor (sub-post)
     // entries keep pushing SubPostsPage in both modes.
+    // Phase 785: each sub-tab binds its own expansion
+    // source marker (766 mechanism), so a card in one
+    // pager page never lends its source to another
+    // tab's entry and no-source entries slide in.
+    val expandSource = when (type) {
+        NotificationsType.ReplyMe -> "msg-reply"
+        NotificationsType.AtMe -> "msg-at"
+        NotificationsType.AgreeMe -> "msg-agree"
+    }
     fun openThread(threadId: Long, postId: Long) {
         if (twoPane) {
             selected = threadId to postId
@@ -160,7 +172,8 @@ fun NotificationsListPage(
             navigator.navigate(
                 ThreadPageDestination(
                     threadId = threadId,
-                    postId = postId
+                    postId = postId,
+                    expandSource = expandSource
                 )
             )
         }
@@ -210,11 +223,78 @@ fun NotificationsListPage(
                             // cards to ~255dp; fluid keeps
                             // them at pane width. Single
                             // column keeps the fraction.
+                            // Phase 785: the card is the
+                            // expansion source for the page
+                            // its main tap pushes -- thread
+                            // page, or sub-posts for floor
+                            // entries (which push in both
+                            // modes). Two-pane plain threads
+                            // render embedded, so no source
+                            // is bound there; blocked rows
+                            // and unparseable thread ids
+                            // stay inert as before. The
+                            // bound value is field-for-field
+                            // the pushed route (766).
+                            val cardThreadId =
+                                info.threadId?.toLongOrNull()
+                            val cardRoute = if (blocked) {
+                                null
+                            } else {
+                                cardThreadId?.let { threadId ->
+                                    if (info.isFloor == "1") {
+                                        SubPostsPageDestination(
+                                            threadId = threadId,
+                                            postId = 0,
+                                            subPostId = info.postId
+                                                ?.toLongOrNull() ?: 0,
+                                            loadFromSubPost = true,
+                                            expandSource = expandSource
+                                        )
+                                    } else if (twoPane) {
+                                        null
+                                    } else {
+                                        ThreadPageDestination(
+                                            threadId = threadId,
+                                            postId = info.postId
+                                                ?.toLongOrNull() ?: 0,
+                                            expandSource = expandSource
+                                        )
+                                    }
+                                }
+                            }
                             Container(fluid = twoPane) {
                       // Phase 31: notification rows become Miuix cards, same
                       // recipe as the feed cards (phases 20/21/28/30).
                       MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            // Phase 785: press-prefetch the
+                            // thread first screen (778);
+                            // floor entries benefit too --
+                            // the sub-posts page loads the
+                            // same thread behind it.
+                            .onPressPrefetch {
+                                if (!blocked && cardThreadId != null) {
+                                    PbPageRepository.prefetch(
+                                        cardThreadId, null
+                                    )
+                                }
+                            }
+                            .then(
+                                if (cardRoute != null) {
+                                    Modifier.navTransitionSource(
+                                        route = cardRoute,
+                                        cornerRadius = 16.dp,
+                                        containerColor = MiuixTheme
+                                            .colorScheme.surfaceContainer,
+                                        sourceKey = "msg-$expandSource-" +
+                                            "${info.postId}_" +
+                                            "${info.replyer?.id}_" +
+                                            "${info.time}",
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            ),
                         insideMargin = PaddingValues(0.dp),
                         colors = hyperCardColors(),
                       ) {
@@ -249,7 +329,8 @@ fun NotificationsListPage(
                                                         //先传0，在子楼页面获取正确的postId
                                                         postId = 0,
                                                         subPostId = info.postId?.toLongOrNull() ?: 0,
-                                                        loadFromSubPost = true
+                                                        loadFromSubPost = true,
+                                                        expandSource = expandSource
                                                     )
                                                 )
                                             } else {
@@ -383,7 +464,18 @@ fun NotificationsListPage(
                                                                 threadId = threadId,
                                                                 postId = info.quotePid?.toLongOrNull() ?: 0,
                                                                 subPostId = info.postId?.toLongOrNull() ?: 0,
-                                                                loadFromSubPost = true
+                                                                loadFromSubPost = true,
+                                                                // Quote tap
+                                                                // carries
+                                                                // quotePid,
+                                                                // unlike the
+                                                                // bound card
+                                                                // route, so
+                                                                // it slides
+                                                                // in instead
+                                                                // of borrowing
+                                                                // the source.
+                                                                expandSource = expandSource
                                                             )
                                                         )
                                                     } else {
