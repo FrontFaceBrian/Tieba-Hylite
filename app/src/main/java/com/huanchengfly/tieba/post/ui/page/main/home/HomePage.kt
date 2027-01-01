@@ -1,5 +1,5 @@
 package com.huanchengfly.tieba.post.ui.page.main.home
-import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
+import com.huanchengfly.tieba.post.ui.common.tiebaNavTransitionSource
 
 
 import com.huanchengfly.tieba.post.repository.FrsPageRepository
@@ -343,7 +343,7 @@ private fun ForumItem(
                         getSortType(context, item.forumName),
                     )
                 }
-                .navTransitionSource(
+                .tiebaNavTransitionSource(
                     route = ForumPageDestination(item.forumName, expandSource = expandSource),
                     cornerRadius = 16.dp,
                     containerColor = MiuixTheme.colorScheme.surfaceContainer,
@@ -663,7 +663,7 @@ fun HomePage(
                                                         // without this it
                                                         // borrowed the followed
                                                         // forum card below.
-                                                        .navTransitionSource(
+                                                        .tiebaNavTransitionSource(
                                                             route = ForumPageDestination(
                                                                 it.data,
                                                                 expandSource = "home-history"

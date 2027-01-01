@@ -72,7 +72,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.repository.PbPageRepository
 import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
-import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
+import com.huanchengfly.tieba.post.ui.common.tiebaNavTransitionSource
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 
 @Composable
@@ -349,7 +349,7 @@ private fun UserPostList(
                                             itemData.data.get { forum_id },
                                         )
                                     }
-                                    .navTransitionSource(
+                                    .tiebaNavTransitionSource(
                                         route = ThreadPageDestination(
                                             itemData.data.get { thread_id },
                                             expandSource = "profile-thread",
@@ -433,7 +433,7 @@ fun UserPostItem(
                                         item.get { forum_id },
                                     )
                                 }
-                                .navTransitionSource(
+                                .tiebaNavTransitionSource(
                                     route = if (it.isSubPost) {
                                         SubPostsPageDestination(
                                             threadId = item.get { thread_id },
@@ -523,7 +523,7 @@ fun UserPostItem(
                                 item.get { forum_id },
                             )
                         }
-                        .navTransitionSource(
+                        .tiebaNavTransitionSource(
                             route = ThreadPageDestination(
                                 item.get { thread_id },
                                 expandSource = "profile-quote",

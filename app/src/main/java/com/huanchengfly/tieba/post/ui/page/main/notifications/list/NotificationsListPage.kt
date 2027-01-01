@@ -70,7 +70,7 @@ import kotlinx.collections.immutable.persistentListOf
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
 import com.huanchengfly.tieba.post.repository.PbPageRepository
 import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
-import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
+import com.huanchengfly.tieba.post.ui.common.tiebaNavTransitionSource
 
 @Composable
 fun NotificationsListPage(
@@ -281,7 +281,7 @@ fun NotificationsListPage(
                             }
                             .then(
                                 if (cardRoute != null) {
-                                    Modifier.navTransitionSource(
+                                    Modifier.tiebaNavTransitionSource(
                                         route = cardRoute,
                                         cornerRadius = 16.dp,
                                         containerColor = MiuixTheme

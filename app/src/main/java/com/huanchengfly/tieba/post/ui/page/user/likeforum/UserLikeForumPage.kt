@@ -47,6 +47,11 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.RowListSkeleton
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import com.huanchengfly.tieba.post.repository.FrsPageRepository
+import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
+import com.huanchengfly.tieba.post.ui.page.forum.getSortType
+import com.huanchengfly.tieba.post.ui.common.tiebaNavTransitionSource
 
 @Composable
 fun UserLikeForumPage(
@@ -161,7 +166,7 @@ fun UserLikeForumPage(
                     topPadding = topPadding,
                     onClickForum = { forumBean ->
                         forumBean.name?.let {
-                            navigator.navigate(ForumPageDestination(it))
+                            navigator.navigate(ForumPageDestination(it, expandSource = "profile-like-forum"))
                         }
                     },
                     lazyListState = lazyListState
@@ -180,6 +185,7 @@ private fun UserLikeForumList(
     topPadding: Dp = 0.dp,
     lazyListState: LazyListState = rememberLazyListState(),
 ) {
+    val context = LocalContext.current
     MyLazyColumn(state = lazyListState, contentPadding = PaddingValues(top = topPadding)) {
         items(
             items = data,
@@ -191,7 +197,29 @@ private fun UserLikeForumList(
                 // margins, Tilt press feedback).
                 MiuixCard(
                     pressFeedbackType = rememberCardPressFeedbackType(),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        // Phase 789: press-prefetch + expansion source,
+                        // same pattern as the home forum cards (766/778).
+                        .then(
+                            it.name?.let { forumName ->
+                                Modifier
+                                    .onPressPrefetch {
+                                        FrsPageRepository.prefetch(
+                                            forumName,
+                                            getSortType(context, forumName),
+                                        )
+                                    }
+                                    .tiebaNavTransitionSource(
+                                        route = ForumPageDestination(
+                                            forumName,
+                                            expandSource = "profile-like-forum",
+                                        ),
+                                        cornerRadius = 16.dp,
+                                        containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                                        sourceKey = "forum-profile-like-${it.id}",
+                                    )
+                            } ?: Modifier
+                        ),
                     insideMargin = PaddingValues(0.dp),
                     colors = hyperCardColors(),
                 ) {

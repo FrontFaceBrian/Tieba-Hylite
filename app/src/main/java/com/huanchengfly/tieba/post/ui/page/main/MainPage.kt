@@ -78,6 +78,7 @@ import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.collectPreferenceAsState
 import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.common.LocalScrollChromeState
+import com.huanchengfly.tieba.post.ui.common.expansionOccluder
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.animateBottomOffset
 import com.huanchengfly.tieba.post.ui.common.rememberScrollChromeState
@@ -636,7 +637,10 @@ fun MainPage(
                         (LocalContext.current as? Activity)
                             ?.isInMultiWindowMode == true
                     Row(
+                        // Phase 790: bottom navigation bar occludes
+                        // expansion sources under it.
                         modifier = Modifier
+                            .expansionOccluder()
                             .fillMaxWidth()
                             .windowInsetsPadding(
                                 WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)

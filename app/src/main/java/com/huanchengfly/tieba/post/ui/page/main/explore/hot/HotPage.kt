@@ -5,7 +5,7 @@ import com.huanchengfly.tieba.post.repository.FrsPageRepository
 import com.huanchengfly.tieba.post.repository.PbPageRepository
 import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
 import com.huanchengfly.tieba.post.ui.page.forum.getSortType
-import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
+import com.huanchengfly.tieba.post.ui.common.tiebaNavTransitionSource
 
 import android.graphics.Typeface
 import androidx.compose.foundation.background
@@ -337,7 +337,7 @@ fun HotPage(
                                         // binding the whole card once
                                         // per topic would record it
                                         // seven times).
-                                        .navTransitionSource(
+                                        .tiebaNavTransitionSource(
                                             route = TopicDetailPageDestination(
                                                 item.get { topicId },
                                                 item.get { topicName },
@@ -569,7 +569,7 @@ fun HotPage(
                                         )
                                     }
                                 }
-                                .navTransitionSource(
+                                .tiebaNavTransitionSource(
                                     route = ForumPageDestination(
                                         forumName,
                                         expandSource = "hot-forum",
@@ -775,7 +775,7 @@ fun HotPage(
                                 }
                                 .then(
                                     if (threadId != null) {
-                                        Modifier.navTransitionSource(
+                                        Modifier.tiebaNavTransitionSource(
                                             route = ThreadPageDestination(
                                                 threadId = threadId,
                                                 forumId = item.get { fid }

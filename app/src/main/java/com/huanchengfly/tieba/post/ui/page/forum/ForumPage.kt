@@ -8,6 +8,7 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberImageGradientColor
 import com.huanchengfly.tieba.post.ui.widgets.compose.GlassDefaults
 
 import com.huanchengfly.tieba.post.ui.common.AppIcons
+import com.huanchengfly.tieba.post.ui.common.expansionOccluder
 
 import com.huanchengfly.tieba.post.ui.widgets.compose.AppToast
 import android.content.Context
@@ -1438,6 +1439,9 @@ private fun ForumPageContent(
                                     y = forumChromeBottomOffset
                                 )
                                 .navigationBarsPadding()
+                                // Phase 790: floating button
+                                // occludes expansion sources.
+                                .expansionOccluder()
                         ) {
                             Icon(
                                 imageVector = when (context.appPreferences.forumFabFunction) {

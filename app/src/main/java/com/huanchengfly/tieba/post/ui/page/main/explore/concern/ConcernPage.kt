@@ -1,7 +1,7 @@
 package com.huanchengfly.tieba.post.ui.page.main.explore.concern
 import com.huanchengfly.tieba.post.ui.common.stableItemKeys
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
+import com.huanchengfly.tieba.post.ui.common.tiebaNavTransitionSource
 import com.huanchengfly.tieba.post.repository.PbPageRepository
 import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
 
@@ -261,7 +261,7 @@ private fun ConcernCardItem(
             .onPressPrefetch {
                 PbPageRepository.prefetch(threadList.threadId, threadList.forumId)
             }
-            .navTransitionSource(
+            .tiebaNavTransitionSource(
                 route = ThreadPageDestination(
                     threadId = threadList.threadId,
                     forumId = threadList.forumId,

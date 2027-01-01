@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.AppIcons
+import com.huanchengfly.tieba.post.ui.common.expansionOccluder
 import com.huanchengfly.tieba.post.ui.common.glassContentColor
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import androidx.compose.ui.graphics.luminance
@@ -198,13 +199,15 @@ fun GlassCollapsingTopBar(
         }
     }
     val effectiveScrolled = if (alwaysShowMaterial) true else isContentScrolled
-    val barModifier = if (consumeTopInset) {
+    // Phase 790: the bar (incl. bottomContent sticky tab
+    // row) occludes expansion sources under it.
+    val barModifier = (if (consumeTopInset) {
         modifier.consumeWindowInsets(
             WindowInsets.systemBars.only(WindowInsetsSides.Top)
         )
     } else {
         modifier
-    }
+    }).expansionOccluder()
     // Phase 498/526/527: house band only when a
     // non-stock radius or a scrim override is
     // requested; every other caller keeps the stock
