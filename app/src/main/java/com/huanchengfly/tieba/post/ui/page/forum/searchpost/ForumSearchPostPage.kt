@@ -685,36 +685,50 @@ private fun ForumSearchPostContent(
                                 loadEnd = !hasMore,
                                 lazyListState = lazyListState,
                             ) {
+                                // Phase 802: one builder for the
+                                // bound expansion source and the
+                                // click (766) -- the three item
+                                // shapes push three different
+                                // routes, all marked forum-search.
+                                // Inner quote/main-post clicks
+                                // below stay unmarked and slide.
+                                val forumSearchRoute =
+                                    { item: com.huanchengfly.tieba.post.api.models.SearchThreadBean.ThreadInfoBean ->
+                                        item.tid.toLongOrNull()?.let { threadId ->
+                                            if (item.postInfo != null) {
+                                                SubPostsPageDestination(
+                                                    threadId = threadId,
+                                                    subPostId = item.cid.toLongOrNull() ?: 0L,
+                                                    loadFromSubPost = true,
+                                                    expandSource = "forum-search",
+                                                )
+                                            } else if (item.mainPost != null) {
+                                                ThreadPageDestination(
+                                                    threadId = threadId,
+                                                    postId = item.pid.toLongOrNull() ?: 0L,
+                                                    scrollToReply = true,
+                                                    forumSeedColor = forumSeedColor,
+                                                    expandSource = "forum-search",
+                                                )
+                                            } else {
+                                                ThreadPageDestination(
+                                                    threadId = threadId,
+                                                    forumSeedColor = forumSeedColor,
+                                                    expandSource = "forum-search",
+                                                )
+                                            }
+                                        }
+                                    }
                                 SearchThreadList(
                                     data = data,
                                     lazyListState = lazyListState,
                                     onItemClick = {
-                                        if (it.postInfo != null) {
-                                            navigator.navigate(
-                                                SubPostsPageDestination(
-                                                    threadId = it.tid.toLong(),
-                                                    subPostId = it.cid.toLong(),
-                                                    loadFromSubPost = true
-                                                )
-                                            )
-                                        } else if (it.mainPost != null) {
-                                            navigator.navigate(
-                                                ThreadPageDestination(
-                                                    threadId = it.tid.toLong(),
-                                                    postId = it.pid.toLong(),
-                                                    scrollToReply = true,
-                                                    forumSeedColor = forumSeedColor,
-                                                )
-                                            )
-                                        } else {
-                                            navigator.navigate(
-                                                ThreadPageDestination(
-                                                    threadId = it.tid.toLong(),
-                                                    forumSeedColor = forumSeedColor
-                                                )
-                                            )
+                                        forumSearchRoute(it)?.let { route ->
+                                            navigator.navigate(route)
                                         }
                                     },
+                                    expandSource = "forum-search",
+                                    expandRoute = forumSearchRoute,
                                     onItemUserClick = {
                                         if(!it.userId.isNullOrEmpty())navigator.navigate(UserProfilePageDestination(
                                             it.userId.toLong()

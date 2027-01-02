@@ -45,6 +45,11 @@ import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import kotlinx.collections.immutable.persistentListOf
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import com.huanchengfly.tieba.post.repository.FrsPageRepository
+import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
+import com.huanchengfly.tieba.post.ui.page.forum.getSortType
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -146,8 +151,17 @@ fun SearchForumPage(
                     item(key = "ExactMatch") {
                         SearchForumItem(
                             item = forum,
+                            // Phase 802: exact and fuzzy rows
+                            // can hold the same forum, so each
+                            // section binds its own marker.
+                            expandSource = "search-forum-exact",
                             onClick = {
-                                navigator.navigate(ForumPageDestination(forum.forumName.orEmpty()))
+                                navigator.navigate(
+                                    ForumPageDestination(
+                                        forum.forumName.orEmpty(),
+                                        expandSource = "search-forum-exact",
+                                    )
+                                )
                             }
                         )
                     }
@@ -171,8 +185,14 @@ fun SearchForumPage(
                     items(fuzzyMatchForumList) {
                         SearchForumItem(
                             item = it,
+                            expandSource = "search-forum-fuzzy",
                             onClick = {
-                                navigator.navigate(ForumPageDestination(it.forumName.orEmpty()))
+                                navigator.navigate(
+                                    ForumPageDestination(
+                                        it.forumName.orEmpty(),
+                                        expandSource = "search-forum-fuzzy",
+                                    )
+                                )
                             }
                         )
                     }
@@ -187,8 +207,11 @@ fun SearchForumPage(
 @Composable
 private fun SearchForumItem(
     item: SearchForumBean.ForumInfoBean,
+    expandSource: String,
     onClick: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val forumName = item.forumName.orEmpty()
     // Phase 111: Miuix card row -- avatar, name, one meta
     // line (followers / posts) and the slogan, in Miuix
     // type and tones. The app Chips are gone.
@@ -196,7 +219,32 @@ private fun SearchForumItem(
         pressFeedbackType = rememberCardPressFeedbackType(),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 5.dp),
+            .padding(horizontal = 12.dp, vertical = 5.dp)
+            // Phase 802: press-prefetch + expansion source
+            // (766/778 recipe); an empty forum name binds
+            // nothing, matching the inert click target.
+            .then(
+                if (forumName.isNotEmpty()) {
+                    Modifier
+                        .onPressPrefetch {
+                            FrsPageRepository.prefetch(
+                                forumName,
+                                getSortType(context, forumName),
+                            )
+                        }
+                        .navTransitionSource(
+                            route = ForumPageDestination(
+                                forumName,
+                                expandSource = expandSource,
+                            ),
+                            cornerRadius = 16.dp,
+                            containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                            sourceKey = "forum-$expandSource-${item.forumId ?: forumName}",
+                        )
+                } else {
+                    Modifier
+                }
+            ),
         insideMargin = PaddingValues(0.dp),
         colors = hyperCardColors(),
         onClick = onClick,

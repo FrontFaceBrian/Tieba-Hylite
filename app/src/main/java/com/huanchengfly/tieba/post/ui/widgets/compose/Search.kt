@@ -68,6 +68,10 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlin.math.min
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
+import com.huanchengfly.tieba.post.repository.PbPageRepository
+import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
+import com.huanchengfly.tieba.post.ui.page.destinations.TiebaRoute
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 @Composable
 fun QuotePostCard(
@@ -165,6 +169,14 @@ fun SearchThreadList(
     searchKeyword: String? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     header: LazyListScope.() -> Unit = {},
+    // Phase 802: component-expansion source for the whole
+    // card (766 mechanism). expandRoute must return the
+    // exact route onItemClick pushes for that item,
+    // expandSource marker included -- the forum search
+    // pushes thread / reply-located thread / sub-posts
+    // depending on the item shape. Null = slide in.
+    expandSource: String = "",
+    expandRoute: ((SearchThreadBean.ThreadInfoBean) -> TiebaRoute?)? = null,
 ) {
     MyLazyColumn(
         state = lazyListState,
@@ -176,11 +188,38 @@ fun SearchThreadList(
             // Phase 111: search results ride the standard
             // HyperOS list card (same metrics as the thread
             // lists); the flat divider rows are gone.
+            val route = expandRoute?.invoke(item)
             MiuixCard(
                 pressFeedbackType = rememberCardPressFeedbackType(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                    // Phase 802: press-prefetch + expansion
+                    // source (766/778 recipe). The source
+                    // key carries tid/pid/cid so repeated
+                    // hits on one thread stay distinct.
+                    .then(
+                        if (route != null) {
+                            Modifier
+                                .onPressPrefetch {
+                                    item.tid.toLongOrNull()?.let { threadId ->
+                                        PbPageRepository.prefetch(
+                                            threadId,
+                                            item.forumId.toLongOrNull(),
+                                        )
+                                    }
+                                }
+                                .navTransitionSource(
+                                    route = route,
+                                    cornerRadius = 16.dp,
+                                    containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                                    sourceKey = "search-$expandSource-" +
+                                        "${item.tid}-${item.pid}-${item.cid}",
+                                )
+                        } else {
+                            Modifier
+                        }
+                    ),
                 insideMargin = PaddingValues(0.dp),
                 colors = hyperCardColors(),
             ) {

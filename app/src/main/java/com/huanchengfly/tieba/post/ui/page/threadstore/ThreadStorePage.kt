@@ -89,6 +89,9 @@ import com.huanchengfly.tieba.post.utils.StringUtil.getUsernameAnnotatedString
 import com.huanchengfly.tieba.post.utils.appPreferences
 import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
+import com.huanchengfly.tieba.post.repository.PbPageRepository
+import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 
 @OptIn(ExperimentalTextApi::class)
@@ -216,27 +219,36 @@ fun ThreadStorePage(
                             items = data,
                             key = { it.threadId }
                         ) { info ->
+                            // Phase 802: one destination value
+                            // for both the bound expansion
+                            // source and the click (766), so
+                            // the preference-derived fields
+                            // cannot drift between bind and
+                            // push. Unparseable ids stay inert.
+                            val destination = info.threadId.toLongOrNull()?.let { threadId ->
+                                ThreadPageDestination(
+                                    threadId = threadId,
+                                    postId = info.markPid.toLongOrNull() ?: 0L,
+                                    seeLz = context.appPreferences.collectThreadSeeLz,
+                                    sortType = if (context.appPreferences.collectThreadDescSort) ThreadSortType.SORT_TYPE_DESC else ThreadSortType.SORT_TYPE_DEFAULT,
+                                    from = ThreadPageFrom.FROM_STORE,
+                                    extra = ThreadPageFromStoreExtra(
+                                        maxPid = info.maxPid.toLongOrNull() ?: 0L,
+                                        maxFloor = info.postNo.toIntOrNull() ?: 0
+                                    ),
+                                    expandSource = "store-thread",
+                                )
+                            }
                             StoreItem(
                                 info = info,
+                                destination = destination,
                                 onUserClick = {
                                     info.author.lzUid?.let {
                                         navigator.navigate(UserProfilePageDestination(it.toLong()))
                                     }
                                 },
                                 onClick = {
-                                    navigator.navigate(
-                                        ThreadPageDestination(
-                                            threadId = info.threadId.toLong(),
-                                            postId = info.markPid.toLong(),
-                                            seeLz = context.appPreferences.collectThreadSeeLz,
-                                            sortType = if(context.appPreferences.collectThreadDescSort) ThreadSortType.SORT_TYPE_DESC else ThreadSortType.SORT_TYPE_DEFAULT,
-                                            from = ThreadPageFrom.FROM_STORE,
-                                            extra = ThreadPageFromStoreExtra(
-                                                maxPid = info.maxPid.toLong(),
-                                                maxFloor = info.postNo.toInt()
-                                            )
-                                        )
-                                    )
+                                    destination?.let { navigator.navigate(it) }
                                 },
                                 onDelete = {
                                     viewModel.send(
@@ -270,6 +282,7 @@ fun ThreadStorePage(
 @Composable
 private fun StoreItem(
     info: ThreadStoreBean.ThreadStoreInfo,
+    destination: ThreadPageDestination?,
     onUserClick: () -> Unit,
     onDelete: () -> Unit,
     onClick: () -> Unit,
@@ -283,7 +296,28 @@ private fun StoreItem(
         pressFeedbackType = rememberCardPressFeedbackType(),
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            // Phase 802: press-prefetch + expansion source
+            // (766/778 recipe).
+            .then(
+                if (destination != null) {
+                    Modifier
+                        .onPressPrefetch {
+                            PbPageRepository.prefetch(
+                                destination.threadId,
+                                destination.forumId,
+                            )
+                        }
+                        .navTransitionSource(
+                            route = destination,
+                            cornerRadius = 16.dp,
+                            containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                            sourceKey = "store-thread-${info.threadId}",
+                        )
+                } else {
+                    Modifier
+                }
+            ),
         insideMargin = PaddingValues(0.dp),
         colors = hyperCardColors(),
     ) {

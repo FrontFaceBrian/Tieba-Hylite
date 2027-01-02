@@ -136,11 +136,25 @@ fun SearchThreadPage(
                     data = data,
                     lazyListState = lazyListState,
                     onItemClick = {
-                        navigator.navigate(
-                            ThreadPageDestination(
-                                threadId = it.tid.toLong()
+                        it.tid.toLongOrNull()?.let { threadId ->
+                            navigator.navigate(
+                                ThreadPageDestination(
+                                    threadId = threadId,
+                                    expandSource = "search-thread",
+                                )
                             )
-                        )
+                        }
+                    },
+                    // Phase 802: bound source matches the
+                    // pushed route above field-for-field.
+                    expandSource = "search-thread",
+                    expandRoute = {
+                        it.tid.toLongOrNull()?.let { threadId ->
+                            ThreadPageDestination(
+                                threadId = threadId,
+                                expandSource = "search-thread",
+                            )
+                        }
                     },
                     onItemUserClick = {
                         if(!it.userId.isNullOrEmpty())navigator.navigate(UserProfilePageDestination(it.userId.toLong()))

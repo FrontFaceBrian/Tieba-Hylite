@@ -54,6 +54,12 @@ import com.huanchengfly.tieba.post.utils.DateTimeUtils
 import com.huanchengfly.tieba.post.utils.HistoryUtil
 import com.huanchengfly.tieba.post.ui.page.destinations.DestinationsNavigator
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
+import com.huanchengfly.tieba.post.repository.FrsPageRepository
+import com.huanchengfly.tieba.post.repository.PbPageRepository
+import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
+import com.huanchengfly.tieba.post.ui.page.destinations.TiebaRoute
+import com.huanchengfly.tieba.post.ui.page.forum.getSortType
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -196,25 +202,38 @@ private fun openHistory(
     navigator: DestinationsNavigator,
     info: History,
 ) {
-    when (info.type) {
-        HistoryUtil.TYPE_FORUM -> {
-            navigator.navigate(ForumPageDestination(info.data))
-        }
+    historyDestination(info)?.let { navigator.navigate(it) }
+}
 
-        HistoryUtil.TYPE_THREAD -> {
+// Phase 802: the bound expansion source and the pushed
+// route must be field-for-field equal (766), so both
+// come from this one builder. Forum and thread rows get
+// distinct markers (history-forum / history-thread, not
+// the home page's home-history avatar row), so a row
+// here never lends its source to another entry. An
+// unparseable thread id stays inert instead of crashing
+// on click as info.data.toLong() used to.
+private fun historyDestination(info: History): TiebaRoute? =
+    when (info.type) {
+        HistoryUtil.TYPE_FORUM -> ForumPageDestination(
+            info.data,
+            expandSource = "history-forum",
+        )
+
+        HistoryUtil.TYPE_THREAD -> info.data.toLongOrNull()?.let { threadId ->
             val extra =
                 if (info.extras != null) info.extras.fromJson<ThreadHistoryInfoBean>() else null
-            navigator.navigate(
-                ThreadPageDestination(
-                    info.data.toLong(),
-                    postId = extra?.pid?.toLongOrNull() ?: 0L,
-                    seeLz = extra?.isSeeLz ?: false,
-                    from = ThreadPageFrom.FROM_HISTORY
-                )
+            ThreadPageDestination(
+                threadId,
+                postId = extra?.pid?.toLongOrNull() ?: 0L,
+                seeLz = extra?.isSeeLz ?: false,
+                from = ThreadPageFrom.FROM_HISTORY,
+                expandSource = "history-thread",
             )
         }
+
+        else -> null
     }
-}
 
 @Composable
 private fun HistoryItem(
@@ -224,12 +243,49 @@ private fun HistoryItem(
     onDelete: (History) -> Unit = {},
 ) {
     val menuState = rememberMenuState()
+    val context = LocalContext.current
+    val destination = historyDestination(info)
     // Phase 78: same real Miuix card as the thread floors.
     MiuixCard(
         pressFeedbackType = rememberCardPressFeedbackType(),
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            // Phase 802: press-prefetch + expansion source,
+            // same recipe as the home cards (766/778). The
+            // history row id keeps the source key unique
+            // even when the same forum/thread was visited
+            // more than once (today + before sections).
+            .then(
+                if (destination != null) {
+                    Modifier
+                        .onPressPrefetch {
+                            when (destination) {
+                                is ForumPageDestination ->
+                                    FrsPageRepository.prefetch(
+                                        destination.forumName,
+                                        getSortType(context, destination.forumName),
+                                    )
+
+                                is ThreadPageDestination ->
+                                    PbPageRepository.prefetch(
+                                        destination.threadId,
+                                        destination.forumId,
+                                    )
+
+                                else -> Unit
+                            }
+                        }
+                        .navTransitionSource(
+                            route = destination,
+                            cornerRadius = 16.dp,
+                            containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                            sourceKey = "history-${info.type}-${info.id}",
+                        )
+                } else {
+                    Modifier
+                }
+            ),
         insideMargin = PaddingValues(0.dp),
         colors = hyperCardColors(),
     ) {

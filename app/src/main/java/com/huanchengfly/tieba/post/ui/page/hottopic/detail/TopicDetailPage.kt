@@ -80,6 +80,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.common.hyperCardColors
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
+import com.huanchengfly.tieba.post.repository.PbPageRepository
+import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 
 @Composable
@@ -276,8 +279,28 @@ fun TopicDetailPage(
                                         key = { _, item -> "${item.feedId}" },
                                     ) { index, item ->
                                         Container {
-                                            MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(), 
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                            MiuixCard(pressFeedbackType = rememberCardPressFeedbackType(),
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                                    // Phase 802: press-prefetch +
+                                                    // expansion source (766/778
+                                                    // recipe); reply/forum/user
+                                                    // inner clicks stay unmarked.
+                                                    .onPressPrefetch {
+                                                        PbPageRepository.prefetch(
+                                                            item.threadInfo.threadId,
+                                                            item.threadInfo.forumId,
+                                                        )
+                                                    }
+                                                    .navTransitionSource(
+                                                        route = ThreadPageDestination(
+                                                            item.threadInfo.threadId,
+                                                            item.threadInfo.forumId,
+                                                            expandSource = "topic-thread",
+                                                        ),
+                                                        cornerRadius = 16.dp,
+                                                        containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                                                        sourceKey = "topic-thread-${item.feedId}-${item.threadInfo.threadId}",
+                                                    ),
                                                 insideMargin = PaddingValues(0.dp),
                                                 colors = hyperCardColors(),
                                             ) {
@@ -287,7 +310,8 @@ fun TopicDetailPage(
                                                         navigator.navigate(
                                                             ThreadPageDestination(
                                                                 item.threadInfo.threadId,
-                                                                item.threadInfo.forumId
+                                                                item.threadInfo.forumId,
+                                                                expandSource = "topic-thread",
                                                             )
                                                         )
                                                     },
