@@ -36,3 +36,5 @@ refreshVersions {
 
 rootProject.name = "TiebaLite"
 include(":app")
+// Phase 792: vendored miuix-nav fork (see miuix-nav/README.md).
+include(":miuix-nav")

@@ -29,7 +29,7 @@ import com.huanchengfly.tieba.post.utils.appPreferences
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import com.huanchengfly.tieba.post.ui.common.tiebaNavTransitionSource
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // Phase 463: one forum-rule / pinned-thread entry in the
@@ -71,7 +71,7 @@ private fun TopThreadItem(
             )
             .then(
                 if (sourceRoute != null && sourceKey != null) {
-                    Modifier.tiebaNavTransitionSource(
+                    Modifier.navTransitionSource(
                         route = sourceRoute,
                         cornerRadius = 12.dp,
                         containerColor = MiuixTheme.colorScheme.surfaceContainer,

@@ -51,7 +51,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.huanchengfly.tieba.post.repository.FrsPageRepository
 import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
 import com.huanchengfly.tieba.post.ui.page.forum.getSortType
-import com.huanchengfly.tieba.post.ui.common.tiebaNavTransitionSource
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 @Composable
 fun UserLikeForumPage(
@@ -209,7 +209,7 @@ private fun UserLikeForumList(
                                             getSortType(context, forumName),
                                         )
                                     }
-                                    .tiebaNavTransitionSource(
+                                    .navTransitionSource(
                                         route = ForumPageDestination(
                                             forumName,
                                             expandSource = "profile-like-forum",

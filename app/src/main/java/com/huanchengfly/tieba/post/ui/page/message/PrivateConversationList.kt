@@ -64,7 +64,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.huanchengfly.tieba.post.ui.widgets.compose.rememberCardPressFeedbackType
-import com.huanchengfly.tieba.post.ui.common.tiebaNavTransitionSource
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 private data class ImConversation(
     val peerId: Long,
@@ -567,7 +567,7 @@ private fun ConversationItem(
                 // there is no request to warm.
                 .then(
                     if (expandable) {
-                        Modifier.tiebaNavTransitionSource(
+                        Modifier.navTransitionSource(
                             route = PrivateChatPageDestination(
                                 userId = conv.peerId,
                                 userName = conv.name,

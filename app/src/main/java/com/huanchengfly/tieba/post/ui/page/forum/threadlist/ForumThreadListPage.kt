@@ -1,6 +1,6 @@
 package com.huanchengfly.tieba.post.ui.page.forum.threadlist
 import com.huanchengfly.tieba.post.ui.common.stableItemKeys
-import com.huanchengfly.tieba.post.ui.common.tiebaNavTransitionSource
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import com.huanchengfly.tieba.post.repository.PbPageRepository
 import com.huanchengfly.tieba.post.ui.common.onPressPrefetch
 
@@ -316,7 +316,7 @@ private fun ThreadCardItem(
                         holder.get { forumId },
                     )
                 }
-                .tiebaNavTransitionSource(
+                .navTransitionSource(
                     route = ThreadPageDestination(
                         threadId = holder.get { threadId },
                         forumId = holder.get { forumId },

@@ -20,7 +20,6 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.github.panpf.sketch.compose.AsyncImage
 import com.github.panpf.sketch.fetch.newFileUri
 import com.huanchengfly.tieba.post.rememberPreferenceAsMutableState
-import com.huanchengfly.tieba.post.ui.common.ProvideExpansionOccluders
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.utils.AppLog
 import com.huanchengfly.tieba.post.utils.ThemeUtil
@@ -453,12 +452,7 @@ private fun <T : TiebaRoute> NavEntryBuilder.entryOf(
     }
     val wrappedContent: @Composable (NavKey) -> Unit = { key ->
         @Suppress("UNCHECKED_CAST")
-        // Phase 790: per-entry occluder registry -- floating
-        // bars register here, expansion sources in the same
-        // entry unbind while covered (see ExpansionOcclusion).
-        ProvideExpansionOccluders {
-            EntryBackground { content(key as T) }
-        }
+        EntryBackground { content(key as T) }
     }
     val factory: (NavKey) -> Any = { key ->
         navEntryConstructor.newInstance(key, key, metadata, wrappedContent)
