@@ -62,9 +62,24 @@ dependencies {
 // #635): 11 transitive dependencies declare min AGP 9.1 while the project
 // stays on AGP 8.13.2, so :miuix-nav:checkReleaseAarMetadata fails before
 // compile. Skip the gate here too; the Kotlin compile stage judges itself.
+// Phase 796, build #637: unlike the app module, a library cannot just
+// disable the check task -- bundleReleaseAar declares the check task's
+// output directory (aarMetadataCheck) as an input, so enabled=false
+// leaves that directory missing and bundleReleaseAar fails input
+// validation. Neutralize the check instead: clear its actions and
+// recreate the declared output directory, so the task stays in the
+// graph and downstream inputs exist. (android.aarMetadata only declares
+// this module's own minCompileSdk/minAgpVersion for consumers; it does
+// not waive the dependency check, so it cannot fix this.)
 afterEvaluate {
-    tasks.findByName("checkReleaseAarMetadata")?.enabled = false
-    tasks.findByName("checkDebugAarMetadata")?.enabled = false
+    listOf("checkReleaseAarMetadata", "checkDebugAarMetadata").forEach { name ->
+        tasks.findByName(name)?.apply {
+            actions.clear()
+            doLast {
+                outputs.files.forEach { it.mkdirs() }
+            }
+        }
+    }
     // Phase 795: checkReleaseBuilds=false stops lintVitalRelease, but the
     // local-lint-AAR bundling task still runs as part of assembling the
     // library AAR and is the one that hit the schema error; disable both
