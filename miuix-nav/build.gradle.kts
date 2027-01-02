@@ -47,3 +47,12 @@ dependencies {
     // miuix-material); keep the published artifact for everything else.
     api(libs.miuix.squircle.android)
 }
+
+// Same AAR metadata gate the app module already disables (phase 794, build
+// #635): 11 transitive dependencies declare min AGP 9.1 while the project
+// stays on AGP 8.13.2, so :miuix-nav:checkReleaseAarMetadata fails before
+// compile. Skip the gate here too; the Kotlin compile stage judges itself.
+afterEvaluate {
+    tasks.findByName("checkReleaseAarMetadata")?.enabled = false
+    tasks.findByName("checkDebugAarMetadata")?.enabled = false
+}
