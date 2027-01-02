@@ -24,11 +24,16 @@ option CI can build.
 
 ## Local changes vs rc07
 
-1. `transition/internal/NavOutlineMorph.kt` — **the patch**: in the
-   second half of the expansion (`fraction >= 1f`), the `cornerScale`
-   constraint fades out with progress (`lerp(cornerScale, 1f, …)`) so the
-   container radius converges to the target (screen) corner radius instead
-   of snapping at settle. First half unchanged.
+1. `transition/internal/NavOutlineMorph.kt` — **the patch** (792, revised
+   799 after device retest showed no visible change): planes pointing
+   through an edge where the host cut the source card (partially off-host)
+   are excluded from the `cornerScale` clearance constraint — the cut is
+   not a real source corner, and its near-zero clearance strangled the
+   radius to ~0.1x for the whole expansion. The 792 second-half fade of
+   the constraint (`lerp(cornerScale, 1f, …)`) is kept as a backstop so
+   the radius converges to the target (screen) corner radius instead of
+   snapping at settle; alone it was too late (radius still ~8dp at
+   progress 0.6). Fully visible sources are unchanged.
 2. `core/NavSystemCornerRadius.kt` / `gesture/WindowNavigationEventBridge.kt`
    — `expect` declarations removed; the `.android.kt` actuals are plain
    functions in the same source set.

@@ -135,6 +135,21 @@ internal class NavOutlineMorph {
         val revealScaleY = revealSize.height / sourceSize.height
         val extension = if (squircleEnabled) SquircleDefaults.Extension else 1f
         val targetRadius = min(radius, min(revealSize.width, revealSize.height) / (2f * extension))
+        // TiebaHylite phase 799 patch: edges where the host cut the source
+        // (card partially off-host). The cut is not a real source corner, so
+        // planes pointing through a cut edge must not constrain cornerScale:
+        // their clearance stays near zero for the whole expansion (the
+        // container edge is pinned to the host edge), which strangled the
+        // radius to ~0.1x until settle. Phase 792 only faded the constraint
+        // over the second half, so the corner stayed near-square through
+        // most of the motion (user retest: unchanged). Excluding cut-edge
+        // planes lets the remaining real corners govern from the start, in
+        // both the polygon (first half) and round-outline (second half)
+        // paths. Fully visible sources have no cut edge and are unchanged.
+        val cutLeft = sourceClip.left > 0.5f
+        val cutTop = sourceClip.top > 0.5f
+        val cutRight = sourceClip.right < sourceBounds.width - 0.5f
+        val cutBottom = sourceClip.bottom < sourceBounds.height - 0.5f
         var cornerScale = 1f
         for (i in 0 until PLANE_COUNT) {
             val x = NORMALS[i * 2]
@@ -155,7 +170,9 @@ internal class NavOutlineMorph {
             }
             val gap = lerp(sourceGap, pageGaps[i] * targetRadius, fraction)
             outlineGaps[i] = gap
-            if (gap > 0f) {
+            val throughCutEdge = (x > 0f && cutRight) || (x < 0f && cutLeft) ||
+                (y > 0f && cutBottom) || (y < 0f && cutTop)
+            if (gap > 0f && !throughCutEdge) {
                 // One host pixel protects the source's antialiased edge.
                 val clearance = max(0f, pageBox - sourceLimit - fraction)
                 cornerScale = min(cornerScale, clearance / gap)
@@ -164,15 +181,12 @@ internal class NavOutlineMorph {
         val fillFraction = navExpandFraction(frame.progress, 0f, 0.18f)
         val fillingPolygon = sourceOutline.concavePolygon?.takeIf { fillFraction < 1f }
         if (fraction >= 1f && fillingPolygon == null) {
-            // TiebaHylite phase 792 patch: fade the cornerScale clearance
-            // constraint out over the second half. When the source card is
-            // partially off-host, coverage is clipped by the host edge and
-            // the cut square corner keeps clearance near zero, so the
-            // container corners stay near-square and snap to the physical
-            // screen corner radius when clipping stops at settle. The
-            // constraint only needs to protect the source outline while it
-            // is still the visible silhouette (first half); by the endpoint
-            // the outline is the page's and must match the target radius.
+            // TiebaHylite phase 792 patch, kept as a backstop: fade the
+            // cornerScale clearance constraint out over the second half so
+            // the radius converges to the target instead of snapping at
+            // settle. The partially-off-host case itself is handled by the
+            // phase 799 cut-edge exclusion above; this fade alone was too
+            // late to see (radius still ~8dp at progress 0.6).
             val constraintFade = navExpandFraction(frame.progress, 0.5f, 1f)
             val effectiveCornerScale = lerp(cornerScale, 1f, constraintFade)
             return roundOutline(frame, targetRadius * effectiveCornerScale, squircleEnabled)
