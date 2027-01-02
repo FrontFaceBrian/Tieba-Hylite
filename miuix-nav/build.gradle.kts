@@ -1,6 +1,7 @@
 // Phase 792: vendored fork of miuix-nav 0.9.5-rc07 (commonMain + androidMain
 // only, merged into one Android source set). See README.md in this directory
 // for why, what is patched, and how to re-vendor on a Miuix upgrade.
+import java.util.zip.ZipOutputStream
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -100,7 +101,12 @@ afterEvaluate {
                         out.name.endsWith(".zip")
                     ) {
                         out.parentFile?.mkdirs()
-                        java.util.zip.ZipOutputStream(out.outputStream()).close()
+                        // Phase 798, build #639: fully-qualified
+                        // java.util.zip.ZipOutputStream does not resolve
+                        // here -- in a Gradle Kotlin DSL script `java` is
+                        // the java plugin extension accessor and shadows
+                        // the java package. Import it at the top instead.
+                        ZipOutputStream(out.outputStream()).close()
                     } else {
                         out.mkdirs()
                     }
