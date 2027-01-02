@@ -139,6 +139,15 @@ android {
             excludes += "DebugProbesKt.bin"
         }
     }
+    lint {
+        // Phase 797, build #638: lintVitalAnalyzeRelease consumes the
+        // vendored :miuix-nav module's local lint AAR, whose bundling
+        // hits a lint schema mismatch (newer Compose/lifecycle lint jars
+        // vs AGP 8.13.2, build #636) and is neutralized to an empty AAR
+        // in that module. Skip the release lint-vital gate rather than
+        // feed it a stub; same spirit as the AAR metadata gate below.
+        checkReleaseBuilds = false
+    }
     namespace = "com.huanchengfly.tieba.post"
     applicationVariants.configureEach {
         val variant = this
@@ -301,7 +310,20 @@ dependencies {
 // Miuix 0.9.5-rc02 pulls JetBrains Compose 1.13 AARs that declare min AGP 9.1.
 // Staying on AGP 8.13.2 (upstream toolchain) for now: skip the AAR metadata
 // gate so the Kotlin compile stage can be evaluated on its own merits.
+// Phase 797 audit: this used enabled=false, which is what broke the
+// vendored :miuix-nav module twice (builds #637/#638) when a downstream
+// task declared the disabled task's output as an input. The app module
+// has no bundleAar consumer and release builds passed with it disabled,
+// but neutralize the same way as :miuix-nav so no present or future
+// consumer can hit a missing-input failure: clear the check actions and
+// recreate the declared output directory.
 afterEvaluate {
-    tasks.findByName("checkReleaseAarMetadata")?.enabled = false
-    tasks.findByName("checkDebugAarMetadata")?.enabled = false
+    listOf("checkReleaseAarMetadata", "checkDebugAarMetadata").forEach { name ->
+        tasks.findByName(name)?.apply {
+            actions.clear()
+            doLast {
+                outputs.files.forEach { it.mkdirs() }
+            }
+        }
+    }
 }

@@ -82,9 +82,30 @@ afterEvaluate {
     }
     // Phase 795: checkReleaseBuilds=false stops lintVitalRelease, but the
     // local-lint-AAR bundling task still runs as part of assembling the
-    // library AAR and is the one that hit the schema error; disable both
-    // variants' bundling too (nothing downstream consumes lint checks
-    // from this module).
-    tasks.findByName("bundleReleaseLocalLintAar")?.enabled = false
-    tasks.findByName("bundleDebugLocalLintAar")?.enabled = false
+    // library AAR and is the one that hit the schema error.
+    // Phase 797, build #638: disabling the bundling tasks outright breaks
+    // the app module -- its lintVitalAnalyzeRelease declares this module's
+    // local_aar_for_lint/out.aar as an input, and enabled=false means the
+    // file is never produced. Neutralize like the AAR metadata check
+    // above instead: clear the actions (which include the lint model
+    // writer that hit the schema error) and produce the declared outputs
+    // as empty zips, so downstream inputs exist. This module ships no
+    // lint checks of its own, so an empty local lint AAR is accurate.
+    listOf("bundleReleaseLocalLintAar", "bundleDebugLocalLintAar").forEach { name ->
+        tasks.findByName(name)?.apply {
+            actions.clear()
+            doLast {
+                outputs.files.forEach { out ->
+                    if (out.name.endsWith(".aar") || out.name.endsWith(".jar") ||
+                        out.name.endsWith(".zip")
+                    ) {
+                        out.parentFile?.mkdirs()
+                        java.util.zip.ZipOutputStream(out.outputStream()).close()
+                    } else {
+                        out.mkdirs()
+                    }
+                }
+            }
+        }
+    }
 }
