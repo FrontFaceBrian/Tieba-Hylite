@@ -182,7 +182,6 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
 import com.huanchengfly.tieba.post.ui.common.animateBottomOffset
 import com.huanchengfly.tieba.post.ui.common.animateTopOffset
-import com.huanchengfly.tieba.post.ui.common.chromeFadeModifier
 import com.huanchengfly.tieba.post.ui.common.rememberScrollChromeState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -1438,10 +1437,6 @@ private fun ForumPageContent(
                                 .offset(
                                     y = forumChromeBottomOffset
                                 )
-                                .then(
-                                    forumChromeState
-                                        .chromeFadeModifier()
-                                )
                                 .navigationBarsPadding()
                         ) {
                             Icon(
@@ -2282,10 +2277,6 @@ private fun ForumPageContent(
                             .align(Alignment.TopCenter)
                             .offset(
                                 y = forumChromeTopOffset
-                            )
-                            .then(
-                                forumChromeState
-                                    .chromeFadeModifier()
                             )
                     ) {
                     GlassCollapsingTopBar(

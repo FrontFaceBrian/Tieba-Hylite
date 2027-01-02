@@ -38,7 +38,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import com.huanchengfly.tieba.post.ui.common.HyperPullRefreshBox
-import com.huanchengfly.tieba.post.ui.common.localChromeFadeModifier
 import com.huanchengfly.tieba.post.ui.common.localChromeTopOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
@@ -789,8 +788,7 @@ fun HomePage(
                 isContentScrolled = homeGridState.canScrollBackward,
                 // Phase 727: retract with the shell chrome.
                 modifier = Modifier.align(Alignment.TopCenter)
-                    .offset(y = localChromeTopOffset())
-                    .then(localChromeFadeModifier()),
+                    .offset(y = localChromeTopOffset()),
                 leading = {
                     accountNavIconIfCompact(
                         glassButton = true,

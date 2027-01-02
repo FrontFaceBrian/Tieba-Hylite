@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -21,7 +20,6 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.github.panpf.sketch.compose.AsyncImage
 import com.github.panpf.sketch.fetch.newFileUri
 import com.huanchengfly.tieba.post.rememberPreferenceAsMutableState
-import com.huanchengfly.tieba.post.ui.common.LocalNavChromeAlphaFactor
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.utils.AppLog
 import com.huanchengfly.tieba.post.utils.ThemeUtil
@@ -109,7 +107,6 @@ import androidx.compose.runtime.toMutableStateList
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
 import top.yukonga.miuix.kmp.nav.core.NavBackStack
-import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
 import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
 import top.yukonga.miuix.kmp.nav.core.NavKey
 import kotlin.reflect.KClass
@@ -506,24 +503,7 @@ private fun EntryBackground(content: @Composable () -> Unit) {
                 contentScale = ContentScale.Crop,
             )
         }
-        // Phase 800: publish the chrome fade factor
-        // for this entry (see ScrollChrome.kt). The
-        // scope object is live; relativeDepth is read
-        // only inside the bars' graphicsLayer blocks,
-        // never in composition, so this does not
-        // recompose per transition frame.
-        val navScope = LocalNavTransitionScope.current
-        val chromeAlphaFactor = remember(navScope) {
-            {
-                (1f - kotlin.math.abs(navScope.relativeDepth))
-                    .coerceIn(0f, 1f)
-            }
-        }
-        CompositionLocalProvider(
-            LocalNavChromeAlphaFactor provides chromeAlphaFactor,
-        ) {
-            content()
-        }
+        content()
     }
 }
 

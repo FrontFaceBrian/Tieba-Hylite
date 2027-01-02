@@ -44,7 +44,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.snapshotFlow
 import com.huanchengfly.tieba.post.ui.common.animateBottomOffset
-import com.huanchengfly.tieba.post.ui.common.chromeFadeModifier
 import com.huanchengfly.tieba.post.ui.common.rememberScrollChromeState
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -747,7 +746,6 @@ internal fun SubPostsContent(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .offset(y = bottomChromeOffset)
-                        .then(chromeState.chromeFadeModifier())
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(horizontal = 12.dp, vertical = 8.dp)

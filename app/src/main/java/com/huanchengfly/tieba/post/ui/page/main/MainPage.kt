@@ -80,7 +80,6 @@ import com.huanchengfly.tieba.post.dataStore
 import com.huanchengfly.tieba.post.ui.common.LocalScrollChromeState
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.animateBottomOffset
-import com.huanchengfly.tieba.post.ui.common.chromeFadeModifier
 import com.huanchengfly.tieba.post.ui.common.rememberScrollChromeState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.CompositionLocalProvider
@@ -606,11 +605,7 @@ fun MainPage(
                     height = 124.dp,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .offset(y = bottomChromeOffset)
-                        .then(
-                            scrollChromeState
-                                .chromeFadeModifier()
-                        ),
+                        .offset(y = bottomChromeOffset),
                 )
                 AnimatedVisibility(
                     visible = navigationType == MainNavigationType.BOTTOM_NAVIGATION,
@@ -619,10 +614,6 @@ fun MainPage(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .offset(y = bottomChromeOffset)
-                        .then(
-                            scrollChromeState
-                                .chromeFadeModifier()
-                        )
                 ) {
                     // Phase 10: bar + standalone glass search circle, the
                     // layout from the user's reference screenshot. The

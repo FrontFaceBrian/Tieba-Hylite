@@ -168,7 +168,6 @@ import com.huanchengfly.tieba.post.ui.common.PbContentRender
 import com.huanchengfly.tieba.post.ui.common.ProgressiveBlurEdge
 import com.huanchengfly.tieba.post.ui.common.animateBottomOffset
 import com.huanchengfly.tieba.post.ui.common.animateTopOffset
-import com.huanchengfly.tieba.post.ui.common.chromeFadeModifier
 import com.huanchengfly.tieba.post.ui.common.rememberScrollChromeState
 import com.huanchengfly.tieba.post.ui.common.PicContentRender
 import com.huanchengfly.tieba.post.ui.common.PbContentText
@@ -2353,8 +2352,7 @@ private fun ThreadPageContent(
                         lazyListState.canScrollBackward,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .offset(y = topChromeOffset)
-                        .then(chromeState.chromeFadeModifier()),
+                        .offset(y = topChromeOffset),
                     leading = {
                     Row(
                         verticalAlignment =
@@ -3003,14 +3001,12 @@ private fun ThreadPageContent(
                     height = 124.dp,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .offset(y = bottomChromeOffset)
-                        .then(chromeState.chromeFadeModifier()),
+                        .offset(y = bottomChromeOffset),
                 )
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .offset(y = bottomChromeOffset)
-                        .then(chromeState.chromeFadeModifier())
                 ) {
                 // Phase 635: seed the bottom bar from the
                 // local account on the first frame -- the

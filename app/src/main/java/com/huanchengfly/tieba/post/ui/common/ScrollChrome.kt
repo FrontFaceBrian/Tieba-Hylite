@@ -1,7 +1,6 @@
 package com.huanchengfly.tieba.post.ui.common
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
@@ -16,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalContext
@@ -200,64 +198,6 @@ fun ScrollChromeState.animateBottomOffset(
     animationSpec = tween(300),
     label = "scrollChromeBottomOffset",
 )
-
-// Phase 800: chrome fades instead of popping in.
-// Two appearance paths used to be abrupt: scroll
-// recall slid the bars in at full opacity, and a
-// navigation transition (expansion shrink-back
-// uncovering the source page's bars at the screen
-// edges first, or the destination page settling)
-// revealed them in one frame. The fade factor is
-// the product of the scroll visibility (animated
-// over the same 300ms as the offset, so recall /
-// retract fade while they slide) and the entry's
-// navigation depth factor published by
-// TiebaNavHost (1 at the settled top, 0 one level
-// covered or entering/leaving), so bars fade in
-// as their page is uncovered / settles and fade
-// out as it is covered, predictive-back included
-// since the depth follows the finger. Hiding
-// logic and layout are untouched; the alpha rides
-// a graphicsLayer on the existing chrome nodes,
-// which stay siblings of the recorded content, so
-// backdrop sampling is unaffected. The depth
-// factor is read inside the layer block (deferred,
-// no per-frame recomposition); outside a nav entry
-// (sheet hosts at the activity root) it defaults
-// to fully opaque.
-val LocalNavChromeAlphaFactor =
-    staticCompositionLocalOf<() -> Float> { { 1f } }
-
-@Composable
-fun ScrollChromeState.chromeFadeModifier(): Modifier {
-    val scrollAlpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(300),
-        label = "scrollChromeAlpha",
-    )
-    val navAlphaFactor = LocalNavChromeAlphaFactor.current
-    return Modifier.graphicsLayer {
-        alpha = scrollAlpha * navAlphaFactor()
-    }
-}
-
-// Tab pages inside the main shell: same fade keyed
-// on the shell state's visibility (visible when no
-// shell state is provided).
-@Composable
-fun localChromeFadeModifier(): Modifier {
-    val visible = LocalScrollChromeState.current?.visible
-        ?: true
-    val scrollAlpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(300),
-        label = "localChromeAlpha",
-    )
-    val navAlphaFactor = LocalNavChromeAlphaFactor.current
-    return Modifier.graphicsLayer {
-        alpha = scrollAlpha * navAlphaFactor()
-    }
-}
 
 // Phase 733: horizontal sub-page swipes recall the
 // shell chrome too. The nested-scroll connection only
