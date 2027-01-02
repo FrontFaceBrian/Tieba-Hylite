@@ -22,6 +22,16 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    lint {
+        // Phase 795, build #636: :miuix-nav:bundleReleaseLocalLintAar fails
+        // on a LintError schema mismatch (transitive lint jars from the
+        // newer Compose/lifecycle artifacts vs AGP 8.13.2's lint). This is
+        // vendored upstream code with no lint checks of its own to ship, so
+        // release builds skip lint entirely, same spirit as the AAR
+        // metadata gate below.
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 kotlin {
@@ -55,4 +65,11 @@ dependencies {
 afterEvaluate {
     tasks.findByName("checkReleaseAarMetadata")?.enabled = false
     tasks.findByName("checkDebugAarMetadata")?.enabled = false
+    // Phase 795: checkReleaseBuilds=false stops lintVitalRelease, but the
+    // local-lint-AAR bundling task still runs as part of assembling the
+    // library AAR and is the one that hit the schema error; disable both
+    // variants' bundling too (nothing downstream consumes lint checks
+    // from this module).
+    tasks.findByName("bundleReleaseLocalLintAar")?.enabled = false
+    tasks.findByName("bundleDebugLocalLintAar")?.enabled = false
 }
